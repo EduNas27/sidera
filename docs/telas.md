@@ -114,3 +114,16 @@ A tela de bloqueio real não aparece em capturas (o protocolo de bloqueio do Way
 qualquer programa de captura, por segurança), e a tela de login fica fora da sessão. O app mostra a prévia do
 bloqueio (acima, em Tela de bloqueio) e [capturas/bloqueio.png](../capturas/bloqueio.png) tem a prévia em tamanho cheio.
 A tela de login ainda é a do GDM; trocar pelo greeter do Noctalia é uma etapa à parte, só com confirmação.
+
+## Escala e teclado (19/12)
+
+Área de trabalho em 125% (aplicada pela densidade da tela) e a seção Tela e escala:
+
+![Área de trabalho em 125%](prints/2026-12-19-escala-depois-desktop-125.png)
+![Tela e escala](prints/2026-12-19-escala-depois-app-tela-125.png)
+
+Teclados conhecidos no app e no menu de terminal, e a pergunta ao conectar um teclado novo:
+
+![Sistema → Teclados conhecidos](prints/2026-12-19-teclado-depois-app-teclados-conhecidos.png)
+![Menu de terminal → Teclado](prints/2026-12-19-teclado-depois-tui-teclados.png)
+![Pergunta do teclado novo](prints/2026-12-19-teclado-depois-pergunta-teclado-novo.png)

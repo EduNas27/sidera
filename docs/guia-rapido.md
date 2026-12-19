@@ -34,7 +34,9 @@ Uma página: os atalhos que mais se usa e as 10 tarefas mais comuns pela interfa
 1. **Trocar o papel de parede:** botão ⚙ da barra → Papel de parede (ou App → Papel de parede).
 2. **Trocar a paleta de cores:** botão ⚙ → Paleta (ou App → Aparência).
 3. **Deixar tudo maior ou menor:** App → Tela e escala → escolha → Testar → Manter (sem confirmar
-   em 15 s, volta sozinho).
+   em 15 s, volta sozinho). Num notebook novo o Sidera já aplica a escala pela densidade da tela
+   (Full HD de 14" = 125%). O tamanho só da barra e dos painéis fica em Configurações do Noctalia →
+   Aparência → Escala da Interface (deixe em 100%: ela soma com a escala da tela).
 4. **Trocar um atalho:** App → Atalhos → clique na tecla → aperte a nova combinação → Manter.
 5. **Encaixar janelas:** arraste até a borda ou o canto; ou ligue as teclas em App → Janelas →
    Encaixe pelo teclado.

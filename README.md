@@ -173,7 +173,7 @@ ponto certo. Não há "modo avançado": tudo fica à vista.
 | Notificações e Central | Posição, tempo na tela, largura, quantas ao mesmo tempo, nome do app, botões, som; Central de controle: largura, barra lateral, botão de sessão, visualizador. |
 | Terminal e shell | Kitty: fonte, tamanho, opacidade, espaço interno, cursor, histórico. zsh: fastfetch ao abrir janela ou aba, Ctrl+L com ou sem fastfetch, prompt (o EDU BLUE ou um preset do starship). |
 | Atalhos | Clique na tecla e aperte a nova combinação; conflitos são avisados, a mudança é validada e vale como prévia de 15 s. Inclui as teclas Fn e de mídia. |
-| Sistema | Teclado (layout, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, captura e gravação, bateria, backup e Btrfs Assistant. |
+| Sistema | Teclado (layout, modelo ABNT2, teclados conhecidos, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, captura e gravação, bateria, backup e Btrfs Assistant. |
 | Sobre e diagnóstico | Versões (Noctalia, Umbriel, rofi, Kitty…), validar tudo, registros, exportar relatório sem dados pessoais, restaurar o último estado que funcionou; perfis por notebook (salvar, exportar, importar). |
 | Ajuda | O que cada opção faz, offline. |
 
@@ -270,6 +270,8 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 19/12/2026 | Escala 125% aplicada pela densidade da tela; tela interna detectada na hora (sem nome fixo) e acertada no login | App → Tela e escala | Escolher outra escala (prévia de 15 s) | d332b22 | `escala-depois-*` |
+| 19/12/2026 | Teclado: modelo ABNT2; tecla / ? do ThinkPad brasileiro corrigida (hwdb `9d=ro`); teclado externo novo pergunta o layout uma vez e é lembrado pelo nome | App → Sistema → Teclado / Teclados conhecidos | Trocar no app; tirar `/etc/udev/hwdb.d/61-sidera-teclado.hwdb` + `systemd-hwdb update` | 5755632 | `teclado-depois-*` |
 | 19/12/2026 | Gravação de tela funcionando: driver VA-API do RPM Fusion (`mesa-va-drivers-freeworld`) instalado e os 4 modos de áudio testados (H.264 1080p60 pela GPU, áudio Opus) | Print → Gravar tela; opções em App → Sistema → Captura | `sudo dnf remove mesa-va-drivers-freeworld` (a opção volta a "indisponível") | a80db31 | `G-depois-gravacao-menu` |
 | 19/12/2026 | Revisão final (etapa G): prints de todas as telas em `docs/telas.md`; canto quente e fastfetch já vieram na etapa D | — | `git revert` do commit | 64dab25 | `G-*` |
 | 19/12/2026 | Documentação (etapa E): guia rápido, guia de uso e referência técnica em `docs/`, os mesmos na Ajuda do app e da TUI e no doc online; lista do que não muda pela interface | App → Ajuda; TUI → Ajuda | `git revert` do commit | 2f2e5a3 | `E-*` |

@@ -9,6 +9,7 @@ Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no termin
 - [Botão do Sidera na barra](#botão-do-sidera-na-barra)
 - [Seções do app](#seções-do-app)
 - [Menu no terminal](#menu-no-terminal)
+- [Teclado](#teclado)
 - [Perfis por notebook](#perfis-por-notebook)
 - [Desfazer e recuperar](#desfazer-e-recuperar)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
@@ -47,7 +48,7 @@ sumir da barra: App → Barra → Botão do Sidera → Pôr na barra.
 | Notificações e Central | Posição, tempo, largura, limite, nome do app, botões, som; Central: largura, barra lateral, botão de sessão, visualizador. |
 | Terminal e shell | Kitty (fonte, tamanho, opacidade, espaço interno, cursor, histórico) e zsh (fastfetch ao abrir, Ctrl+L, prompt). |
 | Atalhos | Trocar a tecla de cada atalho, inclusive Fn e mídia; conflitos são avisados. |
-| Sistema | Teclado, repetição, Caps Lock, teclas especiais, touchpad e mouse, captura e gravação, bateria, backup. |
+| Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais, touchpad e mouse, captura e gravação, bateria, backup. |
 | Sobre e diagnóstico | Versões, validar tudo, registros, relatório sem dados pessoais, restaurar o último funcionando, perfis. |
 | Ajuda | Este guia, o guia rápido, a referência técnica e o que cada opção faz. |
 
@@ -59,6 +60,18 @@ VS Code, em scripts ou num zsh dentro de outro.
 `Super+Shift+Enter` (comando `sidera`): as mesmas opções em modo texto. `/` busca; cada tela de
 ajustes tem Aplicar e Desfazer. Como o terminal não recebe a tecla Super, atalhos são digitados
 (por exemplo `Super+Shift+K`).
+
+## Teclado
+
+- **Padrão: ABNT2** em todos os teclados (modelo e layout em App → Sistema → Teclado).
+- **Teclado externo novo:** ao conectar um teclado que o Sidera nunca viu, uma notificação pergunta
+  o layout (ABNT2, US ou US Internacional). A resposta fica lembrada pelo nome do aparelho; fechar
+  sem escolher deixa ABNT2.
+- **Teclados conhecidos** (App → Sistema; no menu de terminal, Teclado): trocar o layout de cada
+  um, esquecer (ele pergunta de novo) e ligar ou desligar a pergunta.
+- **Tecla / ? do ThinkPad brasileiro:** alguns notebooks Lenovo mandam essa tecla como se fosse o
+  Ctrl direito. O instalador corrige no sistema (regra do udev); veja a
+  [referência técnica](referencia-tecnica.md#teclado-e-tela).
 
 ## Perfis por notebook
 

@@ -8,6 +8,7 @@ ainda não muda pela interface.
 - [Arquitetura](#arquitetura)
 - [Arquivos](#arquivos)
 - [App e menu no terminal](#app-e-menu-no-terminal)
+  - [Teclado e tela](#teclado-e-tela)
 - [Segurança e recuperação](#segurança-e-recuperação)
 - [Instalação](#instalação)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
@@ -59,6 +60,27 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 - **Busca:** `busca_global()` procura em títulos, explicações e atalhos; cada seção declara seus
   grupos e âncoras.
 - **Botão da barra:** `custom_button` nativo do Noctalia (`widget.sidera_rapido`).
+
+### Teclado e tela
+
+- **Tela interna:** `sc.SAIDA` é lida na hora em `/sys/class/drm` (eDP/LVDS/DSI; sem ela, a do
+  `instalacao.conf` ou a primeira conectada). No login, `tela_garantir()` troca o `[output.<nome>]`
+  do `sidera.toml` se ele aponta para uma tela que não existe neste notebook e, sem `scale`
+  gravada, aplica a escala pela densidade do EDID (< 135 ppp = 100%, < 165 = 125%, < 200 = 150%).
+  A linha leva `# sidera: desta tela` e não vai para o repositório.
+- **Modelo e layout:** `[input.keyboard]` com `model = "abnt2"` e `layout = "br,us"`; no console e
+  na tela de login, `localectl set-x11-keymap br abnt2`.
+- **Teclados conhecidos:** `~/.config/sidera/teclados.json` (fora do repo: nomes de aparelhos)
+  gera `~/.config/umbriel/sidera-teclados.toml`, um `[[input.device]]` (layout, variant, model)
+  por teclado que não é ABNT2. O `vigia-teclados` (autostart do Umbriel) escuta
+  `udevadm monitor --udev --subsystem-match=input`; teclado novo = com LEDs (`EV=120013`), fora do
+  i8042, e sem nome na lista → `notify-send` com os layouts.
+- **Tecla / ? (Lenovo ABNT2):** no ThinkPad L14 Gen 1 AMD brasileiro ela manda o scancode `0x9d`
+  (o kernel lê `KEY_RIGHTCTRL`; o teclado não tem Ctrl direito). `sistema/61-sidera-teclado.hwdb`
+  troca por `ro` (a tecla ABNT2), como o systemd já faz para o T14 Gen 1 AMD brasileiro. Casa pelo
+  número do produto, então o mesmo modelo com teclado US não é afetado. Para outro modelo: confira
+  o keycode (`evdev 97` num teste de teclas = Ctrl direito) e acrescente o `pn` do
+  `/sys/class/dmi/id/modalias` no arquivo. Aplicar: `systemd-hwdb update && udevadm trigger -s input`.
 
 ## Segurança e recuperação
 
