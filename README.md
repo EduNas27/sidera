@@ -267,7 +267,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
-| 19/12/2026 | Revisão final (etapa G): prints de todas as telas em `docs/telas.md`; canto quente e fastfetch já vieram na etapa D | — | `git revert` do commit | (este) | `G-*` |
+| 19/12/2026 | Revisão final (etapa G): prints de todas as telas em `docs/telas.md`; canto quente e fastfetch já vieram na etapa D | — | `git revert` do commit | 64dab25 | `G-*` |
 | 19/12/2026 | Documentação (etapa E): guia rápido, guia de uso e referência técnica em `docs/`, os mesmos na Ajuda do app e da TUI e no doc online; lista do que não muda pela interface | App → Ajuda; TUI → Ajuda | `git revert` do commit | 2f2e5a3 | `E-*` |
 | 19/12/2026 | App (etapa D): ajuste vale na hora com Desfazer; atalhos com prévia de 15 s; busca Ctrl+F; seções Tela e escala, Barra, Launcher, Notificações e Central, Terminal e shell, Sobre e diagnóstico, Ajuda; botão do Sidera na barra; perfis por notebook; checagem no login; canto quente 200 ms; fastfetch ao abrir o Kitty | Todas as seções novas; botão ⚙ da barra | Desfazer no app; `git revert` | c410cff | `D-*` |
 | 19/12/2026 | Widgets (etapa C): widget Sistema; liga/desliga, estilo, tamanho da Música; comportamento com as janelas; posição em fração da tela; desfoque no estilo vidro | App → Widgets; TUI → Widgets | App → Widgets; `git revert` | 952201f | `C-*` |
