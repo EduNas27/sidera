@@ -19,9 +19,10 @@ alias codex='npx @openai/codex'
 # >>> Sidera: fastfetch e prompt (app Sidera → Terminal e shell; grava ~/.config/sidera/shell.conf)
 SIDERA_FF_ABRIR=1 SIDERA_FF_CTRL_L=1 SIDERA_PROMPT=sidera
 [[ -r ~/.config/sidera/shell.conf ]] && source ~/.config/sidera/shell.conf
-# Só no Kitty interativo e direto (nada em ssh, scripts, VS Code ou zsh dentro de zsh).
+# Só no Kitty interativo e direto: o pai do shell é o kitty (nada em ssh, scripts, VS Code ou zsh dentro de zsh).
+# Não use $SHLVL: a sessão gráfica já passa SHLVL=1 ao Kitty.
 _sidera_kitty_direto() {
-  [[ -n $KITTY_WINDOW_ID && -z $SSH_CONNECTION && -z $SSH_TTY && $TERM_PROGRAM != vscode && $SHLVL -le 1 ]]
+  [[ -n $KITTY_WINDOW_ID && -z $SSH_CONNECTION && -z $SSH_TTY && $TERM_PROGRAM != vscode && $(</proc/$PPID/comm) == kitty ]]
 }
 if [[ $SIDERA_PROMPT != sidera && -r ~/.config/sidera/starship-preset.toml ]]; then
   export STARSHIP_CONFIG=~/.config/sidera/starship-preset.toml
