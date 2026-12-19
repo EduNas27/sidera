@@ -285,7 +285,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
-| 19/12/2026 | Fastfetch ao abrir o Kitty voltou a aparecer: o Sidera passa a reconhecer o Kitty pelo processo pai (a sessão já passava SHLVL=1 e o teste antigo falhava). `Ctrl+L` segue limpando e mostrando o fastfetch sem o comando visível | App → Terminal e shell | `git revert` do commit | (este) | — |
+| 19/12/2026 | Fastfetch ao abrir o Kitty voltou a aparecer: o Sidera passa a reconhecer o Kitty pelo processo pai (a sessão já passava SHLVL=1 e o teste antigo falhava). `Ctrl+L` segue limpando e mostrando o fastfetch sem o comando visível | App → Terminal e shell | `git revert` do commit | 0578058 | — |
 | 19/12/2026 | Guia rápido de consulta em PDF (ferramentas de gerenciamento, onde mudar cada coisa, atalhos, socorro). "A sessão não abre": o caminho do `instalar.sh` passa a valer em qualquer pasta do repositório | `ferramentas/guia-pdf/consulta.py` | `git revert` do commit | 9052e12 | — |
 | 19/12/2026 | Gerador do vídeo-pitch (cenas animadas com os prints do app, cores e logos da marca, trilha ambiente gerada) | `ferramentas/video-pitch/gerar.py` | `git revert` do commit | 8463854 | — |
 | 19/12/2026 | Gerador do guia ilustrado em PDF com o tema Sidera (cores e fontes da marca, capa e contracapa) | `ferramentas/guia-pdf/gerar.py` | `git revert` do commit | 29fa531 | `guia-*` |
