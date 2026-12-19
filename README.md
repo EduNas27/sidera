@@ -238,7 +238,7 @@ Aplicar e Desfazer. Como o terminal não recebe a tecla Super, em Atalhos a comb
   `snapper -c root undochange <n>..0`. No Fedora, cada `dnf` também cria um ponto antes e
   depois; no Arch, o `snap-pac` faz o mesmo para o `pacman`.
 - **A sessão não abre:** na tela de login escolha outra sessão (GNOME, Plasma…), ou entre no
-  console com `Ctrl+Alt+F3` e rode `~/sidera/instalar.sh --so-configs` depois de um
+  console com `Ctrl+Alt+F3` e rode `instalar.sh --so-configs` na pasta do repositório (`~/sidera`, ou a linha `REPO` de `~/.config/sidera/instalacao.conf`) depois de um
   `git checkout` para uma versão anterior.
 
 ## Estrutura
@@ -285,6 +285,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 19/12/2026 | Guia rápido de consulta em PDF (ferramentas de gerenciamento, onde mudar cada coisa, atalhos, socorro). "A sessão não abre": o caminho do `instalar.sh` passa a valer em qualquer pasta do repositório | `ferramentas/guia-pdf/consulta.py` | `git revert` do commit | (este) | — |
 | 19/12/2026 | Gerador do vídeo-pitch (cenas animadas com os prints do app, cores e logos da marca, trilha ambiente gerada) | `ferramentas/video-pitch/gerar.py` | `git revert` do commit | 8463854 | — |
 | 19/12/2026 | Gerador do guia ilustrado em PDF com o tema Sidera (cores e fontes da marca, capa e contracapa) | `ferramentas/guia-pdf/gerar.py` | `git revert` do commit | 29fa531 | `guia-*` |
 | 19/12/2026 | Marca: logos, símbolos, ícones e manual de marca do Sidera e da EduNasc em `assets/marca/` | — | `git revert` do commit | a31f0e3 | — |

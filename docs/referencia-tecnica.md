@@ -45,6 +45,7 @@ explicação em `sc.EXPLICA`) e as duas telas montam os controles sozinhas.
 | Guias | `docs/*.md` (lidos pelo app e pela TUI) | `docs/` |
 | Marca (logos, ícones, manual, fontes) | — | `assets/marca/` (ver `LEIA-ME.txt`) |
 | Vídeo-pitch (1min22s, Full HD) | `<Vídeos>/Sidera — pitch.mp4` | `ferramentas/video-pitch/gerar.py [saida.mp4]` (Pillow + ffmpeg; `--amostra pasta` grava só quadros PNG); usa os prints de `docs/prints/` |
+| Guia rápido de consulta em PDF (ferramentas, onde mudar, atalhos) | `<Documentos>/Sidera — Guia rápido de consulta.pdf` | `ferramentas/guia-pdf/consulta.py [saida.pdf]` (mesmo visual do guia ilustrado) |
 | Guia ilustrado em PDF (tema Sidera) | `<Documentos>/Sidera — Guia ilustrado (tema Sidera).pdf` | `ferramentas/guia-pdf/gerar.py [saida.pdf]` (precisa do WebKitGTK 6); prints em `docs/prints/*-guia-*` |
 
 Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do rofi e do Kitty.

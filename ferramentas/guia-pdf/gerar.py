@@ -242,7 +242,7 @@ Guia rápido, guia de uso, referência técnica e "O que cada opção faz", sem 
 | O app ficou difícil de usar | `Super+Shift+Enter` abre o menu de terminal |
 | Atualizei o sistema e algo quebrou | Notificação do login → **Restaurar último funcionando**, ou App → Sobre e diagnóstico |
 | Quero voltar o sistema inteiro | App → Sistema → Backup: snapper e Btrfs Assistant |
-| A sessão não abre | `Ctrl+Alt+F3`, entrar e rodar `~/sidera/instalar.sh --so-configs` |
+| A sessão não abre | `Ctrl+Alt+F3`, entrar e rodar `instalar.sh --so-configs` na pasta do repositório (linha `REPO` de `~/.config/sidera/instalacao.conf`) |
 
 ### Atalhos que mais se usa
 
