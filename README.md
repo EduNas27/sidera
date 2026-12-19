@@ -285,7 +285,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
-| 19/12/2026 | Gerador do guia ilustrado em PDF com o tema Sidera (cores e fontes da marca, capa e contracapa) | `ferramentas/guia-pdf/gerar.py` | `git revert` do commit | (este) | `guia-*` |
+| 19/12/2026 | Gerador do guia ilustrado em PDF com o tema Sidera (cores e fontes da marca, capa e contracapa) | `ferramentas/guia-pdf/gerar.py` | `git revert` do commit | 29fa531 | `guia-*` |
 | 19/12/2026 | Marca: logos, símbolos, ícones e manual de marca do Sidera e da EduNasc em `assets/marca/` | — | `git revert` do commit | a31f0e3 | — |
 | 19/12/2026 | Teclado com luz pelo Scroll Lock: a luz acende sozinha ao conectar e a tecla Scroll Lock liga/desliga (opção xkb `scrolllock:mod3` + LED pelo logind, sem root) | App → Sistema → Teclado → Luz do teclado pelo Scroll Lock | Desligar a opção no app | 46c636f | `teclado-depois-app-luz-scroll` |
 | 19/12/2026 | Escala 125% aplicada pela densidade da tela; tela interna detectada na hora (sem nome fixo) e acertada no login | App → Tela e escala | Escolher outra escala (prévia de 15 s) | d332b22 | `escala-depois-*` |
