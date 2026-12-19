@@ -654,25 +654,38 @@ def layouts_ativos() -> str:
     return out.replace("\n", " | ") if ok else "?"
 
 
-def teclados_fisicos() -> list[str]:
-    nomes = []
+def teclados_conectados() -> list[dict]:
+    """Teclados de verdade (com LEDs: EV=120013) ligados agora; interno = o do notebook (i8042/serio)."""
+    achados = []
     try:
         for bloco in Path("/proc/bus/input/devices").read_text().split("\n\n"):
             n = re.search(r'N: Name="([^"]+)"', bloco)
             h = re.search(r"H: Handlers=(.*)", bloco)
             ev = re.search(r"B: EV=(\w+)", bloco)
-            if n and h and "kbd" in h.group(1) and ev and ev.group(1) == "120013":
-                nomes.append(n.group(1))
+            s = re.search(r"S: Sysfs=(.*)", bloco)
+            if n and h and "kbd" in h.group(1).split() and ev and ev.group(1) == "120013":
+                interno = bool(s and re.search(r"/(i8042|serio\d)/", s.group(1)))
+                if not any(x["nome"] == n.group(1) for x in achados):
+                    achados.append({"nome": n.group(1), "interno": interno})
     except OSError:
         pass
-    return nomes
+    return achados
+
+
+def teclados_fisicos() -> list[str]:
+    return [t["nome"] for t in teclados_conectados()]
 
 
 TECLADO_GLOBAL = {
     "br": ("br", "", "só ABNT2"),
     "brus": ("br,us", ",intl", "ABNT2 + US Internacional"),
 }
-LAYOUTS_DISPOSITIVO = [("ABNT2", "br", ""), ("US Internacional", "us", "intl"), ("US", "us", "")]
+MODELOS_TECLADO = [("abnt2", "ABNT2 (brasileiro)"), ("pc105", "Internacional (pc105)"), ("pc104", "Americano (pc104)")]
+# Layout por teclado: chave → (rótulo, layout, variant, model). ABNT2 = o padrão global (sem bloco próprio).
+TECLADO_LAYOUTS = {"br": ("ABNT2", "br", "", "abnt2"),
+                   "us": ("US", "us", "", "pc104"),
+                   "intl": ("US Internacional", "us", "intl", "pc104")}
+TECLADOS_CONF = CFG / "sidera" / "teclados.json"      # fora do repo: nomes dos aparelhos do usuário
 
 
 def teclado_global(chave: str) -> Resultado:
@@ -691,22 +704,132 @@ def teclado_global(chave: str) -> Resultado:
     return True, commit(f"Teclado: {rotulo}")
 
 
-def teclado_por_dispositivo(dispositivo: str, layout: str, variant: str) -> Resultado:
-    antigo = TECLADOS.read_text() if TECLADOS.exists() else None
-    blocos = antigo or "# Sidera — layout por teclado (gerado pelo menu `sidera`).\n"
-    blocos = re.sub(r'\n\[\[input\.device\]\]\nname\s*=\s*"' + re.escape(dispositivo) + r'"[^\[]*', "\n", blocos)
-    blocos += f'\n[[input.device]]\nname    = {json.dumps(dispositivo)}\nlayout  = "{layout}"\nvariant = "{variant}"\n'
-    TECLADOS.write_text(blocos)
+def teclados_conf() -> dict:
+    """{'perguntar': bool, 'conhecidos': {nome: 'br'|'us'|'intl'}}. Sem o arquivo, lê os blocos antigos."""
+    try:
+        d = json.loads(TECLADOS_CONF.read_text())
+    except (OSError, json.JSONDecodeError):
+        d = {}
+        try:
+            for nome, lay, var in re.findall(r'name\s*=\s*"([^"]+)"\s*\nlayout\s*=\s*"([^"]*)"\s*\n'
+                                             r'variant\s*=\s*"([^"]*)"', TECLADOS.read_text()):
+                chave = next((k for k, v in TECLADO_LAYOUTS.items() if (v[1], v[2]) == (lay, var)), "br")
+                d.setdefault("conhecidos", {})[nome] = chave
+        except OSError:
+            pass
+    d.setdefault("perguntar", True)
+    d.setdefault("conhecidos", {})
+    d["conhecidos"] = {k: v for k, v in d["conhecidos"].items() if v in TECLADO_LAYOUTS}
+    return d
+
+
+def _gravar_teclados(d: dict) -> Resultado:
+    """teclados.json + sidera-teclados.toml (um [[input.device]] por teclado que não é ABNT2); valida."""
+    antigo_toml = TECLADOS.read_text() if TECLADOS.exists() else None
+    antigo_json = TECLADOS_CONF.read_text() if TECLADOS_CONF.exists() else None
+    blocos = ["# Sidera — layout por teclado. Gerado pelo app (Sistema → Teclados conhecidos);",
+              "# a lista fica em ~/.config/sidera/teclados.json. ABNT2 segue o padrão de [input.keyboard]."]
+    for nome, chave in sorted(d["conhecidos"].items()):
+        if chave != "br":
+            _, lay, var, mod = TECLADO_LAYOUTS[chave]
+            blocos += ["", "[[input.device]]", f"name    = {json.dumps(nome, ensure_ascii=False)}",
+                       f'layout  = "{lay}"', f'variant = "{var}"', f'model   = "{mod}"']
+    TECLADOS_CONF.parent.mkdir(parents=True, exist_ok=True)
+    TECLADOS_CONF.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n")
+    TECLADOS.write_text("\n".join(blocos) + "\n")
     ok, out = _umbriel_ok()
     if not ok:
-        TECLADOS.write_text(antigo) if antigo is not None else TECLADOS.unlink(missing_ok=True)
+        TECLADOS.write_text(antigo_toml) if antigo_toml is not None else TECLADOS.unlink(missing_ok=True)
+        TECLADOS_CONF.write_text(antigo_json) if antigo_json is not None else TECLADOS_CONF.unlink(missing_ok=True)
         return False, f"validação falhou, desfeito: {out}"
-    return True, commit(f"Teclado: {dispositivo} em {layout}{(' ' + variant) if variant else ''}")
+    return True, ""
+
+
+def teclado_lembrar(nome: str, chave: str) -> Resultado:
+    if chave not in TECLADO_LAYOUTS:
+        return False, "layout desconhecido"
+    d = teclados_conf()
+    d["conhecidos"][nome] = chave
+    ok, out = _gravar_teclados(d)
+    return (True, f"{nome}: {TECLADO_LAYOUTS[chave][0]}") if ok else (False, out)
+
+
+def teclado_esquecer(nome: str) -> Resultado:
+    d = teclados_conf()
+    if d["conhecidos"].pop(nome, None) is None:
+        return True, f"{nome} não estava na lista"
+    ok, out = _gravar_teclados(d)
+    return (True, f"{nome} esquecido: o Sidera pergunta de novo ao conectar") if ok else (False, out)
+
+
+def teclado_perguntar_novos(ligado: bool) -> Resultado:
+    d = teclados_conf()
+    d["perguntar"] = bool(ligado)
+    ok, out = _gravar_teclados(d)
+    return (True, "Pergunta ao conectar teclado novo: " + ("ligada" if ligado else "desligada")) if ok else (False, out)
 
 
 def limpar_teclados() -> Resultado:
-    TECLADOS.unlink(missing_ok=True)
-    return True, commit("Teclado: layouts por dispositivo removidos")
+    d = teclados_conf()
+    d["conhecidos"] = {}
+    ok, out = _gravar_teclados(d)
+    return (True, "Lista de teclados conhecidos apagada") if ok else (False, out)
+
+
+def teclados_desconhecidos() -> list[str]:
+    """Teclados externos ligados agora que o Sidera ainda não conhece (o interno segue o padrão)."""
+    conhecidos = teclados_conf()["conhecidos"]
+    return [t["nome"] for t in teclados_conectados() if not t["interno"] and t["nome"] not in conhecidos]
+
+
+def teclado_perguntar(nome: str) -> str:
+    """Notificação com os layouts; a resposta fica lembrada pelo nome. Fechar sem escolher = ABNT2."""
+    ok, out = run("notify-send", "-a", "Sidera", "-u", "critical", "-i", "input-keyboard", "-w",
+                  *[x for k, (rot, *_) in TECLADO_LAYOUTS.items()
+                    for x in ("-A", f"{k}={rot.replace('Internacional', 'Intl.')}")],   # botão estreito
+                  f"Teclado novo: {nome}",
+                  "Qual é o layout dele? Fechar sem escolher deixa ABNT2. "
+                  "Muda depois em App → Sistema → Teclados conhecidos.", timeout=24 * 3600)
+    chave = out.strip() if out.strip() in TECLADO_LAYOUTS else "br"
+    ok, msg = teclado_lembrar(nome, chave)
+    if ok:
+        avisar("Sidera: teclado", f"{nome} lembrado como {TECLADO_LAYOUTS[chave][0]}.")
+    return chave
+
+
+def vigia_teclados() -> None:
+    """Autostart: ao ligar um teclado que o Sidera nunca viu, pergunta o layout (uma vez por nome)."""
+    import threading
+    perguntando: set[str] = set()
+    trava = threading.Lock()
+
+    def conferir() -> None:
+        if not teclados_conf()["perguntar"]:
+            return
+        for nome in teclados_desconhecidos():
+            with trava:
+                if nome in perguntando:
+                    continue
+                perguntando.add(nome)
+
+            def tarefa(n=nome):
+                try:
+                    teclado_perguntar(n)
+                finally:
+                    with trava:
+                        perguntando.discard(n)
+            threading.Thread(target=tarefa, daemon=True).start()
+
+    conferir()                                        # os que já estavam ligados no login
+    while True:
+        proc = subprocess.Popen(["udevadm", "monitor", "--udev", "--subsystem-match=input"],
+                                stdout=subprocess.PIPE, text=True)
+        for linha in proc.stdout:
+            if " add " in linha:
+                time.sleep(1.0)                       # o aparelho cria vários nós de uma vez
+                conferir()
+        proc.wait()
+        time.sleep(5)                                 # o monitor caiu: recomeça
 
 
 # ================================================================ bateria
@@ -1601,8 +1724,10 @@ AJUSTES: dict[str, dict] = {
         ("z_bottom_right", "Canto inferior direito", "escolha", ZONAS_OPCOES, None, None, ("umbriel", "layout.stacking.drop_zone_actions.bottom_right")),
         ("arrastando", "Opacidade da janela sendo arrastada", "pct", 0.3, 1.0, 0.05, ("umbriel", "appearance.drag_opacity")),
     ]},
-    "teclado": {"titulo": "Repetição do teclado", "dica": "Tecla segurada: quanto espera e quantas vezes por segundo repete.",
+    "teclado": {"titulo": "Teclado: modelo e repetição",
+                "dica": "Modelo de todos os teclados (um externo diferente tem o seu em Teclados conhecidos) e a tecla segurada.",
                 "itens": [
+        ("modelo", "Modelo do teclado", "escolha", MODELOS_TECLADO, None, None, ("umbriel", "input.keyboard.model")),
         ("atraso", "Atraso para repetir (ms)", "int", 150, 1000, 25, ("umbriel", "input.keyboard.repeat_delay")),
         ("taxa", "Repetições por segundo", "int", 10, 80, 1, ("umbriel", "input.keyboard.repeat_rate")),
         ("numlock", "Num Lock ligado ao entrar", "bool", 0, 1, 1, ("umbriel", "input.keyboard.numlock_toggle")),
@@ -2883,6 +3008,8 @@ EXPLICA = {
     "z_bottom_left": "O que acontece ao soltar a janela no canto inferior esquerdo.",
     "z_bottom_right": "O que acontece ao soltar a janela no canto inferior direito.",
     "arrastando": "Transparência da janela enquanto você arrasta.",
+    "modelo": "Formato físico do teclado. ABNT2 é o brasileiro, com a tecla / ? ao lado do Shift direito. "
+              "Vale para todos os teclados; um externo diferente ganha o seu em Teclados conhecidos.",
     "atraso": "Tempo segurando uma tecla até ela começar a repetir.",
     "taxa": "Quantas vezes por segundo a tecla repete.",
     "numlock": "Liga o Num Lock ao entrar na sessão.",
@@ -2923,12 +3050,32 @@ def grupo_de(ident: str) -> str:
     return next((g for g, d in AJUSTES.items() if any(i[0] == ident for i in d["itens"])), "")
 
 
+# Controles que não são de sc.AJUSTES (telas próprias): (grupo, âncora, rótulo, palavras, explicação).
+EXTRAS_BUSCA = [
+    ("escala", "escala", "Tela e escala → Escala da tela",
+     "escala tela zoom tamanho grande pequeno dpi 100% 125% 150% personalizado umbriel",
+     "Tudo maior ou menor (janelas, barra, apps). Prévia: volta sozinho em 15 s sem confirmar."),
+    ("escala", "interface", "Tela e escala → Tamanho da interface",
+     "tamanho interface barra painel noctalia ui escala",
+     "Só a barra e os painéis do Noctalia, por cima da escala da tela. Prévia de 15 s."),
+    ("layouts", "layouts", "Sistema → Teclado → Layouts ativos",
+     "layout teclado abnt2 br us internacional intl super+alt+espaço",
+     "Só ABNT2, ou ABNT2 + US Internacional alternando com Super+Alt+Espaço."),
+    ("teclados", "teclados", "Sistema → Teclados conhecidos",
+     "teclado externo usb bluetooth novo conhecidos layout abnt2 us internacional esquecer perguntar",
+     "Layout de cada teclado externo, lembrado pelo nome. Teclado novo: o Sidera pergunta uma vez."),
+]
+
+
 def busca_global(termo: str) -> list[dict]:
     """Busca em todos os ajustes, explicações e atalhos: [{grupo, ident, rotulo, texto}]."""
     t = termo.strip().lower()
     if not t:
         return []
     r = []
+    for g, ident, rot, palavras, texto in EXTRAS_BUSCA:
+        if all(p in f"{rot} {palavras} {texto}".lower() for p in t.split()):
+            r.append({"grupo": g, "ident": ident, "rotulo": rot, "texto": texto})
     for g, d in AJUSTES.items():
         for it in d["itens"]:
             texto = f"{d['titulo']} {it[1]} {EXPLICA.get(it[0], '')}".lower()
@@ -3017,3 +3164,7 @@ def md_para_pango(txt: str) -> str:
     t = re.sub(r"`([^`]+)`", r"<tt>\1</tt>", t)
     t = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", lambda m: f'<a href="{html.escape(m.group(2))}">{m.group(1)}</a>', t)
     return t
+
+
+if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] == "vigia-teclados":
+    vigia_teclados()                                 # no fim: usa avisar, commit etc., definidos acima

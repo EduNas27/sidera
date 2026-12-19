@@ -1073,10 +1073,11 @@ class AreaDeTrabalho(Secao):
 
 class Sistema(Secao):
     TITULO, ICONE = "Sistema", "emblem-system-symbolic"
-    GRUPOS = ("teclado", "teclas", "ponteiro", "captura")
+    GRUPOS = ("teclado", "teclas", "ponteiro", "captura", "layouts", "teclados")
 
     def construir(self):
         g = Adw.PreferencesGroup(title="Teclado", description=f"Ativos: {sc.layouts_ativos()}")
+        self.ancoras["layouts"] = g
         tem_us = "English" in sc.layouts_ativos()
         primeiro = None
         for chave, (_, _, nome) in sc.TECLADO_GLOBAL.items():
@@ -1087,16 +1088,8 @@ class Sistema(Secao):
                               subtitle="Super+Alt+Espaço alterna" if chave == "brus" else "")
             r.add_prefix(ck)
             g.add(r)
-        self.devs = sc.teclados_fisicos()
-        self.dev = Adw.ComboRow(title="Layout por teclado", model=Gtk.StringList.new(self.devs or ["—"]))
-        self.lay = Adw.ComboRow(title="Layout", model=Gtk.StringList.new([n for n, _, _ in sc.LAYOUTS_DISPOSITIVO]))
-        aplicar = botao("Aplicar", self.por_dev, "flat")
-        aplicar.set_valign(Gtk.Align.CENTER)
-        self.lay.add_suffix(aplicar)
-        g.add(self.dev)
-        g.add(self.lay)
-        g.add(linha_botao("Remover layouts por teclado", "", botao("Remover", lambda: self.executar(sc.limpar_teclados), "flat")))
         self.corpo.append(g)
+        self.corpo.append(self.grupo_teclados())
         self.corpo.append(self.grupo_ajustes("teclado"))
         self.corpo.append(self.grupo_ajustes("teclas"))
         self.corpo.append(self.grupo_ajustes("ponteiro"))
@@ -1141,11 +1134,55 @@ class Sistema(Secao):
         self.log_moldura = Gtk.Frame(child=self.log, visible=False)
         self.corpo.append(self.log_moldura)
 
-    def por_dev(self):
-        if not self.devs:
-            return self.aviso("nenhum teclado encontrado")
-        _, lay, var = sc.LAYOUTS_DISPOSITIVO[self.lay.get_selected()]
-        self.executar(sc.teclado_por_dispositivo, self.devs[self.dev.get_selected()], lay, var)
+    def grupo_teclados(self) -> Adw.PreferencesGroup:
+        """Teclados conhecidos: layout de cada um (lembrado pelo nome), esquecer e a pergunta automática."""
+        g = Adw.PreferencesGroup(
+            title="Teclados conhecidos",
+            description="Todos usam ABNT2 por padrão. Ao conectar um teclado externo que o Sidera nunca viu, "
+                        "ele pergunta o layout uma vez e lembra pelo nome do aparelho.")
+        self.ancoras["teclados"] = g
+        conf = sc.teclados_conf()
+        perg = Adw.SwitchRow(title="Perguntar ao conectar um teclado novo", active=conf["perguntar"])
+        perg.connect("notify::active", lambda r, _p: (
+            self.janela.desfazer_depois(lambda v=not r.get_active(): self.executar(sc.teclado_perguntar_novos, v)),
+            self.executar(sc.teclado_perguntar_novos, r.get_active())))
+        g.add(perg)
+        chaves = list(sc.TECLADO_LAYOUTS)
+        rotulos = [v[0] for v in sc.TECLADO_LAYOUTS.values()]
+        ligados = {t["nome"]: t["interno"] for t in sc.teclados_conectados()}
+        for nome, interno in ligados.items():
+            if interno:
+                g.add(Adw.ActionRow(title=GLib.markup_escape_text(nome),
+                                    subtitle="Teclado do notebook · segue o padrão do Sidera (ABNT2)"))
+        nomes = sorted(set(conf["conhecidos"]) | {n for n, i in ligados.items() if not i})
+        for nome in nomes:
+            atual = conf["conhecidos"].get(nome)
+            estado = "ligado agora" if nome in ligados else "desconectado"
+            r = Adw.ComboRow(title=GLib.markup_escape_text(nome), model=Gtk.StringList.new(rotulos),
+                             subtitle=estado if atual else f"{estado} · ainda não definido (segue ABNT2)")
+            r.set_selected(chaves.index(atual) if atual else 0)
+            r.connect("notify::selected", lambda c, _p, n=nome, a=atual: self.lembrar_teclado(n, chaves[c.get_selected()], a))
+            if atual:
+                esq = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text="Esquecer (pergunta de novo ao conectar)",
+                                 valign=Gtk.Align.CENTER)
+                esq.add_css_class("flat")
+                esq.connect("clicked", lambda _b, n=nome: self.executar(
+                    sc.teclado_esquecer, n, depois=lambda ok: ok and self.montar()))
+                r.add_suffix(esq)
+            g.add(r)
+        if not nomes:
+            g.add(Adw.ActionRow(title="Nenhum teclado externo ainda",
+                                subtitle="Conecte um: o Sidera pergunta o layout e ele aparece aqui."))
+        return g
+
+    def lembrar_teclado(self, nome: str, chave: str, antigo: str | None):
+        if antigo:
+            self.janela.desfazer_depois(lambda: self.executar(sc.teclado_lembrar, nome, antigo,
+                                                              depois=lambda ok: self.montar()))
+        else:
+            self.janela.desfazer_depois(lambda: self.executar(sc.teclado_esquecer, nome,
+                                                              depois=lambda ok: self.montar()))
+        self.executar(sc.teclado_lembrar, nome, chave, depois=lambda ok: antigo is None and ok and self.montar())
 
     def mostrar_log(self, txt: str):
         self.log.get_buffer().set_text(txt)
@@ -1166,6 +1203,7 @@ class Sistema(Secao):
 
 class Tela(Secao):
     TITULO, ICONE = "Tela e escala", "video-display-symbolic"
+    GRUPOS = ("escala",)
     DICA = "Escala da tela e tamanho da interface. Valem na hora como prévia e voltam sozinhos em 15 s sem confirmação."
 
     def construir(self):

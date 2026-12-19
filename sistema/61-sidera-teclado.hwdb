@@ -1,0 +1,10 @@
+# Sidera — teclado ABNT2 de notebooks Lenovo: a tecla / ? (ao lado do Shift direito) manda o
+# scancode 0x9d, que o kernel lê como Ctrl direito (esses teclados não têm Ctrl direito).
+# 9d=ro a transforma na tecla ABNT2 (/ ?). Mesma correção que o systemd já traz para o
+# ThinkPad T14 Gen 1 AMD brasileiro (pn20UES5TQ00); aqui, os modelos que ele ainda não cobre.
+# Casamento pelo número do produto (pn): o mesmo modelo com teclado US tem Ctrl direito e outro pn.
+# Instalado em /etc/udev/hwdb.d/ pelo instalar.sh; depois: systemd-hwdb update && udevadm trigger -s input
+
+# ThinkPad L14 Gen 1 AMD, teclado brasileiro (testado em 19/12/2026)
+evdev:atkbd:dmi:bvn*:bvr*:bd*:svnLENOVO:pn20U6S44000:pvr*
+ KEYBOARD_KEY_9d=ro                                     # slash/question key

@@ -25,9 +25,9 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
     visible = true
 
     [desktop_widgets.widget.sidera_autor]
-    box_height = 30.0
-    box_width = 159.99000549316406
-    cx = 528.48797607421875
+    box_height = 24.0
+    box_width = 127.98999999999999
+    cx = 528.49000000000001
     cy = 801.0
     output = "@SAIDA@"
     placement_height = 864.0
@@ -45,9 +45,9 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
         title = "— EduNasc"
 
     [desktop_widgets.widget.sidera_citacao]
-    box_height = 110.0
-    box_width = 519.989990234375
-    cx = 337.33602905273438
+    box_height = 88.0
+    box_width = 415.99000000000001
+    cx = 337.33999999999997
     cy = 720.0
     output = "@SAIDA@"
     placement_height = 864.0
@@ -66,10 +66,10 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
         title = ""
 
     [desktop_widgets.widget.sidera_gif]
-    box_height = 120.0
-    box_width = 120.0
-    cx = 123.69599914550781
-    cy = 157.49600219726562
+    box_height = 96.0
+    box_width = 96.0
+    cx = 123.69
+    cy = 157.5
     output = "@SAIDA@"
     placement_height = 864.0
     placement_width = 1536.0
@@ -82,10 +82,10 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
         opacity = 0.90000000000000002
 
     [desktop_widgets.widget.sidera_midia]
-    box_height = 90.0
-    box_width = 320.0
-    cx = 1315.6160888671875
-    cy = 123.75200653076172
+    box_height = 72.0
+    box_width = 256.00999999999999
+    cx = 1315.6099999999999
+    cy = 123.75
     output = "@SAIDA@"
     placement_height = 864.0
     placement_width = 1536.0
@@ -101,9 +101,9 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
         layout = "horizontal"
 
     [desktop_widgets.widget.sidera_sistema]
-    box_height = 120.0
-    box_width = 300.0
-    cx = 1360.008056640625
+    box_height = 96.0
+    box_width = 240.0
+    cx = 1360.01
     cy = 432.0
     output = "@SAIDA@"
     placement_height = 864.0
@@ -125,7 +125,7 @@ wallpaper = "@IMAGENS@/Wallpapers/sidera.png"
 [lockscreen_widgets]
 enabled = true
 schema_version = 2
-widget_order = [ "bloqueio_hora", "bloqueio_data", "lockscreen-login-box@@SAIDA@" ]
+widget_order = [ "bloqueio_hora", "bloqueio_data", "lockscreen-login-box@@SAIDA@", "lockscreen-login-box@WL-1" ]
 
     [lockscreen_widgets.grid]
     cell_size = 16
@@ -169,6 +169,35 @@ widget_order = [ "bloqueio_hora", "bloqueio_data", "lockscreen-login-box@@SAIDA@
         font_family = "Sidera Thin"
         format = "{:%H:%M}"
         shadow = true
+
+    [lockscreen_widgets.widget."lockscreen-login-box@WL-1"]
+    box_height = 196.0
+    box_width = 810.0
+    cx = 640.0
+    cy = 538.0
+    output = "WL-1"
+    placement_height = 720.0
+    placement_width = 1280.0
+    rotation = 0.0
+    type = "login_box"
+
+        [lockscreen_widgets.widget."lockscreen-login-box@WL-1".settings]
+        background_color = "surface_container"
+        background_opacity = 0.88
+        background_radius = 12.0
+        center_password_text = false
+        input_opacity = 1.0
+        input_radius = 6.0
+        layout = "regular"
+        show_caps_lock = true
+        show_keyboard_layout = true
+        show_login_button = true
+        show_media = true
+        show_media_controls = true
+        show_password_reveal = true
+        show_session_buttons = true
+        show_unlock_hint = true
+        show_weather = true
 
     [lockscreen_widgets.widget."lockscreen-login-box@@SAIDA@"]
     box_height = 70.0

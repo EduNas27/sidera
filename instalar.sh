@@ -256,6 +256,13 @@ ajustes_sistema() {
         info "snapshot do snapper antes/depois de cada dnf"
         faz "${SUDO[@]}" install -m 644 "$R/sistema/snapper.actions" /etc/dnf/libdnf5-plugins/actions.d/snapper.actions
     fi
+    if tem systemd-hwdb; then
+        # Só casa com os modelos listados no arquivo (pelo número do produto); nos outros não faz nada.
+        info "tecla / ? de teclados ABNT2 da Lenovo (hwdb)"
+        faz "${SUDO[@]}" install -m 644 "$R/sistema/61-sidera-teclado.hwdb" /etc/udev/hwdb.d/61-sidera-teclado.hwdb
+        faz "${SUDO[@]}" systemd-hwdb update || true
+        faz "${SUDO[@]}" udevadm trigger -s input || true
+    fi
     tem systemctl && { faz "${SUDO[@]}" systemctl enable --now fstrim.timer || true; }
     local zsh; zsh="$(command -v zsh || true)"
     if [ -n "$zsh" ] && [ "$(getent passwd "$USER" 2>/dev/null | cut -d: -f7)" != "$zsh" ]; then

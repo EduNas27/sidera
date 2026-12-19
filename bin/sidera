@@ -237,19 +237,38 @@ class Areas(Sub):
 
 
 class Teclado(Sub):
-    TITULO = "Layouts de teclado"
+    TITULO = "Teclado: layouts e teclados conhecidos"
 
     def compose_corpo(self):
         yield Label(f"Ativos: {sc.layouts_ativos()}", classes="dica")
         with Vertical(classes="opcoes"):
             yield Button("Só ABNT2 (br)", id="br")
             yield Button("ABNT2 + US Internacional (Super+Alt+Espaço alterna)", id="brus", variant="primary")
-        yield Label("Layout por teclado (ex.: teclado USB americano):")
+        yield Label("Teclados conhecidos: todos usam ABNT2 por padrão. Teclado externo novo: o Sidera pergunta "
+                    "o layout uma vez e lembra pelo nome.", classes="dica")
         with Horizontal(classes="botoes"):
-            yield Select([(d, d) for d in sc.teclados_fisicos()], id="dev", prompt="Teclado")
-            yield Select([(n, i) for i, (n, _, _) in enumerate(sc.LAYOUTS_DISPOSITIVO)], id="lay", prompt="Layout")
+            yield Select(self.opcoes_teclados(), id="dev", prompt="Teclado")
+            yield Select([(rot, k) for k, (rot, *_) in sc.TECLADO_LAYOUTS.items()], id="lay", prompt="Layout")
             yield Button("Aplicar", id="pordev")
-        yield Button("Remover layouts por teclado", id="limpar")
+            yield Button("Esquecer", id="esquecer")
+        yield Button(self.rotulo_perguntar(), id="perguntar")
+
+    @staticmethod
+    def opcoes_teclados() -> list[tuple[str, str]]:
+        conf = sc.teclados_conf()["conhecidos"]
+        ligados = {t["nome"] for t in sc.teclados_conectados() if not t["interno"]}
+        rot = {k: v[0] for k, v in sc.TECLADO_LAYOUTS.items()}
+        return [(f"{n} — {rot[conf[n]] if n in conf else 'não definido (ABNT2)'}"
+                 + ("" if n in ligados else " · desconectado"), n) for n in sorted(set(conf) | ligados)]
+
+    @staticmethod
+    def rotulo_perguntar() -> str:
+        return ("Perguntar ao conectar teclado novo: ligado (desligar)" if sc.teclados_conf()["perguntar"]
+                else "Perguntar ao conectar teclado novo: desligado (ligar)")
+
+    def recarregar(self):
+        self.query_one("#dev", Select).set_options(self.opcoes_teclados())
+        self.query_one("#perguntar", Button).label = self.rotulo_perguntar()
 
     @on(Button.Pressed, "#br")
     def so_br(self):
@@ -264,12 +283,21 @@ class Teclado(Sub):
         d, l = self.query_one("#dev", Select).value, self.query_one("#lay", Select).value
         if d is Select.BLANK or l is Select.BLANK:
             return self.status("Escolha o teclado e o layout.")
-        _, lay, var = sc.LAYOUTS_DISPOSITIVO[l]
-        self.status(sc.teclado_por_dispositivo(d, lay, var))
+        self.status(sc.teclado_lembrar(d, l))
+        self.recarregar()
 
-    @on(Button.Pressed, "#limpar")
-    def limpar(self):
-        self.status(sc.limpar_teclados())
+    @on(Button.Pressed, "#esquecer")
+    def esquecer(self):
+        d = self.query_one("#dev", Select).value
+        if d is Select.BLANK:
+            return self.status("Escolha o teclado.")
+        self.status(sc.teclado_esquecer(d))
+        self.recarregar()
+
+    @on(Button.Pressed, "#perguntar")
+    def alternar_pergunta(self):
+        self.status(sc.teclado_perguntar_novos(not sc.teclados_conf()["perguntar"]))
+        self.recarregar()
 
 
 class Bloqueio(Sub):
@@ -684,6 +712,10 @@ _TELAS_GRUPO: dict[str, type] = {}
 def tela_do_grupo(grupo: str):
     if grupo == "atalhos":
         return Atalhos
+    if grupo == "escala":
+        return Tela
+    if grupo in ("layouts", "teclados"):
+        return Teclado
     if grupo in sc.AJUSTES and grupo not in _TELAS_GRUPO:
         _TELAS_GRUPO[grupo] = tela_ajustes(grupo)
     return _TELAS_GRUPO.get(grupo)
