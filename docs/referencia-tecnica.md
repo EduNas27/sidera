@@ -105,7 +105,7 @@ O ffmpeg do Fedora não decodifica H.264 (só o openh264): para inspecionar uma 
 | Lembrar tamanho/posição por app, ímã, terços, redimensionar duas juntas | Não existem no Umbriel 1.1 | Esperar o Umbriel |
 | Progresso e fila na Música, texto estilo fastfetch, comportamento por widget | Não existem no Noctalia 5.8 | Esperar o Noctalia |
 | Altura e alinhamento da Central de controle | Não existem no Noctalia 5.8 | Esperar o Noctalia |
-| Driver de gravação de tela | Instala pacote com sudo | Instalador / comando manual |
+| Driver de gravação de tela | Instala pacote com sudo | Comando manual, documentado no `pacotes.conf` (testado no Fedora 45) |
 | Tela de login (greeter) | Troca o GDM; só com confirmação explícita | Etapa própria |
 
 O resto do Noctalia (barra, notificações, Central…) que o app não cobre está nas Configurações do
