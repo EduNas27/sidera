@@ -1052,7 +1052,8 @@ NOMES_TECLAS = {"comma": ",", "period": ".", "slash": "/", "space": "Espaço", "
 ACOES = [
     (r"sidera-launcher", "Launcher (rofi)"),
     (r"sidera-ajuda", "Ajuda: lista de atalhos (com busca)"),
-    (r"sidera-captura", "Menu de captura e gravação de tela"),
+    (r"sidera-captura gravar", "Gravar a tela direto (de novo: para)"),
+    (r"sidera-captura", "Captura: foto e vídeo da tela"),
     (r"^overview-toggle spread", "Visão geral da área atual"),
     (r"^workspace-toggle-show-desktop", "Mostrar a área de trabalho"),
     (r"desktop-widgets-toggle$", "Mostrar/esconder os widgets"),
@@ -1590,7 +1591,9 @@ SUPER_D_OPCOES = [("workspace-toggle-show-desktop", "Mostrar a área de trabalho
                   ("spawn noctalia msg desktop-widgets-toggle", "Mostrar/esconder os widgets"),
                   ("spawn sh -c '$HOME/.local/bin/sidera-widgets superd'", "Área de trabalho e widgets juntos")]
 CAPTURA_CONF = CFG / "sidera" / "captura.conf"
-CAPTURA_PADRAO = {"PASTA": "", "FPS": "60", "QUALIDADE": "high"}
+CAPTURA_PADRAO = {"PASTA": "", "FPS": "60", "QUALIDADE": "high", "PASTA_FOTOS": "", "FORMATO": "png",
+                  "QUALIDADE_JPG": "90", "COPIAR": "1", "SALVAR": "1", "NOTIFICAR": "1", "AUDIO": "nenhum",
+                  "CURSOR": "0", "MODO": "area", "TIPO": "foto", "MENU_ANTIGO": "0", "REGIAO": ""}
 
 
 def captura_conf() -> dict:
@@ -1604,12 +1607,21 @@ def captura_conf() -> dict:
         pass
     if not d["PASTA"]:
         d["PASTA"] = curto(_pasta_xdg("VIDEOS", "Vídeos") / "Gravações")
+    if not d["PASTA_FOTOS"]:
+        d["PASTA_FOTOS"] = curto(IMAGENS / "Capturas")
     return d
+
+
+def captura_conf_definir(**vals) -> None:
+    """Guarda chaves soltas do captura.conf (o último modo usado, por exemplo)."""
+    d = captura_conf()
+    d.update({k: str(v) for k, v in vals.items() if k in CAPTURA_PADRAO})
+    _gravar_captura_conf(d)
 
 
 def _gravar_captura_conf(d: dict) -> None:
     CAPTURA_CONF.parent.mkdir(parents=True, exist_ok=True)
-    CAPTURA_CONF.write_text("# Sidera — captura e gravação (app Sidera → Sistema; menu `sidera` → Captura).\n"
+    CAPTURA_CONF.write_text("# Sidera — captura e gravação (app Sidera → Captura; menu `sidera` → Captura).\n"
                             + "".join(f'{k}="{d[k]}"\n' for k in CAPTURA_PADRAO))
 
 
@@ -1787,9 +1799,26 @@ AJUSTES: dict[str, dict] = {
          ("umbriel_inv", "overview.spread.all_workspaces")),
         ("super_d", "Super+D faz", "escolha", SUPER_D_OPCOES, None, None, ("acao", "")),
     ]},
-    "captura": {"titulo": "Captura e gravação (Print)",
-                "dica": "Print abre o menu: região, tela, janela e gravação com ou sem áudio.", "itens": [
+    "captura": {"titulo": "Foto",
+                "dica": "Onde a foto fica e o que acontece depois da captura. Vale na próxima captura.",
+                "itens": [
+        ("pasta_fotos", "Pasta das capturas", "texto", None, None, None, ("conf", "PASTA_FOTOS")),
+        ("formato_foto", "Formato", "escolha", [("png", "PNG (sem perda)"), ("jpg", "JPG (arquivo menor)")],
+         None, None, ("conf", "FORMATO")),
+        ("qualidade_jpg", "Qualidade do JPG (%)", "int", 50, 100, 5, ("conf", "QUALIDADE_JPG")),
+        ("copiar_foto", "Copiar para a área de transferência", "bool", 0, 1, 1, ("conf", "COPIAR")),
+        ("salvar_foto", "Salvar na pasta", "bool", 0, 1, 1, ("conf", "SALVAR")),
+        ("notificar_foto", "Avisar com miniatura (Abrir, Pasta, Editar)", "bool", 0, 1, 1, ("conf", "NOTIFICAR")),
+        ("cursor_captura", "Mostrar o cursor", "bool", 0, 1, 1, ("conf", "CURSOR")),
+        ("menu_antigo", "Usar o menu antigo do Print", "bool", 0, 1, 1, ("conf", "MENU_ANTIGO")),
+    ]},
+    "gravacao": {"titulo": "Vídeo",
+                 "dica": "Em Vídeo, o círculo vermelho grava. Durante a gravação, o tempo aparece ao lado do relógio; "
+                         "Print de novo para.", "itens": [
         ("pasta_grav", "Pasta das gravações", "texto", None, None, None, ("conf", "PASTA")),
+        ("audio_grav", "Áudio padrão", "escolha", [("nenhum", "Sem áudio"), ("sistema", "Sistema"),
+                                                    ("microfone", "Microfone"), ("ambos", "Sistema + microfone")],
+         None, None, ("conf", "AUDIO")),
         ("fps_grav", "Quadros por segundo", "escolha", [("30", "30"), ("60", "60")], None, None, ("conf", "FPS")),
         ("qualidade_grav", "Qualidade", "escolha", [("medium", "Média (arquivo menor)"), ("high", "Alta"),
                                                     ("very_high", "Muito alta")], None, None, ("conf", "QUALIDADE")),
@@ -1926,6 +1955,8 @@ def ajustes_atuais(grupo: str) -> dict:
             v = _kb_acao(combo) if combo else lo[0][0]
         else:                                          # conf
             v = captura_conf()[alvo]
+            if tipo == "bool":
+                v = v == "1"
         if tipo in ("escolha", "texto"):
             vals[ident] = str(v)
             continue
@@ -2093,7 +2124,8 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
     if por_origem.get("conf"):
         d = captura_conf()
         for _, _, _, v, (_, chave) in por_origem["conf"]:
-            d[chave] = v
+            d[chave] = (("1" if v else "0") if isinstance(v, bool) else
+                        str(int(v)) if isinstance(v, float) and v.is_integer() else str(v))
         _gravar_captura_conf(d)
 
     if por_origem.get("kitty"):
@@ -2214,7 +2246,8 @@ def gravacao_atual() -> dict | None:
         return None
 
 
-def gravacao_iniciar(audio: str = "nenhum") -> Resultado:
+def gravacao_iniciar(audio: str = "nenhum", regiao: str = "", cursor: bool = True) -> Resultado:
+    """regiao = "LxA+X+Y" em pixels lógicos da tela (vazio = a tela inteira)."""
     pode, motivo = gravador_status()
     if not pode:
         return False, motivo
@@ -2224,7 +2257,9 @@ def gravacao_iniciar(audio: str = "nenhum") -> Resultado:
     pasta = Path(os.path.expanduser(c["PASTA"]))
     pasta.mkdir(parents=True, exist_ok=True)
     arq = pasta / time.strftime("Gravação %Y-%m-%d %H-%M-%S.mp4")
-    cmd = ["gpu-screen-recorder", "-w", SAIDA if GRAVACAO_ALVO == "screen" else GRAVACAO_ALVO, "-f", c["FPS"], "-q", c["QUALIDADE"], "-o", str(arq)]
+    alvo = ["-w", "region", "-region", regiao] if regiao else ["-w", SAIDA if GRAVACAO_ALVO == "screen" else GRAVACAO_ALVO]
+    cmd = ["gpu-screen-recorder", *alvo, "-f", c["FPS"], "-q", c["QUALIDADE"], "-cursor", "yes" if cursor else "no",
+           "-o", str(arq)]
     for a in AUDIOS_GRAVACAO[audio][1]:
         cmd += ["-a", a]
     log = CACHE / "gravacao.log"
@@ -2234,7 +2269,7 @@ def gravacao_iniciar(audio: str = "nenhum") -> Resultado:
     if proc.poll() is not None:
         return False, "o gravador fechou: " + log.read_text()[-300:].strip()
     _PID_GRAV.write_text(json.dumps({"pid": proc.pid, "arquivo": str(arq), "inicio": time.time()}))
-    return True, f"Gravando ({AUDIOS_GRAVACAO[audio][0]}). Print → Parar gravação."
+    return True, f"Gravando ({AUDIOS_GRAVACAO[audio][0]}). Print de novo para."
 
 
 def gravacao_parar() -> Resultado:
@@ -2247,7 +2282,38 @@ def gravacao_parar() -> Resultado:
             break
         time.sleep(0.1)
     _PID_GRAV.unlink(missing_ok=True)
+    (CACHE / "gravacao-ultima").write_text(d["arquivo"])
     return True, f"Gravação salva: {curto(Path(d['arquivo']))}"
+
+
+def gravacao_ultima() -> str:
+    """Caminho do último vídeo gravado (para o aviso depois de parar)."""
+    try:
+        return (CACHE / "gravacao-ultima").read_text().strip()
+    except OSError:
+        return ""
+
+
+def captura_destino(ext: str) -> Path:
+    """Arquivo novo na pasta das capturas (ou no cache, se "Salvar na pasta" estiver desligado)."""
+    c = captura_conf()
+    pasta = Path(os.path.expanduser(c["PASTA_FOTOS"])) if c["SALVAR"] == "1" else CACHE / "capturas"
+    pasta.mkdir(parents=True, exist_ok=True)
+    base = time.strftime("Captura %Y-%m-%d %H-%M-%S")
+    arq, n = pasta / f"{base}.{ext}", 2
+    while arq.exists():
+        arq, n = pasta / f"{base} ({n}).{ext}", n + 1
+    return arq
+
+
+def captura_copiar(arq: Path) -> bool:
+    tipo = "image/jpeg" if arq.suffix.lower() in (".jpg", ".jpeg") else "image/png"
+    try:
+        with arq.open("rb") as f:
+            return subprocess.run(["wl-copy", "--type", tipo], stdin=f, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, timeout=5).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 GRAVACAO_ALVO = "screen"                               # tela inteira (KMS); "portal" pergunta qual tela
@@ -2746,7 +2812,7 @@ def exportar_relatorio() -> Resultado:
 PERFIS = CFG / "sidera" / "perfis"
 _ESTADO_PERFIL = CFG / "sidera" / "perfil-estado.json"
 GRUPOS_PERFIL = ["janelas", "encaixe", "teclado", "teclas", "ponteiro", "terminal", "launcher", "barra",
-                 "notificacoes", "central", "shell", "captura", "widgets"]
+                 "notificacoes", "central", "shell", "captura", "gravacao", "widgets"]
 
 
 def modelo_notebook() -> str:
@@ -3068,6 +3134,15 @@ EXPLICA = {
     "alttab_area": "Alt+Tab mostra só as janelas da área atual.",
     "super_area": "Super sozinho mostra só as janelas da área atual.",
     "super_d": "O que o Super+D faz: área de trabalho, widgets, ou os dois.",
+    "pasta_fotos": "Onde as capturas de tela são salvas.",
+    "formato_foto": "PNG guarda a imagem sem perda; JPG faz arquivos menores.",
+    "qualidade_jpg": "Só para JPG: mais alto = melhor imagem e arquivo maior.",
+    "copiar_foto": "Depois da captura, a imagem vai para a área de transferência (Ctrl+V cola).",
+    "salvar_foto": "Depois da captura, a imagem é salva na pasta das capturas.",
+    "notificar_foto": "Depois da captura, um aviso com miniatura e os botões Abrir, Pasta e Editar.",
+    "cursor_captura": "Valor inicial do botão do cursor na barra da captura (fotos e vídeos).",
+    "menu_antigo": "Ligado: o Print volta a abrir a lista antiga (rofi) no lugar da tela de captura.",
+    "audio_grav": "O áudio que vem marcado ao trocar para Vídeo (a captura lembra a última escolha).",
     "pasta_grav": "Onde as gravações de tela são salvas.",
     "fps_grav": "Quadros por segundo das gravações.",
     "qualidade_grav": "Qualidade do vídeo (mais alta = arquivo maior).",

@@ -1,47 +1,772 @@
 #!/usr/bin/env python3
-"""sidera-captura — menu do Print: capturas (Noctalia) e gravação de tela (gpu-screen-recorder).
+"""sidera-captura — a captura do Sidera (Print).
 
-As opções de gravação (pasta, quadros, qualidade) ficam no app Sidera → Sistema → Captura.
+Sem argumento: congela a tela e abre a seleção com a barra (Área | Tela | Janela, Foto | Vídeo). Com uma
+gravação em andamento, Print para a gravação. Opções em app Sidera → Captura (~/.config/sidera/captura.conf).
+
+  sidera-captura            tela de captura (ou para a gravação)
+  sidera-captura gravar     grava a tela inteira com o áudio padrão (de novo: para)
+  sidera-captura pilula     indicador de gravação ao lado do relógio (aberto sozinho ao gravar)
+  sidera-captura avisar F   aviso com miniatura e os botões Abrir, Pasta e Editar
+  sidera-captura menu       o menu antigo (rofi)
+
+Feita em GTK4 + gtk4-layer-shell (a captura nativa do Noctalia 5.8 não tem barra de modos nem vídeo).
 """
+import json
+import os
+import shutil
+import warnings
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
+ARGS = sys.argv[1:]
+CMD = ARGS[0] if ARGS else ""
+
+
+def _precarregar_layer_shell() -> None:
+    """O gtk4-layer-shell precisa ser carregado antes da libwayland (exige LD_PRELOAD)."""
+    if CMD in ("avisar", "menu", "gravar") or "gtk4-layer-shell" in os.environ.get("LD_PRELOAD", ""):
+        return
+    for d in ("/usr/lib64", "/usr/lib", "/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu"):
+        lib = Path(d) / "libgtk4-layer-shell.so.0"
+        if lib.exists():
+            env = dict(os.environ, LD_PRELOAD=f"{lib} {os.environ.get('LD_PRELOAD', '')}".strip())
+            os.execve(sys.executable, [sys.executable, *sys.argv], env)
+
+
+_precarregar_layer_shell()
+warnings.filterwarnings("ignore", category=DeprecationWarning)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sidera_comum as sc  # noqa: E402
 
-CAPTURAS = [
-    ("◰  Região (com anotação)", ["screenshot-region", "--annotate"]),
-    ("◰  Região", ["screenshot-region"]),
-    ("▣  Tela inteira", ["screenshot-fullscreen"]),
-    ("▢  Janela em foco", ["screenshot-window"]),
-]
-opcoes: list[tuple[str, object]] = []
-g = sc.gravacao_atual()
-if g:
-    seg = int(time.time() - g["inicio"])
-    opcoes.append((f"■  Parar gravação ({seg // 60:02d}:{seg % 60:02d})", "parar"))
-opcoes += CAPTURAS
-if not g:
-    for chave, (nome, _) in sc.AUDIOS_GRAVACAO.items():
-        opcoes.append((f"●  Gravar tela — {nome}" + ("" if sc.tem_gravador() else "  (indisponível)"),
-                       ("gravar", chave)))
-tema = sc.CFG / "rofi" / "sidera-ajuda.rasi"
-cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-format", "i", "-p", "Captura",
-       "-theme-str", "listview { lines: 9; } window { width: 34%; } entry { placeholder: \"escolha ou digite\"; }"]
-if tema.exists():
-    cmd[1:1] = ["-theme", str(tema)]
-r = subprocess.run(cmd, input="\n".join(n for n, _ in opcoes), text=True, capture_output=True)
-if r.returncode != 0 or not r.stdout.strip():
-    sys.exit(0)
-_, acao = opcoes[int(r.stdout.strip())]
-time.sleep(0.25)                                       # o rofi sai da tela antes da captura
-if acao == "parar":
+VERMELHO = "#FF5C7A"
+ICONES = {   # traços dos ícones da prévia aprovada (viewBox 24)
+    "area": '<rect x="3.5" y="5" width="17" height="14" rx="2" stroke-dasharray="3 2.4"/>',
+    "tela": '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>',
+    "janela": '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 8.5h17"/>',
+    "foto": '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    "video": '<rect x="3" y="6.5" width="12.5" height="11" rx="2"/><path d="M15.5 11l5.5-3v8l-5.5-3"/>',
+    "cursor": '<path d="M5 3l14 7-6 2-2 6z"/>',
+    "mic": '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    "seta": '<path d="M6 9l6 6 6-6"/>',
+    "x": '<path d="M6 6l12 12M18 6L6 18"/>',
+}
+AUDIOS = [("nenhum", "Sem áudio"), ("sistema", "Sistema"), ("microfone", "Microfone"), ("ambos", "Sistema + microfone")]
+
+
+# ================================================================ aviso depois da captura
+def avisar(arq: str, video: bool = False) -> None:
+    """Notificação com miniatura; espera o clique (processo à parte, não segura a captura)."""
+    p = Path(arq)
+    c = sc.captura_conf()
+    if video:
+        titulo, acoes = "Gravação salva", [("abrir", "Abrir"), ("pasta", "Pasta")]
+        icone = ["-i", "video-x-generic"]
+    else:
+        feitos = [n for k, n in (("SALVAR", "salva"), ("COPIAR", "copiada")) if c[k] == "1"]
+        titulo = "Captura " + " e ".join(feitos) if feitos else "Captura pronta"
+        acoes = [("abrir", "Abrir")] + ([("pasta", "Pasta")] if c["SALVAR"] == "1" else []) + [("editar", "Editar")]
+        icone = ["-i", str(p), "-h", f"string:image-path:{p}"]
+    corpo = sc.curto(p) if c["SALVAR"] == "1" or video else "copiada para a área de transferência"
+    cmd = ["notify-send", "-a", "Sidera", *icone, "-w", *[f"--action={k}={n}" for k, n in acoes], titulo, corpo]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    escolha = r.stdout.strip()
+    if escolha == "abrir":
+        sc.abrir("xdg-open", str(p))
+    elif escolha == "pasta":
+        sc.abrir("xdg-open", str(p.parent))
+    elif escolha == "editar":
+        sc.abrir("noctalia", "msg", "annotate", str(p))
+
+
+def avisar_depois(arq: Path, video: bool = False) -> None:
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "avisar", str(arq), *(["video"] if video else [])],
+                     start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def parar_gravacao() -> None:
     ok, msg = sc.gravacao_parar()
-    sc.avisar("Gravação de tela", msg)
-elif isinstance(acao, tuple):
-    ok, msg = sc.gravacao_iniciar(acao[1])
-    sc.avisar("Gravação de tela" if ok else "Gravação não iniciou", msg)
-else:
-    sc.nmsg(*acao)
+    if ok and sc.gravacao_ultima():
+        avisar_depois(Path(sc.gravacao_ultima()), video=True)
+    elif not ok:
+        sc.avisar("Gravação de tela", msg)
+
+
+def abrir_pilula() -> None:
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "pilula"], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+# ================================================================ menu antigo (rofi)
+def menu_antigo() -> None:
+    capturas = [("◰  Região (com anotação)", ["screenshot-region", "--annotate"]), ("◰  Região", ["screenshot-region"]),
+                ("▣  Tela inteira", ["screenshot-fullscreen"]), ("▢  Janela em foco", ["screenshot-window"])]
+    opcoes: list[tuple[str, object]] = []
+    g = sc.gravacao_atual()
+    if g:
+        seg = int(time.time() - g["inicio"])
+        opcoes.append((f"■  Parar gravação ({seg // 60:02d}:{seg % 60:02d})", "parar"))
+    opcoes += capturas
+    if not g:
+        for chave, (nome, _) in sc.AUDIOS_GRAVACAO.items():
+            opcoes.append((f"●  Gravar tela — {nome}" + ("" if sc.tem_gravador() else "  (indisponível)"),
+                           ("gravar", chave)))
+    tema = sc.CFG / "rofi" / "sidera-ajuda.rasi"
+    cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-format", "i", "-p", "Captura",
+           "-theme-str", "listview { lines: 9; } window { width: 34%; } entry { placeholder: \"escolha ou digite\"; }"]
+    if tema.exists():
+        cmd[1:1] = ["-theme", str(tema)]
+    r = subprocess.run(cmd, input="\n".join(n for n, _ in opcoes), text=True, capture_output=True)
+    if r.returncode != 0 or not r.stdout.strip():
+        return
+    _, acao = opcoes[int(r.stdout.strip())]
+    time.sleep(0.25)
+    if acao == "parar":
+        parar_gravacao()
+    elif isinstance(acao, tuple):
+        ok, msg = sc.gravacao_iniciar(acao[1])
+        if ok:
+            abrir_pilula()
+        else:
+            sc.avisar("Gravação não iniciou", msg)
+    else:
+        sc.nmsg(*acao)
+
+
+# ================================================================ GTK
+def _gtk():
+    import gi
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Gdk", "4.0")
+    gi.require_version("Gsk", "4.0")
+    gi.require_version("Graphene", "1.0")
+    gi.require_version("GdkPixbuf", "2.0")
+    gi.require_version("Gtk4LayerShell", "1.0")
+    from gi.repository import Gdk, GdkPixbuf, GLib, Graphene, Gsk, Gtk
+    from gi.repository import Gtk4LayerShell as LS
+    return Gdk, GdkPixbuf, GLib, Graphene, Gsk, Gtk, LS
+
+
+Gdk, GdkPixbuf, GLib, Graphene, Gsk, Gtk, LS = (None,) * 7
+
+CSS = """
+* { font-family: Outfit, sans-serif; }
+window.sidera-captura { background: transparent; }
+.barra { padding: 12px 18px; border-radius: 24px; background: rgba(14,20,38,0.84);
+         border: 1px solid rgba(143,184,255,0.18); box-shadow: 0 16px 40px rgba(0,0,0,0.5); }
+.icone { min-width: 46px; min-height: 46px; padding: 0; border-radius: 14px; background: transparent;
+         border: 1px solid transparent; box-shadow: none; }
+.icone:hover { background: rgba(143,184,255,0.10); }
+.icone.ativo { background: rgba(79,140,255,0.22); border-color: rgba(79,140,255,0.55); }
+.grupo { padding: 3px; border-radius: 16px; background: rgba(10,14,26,0.6); }
+.sep { min-width: 1px; min-height: 36px; background: rgba(143,184,255,0.18); }
+.capturar { min-width: 62px; min-height: 62px; padding: 0; border-radius: 999px; border: 3px solid #DCE6FF;
+            background: transparent; box-shadow: none; }
+.capturar:hover { background: rgba(220,230,255,0.08); }
+.disco { min-width: 46px; min-height: 46px; border-radius: 999px; background: #4F8CFF; }
+.disco.video { min-width: 26px; min-height: 26px; border-radius: 8px; background: #FF5C7A; }
+.audio { min-height: 46px; padding: 0 14px; border-radius: 14px; background: rgba(10,14,26,0.6);
+         border: 1px solid rgba(143,184,255,0.25); color: #DCE6FF; font-size: 14px; box-shadow: none; }
+.audio:hover { background: rgba(143,184,255,0.10); }
+.fechar { min-width: 28px; min-height: 28px; padding: 0; border-radius: 999px; background: #1A2238;
+          border: 1px solid rgba(143,184,255,0.25); box-shadow: none; }
+.fechar:hover { background: #24304d; }
+popover.audios > contents { padding: 8px; border-radius: 16px; background: rgba(14,20,38,0.94);
+          border: 1px solid rgba(143,184,255,0.2); box-shadow: 0 12px 30px rgba(0,0,0,0.5); }
+.opcao { padding: 9px 12px; border-radius: 10px; background: transparent; border: none; box-shadow: none;
+         color: #9AA8C9; font-size: 14px; }
+.opcao:hover { background: rgba(143,184,255,0.10); color: #DCE6FF; }
+.opcao.ativa { background: rgba(79,140,255,0.2); color: #DCE6FF; }
+tooltip { background: #1A2238; border: 1px solid rgba(143,184,255,0.25); border-radius: 10px; color: #DCE6FF; }
+tooltip label { font-size: 13px; }
+.dica { padding: 8px 16px; border-radius: 12px; background: rgba(14,20,38,0.84); color: #DCE6FF; font-size: 15px;
+        border: 1px solid rgba(143,184,255,0.18); }
+.medida { padding: 3px 8px; border-radius: 8px; background: rgba(14,20,38,0.9); color: #DCE6FF;
+          font-family: "JetBrains Mono", monospace; font-size: 11px; border: 1px solid rgba(79,140,255,0.5); }
+.pilula { padding: 0 6px 0 14px; min-height: 34px; border-radius: 12px; background: rgba(40,14,24,0.88);
+          border: 1px solid rgba(255,92,122,0.45); }
+.pilula label { font-family: "JetBrains Mono", monospace; font-size: 13px; color: #DCE6FF; }
+.ponto { min-width: 9px; min-height: 9px; border-radius: 999px; background: #FF5C7A; box-shadow: 0 0 10px #FF5C7A; }
+.ponto.apagado { opacity: 0.35; }
+.parar { min-width: 26px; min-height: 26px; padding: 0; border-radius: 8px; background: rgba(255,92,122,0.2);
+         border: 1px solid rgba(255,92,122,0.5); box-shadow: none; }
+.parar:hover { background: rgba(255,92,122,0.35); }
+.quadrado { min-width: 10px; min-height: 10px; border-radius: 2px; background: #FF5C7A; }
+"""
+
+
+def _css() -> None:
+    prov = Gtk.CssProvider()
+    prov.load_from_string(CSS)
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+
+
+_TEX: dict = {}
+
+
+def icone(nome: str, cor: str, tam: int = 22, espessura: float = 1.8) -> "Gtk.Image":
+    k = (nome, cor, tam)
+    if k not in _TEX:
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{tam * 3}" height="{tam * 3}" viewBox="0 0 24 24" '
+               f'fill="none" stroke="{cor}" stroke-width="{espessura}" stroke-linecap="round" '
+               f'stroke-linejoin="round">{ICONES[nome]}</svg>').encode()
+        ld = GdkPixbuf.PixbufLoader()
+        ld.write(svg)
+        ld.close()
+        _TEX[k] = Gdk.Texture.new_for_pixbuf(ld.get_pixbuf())
+    img = Gtk.Image.new_from_paintable(_TEX[k])
+    img.set_pixel_size(tam)
+    return img
+
+
+def layer(win, nome: str, camada, teclado: bool) -> None:
+    LS.init_for_window(win)
+    LS.set_namespace(win, nome)
+    LS.set_layer(win, camada)
+    LS.set_keyboard_mode(win, LS.KeyboardMode.EXCLUSIVE if teclado else LS.KeyboardMode.NONE)
+
+
+def monitor_da_tela():
+    mons = Gdk.Display.get_default().get_monitors()
+    alvo = None
+    for i in range(mons.get_n_items()):
+        m = mons.get_item(i)
+        if m.get_connector() == sc.SAIDA:
+            alvo = m
+    return alvo or mons.get_item(0)
+
+
+def janelas_visiveis() -> list[tuple[int, int, int, int]]:
+    """Janelas da área atual na tela da captura, a com foco primeiro (pelo `umbriel subscribe`)."""
+    try:
+        p = subprocess.Popen(["umbriel", "subscribe", "windows,workspaces"], stdout=subprocess.PIPE, text=True)
+        dados: dict = {}
+        fim = time.time() + 1.5
+        while time.time() < fim and len(dados) < 2:
+            linha = p.stdout.readline()
+            if not linha:
+                break
+            ev = json.loads(linha)
+            lista = ev.get("data") or []
+            if lista and "app_id" in lista[0]:
+                dados["janelas"] = lista
+            elif lista and "window_count" in lista[0]:
+                dados["areas"] = lista
+        p.kill()
+    except (OSError, ValueError):
+        return []
+    ativa = next((a["id"] for a in dados.get("areas", []) if a.get("active") and a.get("output") == sc.SAIDA), None)
+    js = [j for j in dados.get("janelas", []) if j.get("visible") and not j.get("minimized")
+          and j.get("output") == sc.SAIDA and (ativa is None or j.get("workspace") == ativa)]
+    js.sort(key=lambda j: not j.get("focused"))
+    return [(int(j["x"]), int(j["y"]), int(j["w"]), int(j["h"])) for j in js]
+
+
+# ================================================================ a tela de captura
+class Tela:
+    """Tela congelada, seleção e barra. Coordenadas em pixels lógicos da tela."""
+
+    def __init__(self, app):
+        c = sc.captura_conf()
+        self.modo = c["MODO"] if c["MODO"] in ("area", "tela", "janela") else "area"
+        self.tipo = c["TIPO"] if c["TIPO"] in ("foto", "video") else "foto"
+        self.audio = c["AUDIO"] if c["AUDIO"] in dict(AUDIOS) else "nenhum"
+        self.cursor = c["CURSOR"] == "1"
+        self.pode_gravar = sc.tem_gravador()
+        if not self.pode_gravar:
+            self.tipo = "foto"
+        self.mon = monitor_da_tela()
+        g = self.mon.get_geometry()
+        self.W, self.H = g.width, g.height
+        self.sel = self._regiao_salva(c["REGIAO"])
+        self.janelas = janelas_visiveis()
+        self.jan = self.janelas[0] if self.janelas else None
+        self.arrasto = None          # (tipo, x0, y0, sel0)
+        self._congelar()
+
+        self.app = app
+        self.win = Gtk.ApplicationWindow(application=app, css_classes=["sidera-captura"])
+        layer(self.win, "sidera-captura", LS.Layer.OVERLAY, True)
+        for b in (LS.Edge.TOP, LS.Edge.BOTTOM, LS.Edge.LEFT, LS.Edge.RIGHT):
+            LS.set_anchor(self.win, b, True)
+        LS.set_exclusive_zone(self.win, -1)
+        LS.set_monitor(self.win, self.mon)
+
+        ov = Gtk.Overlay()
+        self.tela = Desenho(self)
+        ov.set_child(self.tela)
+        self.barra = self._barra()
+        ov.add_overlay(self.barra_ov)
+        self.dica = Gtk.Label(label="Arraste para selecionar uma área", css_classes=["dica"],
+                              halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, can_target=False)
+        ov.add_overlay(self.dica)
+        self.medida = Gtk.Label(css_classes=["medida"], halign=Gtk.Align.START, valign=Gtk.Align.START,
+                                can_target=False)
+        ov.add_overlay(self.medida)
+        self.win.set_child(ov)
+
+        k = Gtk.EventControllerKey()
+        k.connect("key-pressed", self._tecla)
+        self.win.add_controller(k)
+        self.atualizar()
+        self.win.present()
+        if os.environ.get("SIDERA_CAPTURA_DEMO") == "audio" and self.tipo == "video":
+            GLib.timeout_add(400, lambda: self.bt_audio.popup() or False)
+        if os.environ.get("SIDERA_CAPTURA_DEMO") == "capturar":     # testes: Enter sozinho
+            GLib.timeout_add(800, lambda: self.capturar() or False)
+
+    # ---------------------------------------------------------------- dados
+    def _regiao_salva(self, txt):
+        try:
+            x, y, w, h = (int(v) for v in txt.split(","))
+            if w > 4 and h > 4 and x + w <= self.W and y + h <= self.H:
+                return [x, y, w, h]
+        except ValueError:
+            pass
+        return None
+
+    def _congelar(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="sidera-captura-", dir=os.environ.get("XDG_RUNTIME_DIR")))
+        sem, com = self.tmp / "tela.png", self.tmp / "tela-cursor.png"
+        fundo = os.environ.get("SIDERA_CAPTURA_FUNDO")          # testes/prints: imagem no lugar da tela
+        if fundo:
+            shutil.copy(fundo, sem)
+        else:
+            subprocess.run(["grim", "-o", sc.SAIDA, str(sem)], timeout=10)
+            subprocess.run(["grim", "-c", "-o", sc.SAIDA, str(com)], timeout=10)
+        self.img = {False: str(sem), True: str(com) if com.exists() else str(sem)}
+        self.tex = {k: Gdk.Texture.new_from_filename(v) for k, v in self.img.items()}
+        self.escala = self.tex[False].get_width() / self.W
+
+    def alvo(self):
+        """Retângulo (x, y, w, h) que será capturado, ou None."""
+        if self.modo == "tela":
+            return (0, 0, self.W, self.H)
+        if self.modo == "janela":
+            return self.jan
+        return tuple(self.sel) if self.sel and self.sel[2] > 4 and self.sel[3] > 4 else None
+
+    # ---------------------------------------------------------------- barra
+    def _botao_icone(self, nome, dica, ao_clicar):
+        b = Gtk.Button(css_classes=["icone"], tooltip_text=dica)
+        b.ico = nome
+        b.connect("clicked", lambda *_: ao_clicar())
+        return b
+
+    def _barra(self):
+        caixa = Gtk.Box(spacing=14, css_classes=["barra"], valign=Gtk.Align.CENTER)
+        modos = Gtk.Box(spacing=6)
+        self.bt_modo = {}
+        for m, d in (("area", "Área"), ("tela", "Tela"), ("janela", "Janela")):
+            self.bt_modo[m] = self._botao_icone(m, d, lambda m=m: self.trocar(modo=m))
+            modos.append(self.bt_modo[m])
+        caixa.append(modos)
+        caixa.append(Gtk.Box(css_classes=["sep"], valign=Gtk.Align.CENTER))
+        self.bt_cap = Gtk.Button(css_classes=["capturar"], tooltip_text="Capturar (Enter)", valign=Gtk.Align.CENTER)
+        self.disco = Gtk.Box(css_classes=["disco"], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        self.bt_cap.set_child(self.disco)
+        self.bt_cap.connect("clicked", lambda *_: self.capturar())
+        caixa.append(self.bt_cap)
+        caixa.append(Gtk.Box(css_classes=["sep"], valign=Gtk.Align.CENTER))
+        tipos = Gtk.Box(spacing=6, css_classes=["grupo"], valign=Gtk.Align.CENTER)
+        self.bt_tipo = {}
+        for t, d in (("foto", "Foto"), ("video", "Vídeo")):
+            self.bt_tipo[t] = self._botao_icone(t, d if t == "foto" or self.pode_gravar else
+                                                "Vídeo indisponível: " + sc.gravador_status()[1],
+                                                lambda t=t: self.trocar(tipo=t))
+            tipos.append(self.bt_tipo[t])
+        self.bt_tipo["video"].set_sensitive(self.pode_gravar)
+        caixa.append(tipos)
+
+        self.bt_audio = Gtk.MenuButton(css_classes=["audio"], valign=Gtk.Align.CENTER, tooltip_text="Áudio da gravação",
+                                       always_show_arrow=False)
+        pop = Gtk.Popover(css_classes=["audios"], has_arrow=False, position=Gtk.PositionType.TOP)
+        lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.bt_aud = {}
+        for k, n in AUDIOS:
+            b = Gtk.Button(css_classes=["opcao"])
+            lin = Gtk.Box(spacing=16)
+            lin.append(Gtk.Label(label=n, hexpand=True, xalign=0))
+            b.marca = Gtk.Label(label="✓")
+            lin.append(b.marca)
+            b.set_child(lin)
+            b.connect("clicked", lambda _b, k=k: (pop.popdown(), self.trocar(audio=k)))
+            self.bt_aud[k] = b
+            lista.append(b)
+        pop.set_child(lista)
+        self.bt_audio.set_popover(pop)
+        caixa.append(self.bt_audio)
+
+        self.bt_cursor = self._botao_icone("cursor", "Mostrar o cursor", lambda: self.trocar(cursor=not self.cursor))
+        caixa.append(self.bt_cursor)
+
+        fechar = Gtk.Button(css_classes=["fechar"], tooltip_text="Fechar (Esc)", halign=Gtk.Align.END,
+                            valign=Gtk.Align.START)
+        caixa.set_margin_top(12)              # o X fica meio para fora do canto, como na prévia
+        caixa.set_margin_end(12)
+        fechar.set_child(icone("x", "#DCE6FF", 14, 2.4))
+        fechar.connect("clicked", lambda *_: self.fechar())
+        fora = Gtk.Overlay(halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=28, margin_start=12)
+        fora.set_child(caixa)
+        fora.add_overlay(fechar)
+        self.barra_ov = fora
+        return caixa
+
+    def trocar(self, modo=None, tipo=None, audio=None, cursor=None):
+        if modo:
+            self.modo = modo
+            if modo == "janela":
+                self.janelas = janelas_visiveis()
+                self.jan = self.janelas[0] if self.janelas else None
+        if tipo and (tipo == "foto" or self.pode_gravar):
+            self.tipo = tipo
+        if audio:
+            self.audio = audio
+        if cursor is not None:
+            self.cursor = cursor
+        self.atualizar()
+
+    def atualizar(self):
+        for m, b in self.bt_modo.items():
+            ativo = m == self.modo
+            b.set_child(icone(m, "#8FB8FF" if ativo else "#9AA8C9"))
+            (b.add_css_class if ativo else b.remove_css_class)("ativo")
+        for t, b in self.bt_tipo.items():
+            ativo = t == self.tipo
+            b.set_child(icone(t, "#8FB8FF" if ativo else "#9AA8C9"))
+            (b.add_css_class if ativo else b.remove_css_class)("ativo")
+        (self.disco.add_css_class if self.tipo == "video" else self.disco.remove_css_class)("video")
+        self.bt_cap.set_tooltip_text("Gravar (Enter)" if self.tipo == "video" else "Capturar (Enter)")
+        self.bt_audio.set_visible(self.tipo == "video")
+        lin = Gtk.Box(spacing=8)
+        lin.append(icone("mic", "#8FB8FF", 18))
+        lin.append(Gtk.Label(label=dict(AUDIOS)[self.audio]))
+        lin.append(icone("seta", "#9AA8C9", 12, 2.2))
+        self.bt_audio.set_child(lin)
+        for k, b in self.bt_aud.items():
+            (b.add_css_class if k == self.audio else b.remove_css_class)("ativa")
+            b.marca.set_opacity(1 if k == self.audio else 0)
+        self.bt_cursor.set_child(icone("cursor", "#8FB8FF" if self.cursor else "#9AA8C9", 20))
+        (self.bt_cursor.add_css_class if self.cursor else self.bt_cursor.remove_css_class)("ativo")
+        self.bt_cursor.set_tooltip_text("Cursor: aparece" if self.cursor else "Cursor: escondido")
+        a = self.alvo()
+        self.dica.set_visible(self.modo == "area" and a is None)
+        self.dica.set_label("Arraste para selecionar uma área")
+        if self.modo == "janela" and a is None:
+            self.dica.set_label("Nenhuma janela nesta área")
+            self.dica.set_visible(True)
+        self.bt_cap.set_sensitive(a is not None)
+        if a and self.modo == "area":
+            self.medida.set_label(f"{round(a[2] * self.escala)} × {round(a[3] * self.escala)}")
+            self.medida.set_margin_start(max(0, a[0]))
+            self.medida.set_margin_top(a[1] - 30 if a[1] > 34 else a[1] + 6)
+            self.medida.set_visible(True)
+        else:
+            self.medida.set_visible(False)
+        self.tela.queue_draw()
+
+    # ---------------------------------------------------------------- teclado e fim
+    def _tecla(self, _c, tecla, _cod, _est):
+        if tecla == Gdk.KEY_Escape:
+            self.fechar()
+            return True
+        if tecla in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            self.capturar()
+            return True
+        return False
+
+    def _lembrar(self):
+        a = self.sel
+        sc.captura_conf_definir(MODO=self.modo, TIPO=self.tipo, AUDIO=self.audio, CURSOR="1" if self.cursor else "0",
+                                REGIAO=",".join(str(int(v)) for v in a) if a else "")
+
+    def fechar(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        self.app.quit()
+
+    def capturar(self):
+        a = self.alvo()
+        if not a:
+            return
+        self._lembrar()
+        self.win.set_visible(False)
+        if self.tipo == "video":
+            GLib.timeout_add(250, self._gravar, a)
+        else:
+            self._foto(a)
+
+    def _foto(self, a):
+        x, y, w, h = (round(v * self.escala) for v in a)
+        pb = GdkPixbuf.Pixbuf.new_from_file(self.img[self.cursor])
+        x, y = max(0, x), max(0, y)
+        w, h = min(w, pb.get_width() - x), min(h, pb.get_height() - y)
+        corte = pb.new_subpixbuf(x, y, w, h)
+        c = sc.captura_conf()
+        jpg = c["FORMATO"] == "jpg"
+        arq = sc.captura_destino("jpg" if jpg else "png")
+        if jpg:
+            corte.savev(str(arq), "jpeg", ["quality"], [str(c["QUALIDADE_JPG"])])
+        else:
+            corte.savev(str(arq), "png", [], [])
+        if c["COPIAR"] == "1":
+            sc.captura_copiar(arq)
+        if c["NOTIFICAR"] == "1":
+            avisar_depois(arq)
+        self.fechar()
+
+    def _gravar(self, a):
+        x, y, w, h = a
+        tela_toda = (x, y, w, h) == (0, 0, self.W, self.H)
+        w, h = w - w % 2, h - h % 2          # o codificador pede medidas pares
+        ok, msg = sc.gravacao_iniciar(self.audio, "" if tela_toda else f"{w}x{h}+{x}+{y}", self.cursor)
+        if ok:
+            abrir_pilula()
+        else:
+            sc.avisar("Gravação não iniciou", msg)
+        self.fechar()
+        return False
+
+
+class Desenho(Gtk.Widget if False else object):
+    """Substituída em tempo de execução por uma subclasse de Gtk.Widget (precisa do Gtk carregado)."""
+
+
+def _classe_desenho():
+    class _Desenho(Gtk.Widget):
+        def __init__(self, t: Tela):
+            super().__init__(hexpand=True, vexpand=True)
+            self.t = t
+            d = Gtk.GestureDrag()
+            d.connect("drag-begin", self._ini)
+            d.connect("drag-update", self._mover)
+            d.connect("drag-end", self._fim)
+            self.add_controller(d)
+            m = Gtk.EventControllerMotion()
+            m.connect("motion", self._passar)
+            self.add_controller(m)
+
+        # ---------------- desenho (GPU, pelo Gsk)
+        def do_snapshot(self, s):
+            t = self.t
+            W, H = self.get_width(), self.get_height()
+            r = Graphene.Rect().init(0, 0, W, H)
+            s.append_texture(t.tex[t.cursor], r)
+            a = t.alvo()
+            escuro = Gdk.RGBA()
+            escuro.parse("rgba(3,7,28,0.74)")
+            if t.modo == "tela":
+                leve = Gdk.RGBA()
+                leve.parse("rgba(6,12,40,0.25)")
+                s.append_color(leve, r)
+                self._borda(s, (0, 0, W, H), 2)
+            elif a is None:
+                s.append_color(escuro, r)
+            else:
+                x, y, w, h = a
+                for rx, ry, rw, rh in ((0, 0, W, y), (0, y + h, W, H - y - h), (0, y, x, h), (x + w, y, W - x - w, h)):
+                    if rw > 0 and rh > 0:
+                        s.append_color(escuro, Graphene.Rect().init(rx, ry, rw, rh))
+                self._borda(s, a, 1.5)
+                if t.modo == "area":
+                    self._alcas(s, a)
+            self._vidro(s)
+
+        def _borda(self, s, a, larg):
+            azul = Gdk.RGBA()
+            azul.parse("#4F8CFF")
+            x, y, w, h = a
+            rr = Gsk.RoundedRect()
+            rr.init_from_rect(Graphene.Rect().init(x - larg / 2, y - larg / 2, w + larg, h + larg), 0)
+            s.append_border(rr, [larg] * 4, [azul] * 4)
+
+        def _alcas(self, s, a):
+            azul = Gdk.RGBA()
+            azul.parse("#4F8CFF")
+            x, y, w, h = a
+            for px, py in ((x, y), (x + w, y), (x, y + h), (x + w, y + h)):
+                rr = Gsk.RoundedRect()
+                rr.init_from_rect(Graphene.Rect().init(px - 4, py - 4, 8, 8), 4)
+                s.push_rounded_clip(rr)
+                s.append_color(azul, Graphene.Rect().init(px - 4, py - 4, 8, 8))
+                s.pop()
+
+        def _vidro(self, s):
+            """O desfoque atrás da barra: a própria tela congelada, desfocada e recortada no formato da barra."""
+            t = self.t
+            ok, b = t.barra.compute_bounds(self)
+            if not ok:
+                return
+            rr = Gsk.RoundedRect()
+            rr.init_from_rect(b, 24)
+            s.push_rounded_clip(rr)
+            s.push_blur(18)
+            s.append_texture(t.tex[t.cursor], Graphene.Rect().init(0, 0, self.get_width(), self.get_height()))
+            s.pop()
+            s.pop()
+
+        # ---------------- mouse
+        def _zona(self, px, py):
+            a = self.t.sel
+            if not a or self.t.modo != "area":
+                return "nova"
+            x, y, w, h = a
+            m = 10
+            esq, dir_ = abs(px - x) <= m, abs(px - (x + w)) <= m
+            cima, baixo = abs(py - y) <= m, abs(py - (y + h)) <= m
+            dentro_x, dentro_y = x - m <= px <= x + w + m, y - m <= py <= y + h + m
+            z = ("n" if cima and dentro_x else "s" if baixo and dentro_x else "") + \
+                ("w" if esq and dentro_y else "e" if dir_ and dentro_y else "")
+            if z:
+                return z
+            if x < px < x + w and y < py < y + h:
+                return "mover"
+            return "nova"
+
+        CURSORES = {"n": "n-resize", "s": "s-resize", "w": "w-resize", "e": "e-resize", "nw": "nw-resize",
+                    "ne": "ne-resize", "sw": "sw-resize", "se": "se-resize", "mover": "move", "nova": "crosshair"}
+
+        def _passar(self, _c, px, py):
+            t = self.t
+            if t.modo == "janela":
+                novo = next((j for j in t.janelas if j[0] <= px <= j[0] + j[2] and j[1] <= py <= j[1] + j[3]), t.jan)
+                if novo != t.jan:
+                    t.jan = novo
+                    t.atualizar()
+                self.set_cursor_from_name("pointer")
+            elif t.modo == "area" and not self.t.arrasto:
+                self.set_cursor_from_name(self.CURSORES[self._zona(px, py)])
+            else:
+                self.set_cursor_from_name("default")
+
+        def _ini(self, _g, px, py):
+            t = self.t
+            if t.modo != "area":
+                return
+            t.arrasto = (self._zona(px, py), px, py, list(t.sel) if t.sel else None)
+            if t.arrasto[0] == "nova":
+                t.sel = [px, py, 0, 0]
+
+        def _mover(self, _g, dx, dy):
+            t = self.t
+            if t.modo != "area" or not t.arrasto:
+                return
+            z, x0, y0, s0 = t.arrasto
+            W, H = t.W, t.H
+            if z == "nova":
+                x1, y1 = min(max(x0 + dx, 0), W), min(max(y0 + dy, 0), H)
+                t.sel = [min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)]
+            elif z == "mover":
+                x, y, w, h = s0
+                t.sel = [min(max(x + dx, 0), W - w), min(max(y + dy, 0), H - h), w, h]
+            else:
+                x, y, w, h = s0
+                l, r_, c, b = x, x + w, y, y + h
+                if "w" in z:
+                    l = min(max(x + dx, 0), r_ - 5)
+                if "e" in z:
+                    r_ = max(min(x + w + dx, W), l + 5)
+                if "n" in z:
+                    c = min(max(y + dy, 0), b - 5)
+                if "s" in z:
+                    b = max(min(y + h + dy, H), c + 5)
+                t.sel = [l, c, r_ - l, b - c]
+            t.atualizar()
+
+        def _fim(self, _g, _dx, _dy):
+            t = self.t
+            t.arrasto = None
+            if t.sel and (t.sel[2] < 5 or t.sel[3] < 5):
+                t.sel = None
+            t.atualizar()
+
+    return _Desenho
+
+
+# ================================================================ pílula de gravação
+class Pilula:
+    """Ponto vermelho + tempo + parar, ao lado do relógio da barra (camada de cima)."""
+
+    def __init__(self, app):
+        self.app = app
+        self.win = Gtk.ApplicationWindow(application=app, css_classes=["sidera-captura"])
+        layer(self.win, "sidera-gravando", LS.Layer.OVERLAY, False)
+        mon = monitor_da_tela()
+        LS.set_monitor(self.win, mon)
+        LS.set_anchor(self.win, LS.Edge.TOP, True)
+        LS.set_anchor(self.win, LS.Edge.LEFT, True)
+        LS.set_exclusive_zone(self.win, -1)
+        LS.set_margin(self.win, LS.Edge.TOP, 12)
+        # à esquerda do relógio (centro da barra, ~128 px de largura), como na prévia
+        LS.set_margin(self.win, LS.Edge.LEFT, mon.get_geometry().width // 2 - 64 - 10 - 118)
+        caixa = Gtk.Box(spacing=10, css_classes=["pilula"], valign=Gtk.Align.CENTER)
+        self.ponto = Gtk.Box(css_classes=["ponto"], valign=Gtk.Align.CENTER)
+        self.tempo = Gtk.Label(label="00:00")
+        parar = Gtk.Button(css_classes=["parar"], tooltip_text="Parar gravação (Print)", valign=Gtk.Align.CENTER)
+        parar.set_child(Gtk.Box(css_classes=["quadrado"], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER))
+        parar.connect("clicked", lambda *_: self.parar())
+        for w in (self.ponto, self.tempo, parar):
+            caixa.append(w)
+        self.win.set_child(caixa)
+        self.tique()
+        GLib.timeout_add(500, self.tique)
+        self.win.present()
+
+    def tique(self):
+        g = sc.gravacao_atual()
+        if not g:
+            self.app.quit()
+            return False
+        seg = int(time.time() - g["inicio"])
+        self.tempo.set_label(f"{seg // 3600}:{seg // 60 % 60:02d}:{seg % 60:02d}" if seg >= 3600
+                             else f"{seg // 60:02d}:{seg % 60:02d}")
+        (self.ponto.remove_css_class if int(time.time() * 2) % 2 else self.ponto.add_css_class)("apagado")
+        return True
+
+    def parar(self):
+        self.win.set_visible(False)
+        parar_gravacao()
+        self.app.quit()
+
+
+def rodar(cls) -> None:
+    global Gdk, GdkPixbuf, GLib, Graphene, Gsk, Gtk, LS, Desenho
+    try:
+        Gdk, GdkPixbuf, GLib, Graphene, Gsk, Gtk, LS = _gtk()
+    except (ImportError, ValueError):                 # sem gtk4-layer-shell: volta ao menu antigo
+        if cls is Tela:
+            sc.avisar("Captura", "Falta o gtk4-layer-shell: abrindo o menu antigo do Print.")
+            menu_antigo()
+        return
+    Desenho = _classe_desenho()
+    app = Gtk.Application(application_id=None)
+    app.connect("activate", lambda a: (_css(), cls(a)))
+    app.run([])
+
+
+def main() -> None:
+    if CMD == "avisar":
+        avisar(ARGS[1], video="video" in ARGS[2:])
+    elif CMD == "menu":
+        menu_antigo()
+    elif CMD == "pilula":
+        if sc.gravacao_atual():
+            rodar(Pilula)
+    elif CMD == "gravar":
+        if sc.gravacao_atual():
+            parar_gravacao()
+        else:
+            ok, msg = sc.gravacao_iniciar(sc.captura_conf()["AUDIO"], "", sc.captura_conf()["CURSOR"] == "1")
+            abrir_pilula() if ok else sc.avisar("Gravação não iniciou", msg)
+    elif sc.gravacao_atual():
+        parar_gravacao()
+    elif sc.captura_conf()["MENU_ANTIGO"] == "1":
+        menu_antigo()
+    else:
+        rodar(Tela)
+
+
+if __name__ == "__main__":
+    main()

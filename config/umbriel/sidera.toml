@@ -228,7 +228,8 @@ default_floating_size = { width = 0.6, height = 0.7 }
 "Ctrl+Alt+F"     = { action = "spawn firefox", repeat = false }
 "Ctrl+Alt+T"     = { action = "spawn kitty", repeat = false }
 "Ctrl+Alt+A"     = { action = "spawn sh -c '$HOME/.local/bin/sidera-ayugram'", repeat = false }   # reservado ao AyuGram
-"Print"          = { action = "spawn sh -c '$HOME/.local/bin/sidera-captura'", repeat = false }   # menu: capturas e gravação
+"Print"          = { action = "spawn sh -c '$HOME/.local/bin/sidera-captura'", repeat = false }   # captura: foto e vídeo (de novo: para a gravação)
+"Mod+Print"      = { action = "spawn sh -c '$HOME/.local/bin/sidera-captura gravar'", repeat = false }   # grava a tela direto (de novo: para)
 "Mod+L"          = { action = "spawn noctalia msg session lock", repeat = false }
 "Mod+S"          = { action = "spawn noctalia msg session suspend", repeat = false }
 "Mod+Alt+Space"  = { action = "keyboard-layout-next", repeat = false }

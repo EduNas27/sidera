@@ -24,7 +24,8 @@ Uma página: os atalhos que mais se usa e as 10 tarefas mais comuns pela interfa
 | `Super+Ctrl+↑` / `↓` | Área anterior / próxima |
 | `Super+←` / `→` / `↑` / `↓` | Metade esquerda / direita, maximizar, minimizar |
 | `Alt+Tab` | Janelas da área atual |
-| `Print` | Capturas e gravação de tela |
+| `Print` | Captura: foto ou vídeo da área, tela ou janela (Enter captura, Esc cancela) |
+| `Super+Print` | Gravar a tela direto (de novo: para) |
 | `Super+L` | Bloquear |
 | `Ctrl+Alt+T` | Terminal |
 | `Ctrl+L` (no terminal) | Limpar e mostrar o fastfetch |
@@ -42,7 +43,7 @@ Uma página: os atalhos que mais se usa e as 10 tarefas mais comuns pela interfa
    Encaixe pelo teclado.
 6. **Mexer nos widgets:** App → Widgets: ligar, estilo, tamanho; "Editar na tela" para arrastar e
    "Concluir e guardar".
-7. **Gravar a tela ou capturar:** `Print` → escolha; `Print` de novo para parar a gravação.
+7. **Capturar ou gravar a tela:** `Print` congela a tela; arraste a área (ou escolha Tela ou Janela na barra de baixo), Foto ou Vídeo, e `Enter`. A foto vai para a área de transferência e para `~/Imagens/Capturas`, com um aviso (Abrir, Pasta, Editar). Gravando, o tempo aparece ao lado do relógio: `Print` de novo ou o ■ para.
 8. **Notificações:** App → Notificações e Central: posição, tempo na tela, som.
 9. **Terminal:** App → Terminal e shell: fonte, tamanho, cursor, fastfetch, prompt.
 10. **Achar qualquer ajuste:** `Super+I` e `Ctrl+F` (no menu de terminal, `/`).

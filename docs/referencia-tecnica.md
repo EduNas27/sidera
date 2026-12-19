@@ -9,6 +9,7 @@ ainda não muda pela interface.
 - [Arquivos](#arquivos)
 - [App e menu no terminal](#app-e-menu-no-terminal)
   - [Teclado e tela](#teclado-e-tela)
+  - [Captura](#captura)
 - [Segurança e recuperação](#segurança-e-recuperação)
 - [Instalação](#instalação)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
@@ -20,7 +21,7 @@ ainda não muda pela interface.
 |---|---|
 | Umbriel | Compositor Wayland: janelas, áreas de trabalho, atalhos, animações, efeitos, canto quente. |
 | Noctalia | Shell: barra, Central de controle, notificações, widgets da área de trabalho, bloqueio, paletas. |
-| rofi | Launcher (Apps, Arquivos, Área de transferência, Música), ajuda de atalhos, menus do Print e do botão ⚙. |
+| rofi | Launcher (Apps, Arquivos, Área de transferência, Música), ajuda de atalhos, menu do botão ⚙ e o menu antigo do Print (opcional). |
 | `sidera_comum.py` | Toda a lógica: ler, aplicar, validar, desfazer, prévia, commit, perfis, diagnóstico. |
 | `sidera-app` | App GTK4/libadwaita: só telas, chama o `sidera_comum`. |
 | `sidera` | Menu no terminal (Textual): só telas, a mesma lógica. |
@@ -90,6 +91,29 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   número do produto, então o mesmo modelo com teclado US não é afetado. Para outro modelo: confira
   o keycode (`evdev 97` num teste de teclas = Ctrl direito) e acrescente o `pn` do
   `/sys/class/dmi/id/modalias` no arquivo. Aplicar: `systemd-hwdb update && udevadm trigger -s input`.
+
+### Captura
+
+- **Por que própria:** a captura nativa do Noctalia (`screenshot-region`) só congela, escurece e põe
+  borda; não tem barra, modos nem vídeo. A ferramenta `bin/sidera-captura` é GTK4 + PyGObject numa
+  camada `overlay` do `gtk4-layer-shell` (namespace `sidera-captura`, teclado exclusivo). O script
+  se reexecuta com `LD_PRELOAD=libgtk4-layer-shell.so.0` (a biblioteca precisa vir antes da
+  libwayland). Sem o pacote, o Print cai no menu antigo (rofi), com aviso.
+- **Congelar:** `grim -o <tela>` e `grim -c` (com cursor); a imagem é desenhada num widget próprio
+  (`do_snapshot`) com o escurecimento, a borda `#4F8CFF`, as alças e o vidro da barra (desfoque da
+  própria imagem atrás dela). O recorte é feito na resolução física (escala = largura da imagem ÷
+  largura lógica). Janela: `umbriel subscribe windows,workspaces` (posição, tamanho, área visível).
+- **Depois:** `sc.captura_destino` (nome `Captura AAAA-MM-DD HH-MM-SS.png`), `sc.captura_copiar`
+  (`wl-copy`), aviso pelo `notify-send -w` com ações (Editar = `noctalia msg annotate <arquivo>`).
+- **Vídeo:** `sc.gravacao_iniciar(audio, regiao, cursor)` → `gpu-screen-recorder -w region -region
+  LxA+X+Y` em pontos lógicos (o arquivo sai na resolução física). A pílula (`sidera-captura pilula`,
+  camada `sidera-gravando`) fica à esquerda do relógio e some quando a gravação acaba; `Print` com
+  gravação ativa = parar. `Super+Print` = `sidera-captura gravar` (tela inteira, áudio padrão).
+- **Opções:** `~/.config/sidera/captura.conf` (grupos `captura` e `gravacao` de `sc.AJUSTES`; app →
+  Captura; TUI → Captura: foto / vídeo). `MODO`, `TIPO`, `AUDIO`, `CURSOR` e `REGIAO` guardam a
+  última escolha. `MENU_ANTIGO="1"` volta ao menu rofi.
+- **Testes:** `SIDERA_CAPTURA_FUNDO=<png>` usa uma imagem no lugar da tela (prints sem nada
+  pessoal); `SIDERA_CAPTURA_DEMO=capturar` captura sozinho; `=audio` abre o seletor de áudio.
 
 ## Segurança e recuperação
 

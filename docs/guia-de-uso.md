@@ -47,10 +47,19 @@ sumir da barra: App → Barra → Botão do Sidera → Pôr na barra.
 | Widgets | Sistema, Música, Frase e GIF: ligar, estilo, tamanho, comportamento com as janelas, posição na tela; texto da frase, GIF e player do launcher. |
 | Notificações e Central | Posição, tempo, largura, limite, nome do app, botões, som; Central: largura, barra lateral, botão de sessão, visualizador. |
 | Terminal e shell | Kitty (fonte, tamanho, opacidade, espaço interno, cursor, histórico) e zsh (fastfetch ao abrir, Ctrl+L, prompt). |
+| Captura | Foto (pasta, formato PNG/JPG, copiar, salvar, avisar com miniatura, cursor, menu antigo) e vídeo (pasta, áudio padrão, quadros por segundo, qualidade); atalhos do Print. |
 | Atalhos | Trocar a tecla de cada atalho, inclusive Fn e mídia; conflitos são avisados. |
-| Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais, touchpad e mouse, captura e gravação, bateria, backup. |
+| Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais, touchpad e mouse, bateria, backup. |
 | Sobre e diagnóstico | Versões, validar tudo, registros, relatório sem dados pessoais, restaurar o último funcionando, perfis. |
 | Ajuda | Este guia, o guia rápido, a referência técnica e o que cada opção faz. |
+
+**Captura (`Print`).** A tela congela, escurece e a área escolhida fica clara, com borda azul e o
+tamanho em cima. Arraste para criar outra área, o meio para mover e as bordas ou cantos para
+mudar o tamanho. Na barra de vidro: Área, Tela, Janela (passe o mouse sobre a janela e clique),
+o círculo que captura, Foto ou Vídeo, o áudio (no Vídeo), o cursor e o ✕. `Enter` captura, `Esc`
+cancela; o último modo fica lembrado. Depois da foto vem um aviso com miniatura: Abrir, Pasta ou
+Editar (abre a anotação do Noctalia). Gravando, um ponto vermelho, o tempo e o ■ aparecem ao lado
+do relógio; `Print` de novo também para. `Super+Print` grava a tela inteira direto.
 
 O fastfetch ao abrir o terminal só aparece no Kitty aberto direto: não em ssh, no terminal do
 VS Code, em scripts ou num zsh dentro de outro.

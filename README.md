@@ -150,14 +150,19 @@ app aparece lá sem editar nada. A colinha fica em `~/Documentos/atalhos-sidera.
 | `Ctrl+Alt+T` | Terminal (Kitty) |
 | `Super+L` / `Super+S` | Bloquear / suspender |
 | `Super+Alt+Espaço` | Trocar o layout do teclado |
-| `Print` | Menu de captura: região (com ou sem anotação), tela, janela e gravação de tela |
+| `Print` | Captura: congela a tela, área/tela/janela, foto ou vídeo, `Enter` captura (de novo, durante a gravação: para) |
+| `Super+Print` | Gravar a tela inteira direto (de novo: para) |
 | `Ctrl+L` (no terminal) | Limpar a tela e mostrar o fastfetch |
 | Mouse no canto superior esquerdo | Visão geral de todas as áreas (em 200 ms; ajustável em App → Janelas) |
 
 No launcher, `←` / `→` trocam de modo e `Enter` abre ou copia.
 
-**Gravação de tela** (Print → Gravar tela, sem áudio, com o áudio do sistema, com o microfone
-ou os dois; Print de novo → Parar) usa o [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/)
+**Captura** (`Print`): a tela congela com uma barra de vidro embaixo: Área, Tela ou Janela, Foto ou
+Vídeo, áudio, cursor; `Enter` captura. Foto vai para a área de transferência e `~/Imagens/Capturas`,
+com aviso (Abrir, Pasta, Editar). Feita em GTK4 + `gtk4-layer-shell`.
+
+**Gravação de tela** (Print → Vídeo, sem áudio, com o áudio do sistema, com o microfone
+ou os dois; Print de novo ou o ■ ao lado do relógio → Parar) usa o [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/)
 e precisa de codificação de vídeo por hardware. No Fedora, a AMD precisa do
 `mesa-va-drivers-freeworld` e a Intel do `intel-media-driver`, os dois do
 [RPM Fusion](https://rpmfusion.org); sem eles a opção aparece como indisponível, com o motivo.
@@ -187,8 +192,9 @@ ponto certo. Não há "modo avançado": tudo fica à vista.
 | Widgets | Sistema (CPU e memória), Música, Frase e GIF: liga/desliga, estilo (vidro, sólido, sem fundo), tamanho da Música, comportamento com as janelas, posição e tamanho na tela; texto da frase, GIF e player do launcher. |
 | Notificações e Central | Posição, tempo na tela, largura, quantas ao mesmo tempo, nome do app, botões, som; Central de controle: largura, barra lateral, botão de sessão, visualizador. |
 | Terminal e shell | Kitty: fonte, tamanho, opacidade, espaço interno, cursor, histórico. zsh: fastfetch ao abrir janela ou aba, Ctrl+L com ou sem fastfetch, prompt (o EDU BLUE ou um preset do starship). |
+| Captura | Foto: pasta, PNG ou JPG (qualidade), copiar, salvar, aviso com miniatura, cursor, menu antigo. Vídeo: pasta, áudio padrão, quadros, qualidade. Atalhos do Print. |
 | Atalhos | Clique na tecla e aperte a nova combinação; conflitos são avisados, a mudança é validada e vale como prévia de 15 s. Inclui as teclas Fn e de mídia. |
-| Sistema | Teclado (layout, modelo ABNT2, teclados conhecidos, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, captura e gravação, bateria, backup e Btrfs Assistant. |
+| Sistema | Teclado (layout, modelo ABNT2, teclados conhecidos, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, bateria, backup e Btrfs Assistant. |
 | Sobre e diagnóstico | Versões (Noctalia, Umbriel, rofi, Kitty…), validar tudo, registros, exportar relatório sem dados pessoais, restaurar o último estado que funcionou; perfis por notebook (salvar, exportar, importar). |
 | Ajuda | O que cada opção faz, offline. |
 
@@ -287,6 +293,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 |---|---|---|---|---|---|
 | 19/12/2026 | Fastfetch ao abrir o Kitty voltou a aparecer: o Sidera passa a reconhecer o Kitty pelo processo pai (a sessão já passava SHLVL=1 e o teste antigo falhava). `Ctrl+L` segue limpando e mostrando o fastfetch sem o comando visível | App → Terminal e shell | `git revert` do commit | 0578058 | — |
 | 19/12/2026 | Guia rápido de consulta em PDF (ferramentas de gerenciamento, onde mudar cada coisa, atalhos, socorro). "A sessão não abre": o caminho do `instalar.sh` passa a valer em qualquer pasta do repositório | `ferramentas/guia-pdf/consulta.py` | `git revert` do commit | 9052e12 | — |
+| 19/12/2026 | Nova ferramenta de captura: tela congelada com seleção azul, barra de vidro (Área, Tela, Janela, Foto, Vídeo, áudio, cursor), foto copiada + salva + aviso com Abrir/Pasta/Editar, gravação de área ou janela com o tempo ao lado do relógio; `Super+Print` grava direto | `Print`; App → Captura; TUI → Captura: foto / vídeo | App → Captura → Usar o menu antigo do Print | (este commit) | `captura-comparar-*`, `captura-depois-*` |
 | 19/12/2026 | Gerador do vídeo-pitch (cenas animadas com os prints do app, cores e logos da marca, trilha ambiente gerada) | `ferramentas/video-pitch/gerar.py` | `git revert` do commit | 8463854 | — |
 | 19/12/2026 | Gerador do guia ilustrado em PDF com o tema Sidera (cores e fontes da marca, capa e contracapa) | `ferramentas/guia-pdf/gerar.py` | `git revert` do commit | 29fa531 | `guia-*` |
 | 19/12/2026 | Marca: logos, símbolos, ícones e manual de marca do Sidera e da EduNasc em `assets/marca/` | — | `git revert` do commit | a31f0e3 | — |

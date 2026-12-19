@@ -74,8 +74,8 @@ FERR = "".join([
     ferr("⌕", "Launcher", "<code>Ctrl+Espaço</code> · ✦ da barra",
          "Modos Apps, Arquivos, Área de transferência e Música. <code>←</code> <code>→</code> trocam de modo.",
          "Abrir apps, achar arquivos, colar do histórico."),
-    ferr("◰", "Menu do Print", "<code>Print</code>",
-         "Região (com anotação), região, tela inteira, janela e gravação de tela com ou sem áudio. <code>Print</code> de novo: Parar.",
+    ferr("◰", "Captura", "<code>Print</code>",
+         "Tela congelada: Área, Tela ou Janela; Foto ou Vídeo (com áudio); <code>Enter</code> captura. Gravando: <code>Print</code> de novo ou o ■ ao lado do relógio para.",
          "Capturas e vídeos da tela."),
     ferr("⟲", "Backup do sistema", "App → Sistema → Backup",
          "Pontos do snapper e o Btrfs Assistant para voltar o sistema inteiro.",
@@ -104,7 +104,8 @@ Tudo no Sidera se muda por uma destas portas, sem abrir arquivo. Toda mudança v
 | Kitty, fastfetch, <code>Ctrl+L</code>, prompt | Terminal e shell | Shell |
 | Qualquer atalho de teclado | Atalhos | Atalhos |
 | Teclado, teclados externos, luz pelo Scroll Lock, Fn, Caps Lock | Sistema | Teclado |
-| Touchpad, mouse, captura, bateria, backup | Sistema | Sistema |
+| Pasta, formato e aviso das capturas; áudio e qualidade do vídeo | Captura | Captura: foto / vídeo |
+| Touchpad, mouse, bateria, backup | Sistema | Sistema |
 | Versões, validar, perfis por notebook, restaurar | Sobre e diagnóstico | Sobre |
 | Guias e "o que cada opção faz" | Ajuda | Ajuda |
 
@@ -114,7 +115,7 @@ Tudo no Sidera se muda por uma destas portas, sem abrir arquivo. Toda mudança v
 - **Aparência → Escala da Interface** é o mesmo "Tamanho da interface" do app: deixe em 100% se já usa a escala da tela (os dois se somam).
 
 ### Abrir o app direto numa seção
-<code>sidera-app papel</code> · <code>bloqueio</code> · <code>banner</code> · <code>aparencia</code> · <code>tela</code> · <code>barra</code> · <code>launcher</code> · <code>janelas</code> · <code>widgets</code> · <code>notificacoes</code> · <code>terminal</code> · <code>atalhos</code> · <code>sistema</code> · <code>sobre</code> · <code>ajuda</code>
+<code>sidera-app papel</code> · <code>bloqueio</code> · <code>banner</code> · <code>aparencia</code> · <code>tela</code> · <code>barra</code> · <code>launcher</code> · <code>janelas</code> · <code>widgets</code> · <code>notificacoes</code> · <code>terminal</code> · <code>captura</code> · <code>atalhos</code> · <code>sistema</code> · <code>sobre</code> · <code>ajuda</code>
 """),
     ("03 · ATALHOS", "Sumário de atalhos", grade("""
 ### Essenciais
@@ -136,7 +137,8 @@ Tudo no Sidera se muda por uma destas portas, sem abrir arquivo. Toda mudança v
 ### Sistema
 | Tecla | O que faz |
 |---|---|
-| <code>Print</code> | Capturas e gravação |
+| <code>Print</code> | Captura (foto ou vídeo) |
+| <code>Super+Print</code> | Gravar a tela direto |
 | <code>Super+L</code> | Bloquear |
 | <code>Super+S</code> | Suspender |
 | <code>Super+Alt+Espaço</code> | ABNT2 ⇄ US Internacional |
@@ -228,7 +230,7 @@ App → Sobre e diagnóstico → Perfis: salvar, exportar <code>.json</code> e i
 | Compositor Umbriel | <code>~/.config/umbriel/sidera.toml</code> |
 | Noctalia (o que a janela de Configurações grava) | <code>~/.local/state/noctalia/settings.toml</code> |
 | Papéis de parede | <code>~/Imagens/Wallpapers</code> |
-| Gravações de tela | <code>~/Vídeos/Gravações</code> (muda em App → Sistema → Captura) |
+| Capturas e gravações | <code>~/Imagens/Capturas</code> e <code>~/Vídeos/Gravações</code> (mudam em App → Captura) |
 """),
 ]
 

@@ -1073,7 +1073,7 @@ class AreaDeTrabalho(Secao):
 
 class Sistema(Secao):
     TITULO, ICONE = "Sistema", "emblem-system-symbolic"
-    GRUPOS = ("teclado", "teclas", "ponteiro", "captura", "layouts", "teclados")
+    GRUPOS = ("teclado", "teclas", "ponteiro", "layouts", "teclados")
 
     def construir(self):
         g = Adw.PreferencesGroup(title="Teclado", description=f"Ativos: {sc.layouts_ativos()}")
@@ -1093,17 +1093,6 @@ class Sistema(Secao):
         self.corpo.append(self.grupo_ajustes("teclado"))
         self.corpo.append(self.grupo_ajustes("teclas"))
         self.corpo.append(self.grupo_ajustes("ponteiro"))
-        cap = self.grupo_ajustes("captura")
-        g = Gtk.Box(spacing=6)
-        ultima = sc.gravacao_atual()
-        g.append(botao("Parar gravação" if ultima else "Abrir pasta",
-                       (lambda: self.executar(sc.gravacao_parar, depois=lambda ok: self.montar())) if ultima else
-                       (lambda: sc.abrir("xdg-open", str(Path(sc.captura_conf()["PASTA"]).expanduser()))), "flat"))
-        pode, motivo = sc.gravador_status()
-        if not pode:
-            cap.set_description(cap.get_description() + f" Gravação indisponível: {motivo}.")
-        cap.add(linha_botao("Gravações", "Print → Gravar tela; Print de novo → Parar", g))
-        self.corpo.append(cap)
 
         info = sc.bateria_info()
         g2 = Adw.PreferencesGroup(title="Bateria", description=sc.bateria_descricao(info))
@@ -1349,6 +1338,50 @@ class Launcher(Secao):
         self.gravar(lista)
 
 
+class Captura(Secao):
+    TITULO, ICONE = "Captura", "camera-photo-symbolic"
+    GRUPOS = ("captura", "gravacao")
+    DICA = ("Print congela a tela: escolha Área, Tela ou Janela, Foto ou Vídeo, e capture com Enter (Esc cancela). "
+            "O último modo usado fica lembrado.")
+
+    def construir(self):
+        g = Adw.PreferencesGroup()
+        g.add(linha_botao("Abrir a captura", "o mesmo que apertar Print",
+                          botao("Abrir", lambda: sc.abrir(str(sc.HOME / ".local/bin/sidera-captura")), "flat")))
+        self.corpo.append(g)
+
+        foto = self.grupo_ajustes("captura")
+        foto.add(linha_botao("Capturas", "a pasta das fotos",
+                             botao("Abrir pasta", lambda: self.abrir_pasta("PASTA_FOTOS"), "flat")))
+        self.corpo.append(foto)
+
+        video = self.grupo_ajustes("gravacao")
+        caixa_b = Gtk.Box(spacing=6)
+        rodando = sc.gravacao_atual()
+        caixa_b.append(botao("Parar gravação" if rodando else "Abrir pasta",
+                             (lambda: self.executar(sc.gravacao_parar, depois=lambda ok: self.montar())) if rodando else
+                             (lambda: self.abrir_pasta("PASTA")), "flat"))
+        pode, motivo = sc.gravador_status()
+        if not pode:
+            video.set_description(video.get_description() + f" Gravação indisponível: {motivo}.")
+        video.add(linha_botao("Gravações", "Print de novo, ou o ■ ao lado do relógio, para a gravação", caixa_b))
+        self.corpo.append(video)
+
+        at = Adw.PreferencesGroup(title="Atalhos", description="Para trocar a tecla, use Atalhos (prévia de 15 s).")
+        self.ancoras["atalhos_captura"] = at
+        for a in sc.atalhos_sidera():
+            if "sidera-captura" in a["acao"]:
+                at.add(linha_botao(sc.combo_bonito(a["combo"]), a["nome"],
+                                   botao("Trocar", lambda: self.janela.ir_para("atalhos"), "flat")))
+        self.corpo.append(at)
+
+    @staticmethod
+    def abrir_pasta(chave: str):
+        p = Path(sc.captura_conf()[chave]).expanduser()
+        p.mkdir(parents=True, exist_ok=True)
+        sc.abrir("xdg-open", str(p))
+
+
 class Notificacoes(Secao):
     TITULO, ICONE = "Notificações e Central", "preferences-system-notifications-symbolic"
     GRUPOS = ("notificacoes", "central")
@@ -1577,7 +1610,7 @@ AJUDA_EXTRA = [
 SECOES = [("papel", Papel), ("bloqueio", Bloqueio), ("banner", Banner), ("aparencia", Aparencia),
           ("tela", Tela), ("barra", Barra), ("launcher", Launcher), ("janelas", Janelas),
           ("widgets", AreaDeTrabalho), ("notificacoes", Notificacoes), ("terminal", Terminal),
-          ("atalhos", Atalhos), ("sistema", Sistema), ("sobre", Sobre), ("ajuda", Ajuda)]
+          ("captura", Captura), ("atalhos", Atalhos), ("sistema", Sistema), ("sobre", Sobre), ("ajuda", Ajuda)]
 APELIDOS = {"area": "widgets", "central": "notificacoes", "shell": "terminal", "diagnostico": "sobre"}
 
 
