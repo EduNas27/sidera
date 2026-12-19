@@ -59,10 +59,14 @@ APPS
   Super+Shift+Enter ........... menu "sidera" no terminal (mesmas opções)
 
 SISTEMA
-  Print ....................... menu de captura: região (com/sem anotação), tela,
-                                janela e GRAVAR A TELA (sem áudio, sistema,
-                                microfone ou os dois). Print de novo → Parar.
-                                Vídeos em ~/Vídeos/Gravações (muda no app).
+  Print ....................... CAPTURA: a tela congela; Área / Tela / Janela,
+                                Foto ou Vídeo (sem áudio, sistema, microfone ou
+                                os dois), cursor. Enter captura, Esc cancela.
+                                Foto: copiada + @IMAGENS@/Capturas + aviso
+                                (Abrir, Pasta, Editar). Gravando: tempo ao lado
+                                do relógio; Print de novo ou ■ → Parar.
+                                Vídeos em ~/Vídeos/Gravações. Opções: App → Captura.
+  Super+Print ................. gravar a tela inteira direto (de novo: para)
                                 Microfone estourado: baixe a entrada no painel
                                 de áudio do Noctalia (~35%).
   Super+L ..................... bloquear

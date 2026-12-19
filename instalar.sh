@@ -436,6 +436,13 @@ ajustes_sistema() {
         faz "${SUDO[@]}" systemd-hwdb update || true
         faz "${SUDO[@]}" udevadm trigger -s input || true
     fi
+    if [ "$DIGITAL" = sim ] && tem pkexec; then
+        # Ajudante root fixo do app (só liga/desliga as linhas do Sidera no PAM e cria/remove contas);
+        # o PAM em si só muda quando você liga uma opção em App → Digital.
+        info "digital: ajudante do app (pkexec) e regra do polkit"
+        faz "${SUDO[@]}" install -D -o root -g root -m 755 "$R/sistema/sidera-digital-root" /usr/local/libexec/sidera-digital-root
+        faz "${SUDO[@]}" install -D -o root -g root -m 644 "$R/sistema/org.sidera.digital.policy" /usr/share/polkit-1/actions/org.sidera.digital.policy
+    fi
     tem systemctl && { faz "${SUDO[@]}" systemctl enable --now fstrim.timer || true; }
     local zsh; zsh="$(command -v zsh || true)"
     if [ -n "$zsh" ] && [ "$(getent passwd "$USER" 2>/dev/null | cut -d: -f7)" != "$zsh" ]; then

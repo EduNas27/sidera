@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Sidera: o app liga/desliga a digital no PAM e cria/remove contas de pessoas pelo
+     ajudante fixo /usr/local/libexec/sidera-digital-root (dono root). -->
+<policyconfig>
+  <vendor>Sidera</vendor>
+  <action id="org.sidera.digital">
+    <description>Configure the fingerprint and people accounts</description>
+    <description xml:lang="pt_BR">Configurar a digital e as contas de pessoas</description>
+    <message>Authentication is required to change fingerprint and account settings</message>
+    <message xml:lang="pt_BR">Digite a senha de administrador para mudar a digital ou as contas</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/sidera-digital-root</annotate>
+  </action>
+</policyconfig>
