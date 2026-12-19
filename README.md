@@ -1,3 +1,18 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/marca/Sidera/Logo-completo/sidera-logo-completo-fundo-escuro.svg">
+    <img src="assets/marca/Sidera/Logo-completo/sidera-logo-completo-fundo-claro.svg" alt="Sidera" width="440">
+  </picture>
+</p>
+
+<p align="center">
+  um produto<br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/marca/EduNasc/Logo-completo/edunasc-logo-completo-fundo-escuro.svg">
+    <img src="assets/marca/EduNasc/Logo-completo/edunasc-logo-completo-fundo-claro.svg" alt="EduNasc" width="200">
+  </picture>
+</p>
+
 # ✦ Sidera
 
 Sidera é um tema completo de desktop para Linux, azul-noite e minimalista, montado sobre o
