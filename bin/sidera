@@ -405,6 +405,64 @@ class Atalhos(Sub):
         self.status(sc.alterar_atalho(self.lista[i]["combo"], combo))
 
 
+class EncaixeTeclado(Sub):
+    """Encaixe pelo teclado: cada ação com atalho do Sidera (ligada) ou sem (desligada)."""
+    TITULO = "Janelas: encaixe pelo teclado"
+
+    def compose_corpo(self):
+        yield Label("Escolha a ação, digite a combinação (ex.: Super+Shift+←) e Gravar; Desligar tira o "
+                    "atalho do Sidera (um padrão do Umbriel para a mesma ação continua valendo).", classes="dica")
+        yield ListView(id="lista")
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="nova combinação", id="combo")
+            yield Button("Gravar", id="gravar", variant="primary")
+            yield Button("Desligar", id="desligar")
+
+    def on_mount(self):
+        self.recarregar()
+
+    def recarregar(self):
+        self.lista = sc.encaixes_teclado()
+        lv = self.query_one("#lista", ListView)
+        i = lv.index or 0
+        lv.clear()
+        for e in self.lista:
+            tecla = sc.combo_bonito(e["combo"]) if e["combo"] else "desligado"
+            extra = f"  (Umbriel: {sc.combo_bonito(e['pacote'])})" if e["pacote"] else ""
+            lv.append(ListItem(Label(f"{tecla:<14} {e['nome']}{extra}", markup=False)))
+        lv.index = min(i, len(self.lista) - 1)
+
+    @on(Input.Changed, "#combo")
+    def previa(self, ev: Input.Changed):
+        i = self.indice()
+        combo = sc.combo_de_texto(ev.value)
+        if not ev.value.strip():
+            return self.status("")
+        if not combo:
+            return self.status("combinação não reconhecida (use Super, Ctrl, Alt, Shift + tecla)")
+        cs = sc.conflitos(combo, ignorar=self.lista[i]["combo"] if i is not None else "")
+        sid = [c for c in cs if c[2]]
+        self.status(f"{sc.combo_bonito(combo)}: " + (f"já é \"{sc.nome_acao(sid[0][1])}\" no Sidera" if sid else
+                    f"substitui o padrão \"{sc.nome_acao(cs[0][1])}\"" if cs else "livre"))
+
+    @on(Button.Pressed, "#gravar")
+    def gravar(self):
+        i = self.indice()
+        combo = sc.combo_de_texto(self.query_one("#combo", Input).value)
+        if i is None or not combo:
+            return self.status("Escolha a ação e digite a combinação.")
+        self.status(sc.definir_atalho_acao(self.lista[i]["acao"], combo))
+        self.recarregar()
+
+    @on(Button.Pressed, "#desligar")
+    def desligar(self):
+        i = self.indice()
+        if i is None:
+            return self.status("Escolha a ação.")
+        self.status(sc.remover_atalho_acao(self.lista[i]["acao"]))
+        self.recarregar()
+
+
 class Colinha(Sub):
     TITULO = "Colinha de atalhos"
 
@@ -579,7 +637,9 @@ ITENS = [
     ("colinha", "Colinha de atalhos", Colinha),
     ("bateria", "Bateria: limite de carga", Bateria),
     ("tela", "Tela: escala e tamanho da interface (com prévia)", Tela),
-    ("janelas", "Janelas: cantos, borda, espaço, sombra, desfoque, animações", tela_ajustes("janelas")),
+    ("janelas", "Janelas: borda, brilho, cantos, espaço, transparência, desfoque, animações", tela_ajustes("janelas")),
+    ("encaixe", "Janelas: encaixe ao arrastar (bordas e cantos)", tela_ajustes("encaixe")),
+    ("encaixe_tecl", "Janelas: encaixe pelo teclado (metades, quartos, maximizar…)", EncaixeTeclado),
     ("repeticao", "Teclado: repetição e Num Lock", tela_ajustes("teclado")),
     ("ponteiro", "Touchpad e mouse", tela_ajustes("ponteiro")),
     ("teclas", "Teclas especiais: volume/brilho, Caps Lock, Alt+Tab, Super, Super+D", tela_ajustes("teclas")),

@@ -20,6 +20,8 @@ QT_QPA_PLATFORMTHEME = "qt6ct"
 prefer_no_csd = true
 corner_radius = 10
 border_width  = 2
+drag_opacity = 0.75
+outer_border_width = 0
 
 [appearance.shadow]
 enabled  = true
@@ -88,6 +90,7 @@ sidera = { damping = 1.0, stiffness = 520 }
 
 [animation.windows_in]
 curve = "sidera"
+style = "popin"
 
 [animation.windows_out]
 curve = "sidera"
@@ -299,3 +302,20 @@ scroll_button = "MouseMiddle"
 [[input.device]]
 name          = "TPPS/2 IBM TrackPoint"
 scroll_button = "MouseMiddle"
+
+# Brilho da borda (app Sidera → Janelas): preset próprio com o shader "pulse" do pacote.
+# speed = 0 deixa o brilho fixo; [effects] border = "" desliga.
+[effects.preset.sidera_brilho]
+kind      = "border"
+shader    = "/usr/share/umbriel/effects/border/pulse/shader.glsl"
+palette   = true
+padding   = 24
+speed     = 1.0
+
+[effects.preset.sidera_brilho.light]
+spread    = 48
+intensity = 1.2
+threshold = 0.4
+
+[effects]
+border = ""

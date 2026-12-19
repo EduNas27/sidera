@@ -28,6 +28,15 @@ JANELAS (flutuantes, novas abrem centralizadas)
   F11 ......................... tela cheia
   Arrastar ao topo da tela .... maximiza
 
+ENCAIXE DE JANELAS
+  Arrastar até a borda ......... esquerda/direita = metade; cantos = quarto;
+                                 cima = maximizar (cada zona muda no app)
+  Super+← / Super+→ ............ metade esquerda / direita
+  Super+↑ / Super+↓ ............ maximizar / minimizar
+  Metades de cima/baixo, quartos, centralizar, voltar ao tamanho de antes:
+  sem tecla de fábrica — ligue e escolha a tecla em App → Janelas →
+  Encaixe pelo teclado (ou menu sidera → Janelas: encaixe pelo teclado).
+
 ÁREAS DE TRABALHO (7, em pontos na barra)
   Super+1 … 7 ................. ir direto para a área 1 … 7
   Super+Shift+1 … 7 ........... levar a janela para a área 1 … 7

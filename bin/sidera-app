@@ -657,7 +657,8 @@ class CapturaAtalho(Adw.Dialog):
         tv.add_top_bar(Adw.HeaderBar())
         b = caixa(espaco=12, margin_top=12, margin_bottom=18, margin_start=18, margin_end=18)
         b.append(rotulo(f"{item['nome']}", "heading", xalign=0.5))
-        b.append(rotulo(f"Atual: {sc.combo_bonito(item['combo'])}", "dica", xalign=0.5))
+        b.append(rotulo(f"Atual: {sc.combo_bonito(item['combo']) if item['combo'] else 'sem atalho'}",
+                        "dica", xalign=0.5))
         self.mostra = rotulo("Aperte a nova combinação…", "captura", xalign=0.5)
         b.append(self.mostra)
         self.info = rotulo("Esc cancela. Os atalhos do sistema ficam pausados aqui.", "dica", wrap=True, xalign=0.5)
@@ -719,8 +720,12 @@ class CapturaAtalho(Adw.Dialog):
     def confirmar(self):
         combo, antigo = self.combo, self.item["combo"]
         self.close()
-        self.secao.executar(sc.alterar_atalho, antigo, combo, depois=lambda ok: self.secao.montar(),
-                            ocupado="Validando com o Umbriel…")
+        if self.item.get("acao"):                    # ação do encaixe: cria o atalho se não houver
+            self.secao.executar(sc.definir_atalho_acao, self.item["acao"], combo,
+                                depois=lambda ok: self.secao.montar(), ocupado="Validando com o Umbriel…")
+        else:
+            self.secao.executar(sc.alterar_atalho, antigo, combo, depois=lambda ok: self.secao.montar(),
+                                ocupado="Validando com o Umbriel…")
 
 
 class Atalhos(Secao):
@@ -754,9 +759,53 @@ class Atalhos(Secao):
         CapturaAtalho(self, item).present(self.janela)
 
 
+class Janelas(Secao):
+    TITULO, ICONE = "Janelas", "window-new-symbolic"
+    DICA = ("Bordas, brilho, cantos, espaço, transparência, desfoque, animações e encaixe. Tudo é do próprio "
+            "Umbriel, vale na hora e é validado antes de ficar. Os apps abrem na área e na tela onde você está.")
+
+    def construir(self):
+        self.corpo.append(self.grupo_ajustes("janelas"))
+        self.corpo.append(self.grupo_ajustes("encaixe"))
+        g = Adw.PreferencesGroup(
+            title="Encaixe pelo teclado",
+            description="Ligue cada encaixe e clique na tecla para trocar. Desligar tira o atalho do Sidera; "
+                        "se o Umbriel tiver um padrão próprio para a ação, ele continua valendo (o Umbriel não "
+                        "tem como desativar um atalho do pacote).")
+        for e in sc.encaixes_teclado():
+            b = Gtk.Button(label=sc.combo_bonito(e["combo"]) if e["combo"] else "Definir…", valign=Gtk.Align.CENTER)
+            b.add_css_class("tecla")
+            b.connect("clicked", lambda _b, it=e: self.capturar(it))
+            sw = Gtk.Switch(active=bool(e["combo"]), valign=Gtk.Align.CENTER)
+            sw.connect("notify::active", lambda s, _p, it=e: self.ligar(it, s.get_active()))
+            sub = f"Padrão do Umbriel também: {sc.combo_bonito(e['pacote'])}" if e["pacote"] else ""
+            r = Adw.ActionRow(title=e["nome"], subtitle=sub)
+            r.add_suffix(b)
+            r.add_suffix(sw)
+            g.add(r)
+        self.corpo.append(g)
+        n = Adw.PreferencesGroup(
+            title="O que o Umbriel 1.1 não faz",
+            description="Lembrar tamanho e posição de cada app; ímã entre janelas; terços da tela; sugerir outra "
+                        "janela para a metade livre; redimensionar duas janelas encaixadas juntas. Ficam de fora "
+                        "até existirem no Umbriel (nada sob medida sem você pedir).")
+        self.corpo.append(n)
+
+    def capturar(self, item: dict):
+        self.janela.pausar_atalhos()
+        CapturaAtalho(self, item).present(self.janela)
+
+    def ligar(self, item: dict, ligado: bool):
+        if ligado and not item["combo"]:
+            self.capturar(item)
+        elif not ligado and item["combo"]:
+            self.executar(sc.remover_atalho_acao, item["acao"], depois=lambda ok: self.montar(),
+                          ocupado="Validando com o Umbriel…")
+
+
 class Aparencia(Secao):
     TITULO, ICONE = "Aparência", "applications-graphics-symbolic"
-    DICA = "Bordas do Umbriel, Kitty, launcher e este app acompanham a paleta. GTK/Qt ficam com as cores originais."
+    DICA = "Paleta, estilo das áreas, Kitty e launcher. Bordas do Umbriel, Kitty, launcher e este app acompanham a paleta; GTK/Qt ficam com as cores originais. Janelas têm seção própria."
 
     def construir(self):
         atual = sc.paleta_atual()
@@ -801,7 +850,7 @@ class Aparencia(Secao):
         self.corpo.append(self.mostra)
         self.corpo.append(botao("Aplicar estilo das áreas", self.aplicar_areas, "suggested-action", "pill"))
         self.previa()
-        for chave in ("janelas", "terminal", "launcher"):
+        for chave in ("terminal", "launcher"):
             self.corpo.append(self.grupo_ajustes(chave))
 
     def simbolos(self) -> list[str]:
@@ -1017,7 +1066,7 @@ class Sistema(Secao):
 
 
 SECOES = [("papel", Papel), ("bloqueio", Bloqueio), ("banner", Banner), ("atalhos", Atalhos),
-          ("aparencia", Aparencia), ("area", AreaDeTrabalho), ("sistema", Sistema)]
+          ("janelas", Janelas), ("aparencia", Aparencia), ("area", AreaDeTrabalho), ("sistema", Sistema)]
 
 
 # ================================================================ janela

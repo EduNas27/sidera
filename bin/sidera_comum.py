@@ -936,6 +936,14 @@ ACOES = [
     (r"settings-open display", "Configurações de tela"),
     (r"gnome-calculator", "Calculadora"),
     (r"nautilus", "Arquivos (Nautilus)"),
+    (r"window-set-region top_left", "Quarto superior esquerdo"),
+    (r"window-set-region top_right", "Quarto superior direito"),
+    (r"window-set-region bottom_left", "Quarto inferior esquerdo"),
+    (r"window-set-region bottom_right", "Quarto inferior direito"),
+    (r"window-set-region top", "Metade de cima"),
+    (r"window-set-region bottom", "Metade de baixo"),
+    (r"^window-center", "Centralizar"),
+    (r"^window-clear-region", "Voltar ao tamanho e posição de antes"),
     (r"^window-set-region (\S+)", "Encaixar: {0}"),
     (r"^column-move-left", "Mover coluna à esquerda (lado a lado)"),
     (r"^column-move-right", "Mover coluna à direita (lado a lado)"),
@@ -1088,6 +1096,83 @@ def alterar_atalho(combo_antigo: str, combo_novo: str) -> Resultado:
 
 
 
+# ================================================================ encaixe de janelas pelo teclado
+# Tudo o que o Umbriel 1.1 sabe fazer com uma janela flutuante (modo stacking), sem nada sob medida.
+ENCAIXES_TECLADO = [
+    ("window-set-region left", "Metade esquerda"),
+    ("window-set-region right", "Metade direita"),
+    ("window-set-region top", "Metade de cima"),
+    ("window-set-region bottom", "Metade de baixo"),
+    ("window-set-region top_left", "Quarto superior esquerdo"),
+    ("window-set-region top_right", "Quarto superior direito"),
+    ("window-set-region bottom_left", "Quarto inferior esquerdo"),
+    ("window-set-region bottom_right", "Quarto inferior direito"),
+    ("window-toggle-maximize", "Maximizar / restaurar"),
+    ("window-toggle-maximize-to-edges", "Maximizar sem espaço nem borda"),
+    ("window-center", "Centralizar"),
+    ("window-clear-region", "Voltar ao tamanho e posição de antes"),
+    ("window-toggle-fullscreen", "Tela cheia"),
+    ("window-minimize", "Minimizar"),
+]
+_MARCA_FN = "# --- Teclas especiais"
+
+
+def encaixes_teclado() -> list[dict]:
+    """[{acao, nome, combo (do Sidera ou ""), pacote (atalho do pacote que continua valendo)}]."""
+    sidera = atalhos_sidera(com_fn=True)
+    ativos = atalhos_ativos()
+    meus = {normalizar(a["combo"]) for a in sidera}
+    lista = []
+    for acao, nome in ENCAIXES_TECLADO:
+        combo = next((a["combo"] for a in sidera if a["acao"] == acao), "")
+        pac = [c for c, a in ativos.items() if a == acao and normalizar(c) not in meus]
+        lista.append({"acao": acao, "nome": nome, "combo": combo, "pacote": pac[0] if pac else ""})
+    return lista
+
+
+def definir_atalho_acao(acao: str, combo_novo: str) -> Resultado:
+    """Dá (ou troca) o atalho do Sidera para uma ação. Valida; se falhar, desfaz sozinho."""
+    antigo = next((a["combo"] for a in atalhos_sidera(True) if a["acao"] == acao), "")
+    if antigo:
+        return alterar_atalho(antigo, combo_novo)
+    if any(do_sidera for _, _, do_sidera in conflitos(combo_novo)):
+        c = conflitos(combo_novo)[0]
+        return False, f"{combo_bonito(combo_novo)} já é \"{nome_acao(c[1])}\" no Sidera"
+    txt = UMBRIEL_SIDERA.read_text()
+    if txt.count(_MARCA_FN) != 1:
+        return False, "não achei o bloco das teclas especiais em sidera.toml"
+    linha = f'{json.dumps(combo_novo)} = {{ action = {json.dumps(acao)}, repeat = false }}\n'
+    novo = txt.replace(_MARCA_FN, linha + "\n" + _MARCA_FN, 1).replace("\n\n\n" + _MARCA_FN, "\n\n" + _MARCA_FN)
+    ok, out = _gravar_umbriel(novo, {f'"{combo_novo}"'})
+    if not ok:
+        return False, out
+    if normalizar(combo_novo) not in {normalizar(c) for c in atalhos_ativos()}:
+        UMBRIEL_SIDERA.write_text(txt)
+        return False, "o Umbriel não carregou o atalho novo; desfeito"
+    return True, commit(f"Atalho: {nome_acao(acao)} → {combo_bonito(combo_novo)}")
+
+
+def remover_atalho_acao(acao: str) -> Resultado:
+    """Tira do sidera.toml os atalhos desta ação. O Umbriel não tem "desligar atalho": se o pacote
+    tiver um atalho para a mesma ação (ou outro uso da mesma tecla), ele volta a valer."""
+    combos = [a["combo"] for a in atalhos_sidera(True) if a["acao"] == acao]
+    if not combos:
+        return True, "já estava sem atalho do Sidera"
+    txt = UMBRIEL_SIDERA.read_text()
+    novo = txt
+    for c in combos:
+        novo, n = re.subn(r'^\s*"' + re.escape(c) + r'"\s*=.*\n', "", novo, count=1, flags=re.M)
+        if n != 1:
+            return False, f"não achei \"{c}\" em sidera.toml"
+    ok, out = _gravar_umbriel(novo, {f'"{c}"' for c in combos})
+    if not ok:
+        return False, out
+    volta = [f"{combo_bonito(c)} = {nome_acao(a)}" for c, a in atalhos_ativos().items()
+             if normalizar(c) in {normalizar(x) for x in combos}]
+    msg = commit(f"Atalho desligado: {nome_acao(acao)} ({', '.join(combo_bonito(c) for c in combos)})")
+    return True, msg + (f" — volta o padrão do pacote: {'; '.join(volta)}" if volta else "")
+
+
 # ================================================================ edição segura de arquivos
 def _so_linhas_permitidas(antes: str, depois: str, permitido) -> bool:
     """True se toda linha que mudou (tirada ou posta) passa em `permitido(linha)` ou é vazia."""
@@ -1119,13 +1204,14 @@ def _toml_definir(txt: str, secao: str, chave: str, literal: str, comentario: st
     return "\n".join(linhas)
 
 
-def _gravar_umbriel(novo: str, chaves: set[str]) -> Resultado:
-    """Grava sidera.toml só se as linhas mudadas forem das `chaves`; valida; desfaz se falhar."""
+def _gravar_umbriel(novo: str, chaves: set[str], linhas: frozenset[str] = frozenset()) -> Resultado:
+    """Grava sidera.toml só se as linhas mudadas forem das `chaves` (ou exatamente uma das `linhas`
+    de um bloco novo conhecido); valida; desfaz se falhar."""
     txt = UMBRIEL_SIDERA.read_text()
     if novo == txt:
         return True, ""
     rx = re.compile(r"^\s*(\[[\w.\-@]+\]|(" + "|".join(re.escape(c) for c in chaves) + r")\s*=)")
-    if not _so_linhas_permitidas(txt, novo, lambda l: bool(rx.match(l))):
+    if not _so_linhas_permitidas(txt, novo, lambda l: bool(rx.match(l)) or l in linhas):
         return False, "edição inesperada em sidera.toml; nada foi alterado"
     UMBRIEL_SIDERA.write_text(novo)
     ok, out = _umbriel_ok()
@@ -1309,19 +1395,50 @@ def _trocar_acao_kb(txt: str, combo: str, acao_nova: str, fn_valor=None) -> tupl
     rx = re.compile(r'^(\s*"' + re.escape(combo) + r'"\s*=\s*(?:\{\s*action\s*=\s*)?)"((?:[^"\\]|\\.)*)"', re.M)
     return rx.subn(lambda m: m.group(1) + json.dumps(acao_nova, ensure_ascii=False), txt, count=1)
 
+ZONAS_OPCOES = [("region", "Encaixar (metade ou quarto)"), ("maximize", "Maximizar"), ("none", "Nada")]
+ABRIR_OPCOES = [("popin", "Surgir"), ("zoom", "Zoom"), ("slide", "Deslizar"), ("fade", "Esmaecer"), ("none", "Sem animação")]
+FECHAR_OPCOES = [("popin", "Encolher"), ("zoom", "Zoom"), ("slide", "Deslizar"), ("fade", "Esmaecer")]
+AREAS_ANIM_OPCOES = [("slide", "Deslizar (vertical)"), ("reveal", "Revelar")]
+VELOCIDADE_OPCOES = [("300", "Lenta"), ("520", "Normal"), ("850", "Rápida"), ("1300", "Muito rápida")]
+BRILHO_OPCOES = [("", "Desligado"), ("fixo", "Fixo, na cor do tema"), ("pulsante", "Pulsante, na cor do tema")]
+BRILHO_PRESET = "sidera_brilho"                       # preset próprio com o shader "pulse" do pacote
+BRILHO_SECAO = f"effects.preset.{BRILHO_PRESET}"
+
 # Cada item: id, rótulo, tipo (int|float|bool|pct), mín, máx, passo, onde (origem, caminho).
 # Origens: umbriel (sidera.toml, chave "seção.chave"), inativas (regra de janela sem foco),
 # kitty (kitty.conf), rofi (sidera.rasi). Telas (app e TUI) montam os controles desta lista.
 AJUSTES: dict[str, dict] = {
-    "janelas": {"titulo": "Janelas", "dica": "Bordas, cantos, espaço e efeitos do Umbriel. Vale na hora.",
+    "janelas": {"titulo": "Janelas", "dica": "Bordas, brilho, cantos, espaço, transparência, desfoque e animações. Vale na hora.",
                 "itens": [
-        ("cantos", "Cantos arredondados (px)", "int", 0, 30, 1, ("umbriel", "appearance.corner_radius")),
         ("borda", "Espessura da borda (px)", "int", 0, 8, 1, ("umbriel", "appearance.border_width")),
+        ("borda_ext", "Contorno externo (px)", "int", 0, 8, 1, ("umbriel", "appearance.outer_border_width")),
+        ("brilho", "Brilho da borda", "escolha", BRILHO_OPCOES, None, None, ("brilho", "")),
+        ("brilho_int", "Intensidade do brilho", "float", 0.2, 3.0, 0.1, ("umbriel", f"{BRILHO_SECAO}.light.intensity")),
+        ("cantos", "Cantos arredondados (px)", "int", 0, 30, 1, ("umbriel", "appearance.corner_radius")),
         ("espaco", "Espaço entre janelas (px)", "int", 0, 40, 1, ("umbriel", "layout.gap")),
         ("inativas", "Opacidade das janelas sem foco", "pct", 0.5, 1.0, 0.02, ("inativas", "")),
         ("sombra", "Sombra", "bool", 0, 1, 1, ("umbriel", "appearance.shadow.enabled")),
+        ("sombra_tam", "Tamanho da sombra (px)", "int", 0, 60, 1, ("umbriel", "appearance.shadow.softness")),
         ("desfoque", "Desfoque (vidro)", "bool", 0, 1, 1, ("umbriel", "appearance.blur.enabled")),
         ("animacoes", "Animações", "bool", 0, 1, 1, ("umbriel", "animation.enabled")),
+        ("velocidade", "Velocidade das animações", "escolha", VELOCIDADE_OPCOES, None, None, ("mola", "")),
+        ("abrir", "Animação ao abrir", "escolha", ABRIR_OPCOES, None, None, ("umbriel", "animation.windows_in.style")),
+        ("fechar", "Animação ao fechar", "escolha", FECHAR_OPCOES, None, None, ("umbriel", "animation.windows_out.style")),
+        ("trocar_area", "Animação ao trocar de área", "escolha", AREAS_ANIM_OPCOES, None, None, ("umbriel", "animation.workspaces.style")),
+    ]},
+    "encaixe": {"titulo": "Encaixe ao arrastar",
+                "dica": "Arraste a janela até a borda ou o canto da tela. Cada zona pode encaixar, maximizar ou não fazer nada.",
+                "itens": [
+        ("zonas", "Encaixar ao arrastar até a borda", "bool", 0, 1, 1, ("umbriel", "layout.stacking.drop_zones")),
+        ("z_top", "Borda de cima", "escolha", ZONAS_OPCOES, None, None, ("umbriel", "layout.stacking.drop_zone_actions.top")),
+        ("z_left", "Borda esquerda", "escolha", ZONAS_OPCOES, None, None, ("umbriel", "layout.stacking.drop_zone_actions.left")),
+        ("z_right", "Borda direita", "escolha", ZONAS_OPCOES, None, None, ("umbriel", "layout.stacking.drop_zone_actions.right")),
+        ("z_bottom", "Borda de baixo", "escolha", ZONAS_OPCOES, None, None, ("umbriel", "layout.stacking.drop_zone_actions.bottom")),
+        ("z_top_left", "Canto superior esquerdo", "escolha", ZONAS_OPCOES, None, None, ("umbriel", "layout.stacking.drop_zone_actions.top_left")),
+        ("z_top_right", "Canto superior direito", "escolha", ZONAS_OPCOES, None, None, ("umbriel", "layout.stacking.drop_zone_actions.top_right")),
+        ("z_bottom_left", "Canto inferior esquerdo", "escolha", ZONAS_OPCOES, None, None, ("umbriel", "layout.stacking.drop_zone_actions.bottom_left")),
+        ("z_bottom_right", "Canto inferior direito", "escolha", ZONAS_OPCOES, None, None, ("umbriel", "layout.stacking.drop_zone_actions.bottom_right")),
+        ("arrastando", "Opacidade da janela sendo arrastada", "pct", 0.3, 1.0, 0.05, ("umbriel", "appearance.drag_opacity")),
     ]},
     "teclado": {"titulo": "Repetição do teclado", "dica": "Tecla segurada: quanto espera e quantas vezes por segundo repete.",
                 "itens": [
@@ -1401,15 +1518,48 @@ def _ler_inativas() -> str:
     return m.group(1) if m else "1.0"
 
 
-PADROES_AJUSTE = {"input.touchpad.sensitivity": 0.0, "input.mouse.sensitivity": 0.0}
+PADROES_AJUSTE = {"input.touchpad.sensitivity": 0.0, "input.mouse.sensitivity": 0.0,
+                  "animation.windows_in.style": "popin", "animation.windows_out.style": "popin",
+                  "animation.workspaces.style": "slide", "appearance.outer_border_width": 0,
+                  "appearance.drag_opacity": 0.75, f"{BRILHO_SECAO}.light.intensity": 1.2,
+                  **{f"layout.stacking.drop_zone_actions.{z}": "region" for z in
+                     ("top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right")}}
+
+
+def _umbriel_valor(alvo: str, padrao=None):
+    ok, out = run("umbriel", "config", "get", alvo)
+    s = out.strip() if ok else ""
+    if s in ("", "null"):
+        return PADROES_AJUSTE.get(alvo, padrao)
+    try:
+        return json.loads(s)
+    except json.JSONDecodeError:
+        return s
+
+
+def _brilho_atual() -> str:
+    if _umbriel_valor("effects.border", "") != BRILHO_PRESET:
+        return ""
+    return "fixo" if float(_umbriel_valor(f"{BRILHO_SECAO}.speed", 1.0) or 0) == 0 else "pulsante"
+
+
+def _mola_atual() -> str:
+    v = _umbriel_valor("animation.springs.sidera.stiffness", 520)
+    try:
+        return f"{float(v):g}"
+    except (TypeError, ValueError):
+        return "520"
 
 
 def ajustes_atuais(grupo: str) -> dict:
     vals = {}
     for ident, _, tipo, lo, hi, _, (origem, alvo) in AJUSTES[grupo]["itens"]:
         if origem == "umbriel":
-            ok, out = run("umbriel", "config", "get", alvo)
-            v = out.strip() if ok and out.strip() not in ("", "null") else PADROES_AJUSTE.get(alvo, lo)
+            v = _umbriel_valor(alvo, lo[0][0] if tipo == "escolha" else lo)
+        elif origem == "brilho":
+            v = _brilho_atual()
+        elif origem == "mola":
+            v = _mola_atual()
         elif origem == "inativas":
             v = _ler_inativas()
         elif origem == "kitty":
@@ -1455,6 +1605,33 @@ def _texto_valor(tipo: str, v, opcoes=None) -> str:
     return f"{v:g}"
 
 
+def _garantir_brilho(txt: str) -> str:
+    """O preset do brilho mora no sidera.toml (shader "pulse" do pacote, intensidade e ritmo nossos)."""
+    if f"[{BRILHO_SECAO}]" in txt:
+        return txt
+    return txt.rstrip("\n") + "\n" + BLOCO_BRILHO
+
+
+BLOCO_BRILHO = f"""
+# Brilho da borda (app Sidera → Janelas): preset próprio com o shader "pulse" do pacote.
+# speed = 0 deixa o brilho fixo; [effects] border = "" desliga.
+[{BRILHO_SECAO}]
+kind      = "border"
+shader    = "/usr/share/umbriel/effects/border/pulse/shader.glsl"
+palette   = true
+padding   = 24
+speed     = 1.0
+
+[{BRILHO_SECAO}.light]
+spread    = 48
+intensity = 1.2
+threshold = 0.4
+
+[effects]
+border = ""
+"""
+
+
 def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
     """Aplica os itens que mudaram, todos juntos; valida; desfaz se falhar; um commit."""
     g = AJUSTES[grupo]
@@ -1483,7 +1660,9 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
     for m in mud:
         por_origem.setdefault(m[4][0], []).append(m)
 
-    umb = [o for o in ("umbriel", "inativas", "umbriel_inv", "passo", "caps", "acao") if por_origem.get(o)]
+    linhas_novas = frozenset(BLOCO_BRILHO.splitlines())
+    umb = [o for o in ("umbriel", "inativas", "umbriel_inv", "passo", "caps", "acao", "brilho", "mola")
+           if por_origem.get(o)]
     if umb:
         txt = UMBRIEL_SIDERA.read_text()
         chaves = set()
@@ -1510,7 +1689,20 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
                 return False, "não achei o atalho do Super+D em sidera.toml"
             txt, n = _trocar_acao_kb(txt, combo, v)
             chaves.add(f'"{combo}"')
+        for _, _, _, v, _ in por_origem.get("brilho", []):
+            txt = _garantir_brilho(txt)
+            txt = _toml_definir(txt, "effects", "border", json.dumps(BRILHO_PRESET if v else ""))
+            if v:
+                txt = _toml_definir(txt, BRILHO_SECAO, "speed", "0.0" if v == "fixo" else "1.0")
+            chaves |= {"border", "speed"}
+        for _, _, _, v, _ in por_origem.get("mola", []):
+            ok, out = run("umbriel", "config", "get", "animation.springs.sidera.damping")
+            amort = out.strip() if ok and out.strip() not in ("", "null") else "1.0"
+            txt = _toml_definir(txt, "animation.springs", "sidera", f"{{ damping = {amort}, stiffness = {v} }}")
+            chaves.add("sidera")
         for _, _, tipo, v, (_, alvo) in por_origem.get("umbriel", []):
+            if alvo.startswith(BRILHO_SECAO):
+                txt = _garantir_brilho(txt)
             secao, chave = alvo.rsplit(".", 1)
             txt = _toml_definir(txt, secao, chave, literal_toml(v))
             chaves.add(chave)
@@ -1519,7 +1711,7 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
             if n != 1:
                 return False, "não achei a regra das janelas sem foco em sidera.toml"
             chaves.add("opacity")
-        ok, out = _gravar_umbriel(txt, chaves)
+        ok, out = _gravar_umbriel(txt, chaves, linhas_novas)
         if not ok:
             return False, out
 

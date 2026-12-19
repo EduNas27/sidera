@@ -132,7 +132,8 @@ sete seções:
 | Tela de bloqueio | Fundo, com prévia. |
 | Banner do launcher | Imagem e recorte, com prévia no formato do banner. |
 | Atalhos | Clique na tecla e aperte a nova combinação; conflitos são avisados e a mudança é validada antes de valer. Inclui as teclas Fn e de mídia. |
-| Aparência | Paleta (Sidera, Yuno ou gerada do papel de parede), estilo das áreas, janelas (cantos, borda, espaço, opacidade, sombra, desfoque, animações), Kitty e launcher. |
+| Janelas | Borda (espessura, contorno, brilho fixo ou pulsante), cantos, espaço, transparência sem foco, sombra, desfoque, animações (velocidade e tipo ao abrir, fechar e trocar de área) e encaixe: cada borda e canto da tela escolhe o que faz ao arrastar, e cada encaixe pelo teclado (metades, quartos, maximizar, centralizar, voltar) liga e desliga, com a tecla editável. |
+| Aparência | Paleta (Sidera, Yuno ou gerada do papel de parede), estilo das áreas, Kitty e launcher. |
 | Área de trabalho | Frase do widget, GIF e player de música do launcher. |
 | Sistema | Escala da tela e tamanho da interface (com prévia que volta sozinha em 15 s), teclado (layout, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, captura e gravação, bateria, backup e Btrfs Assistant. |
 
@@ -149,7 +150,7 @@ O **menu no terminal** (`Super+Shift+Enter`, comando `sidera`) tem as mesmas op�
 texto (Textual). Como o terminal não recebe a tecla Super, em Atalhos a combinação é digitada
 (por exemplo `Super+Shift+K`). Na importação de imagens ele oferece recorte central, ajuste ou "como está".
 `sidera-app <seção>` abre o app direto numa seção: `papel`, `bloqueio`, `banner`, `atalhos`,
-`aparencia`, `area` ou `sistema`.
+`janelas`, `aparencia`, `area` ou `sistema`.
 
 ## Como restaurar
 
@@ -182,12 +183,27 @@ O repositório guarda marcadores (`@HOME@`, `@IMAGENS@`, `@DOCUMENTOS@`, `@SAIDA
 que é de cada máquina. O `instalar.sh` troca pelos valores detectados, e o `sincronizar.sh`
 faz o caminho inverso.
 
+### Encaixe de janelas: o que o Umbriel faz
+
+| Recurso | No Umbriel 1.1 | Onde ajustar |
+|---|---|---|
+| Arrastar até a borda ou o canto (metade, quarto ou maximizar) | Sim, por zona | App → Janelas → Encaixe ao arrastar |
+| Metades e quartos pelo teclado | Sim | App → Janelas → Encaixe pelo teclado |
+| Maximizar, maximizar sem espaço, tela cheia, minimizar | Sim | idem |
+| Centralizar e voltar ao tamanho anterior | Sim | idem |
+| Lembrar tamanho e posição de cada app | Não | — |
+| Ímã entre janelas, terços, sugerir janela para a metade livre, redimensionar duas juntas | Não | — |
+
+Desligar um encaixe tira o atalho do Sidera; o Umbriel não tem como desativar um atalho do próprio
+pacote (por exemplo `Super+M`, maximizar sem espaço).
+
 ## Histórico
 
 Só por data; o detalhe de cada mudança está no `git log`.
 
 | Data | Mudança | Como desfazer |
 |---|---|---|
+| 19/12/2026 | Janelas (etapa B): seção própria no app e na TUI; brilho da borda, contorno, tamanho da sombra, velocidade e tipo das animações; encaixe por zona ao arrastar e pelo teclado, cada um ligável e com tecla editável | App → Janelas; ou `git revert` do commit |
 | 19/12/2026 | Atalhos da fase 2 (etapa A): launcher em Ctrl+Espaço, Super sozinho = área atual, app em Super+I, Super+D, ajuda com busca (Super+F1 / Super+?), menu do Print com gravação, Alt+Tab só da área atual, teclas Fn editáveis, passo do volume/brilho, Caps Lock | App → Atalhos e Sistema → Teclas especiais; ou `git revert` do commit |
 | 19/12/2026 | Escala da tela e tamanho da interface com prévia; ajustes de janelas, teclado, touchpad, Kitty e launcher no app | App → Sistema / Aparência |
 
