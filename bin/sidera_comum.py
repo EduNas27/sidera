@@ -865,6 +865,21 @@ NOMES_TECLAS = {"comma": ",", "period": ".", "slash": "/", "space": "Espaço", "
 # Nomes amigáveis para as ações do Sidera (o resto mostra a ação crua).
 ACOES = [
     (r"sidera-launcher", "Launcher (rofi)"),
+    (r"sidera-ajuda", "Ajuda: lista de atalhos (com busca)"),
+    (r"sidera-captura", "Menu de captura e gravação de tela"),
+    (r"^overview-toggle spread", "Visão geral da área atual"),
+    (r"^workspace-toggle-show-desktop", "Mostrar a área de trabalho"),
+    (r"desktop-widgets-toggle$", "Mostrar/esconder os widgets"),
+    (r"volume-up", "Aumentar volume"),
+    (r"volume-down", "Diminuir volume"),
+    (r"volume-mute", "Silenciar"),
+    (r"mic-mute", "Silenciar microfone"),
+    (r"brightness-up", "Aumentar brilho"),
+    (r"brightness-down", "Diminuir brilho"),
+    (r"media toggle", "Tocar / pausar"),
+    (r"media next", "Próxima faixa"),
+    (r"media previous", "Faixa anterior"),
+    (r"media stop", "Parar mídia"),
     (r"sidera-app", "App Sidera (ajustes do tema)"),
     (r"kitty --class sidera-tui", "Menu sidera no terminal"),
     (r"^overview-toggle", "Visão geral das janelas"),
@@ -872,7 +887,7 @@ ACOES = [
     (r"settings-toggle", "Configurações do Noctalia"),
     (r"^cheatsheet-toggle", "Colinha do Umbriel"),
     (r"^window-close", "Fechar janela"),
-    (r"^window-toggle-maximize", "Maximizar / restaurar"),
+    (r"^window-toggle-maximize$", "Maximizar / restaurar"),
     (r"^window-minimize", "Minimizar"),
     (r"window-set-region left", "Metade esquerda"),
     (r"window-set-region right", "Metade direita"),
@@ -894,6 +909,49 @@ ACOES = [
     (r"session lock$", "Bloquear"),
     (r"session suspend", "Suspender"),
     (r"^keyboard-layout-next", "Trocar layout do teclado"),
+    (r"^workspace-switch --index (\d+)", "Ir para a área {0}"),
+    (r"^window-move-to-workspace --index (\d+)", "Levar janela para a área {0}"),
+    (r"^window-toggle-maximize-to-edges", "Maximizar até as bordas"),
+    (r"^window-toggle-windowed-fullscreen", "Tela cheia dentro da janela"),
+    (r"^window-toggle-floating", "Flutuante / encaixada"),
+    (r"^window-toggle-pinned", "Fixar em todas as áreas"),
+    (r"^window-focus-next", "Focar próxima janela"),
+    (r"^workspace-focus-last", "Área anterior (última usada)"),
+    (r"^session-quit", "Sair do Umbriel"),
+    (r"^shortcuts-inhibit-toggle", "Pausar atalhos do sistema"),
+    (r"^zoom-in", "Lupa: aproximar"),
+    (r"^zoom-out", "Lupa: afastar"),
+    (r"window-restore-from-scratchpad", "Trazer do scratchpad"),
+    (r"window-move-to-scratchpad", "Mandar para o scratchpad"),
+    (r"scratchpad-focus-next", "Próxima do scratchpad"),
+    (r"panel-toggle session", "Menu de energia"),
+    (r"panel-toggle launcher", "Launcher do Noctalia"),
+    (r"session lock-and-suspend", "Bloquear e suspender"),
+    (r"wifi-toggle", "Wi-Fi liga/desliga"),
+    (r"bluetooth-toggle", "Bluetooth liga/desliga"),
+    (r"keyboard-backlight-up", "Luz do teclado +"),
+    (r"keyboard-backlight-down", "Luz do teclado −"),
+    (r"keyboard-backlight-toggle", "Luz do teclado liga/desliga"),
+    (r"touchpad", "Touchpad liga/desliga"),
+    (r"settings-open display", "Configurações de tela"),
+    (r"gnome-calculator", "Calculadora"),
+    (r"nautilus", "Arquivos (Nautilus)"),
+    (r"^window-set-region (\S+)", "Encaixar: {0}"),
+    (r"^column-move-left", "Mover coluna à esquerda (lado a lado)"),
+    (r"^column-move-right", "Mover coluna à direita (lado a lado)"),
+    (r"^column-toggle-tabbed", "Agrupar em abas (lado a lado)"),
+    (r"^window-consume-from-left", "Puxar janela da esquerda (lado a lado)"),
+    (r"^window-consume-from-right", "Puxar janela da direita (lado a lado)"),
+    (r"^window-consume-right", "Empurrar janela à direita (lado a lado)"),
+    (r"^window-cycle-primary-extent-back", "Largura anterior (lado a lado)"),
+    (r"^window-cycle-primary-extent", "Próxima largura (lado a lado)"),
+    (r"^window-focus-switch-floating", "Focar flutuante ⇄ encaixada"),
+    (r"^window-modify-primary-extent \+", "Mais largura (lado a lado)"),
+    (r"^window-modify-primary-extent -", "Menos largura (lado a lado)"),
+    (r"^window-modify-secondary-extent \+", "Mais altura (lado a lado)"),
+    (r"^window-modify-secondary-extent -", "Menos altura (lado a lado)"),
+    (r"^window-move-down", "Mover janela para baixo (lado a lado)"),
+    (r"^window-move-up", "Mover janela para cima (lado a lado)"),
     (r"window-switcher hold reverse", "Janela anterior (Alt+Tab)"),
     (r"window-switcher hold", "Alternar janelas"),
 ]
@@ -905,8 +963,9 @@ def _acao_texto(v) -> str:
 
 def nome_acao(acao: str) -> str:
     for padrao, nome in ACOES:
-        if re.search(padrao, acao):
-            return nome
+        m = re.search(padrao, acao)
+        if m:
+            return nome.format(*m.groups())
     return acao
 
 
@@ -923,14 +982,51 @@ def combo_texto(mods: set | frozenset, tecla: str) -> str:
     return "+".join([m for m in ORDEM_MODS if m in mods] + [t])
 
 
+FN_NOMES = {"audioraisevolume": "Volume +", "audiolowervolume": "Volume −", "audiomute": "Mudo",
+            "audiomicmute": "Microfone mudo", "audioplay": "Play", "audiopause": "Pausa", "audiostop": "Parar",
+            "audionext": "Próxima", "audioprev": "Anterior", "monbrightnessup": "Brilho +",
+            "monbrightnessdown": "Brilho −", "kbdbrightnessup": "Luz do teclado +",
+            "kbdbrightnessdown": "Luz do teclado −", "kbdlightonoff": "Luz do teclado", "wlan": "Modo avião/Wi-Fi",
+            "touchpadtoggle": "Touchpad", "touchpadon": "Touchpad ligar", "touchpadoff": "Touchpad desligar",
+            "calculator": "Calculadora", "explorer": "Explorador", "mycomputer": "Meu computador",
+            "homepage": "Página inicial", "www": "Navegador", "search": "Busca", "tools": "Ferramentas",
+            "screensaver": "Proteção de tela", "display": "Tela/projetor", "favorites": "Favoritos",
+            "poweroff": "Desligar", "sleep": "Dormir", "suspend": "Suspender", "bluetooth": "Bluetooth"}
+
+
 def combo_bonito(combo: str) -> str:
     """Forma para mostrar: 'Super+Shift+,'."""
     mods, tecla = normalizar(combo)
+    if tecla.startswith("xf86"):                       # teclas especiais: "Fn Volume +"
+        nome = FN_NOMES.get(tecla[4:], combo.split("+")[-1][4:])
+        return "+".join([{"Mod": "Super"}.get(m, m) for m in ORDEM_MODS if m in mods] + [f"Fn {nome}"])
     if tecla in MODS:                                  # tecla sozinha: "Mod" = Super
         return "+".join([{"Mod": "Super"}.get(m, m) for m in ORDEM_MODS if m in mods]
                         + [{"Mod": "Super"}.get(MODS[tecla], MODS[tecla])]) + (" (sozinha)" if not mods else "")
     t = NOMES_TECLAS.get(tecla, tecla.upper() if len(tecla) == 1 else combo.split("+")[-1])
+    if tecla == "slash" and "Shift" in mods:          # Shift+/ = ? (ABNT2 e US)
+        mods, t = mods - {"Shift"}, "?"
     return "+".join([{"Mod": "Super"}.get(m, m) for m in ORDEM_MODS if m in mods] + [t])
+
+
+def combo_de_texto(txt: str) -> str | None:
+    """'Super+Shift+k' / 'ctrl+alt+t' / 'Super+?' → forma do arquivo ('Mod+Shift+K'); None se inválido."""
+    partes = [x.strip() for x in txt.replace(" ", "").split("+") if x.strip()]
+    if not partes:
+        return None
+    *mods_txt, tecla = partes
+    mods = set()
+    for m in mods_txt:
+        if m.lower() not in MODS:
+            return None
+        mods.add(MODS[m.lower()])
+    inverso = {v.lower(): k for k, v in NOMES_TECLAS.items()} | {"?": "slash", "esc": "escape", "enter": "return"}
+    if tecla == "?":
+        mods.add("Shift")
+    tecla = inverso.get(tecla.lower(), tecla)
+    if tecla.lower() in MODS and not mods:                  # "Super" sozinha
+        return MODS[tecla.lower()]
+    return combo_texto(mods, tecla)
 
 
 def atalhos_ativos() -> dict[str, str]:
@@ -1168,6 +1264,51 @@ def _vigia(tipo: str, token: str) -> None:
 
 
 # ================================================================ ajustes simples (antes só por arquivo)
+CAPS_OPCOES = [("", "Normal (maiúsculas)"), ("caps:escape", "Vira Esc"), ("caps:ctrl_modifier", "Vira Ctrl"),
+               ("caps:backspace", "Vira Backspace"), ("caps:none", "Desligado")]
+SUPER_D_OPCOES = [("workspace-toggle-show-desktop", "Mostrar a área de trabalho (minimiza as janelas)"),
+                  ("spawn noctalia msg desktop-widgets-toggle", "Mostrar/esconder os widgets")]
+CAPTURA_CONF = CFG / "sidera" / "captura.conf"
+CAPTURA_PADRAO = {"PASTA": "", "FPS": "60", "QUALIDADE": "high"}
+
+
+def captura_conf() -> dict:
+    d = dict(CAPTURA_PADRAO)
+    try:
+        for linha in CAPTURA_CONF.read_text().splitlines():
+            k, _, v = linha.partition("=")
+            if k.strip() in d:
+                d[k.strip()] = v.strip().strip('"')
+    except OSError:
+        pass
+    if not d["PASTA"]:
+        d["PASTA"] = curto(_pasta_xdg("VIDEOS", "Vídeos") / "Gravações")
+    return d
+
+
+def _gravar_captura_conf(d: dict) -> None:
+    CAPTURA_CONF.parent.mkdir(parents=True, exist_ok=True)
+    CAPTURA_CONF.write_text("# Sidera — captura e gravação (app Sidera → Sistema; menu `sidera` → Captura).\n"
+                            + "".join(f'{k}="{d[k]}"\n' for k in CAPTURA_PADRAO))
+
+
+def _kb_acao(combo: str) -> str:
+    try:
+        return _acao_texto(tomllib.loads(UMBRIEL_SIDERA.read_text()).get("keybinds", {}).get(combo, ""))
+    except (OSError, tomllib.TOMLDecodeError):
+        return ""
+
+
+def _combo_da_acao(valores: list[str]) -> str | None:
+    """O atalho do sidera.toml cuja ação é uma das opções (o usuário pode ter trocado a tecla)."""
+    return next((a["combo"] for a in atalhos_sidera(True) if a["acao"] in valores), None)
+
+
+def _trocar_acao_kb(txt: str, combo: str, acao_nova: str, fn_valor=None) -> tuple[str, int]:
+    """Troca a ação do atalho `combo` no texto do sidera.toml (forma tabela ou string)."""
+    rx = re.compile(r'^(\s*"' + re.escape(combo) + r'"\s*=\s*(?:\{\s*action\s*=\s*)?)"((?:[^"\\]|\\.)*)"', re.M)
+    return rx.subn(lambda m: m.group(1) + json.dumps(acao_nova, ensure_ascii=False), txt, count=1)
+
 # Cada item: id, rótulo, tipo (int|float|bool|pct), mín, máx, passo, onde (origem, caminho).
 # Origens: umbriel (sidera.toml, chave "seção.chave"), inativas (regra de janela sem foco),
 # kitty (kitty.conf), rofi (sidera.rasi). Telas (app e TUI) montam os controles desta lista.
@@ -1200,6 +1341,25 @@ AJUSTES: dict[str, dict] = {
     "terminal": {"titulo": "Terminal (Kitty)", "dica": "Os terminais abertos recarregam na hora.", "itens": [
         ("fonte_kitty", "Tamanho da fonte (pt)", "float", 8.0, 20.0, 0.5, ("kitty", "font_size")),
         ("opac_kitty", "Opacidade do fundo", "pct", 0.5, 1.0, 0.02, ("kitty", "background_opacity")),
+    ]},
+    "teclas": {"titulo": "Teclas especiais e comportamento",
+               "dica": "Passo do volume/brilho nas teclas Fn, Caps Lock, Alt+Tab, Super sozinho e Super+D.",
+               "itens": [
+        ("passo_volume", "Passo do volume (%)", "int", 1, 25, 1, ("passo", "XF86AudioRaiseVolume XF86AudioLowerVolume")),
+        ("passo_brilho", "Passo do brilho (%)", "int", 1, 25, 1, ("passo", "XF86MonBrightnessUp XF86MonBrightnessDown")),
+        ("caps", "Caps Lock", "escolha", CAPS_OPCOES, None, None, ("caps", "")),
+        ("alttab_area", "Alt+Tab: só janelas da área atual", "bool", 0, 1, 1,
+         ("noctalia", "shell.window_switcher.current_workspace_only")),
+        ("super_area", "Super sozinho: só janelas da área atual", "bool", 0, 1, 1,
+         ("umbriel_inv", "overview.spread.all_workspaces")),
+        ("super_d", "Super+D faz", "escolha", SUPER_D_OPCOES, None, None, ("acao", "")),
+    ]},
+    "captura": {"titulo": "Captura e gravação (Print)",
+                "dica": "Print abre o menu: região, tela, janela e gravação com ou sem áudio.", "itens": [
+        ("pasta_grav", "Pasta das gravações", "texto", None, None, None, ("conf", "PASTA")),
+        ("fps_grav", "Quadros por segundo", "escolha", [("30", "30"), ("60", "60")], None, None, ("conf", "FPS")),
+        ("qualidade_grav", "Qualidade", "escolha", [("medium", "Média (arquivo menor)"), ("high", "Alta"),
+                                                    ("very_high", "Muito alta")], None, None, ("conf", "QUALIDADE")),
     ]},
     "launcher": {"titulo": "Launcher (rofi)", "dica": "Vale na próxima vez que o launcher abrir.", "itens": [
         ("largura", "Largura (% da tela)", "int", 30, 80, 1, ("rofi", "largura")),
@@ -1254,8 +1414,28 @@ def ajustes_atuais(grupo: str) -> dict:
             v = _ler_inativas()
         elif origem == "kitty":
             v = _ler_kitty(alvo) or (1.0 if tipo == "pct" else 12)
-        else:
+        elif origem == "rofi":
             v = _ler_rofi(alvo) or lo
+        elif origem == "noctalia":
+            v = cfg_get(alvo) or "false"
+        elif origem == "umbriel_inv":
+            ok, out = run("umbriel", "config", "get", alvo)
+            v = out.strip() != "true"
+        elif origem == "passo":
+            m = re.search(r"(\d+)\s*$", _kb_acao(alvo.split()[0]))
+            v = m.group(1) if m else 5
+        elif origem == "caps":
+            ok, out = run("umbriel", "config", "get", "input.keyboard.options")
+            opts = out.strip().strip('"') if ok and out.strip() != "null" else ""
+            v = next((o for o in opts.split(",") if o.startswith("caps:")), "")
+        elif origem == "acao":
+            combo = _combo_da_acao([o for o, _ in lo])
+            v = _kb_acao(combo) if combo else lo[0][0]
+        else:                                          # conf
+            v = captura_conf()[alvo]
+        if tipo in ("escolha", "texto"):
+            vals[ident] = str(v)
+            continue
         try:
             vals[ident] = _num(tipo, v)
         except (TypeError, ValueError):
@@ -1263,7 +1443,11 @@ def ajustes_atuais(grupo: str) -> dict:
     return vals
 
 
-def _texto_valor(tipo: str, v) -> str:
+def _texto_valor(tipo: str, v, opcoes=None) -> str:
+    if tipo == "escolha":
+        return dict(opcoes or []).get(v, v).lower()
+    if tipo == "texto":
+        return str(v)
     if tipo == "bool":
         return "ligado" if v else "desligado"
     if tipo == "pct":
@@ -1279,9 +1463,18 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
     for ident, rot, tipo, lo, hi, _, onde in g["itens"]:
         if ident not in novos:
             continue
-        v = _num(tipo, novos[ident])
-        if tipo != "bool" and not lo <= v <= hi:
-            return False, f"{rot}: use um valor entre {lo:g} e {hi:g}"
+        if tipo == "escolha":
+            v = str(novos[ident])
+            if v not in dict(lo):
+                return False, f"{rot}: opção desconhecida"
+        elif tipo == "texto":
+            v = str(novos[ident]).strip()
+            if not v:
+                return False, f"{rot}: não pode ficar vazio"
+        else:
+            v = _num(tipo, novos[ident])
+            if tipo != "bool" and not lo <= v <= hi:
+                return False, f"{rot}: use um valor entre {lo:g} e {hi:g}"
         if v != atuais[ident]:
             mud.append((ident, rot, tipo, v, onde))
     if not mud:
@@ -1290,9 +1483,33 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
     for m in mud:
         por_origem.setdefault(m[4][0], []).append(m)
 
-    if por_origem.get("umbriel") or por_origem.get("inativas"):
+    umb = [o for o in ("umbriel", "inativas", "umbriel_inv", "passo", "caps", "acao") if por_origem.get(o)]
+    if umb:
         txt = UMBRIEL_SIDERA.read_text()
         chaves = set()
+        for _, _, _, v, (_, alvo) in por_origem.get("umbriel_inv", []):
+            secao, chave = alvo.rsplit(".", 1)
+            txt = _toml_definir(txt, secao, chave, literal_toml(not v))
+            chaves.add(chave)
+        for _, _, _, v, (_, alvo) in por_origem.get("passo", []):
+            for combo in alvo.split():
+                base = re.sub(r"\s+\d+\s*$", "", _kb_acao(combo))
+                txt, n = _trocar_acao_kb(txt, combo, f"{base} {v}")
+                if n != 1:
+                    return False, f"não achei {combo} em sidera.toml"
+                chaves.add(f'"{combo}"')
+        for _, _, _, v, _ in por_origem.get("caps", []):
+            ok, out = run("umbriel", "config", "get", "input.keyboard.options")
+            resto = [o for o in (out.strip().strip('"') if ok and out.strip() != "null" else "").split(",")
+                     if o and not o.startswith("caps:")]
+            txt = _toml_definir(txt, "input.keyboard", "options", json.dumps(",".join(resto + ([v] if v else []))))
+            chaves.add("options")
+        for _, _, _, v, _ in por_origem.get("acao", []):
+            combo = _combo_da_acao([o for o, _ in SUPER_D_OPCOES])
+            if not combo:
+                return False, "não achei o atalho do Super+D em sidera.toml"
+            txt, n = _trocar_acao_kb(txt, combo, v)
+            chaves.add(f'"{combo}"')
         for _, _, tipo, v, (_, alvo) in por_origem.get("umbriel", []):
             secao, chave = alvo.rsplit(".", 1)
             txt = _toml_definir(txt, secao, chave, literal_toml(v))
@@ -1305,6 +1522,17 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
         ok, out = _gravar_umbriel(txt, chaves)
         if not ok:
             return False, out
+
+    for _, _, _, v, (_, alvo) in por_origem.get("noctalia", []):
+        ok, out = cfg_set(alvo, v)
+        if not ok:
+            return False, f"erro no Noctalia: {out}"
+
+    if por_origem.get("conf"):
+        d = captura_conf()
+        for _, _, _, v, (_, chave) in por_origem["conf"]:
+            d[chave] = v
+        _gravar_captura_conf(d)
 
     if por_origem.get("kitty"):
         txt = KITTY_CONF.read_text()
@@ -1334,9 +1562,133 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
             ROFI_RASI.write_text(txt)
             return False, f"o rofi recusou o tema, desfeito: {out[:200]}"
 
-    resumo = ", ".join(f"{rot.split(' (')[0].lower()} {_texto_valor(tipo, v)}" for _, rot, tipo, v, _ in mud)
+    opcoes = {i[0]: i[3] for i in g["itens"]}
+    resumo = ", ".join(f"{rot.split(' (')[0].lower()} {_texto_valor(tipo, v, opcoes.get(ident))}"
+                       for ident, rot, tipo, v, _ in mud)
     return True, commit(f"{g['titulo']}: {resumo}")
 
 
 if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] == "vigia":
     _vigia(sys.argv[2], sys.argv[3])
+
+
+# ================================================================ ajuda de atalhos (Super+F1 / Super+?)
+# Gerada na hora a partir dos atalhos ATIVOS do Umbriel (pacote + Sidera): nunca escrita à mão.
+GRUPOS_AJUDA = [
+    ("Essenciais", r"sidera-|overview|control-center|settings-|cheatsheet|clipboard|window-switcher|show-desktop|desktop-widgets"),
+    ("Janelas", r"^window-|^column-"),
+    ("Áreas de trabalho", r"^workspace-"),
+    ("Apps", r"^spawn (?!noctalia)"),
+    ("Sistema", r"session|keyboard-layout|screenshot|zoom|shortcuts-inhibit|scratchpad"),
+    ("Teclas especiais", r"."),
+]
+
+
+def lista_ajuda() -> list[tuple[str, str, str]]:
+    """[(grupo, tecla bonita, o que faz)], com Super+1…9 iguais juntadas numa linha."""
+    juntos: dict[tuple[str, str], list[str]] = {}
+    for combo, acao in atalhos_ativos().items():
+        chave_c, chave_a = re.sub(r"\+\d$", "+#", combo), re.sub(r"--index \d+$", "--index #", acao)
+        juntos.setdefault((chave_c, chave_a), []).append(combo)
+    linhas = []
+    for (cc, ca), combos in juntos.items():
+        if "#" in cc and len(combos) > 1:
+            nums = sorted(int(c.rsplit("+", 1)[1]) for c in combos)
+            tecla = combo_bonito(cc.replace("#", "1")).rsplit("+", 1)[0] + f"+{nums[0]}…{nums[-1]}"
+            nome = nome_acao(ca.replace("#", "1")).replace(" 1", " 1…" + str(nums[-1]))
+        else:
+            tecla, nome = combo_bonito(combos[0]), nome_acao(ca)
+        if nome.startswith("spawn "):
+            nome = "Abrir " + nome.split()[1]
+        grupo = next(g for g, rx in GRUPOS_AJUDA if re.search(rx, ca))
+        if combos[0].startswith("XF86"):
+            grupo = "Teclas especiais"
+        linhas.append((grupo, tecla, nome))
+    ordem = [g for g, _ in GRUPOS_AJUDA]
+    return sorted(linhas, key=lambda l: (ordem.index(l[0]), l[2].lower()))
+
+
+# ================================================================ captura e gravação (Print)
+# Capturas: nativas do Noctalia. Gravação: gpu-screen-recorder (pacote do Terra, escolhido pelo
+# usuário em 19/12; o Noctalia 5.8 não grava tela). Parar = SIGINT (o arquivo é finalizado).
+AUDIOS_GRAVACAO = {"nenhum": ("sem áudio", []), "sistema": ("áudio do sistema", ["default_output"]),
+                   "microfone": ("microfone", ["default_input"]),
+                   "ambos": ("sistema + microfone", ["default_output|default_input"])}
+_PID_GRAV = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "sidera-gravacao.json"
+
+
+def tem_gravador() -> bool:
+    return gravador_status()[0]
+
+
+_STATUS_GRAV: tuple[bool, str] | None = None
+
+
+def gravador_status() -> tuple[bool, str]:
+    """(pode gravar, motivo). Sem codificador de vídeo = falta o driver VA-API com H.264/HEVC
+    (no Fedora: RPM Fusion → mesa-va-drivers-freeworld na AMD, intel-media-driver na Intel)."""
+    global _STATUS_GRAV
+    if _STATUS_GRAV is None:
+        if shutil.which("gpu-screen-recorder") is None:
+            _STATUS_GRAV = (False, "gravador não instalado (sudo dnf install gpu-screen-recorder)")
+        else:
+            ok, out = run("gpu-screen-recorder", "--info", timeout=10)
+            secao = out.split("section=video_codecs", 1)[-1].split("section=", 1)[0].split()
+            _STATUS_GRAV = (True, "") if ok and secao else (
+                False, "sem codificador de vídeo: falta o driver VA-API com H.264 "
+                       "(AMD: mesa-va-drivers-freeworld; Intel: intel-media-driver, do RPM Fusion)")
+    return _STATUS_GRAV
+
+
+def gravacao_atual() -> dict | None:
+    """{'pid', 'arquivo', 'inicio'} se há gravação rodando."""
+    try:
+        d = json.loads(_PID_GRAV.read_text())
+        os.kill(d["pid"], 0)
+        return d
+    except (OSError, ValueError, KeyError):
+        _PID_GRAV.unlink(missing_ok=True)
+        return None
+
+
+def gravacao_iniciar(audio: str = "nenhum") -> Resultado:
+    pode, motivo = gravador_status()
+    if not pode:
+        return False, motivo
+    if gravacao_atual():
+        return False, "já há uma gravação em andamento"
+    c = captura_conf()
+    pasta = Path(os.path.expanduser(c["PASTA"]))
+    pasta.mkdir(parents=True, exist_ok=True)
+    arq = pasta / time.strftime("Gravação %Y-%m-%d %H-%M-%S.mp4")
+    cmd = ["gpu-screen-recorder", "-w", SAIDA if GRAVACAO_ALVO == "screen" else GRAVACAO_ALVO, "-f", c["FPS"], "-q", c["QUALIDADE"], "-o", str(arq)]
+    for a in AUDIOS_GRAVACAO[audio][1]:
+        cmd += ["-a", a]
+    log = CACHE / "gravacao.log"
+    CACHE.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.Popen(cmd, start_new_session=True, stdout=log.open("w"), stderr=subprocess.STDOUT)
+    time.sleep(1.0)
+    if proc.poll() is not None:
+        return False, "o gravador fechou: " + log.read_text()[-300:].strip()
+    _PID_GRAV.write_text(json.dumps({"pid": proc.pid, "arquivo": str(arq), "inicio": time.time()}))
+    return True, f"Gravando ({AUDIOS_GRAVACAO[audio][0]}). Print → Parar gravação."
+
+
+def gravacao_parar() -> Resultado:
+    d = gravacao_atual()
+    if not d:
+        return False, "nenhuma gravação em andamento"
+    os.kill(d["pid"], 2)                              # SIGINT: o gravador fecha o arquivo direito
+    for _ in range(50):
+        if not gravacao_atual():
+            break
+        time.sleep(0.1)
+    _PID_GRAV.unlink(missing_ok=True)
+    return True, f"Gravação salva: {curto(Path(d['arquivo']))}"
+
+
+GRAVACAO_ALVO = "screen"                               # tela inteira (KMS); "portal" pergunta qual tela
+
+
+def avisar(titulo: str, corpo: str = "") -> None:
+    abrir("notify-send", "-a", "Sidera", titulo, corpo)

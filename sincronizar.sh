@@ -46,6 +46,7 @@ cp_if "$HOME/.local/state/noctalia/settings.toml" "$R/estado/noctalia-settings.t
 for f in config.toml sidera.toml; do cp_if "$C/umbriel/$f" "$R/config/umbriel/$f"; done
 
 cp_if "$C/rofi/sidera.rasi"                    "$R/config/rofi/sidera.rasi"
+cp_if "$C/rofi/sidera-ajuda.rasi"              "$R/config/rofi/sidera-ajuda.rasi"
 cp_if "$C/kitty/kitty.conf"                    "$R/config/kitty/kitty.conf"
 
 # Shell (zsh + starship + fastfetch)
@@ -59,7 +60,7 @@ cp_if "$C/qt6ct/qt6ct.conf"                    "$R/config/qt6ct/qt6ct.conf"
 cp_if "$C/xdg-terminals.list"                  "$R/config/xdg-terminals.list"
 cp_if "$C/mimeapps.list"                       "$R/config/mimeapps.list"
 
-for f in sidera sidera_comum.py sidera-app sidera-launcher sidera-rofi-clip sidera-rofi-musica sidera-ayugram umbriel-touchpad-toggle; do
+for f in sidera sidera_comum.py sidera-app sidera-launcher sidera-rofi-clip sidera-rofi-musica sidera-ayugram umbriel-touchpad-toggle sidera-ajuda sidera-captura; do
     cp_if "$HOME/.local/bin/$f" "$R/bin/$f"
 done
 cp_if "$HOME/.local/share/applications/sidera.desktop" "$R/aplicativos/sidera.desktop"

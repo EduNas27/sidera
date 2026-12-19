@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""sidera-ajuda — lista de atalhos com busca (Super+F1 e Super+?).
+
+A lista vem na hora dos atalhos ATIVOS do Umbriel (sidera_comum.lista_ajuda): o que
+mudar no app Sidera aparece aqui sem editar nada. Digite para filtrar; Esc fecha.
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sidera_comum as sc  # noqa: E402
+
+linhas = sc.lista_ajuda()
+largura = max(len(t) for _, t, _ in linhas) + 2
+texto = "\n".join(f"{t:<{largura}}{n}   · {g}" for g, t, n in linhas)
+tema = sc.CFG / "rofi" / "sidera-ajuda.rasi"
+cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-p", "Atalhos", "-mesg",
+       f"{len(linhas)} atalhos ativos, lidos agora do Umbriel · digite para buscar · Esc fecha"]
+if tema.exists():
+    cmd += ["-theme", str(tema)]
+subprocess.run(cmd, input=texto, text=True)

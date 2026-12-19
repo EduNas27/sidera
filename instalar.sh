@@ -307,6 +307,7 @@ instala_configs() {
     fi
     $DRY && [ "$ESCALA" != 1 ] && info "[dry-run] escala $ESCALA em [output.$SAIDA]"
     coloca config/rofi/sidera.rasi              "$C/rofi/sidera.rasi"
+    coloca config/rofi/sidera-ajuda.rasi        "$C/rofi/sidera-ajuda.rasi"
     coloca config/kitty/kitty.conf              "$C/kitty/kitty.conf"
     coloca config/shell/zshrc                   "$HOME/.zshrc"
     coloca config/shell/zprofile                "$HOME/.zprofile"

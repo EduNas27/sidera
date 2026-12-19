@@ -367,6 +367,44 @@ class Player(Sub):
                                      self.query_one("#appid", Input).value))
 
 
+class Atalhos(Sub):
+    """Trocar a tecla de um atalho do Sidera. No terminal o Super não chega ao programa,
+    então a combinação é digitada (ex.: Super+Shift+K); o app gráfico captura direto."""
+    TITULO = "Atalhos: trocar teclas"
+
+    def compose_corpo(self):
+        self.lista = sc.atalhos_sidera(com_fn=True)
+        yield Label("Escolha o atalho, digite a nova combinação (ex.: Super+Shift+K, Ctrl+Alt+T, Super+?) e "
+                    "Gravar. Conflito com o Sidera é recusado; com o padrão do Umbriel, avisa.", classes="dica")
+        yield ListView(*[ListItem(Label(f"{sc.combo_bonito(a['combo']):<22} {a['nome']}", markup=False))
+                         for a in self.lista], id="lista")
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="nova combinação", id="combo")
+            yield Button("Gravar", id="gravar", variant="primary")
+        yield Label("Lista completa com busca: Super+F1 ou Super+?.", classes="dica")
+
+    @on(Input.Changed, "#combo")
+    def previa(self, ev: Input.Changed):
+        i = self.indice()
+        combo = sc.combo_de_texto(ev.value)
+        if not ev.value.strip():
+            return self.status("")
+        if not combo:
+            return self.status("combinação não reconhecida (use Super, Ctrl, Alt, Shift + tecla)")
+        cs = sc.conflitos(combo, ignorar=self.lista[i]["combo"] if i is not None else "")
+        sid = [c for c in cs if c[2]]
+        self.status(f"{sc.combo_bonito(combo)}: " + (f"já é \"{sc.nome_acao(sid[0][1])}\" no Sidera" if sid else
+                    f"substitui o padrão \"{sc.nome_acao(cs[0][1])}\"" if cs else "livre"))
+
+    @on(Button.Pressed, "#gravar")
+    def gravar(self):
+        i = self.indice()
+        combo = sc.combo_de_texto(self.query_one("#combo", Input).value)
+        if i is None or not combo:
+            return self.status("Escolha um atalho e digite a combinação.")
+        self.status(sc.alterar_atalho(self.lista[i]["combo"], combo))
+
+
 class Colinha(Sub):
     TITULO = "Colinha de atalhos"
 
@@ -491,6 +529,13 @@ class Ajustes(Sub):
                     if tipo == "bool":
                         yield Label(rot, classes="rot")
                         yield Switch(value=bool(atuais[ident]), id=f"aj-{ident}")
+                    elif tipo == "escolha":
+                        yield Label(rot, classes="rot")
+                        yield Select([(n, v) for v, n in lo], value=atuais[ident], allow_blank=False,
+                                     id=f"aj-{ident}", classes="escolha")
+                    elif tipo == "texto":
+                        yield Label(rot, classes="rot")
+                        yield Input(atuais[ident], id=f"aj-{ident}", classes="texto")
                     else:
                         k = 100 if tipo == "pct" else 1
                         faixa = f"{lo * k:g}–{hi * k:g}" + ("%" if tipo == "pct" else "")
@@ -504,7 +549,7 @@ class Ajustes(Sub):
         vals = {}
         for ident, rot, tipo, *_ in sc.AJUSTES[self.GRUPO]["itens"]:
             w = self.query_one(f"#aj-{ident}")
-            if tipo == "bool":
+            if tipo in ("bool", "escolha", "texto"):
                 vals[ident] = w.value
                 continue
             try:
@@ -537,6 +582,9 @@ ITENS = [
     ("janelas", "Janelas: cantos, borda, espaço, sombra, desfoque, animações", tela_ajustes("janelas")),
     ("repeticao", "Teclado: repetição e Num Lock", tela_ajustes("teclado")),
     ("ponteiro", "Touchpad e mouse", tela_ajustes("ponteiro")),
+    ("teclas", "Teclas especiais: volume/brilho, Caps Lock, Alt+Tab, Super, Super+D", tela_ajustes("teclas")),
+    ("captura", "Captura e gravação (Print)", tela_ajustes("captura")),
+    ("atalhos", "Atalhos: ver e trocar teclas", Atalhos),
     ("terminal", "Terminal (Kitty): fonte e opacidade", tela_ajustes("terminal")),
     ("launcher", "Launcher (rofi): largura e fonte", tela_ajustes("launcher")),
 ]
@@ -557,7 +605,7 @@ class Sidera(App):
     .botoes Input { width: 1fr; }
     .opcoes { height: auto; }
     .opcoes Button { width: 100%; margin-bottom: 1; }
-    .dica { color: $text-muted; }
+    .dica { color: $text-muted; width: 100%; }
     .aviso { color: $warning; }
     #status { color: $secondary; margin-top: 1; }
     #texto { height: 6; }
@@ -570,6 +618,8 @@ class Sidera(App):
     .linha { height: auto; }
     .rot { width: 1fr; padding: 1 0 0 0; }
     .linha Input { width: 16; }
+    .linha Input.texto { width: 40; }
+    .linha Select.escolha { width: 44; }
     """
     BINDINGS = [Binding("q", "quit", "Sair"), Binding("escape", "quit", "Sair", show=False)]
 

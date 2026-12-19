@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""sidera-captura — menu do Print: capturas (Noctalia) e gravação de tela (gpu-screen-recorder).
+
+As opções de gravação (pasta, quadros, qualidade) ficam no app Sidera → Sistema → Captura.
+"""
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sidera_comum as sc  # noqa: E402
+
+CAPTURAS = [
+    ("◰  Região (com anotação)", ["screenshot-region", "--annotate"]),
+    ("◰  Região", ["screenshot-region"]),
+    ("▣  Tela inteira", ["screenshot-fullscreen"]),
+    ("▢  Janela em foco", ["screenshot-window"]),
+]
+opcoes: list[tuple[str, object]] = []
+g = sc.gravacao_atual()
+if g:
+    seg = int(time.time() - g["inicio"])
+    opcoes.append((f"■  Parar gravação ({seg // 60:02d}:{seg % 60:02d})", "parar"))
+opcoes += CAPTURAS
+if not g:
+    for chave, (nome, _) in sc.AUDIOS_GRAVACAO.items():
+        opcoes.append((f"●  Gravar tela — {nome}" + ("" if sc.tem_gravador() else "  (indisponível)"),
+                       ("gravar", chave)))
+tema = sc.CFG / "rofi" / "sidera-ajuda.rasi"
+cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-format", "i", "-p", "Captura",
+       "-theme-str", "listview { lines: 9; } window { width: 34%; } entry { placeholder: \"escolha ou digite\"; }"]
+if tema.exists():
+    cmd[1:1] = ["-theme", str(tema)]
+r = subprocess.run(cmd, input="\n".join(n for n, _ in opcoes), text=True, capture_output=True)
+if r.returncode != 0 or not r.stdout.strip():
+    sys.exit(0)
+_, acao = opcoes[int(r.stdout.strip())]
+time.sleep(0.25)                                       # o rofi sai da tela antes da captura
+if acao == "parar":
+    ok, msg = sc.gravacao_parar()
+    sc.avisar("Gravação de tela", msg)
+elif isinstance(acao, tuple):
+    ok, msg = sc.gravacao_iniciar(acao[1])
+    sc.avisar("Gravação de tela" if ok else "Gravação não iniciou", msg)
+else:
+    sc.nmsg(*acao)

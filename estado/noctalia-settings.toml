@@ -173,6 +173,9 @@ widget_order = [ "bloqueio_hora", "bloqueio_data", "lockscreen-login-box@@SAIDA@
 [shell.launcher]
 app_grid = true
 
+[shell.window_switcher]
+current_workspace_only = true
+
 [theme]
 custom_palette = "Sidera"
 source = "custom"

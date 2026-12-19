@@ -1,0 +1,38 @@
+/* Sidera — ajuda de atalhos (Super+F1 / Super+?). Lista gerada pelo sidera-ajuda.
+ * Cores: sidera-colors.rasi (paleta ativa). Fonte mono para as colunas alinharem. */
+@import "sidera-colors.rasi"
+configuration {
+    font:          "JetBrains Mono 10";
+    hover-select:  true;
+}
+* {
+    background-color: transparent;
+    text-color:       @sd-texto;
+}
+window {
+    location:         center;
+    anchor:           center;
+    width:            62%;
+    border:           1px;
+    border-color:     @sd-contorno;
+    border-radius:    16px;
+    background-color: @sd-fundo;
+    padding:          16px;
+}
+mainbox  { spacing: 10px; children: [ "inputbar", "message", "listview" ]; }
+inputbar {
+    children:         [ "prompt", "entry" ];
+    spacing:          10px;
+    padding:          10px 14px;
+    border-radius:    10px;
+    background-color: @sd-superficie;
+}
+prompt   { text-color: @sd-primaria; font: "Outfit Bold 11"; }
+entry    { placeholder: "buscar: volume, janela, área, Super+…"; placeholder-color: @sd-texto2; }
+message  { padding: 0 4px; }
+textbox  { text-color: @sd-texto2; font: "Outfit 9"; }
+listview { lines: 18; columns: 1; scrollbar: true; spacing: 2px; fixed-height: true; }
+scrollbar { handle-color: @sd-contorno; handle-width: 4px; }
+element  { padding: 4px 10px; border-radius: 8px; }
+element selected.normal { background-color: @sd-variante; text-color: @sd-texto; }
+element-text { text-color: inherit; }

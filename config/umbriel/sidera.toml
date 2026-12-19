@@ -106,6 +106,11 @@ style = "slide"
 curve = "sidera"
 workspace_curve = "sidera"
 
+# Super sozinho abre o "spread": só as janelas da área atual, nesta tela.
+[overview.spread]
+all_workspaces = false
+all_outputs    = false
+
 # ------------------------------------------------------------------------------
 # Janelas flutuantes (livres), novas centralizadas. Espaço de 12 px.
 # Arrastar até a borda de cima maximiza; laterais = meia tela; cantos = quarto.
@@ -166,13 +171,17 @@ default_floating_size = { width = 0.6, height = 0.7 }
 # Super+Q fechar, Super+F tela cheia, Super+O visão geral, Super+Enter terminal).
 # Super + arrastar com o botão esquerdo move a janela (padrão do Umbriel).
 [keybinds]
-"Mod"            = { action = "spawn sh -c '$HOME/.local/bin/sidera-launcher'", repeat = false }
+"Mod"            = { action = "overview-toggle spread", repeat = false }   # janelas da área atual ([overview.spread])
+"Ctrl+Space"     = { action = "spawn sh -c '$HOME/.local/bin/sidera-launcher'", repeat = false }
 "Mod+Space"      = { action = "overview-toggle", repeat = false }
 "Mod+A"          = { action = "spawn noctalia msg panel-toggle control-center", repeat = false }
 "Mod+Comma"      = { action = "spawn noctalia msg settings-toggle", repeat = false }
 "Mod+Slash"      = { action = "cheatsheet-toggle", repeat = false }
 "Mod+Shift+Return" = { action = "spawn kitty --class sidera-tui --title Sidera sh -c '$HOME/.local/bin/sidera'", repeat = false }
-"Mod+Shift+Comma" = { action = "spawn sh -c '$HOME/.local/bin/sidera-app'", repeat = false }   # app Sidera (janela)
+"Mod+I"          = { action = "spawn sh -c '$HOME/.local/bin/sidera-app'", repeat = false }   # app Sidera (janela)
+"Mod+D"          = { action = "workspace-toggle-show-desktop", repeat = false }
+"Mod+F1"         = { action = "spawn sh -c '$HOME/.local/bin/sidera-ajuda'", repeat = false }   # ajuda (substitui o foco do pacote)
+"Mod+Shift+Slash" = { action = "spawn sh -c '$HOME/.local/bin/sidera-ajuda'", repeat = false }  # Super+?
 "Alt+F4"         = { action = "window-close", repeat = false }
 
 # Organizar como no GNOME
@@ -202,7 +211,7 @@ default_floating_size = { width = 0.6, height = 0.7 }
 "Ctrl+Alt+F"     = { action = "spawn firefox", repeat = false }
 "Ctrl+Alt+T"     = { action = "spawn kitty", repeat = false }
 "Ctrl+Alt+A"     = { action = "spawn sh -c '$HOME/.local/bin/sidera-ayugram'", repeat = false }   # reservado ao AyuGram
-"Print"          = { action = "spawn noctalia msg screenshot-region --annotate", repeat = false }
+"Print"          = { action = "spawn sh -c '$HOME/.local/bin/sidera-captura'", repeat = false }   # menu: capturas e gravação
 "Mod+L"          = { action = "spawn noctalia msg session lock", repeat = false }
 "Mod+S"          = { action = "spawn noctalia msg session suspend", repeat = false }
 "Mod+Alt+Space"  = { action = "keyboard-layout-next", repeat = false }
@@ -210,6 +219,15 @@ default_floating_size = { width = 0.6, height = 0.7 }
 "Alt+Shift+Tab"  = "spawn noctalia msg window-switcher hold reverse"
 
 # --- Teclas especiais (Fn) do notebook e de teclados externos ---
+# Passo do volume e do brilho (em %, ajustável no app → Sistema → Teclas especiais)
+"XF86AudioRaiseVolume"  = { action = "spawn noctalia msg volume-up 5", allow_when_locked = true }
+"XF86AudioLowerVolume"  = { action = "spawn noctalia msg volume-down 5", allow_when_locked = true }
+"XF86MonBrightnessUp"   = { action = "spawn noctalia msg brightness-up 5", allow_when_locked = true }
+"XF86MonBrightnessDown" = { action = "spawn noctalia msg brightness-down 5", allow_when_locked = true }
+"XF86AudioMute"         = { action = "spawn noctalia msg volume-mute", allow_when_locked = true, repeat = false }
+"XF86AudioPlay"         = { action = "spawn noctalia msg media toggle", allow_when_locked = true, repeat = false }
+"XF86AudioNext"         = { action = "spawn noctalia msg media next", allow_when_locked = true }
+"XF86AudioPrev"         = { action = "spawn noctalia msg media previous", allow_when_locked = true }
 "XF86AudioMicMute"      = { action = "spawn noctalia msg mic-mute", allow_when_locked = true, repeat = false }
 "XF86AudioPause"        = { action = "spawn noctalia msg media toggle", allow_when_locked = true, repeat = false }
 "XF86AudioStop"         = { action = "spawn noctalia msg media stop", allow_when_locked = true, repeat = false }
@@ -247,6 +265,7 @@ model        = "pc105"
 repeat_delay = 400
 repeat_rate  = 30
 numlock_toggle = true
+options = ""
 
 # Touchpad: toque para clicar + rolagem natural. TrackPoint/mouse: padrão do
 # libinput (rolagem segurando o botão do meio no TrackPoint).

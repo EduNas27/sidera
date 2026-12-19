@@ -207,6 +207,13 @@ class Secao(Gtk.ScrolledWindow):
         for ident, rot, tipo, lo, hi, passo, _ in g["itens"]:
             if tipo == "bool":
                 r = Adw.SwitchRow(title=rot, active=bool(atuais[ident]))
+            elif tipo == "escolha":
+                r = Adw.ComboRow(title=rot, model=Gtk.StringList.new([n for _, n in lo]))
+                r.set_selected(next((i for i, (v, _) in enumerate(lo) if v == atuais[ident]), 0))
+                r.opcoes = lo
+            elif tipo == "texto":
+                r = Adw.EntryRow(title=rot)
+                r.set_text(atuais[ident])
             else:
                 k = 100 if tipo == "pct" else 1
                 r = Adw.SpinRow.new_with_range(lo * k, hi * k, passo * k)
@@ -226,6 +233,10 @@ class Secao(Gtk.ScrolledWindow):
         for ident, r in controles.items():
             if r.tipo == "bool":
                 vals[ident] = r.get_active()
+            elif r.tipo == "escolha":
+                vals[ident] = r.opcoes[r.get_selected()][0]
+            elif r.tipo == "texto":
+                vals[ident] = r.get_text()
             else:
                 vals[ident] = r.get_value() / (100 if r.tipo == "pct" else 1)
         self.executar(sc.aplicar_ajustes, chave, vals, ocupado="Validando e aplicando…")
@@ -715,10 +726,19 @@ class CapturaAtalho(Adw.Dialog):
 class Atalhos(Secao):
     TITULO, ICONE = "Atalhos", "preferences-desktop-keyboard-shortcuts-symbolic"
     DICA = ("Clique na tecla e aperte a nova combinação. Conflitos são avisados; a mudança é "
-            "validada com o Umbriel e desfeita sozinha se falhar. Super+/ mostra todos os atalhos.")
+            "validada com o Umbriel e desfeita sozinha se falhar. Super+F1 ou Super+? mostra todos os atalhos, com busca.")
 
     def construir(self):
         grupo = Adw.PreferencesGroup()
+        fn = Adw.PreferencesGroup(title="Teclas especiais (Fn e mídia)",
+                                  description="Volume, brilho, mídia e as outras teclas Fn. O passo do volume e do "
+                                              "brilho fica em Sistema → Teclas especiais.")
+        for item in sc.atalhos_sidera(com_fn=True):
+            if item["combo"].startswith("XF86"):
+                b = Gtk.Button(label=sc.combo_bonito(item["combo"]))
+                b.add_css_class("tecla")
+                b.connect("clicked", lambda _b, it=item: self.capturar(it))
+                fn.add(linha_botao(item["nome"], "", b))
         for item in sc.atalhos_sidera():
             b = Gtk.Button(label=sc.combo_bonito(item["combo"]))
             b.add_css_class("tecla")
@@ -727,6 +747,7 @@ class Atalhos(Secao):
             r = linha_botao(item["nome"], GLib.markup_escape_text(sub[:70]), b)
             grupo.add(r)
         self.corpo.append(grupo)
+        self.corpo.append(fn)
 
     def capturar(self, item: dict):
         self.janela.pausar_atalhos()
@@ -896,7 +917,19 @@ class Sistema(Secao):
         g.add(linha_botao("Remover layouts por teclado", "", botao("Remover", lambda: self.executar(sc.limpar_teclados), "flat")))
         self.corpo.append(g)
         self.corpo.append(self.grupo_ajustes("teclado"))
+        self.corpo.append(self.grupo_ajustes("teclas"))
         self.corpo.append(self.grupo_ajustes("ponteiro"))
+        cap = self.grupo_ajustes("captura")
+        g = Gtk.Box(spacing=6)
+        ultima = sc.gravacao_atual()
+        g.append(botao("Parar gravação" if ultima else "Abrir pasta",
+                       (lambda: self.executar(sc.gravacao_parar, depois=lambda ok: self.montar())) if ultima else
+                       (lambda: sc.abrir("xdg-open", str(Path(sc.captura_conf()["PASTA"]).expanduser()))), "flat"))
+        pode, motivo = sc.gravador_status()
+        if not pode:
+            cap.set_description(cap.get_description() + f" Gravação indisponível: {motivo}.")
+        cap.add(linha_botao("Gravações", "Print → Gravar tela; Print de novo → Parar", g))
+        self.corpo.append(cap)
 
         info = sc.bateria_info()
         g2 = Adw.PreferencesGroup(title="Bateria", description=sc.bateria_descricao(info))

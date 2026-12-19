@@ -84,19 +84,24 @@ Depois de instalar, saia da sessão e entre de novo escolhendo **Umbriel**.
 
 ## Atalhos principais
 
-`Super` é a tecla do Windows. `Super+/` mostra todos os atalhos ativos na tela, e a colinha
-completa fica em `~/Documentos/atalhos-sidera.txt`.
+`Super` é a tecla do Windows. **`Super+F1` ou `Super+?` abre a lista de todos os atalhos
+ativos, com busca**: ela é lida na hora da configuração do Umbriel, então o que você trocar no
+app aparece lá sem editar nada. A colinha fica em `~/Documentos/atalhos-sidera.txt`.
 
 | Tecla | Ação |
 |---|---|
-| `Super` (sozinha) | Launcher (Apps, Arquivos, Área de transferência, Música) |
-| `Super+Shift+,` | App Sidera |
+| `Ctrl+Espaço` | Launcher (Apps, Arquivos, Área de transferência, Música) |
+| `Super` (sozinha) | Visão geral só da área atual |
+| `Super+Espaço` | Visão geral de todas as áreas |
+| `Super+I` | App Sidera |
 | `Super+Shift+Enter` | Menu Sidera no terminal |
-| `Super+Espaço` | Visão geral das janelas |
+| `Super+F1` / `Super+?` | Ajuda: todos os atalhos, com busca |
 | `Super+A` | Central de controle |
+| `Super+D` | Mostrar a área de trabalho (ou os widgets; escolha no app) |
 | `Super+,` | Configurações do Noctalia |
 | `Super+V` | Histórico da área de transferência |
-| `Alt+Tab` | Alternar entre janelas |
+| `Alt+Tab` | Alternar entre as janelas da área atual |
+| `Super+1` … `7` | Ir direto para a área 1 … 7 |
 | `Super+↑` / `Super+↓` | Maximizar / minimizar |
 | `Super+←` / `Super+→` | Metade esquerda / direita da tela |
 | `Super+Alt+setas` | Focar a janela naquela direção |
@@ -105,14 +110,20 @@ completa fica em `~/Documentos/atalhos-sidera.txt`.
 | `Ctrl+Alt+T` | Terminal (Kitty) |
 | `Super+L` / `Super+S` | Bloquear / suspender |
 | `Super+Alt+Espaço` | Trocar o layout do teclado |
-| `Print` | Captura de região com anotação |
+| `Print` | Menu de captura: região (com ou sem anotação), tela, janela e gravação de tela |
 | `Ctrl+L` (no terminal) | Limpar a tela e mostrar o fastfetch |
 
 No launcher, `←` / `→` trocam de modo e `Enter` abre ou copia.
 
+**Gravação de tela** (Print → Gravar tela, sem áudio, com o áudio do sistema, com o microfone
+ou os dois; Print de novo → Parar) usa o [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/)
+e precisa de codificação de vídeo por hardware. No Fedora, a AMD precisa do
+`mesa-va-drivers-freeworld` e a Intel do `intel-media-driver`, os dois do
+[RPM Fusion](https://rpmfusion.org); sem eles a opção aparece como indisponível, com o motivo.
+
 ## App Sidera e menu no terminal
 
-O **app Sidera** (`Super+Shift+,`, ou "Sidera" no launcher) é uma janela GTK4/libadwaita com
+O **app Sidera** (`Super+I`, ou "Sidera" no launcher) é uma janela GTK4/libadwaita com
 sete seções:
 
 | Seção | O que ajusta |
@@ -120,10 +131,10 @@ sete seções:
 | Papel de parede | Clique numa miniatura para aplicar (com fade). |
 | Tela de bloqueio | Fundo, com prévia. |
 | Banner do launcher | Imagem e recorte, com prévia no formato do banner. |
-| Atalhos | Clique na tecla e aperte a nova combinação; conflitos são avisados e a mudança é validada antes de valer. |
-| Aparência | Paleta (Sidera, Yuno ou gerada do papel de parede) e estilo das áreas: pontos, números ou símbolos. |
+| Atalhos | Clique na tecla e aperte a nova combinação; conflitos são avisados e a mudança é validada antes de valer. Inclui as teclas Fn e de mídia. |
+| Aparência | Paleta (Sidera, Yuno ou gerada do papel de parede), estilo das áreas, janelas (cantos, borda, espaço, opacidade, sombra, desfoque, animações), Kitty e launcher. |
 | Área de trabalho | Frase do widget, GIF e player de música do launcher. |
-| Sistema | Layout do teclado, limite da bateria, backup (snapshot + commit) e Btrfs Assistant. |
+| Sistema | Escala da tela e tamanho da interface (com prévia que volta sozinha em 15 s), teclado (layout, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, captura e gravação, bateria, backup e Btrfs Assistant. |
 
 **Importar imagem…** (em Papel de parede, Tela de bloqueio e Banner) abre o seletor de
 arquivos do sistema. Se a proporção da imagem não for a do destino (a da tela, ou 2,4:1 no
@@ -135,7 +146,8 @@ ou usar como está. O original nunca é alterado: o resultado é uma cópia nova
 ![Atalhos no app](capturas/app-atalhos.png)
 
 O **menu no terminal** (`Super+Shift+Enter`, comando `sidera`) tem as mesmas opções em modo
-texto (Textual). Na importação de imagens ele oferece recorte central, ajuste ou "como está".
+texto (Textual). Como o terminal não recebe a tecla Super, em Atalhos a combinação é digitada
+(por exemplo `Super+Shift+K`). Na importação de imagens ele oferece recorte central, ajuste ou "como está".
 `sidera-app <seção>` abre o app direto numa seção: `papel`, `bloqueio`, `banner`, `atalhos`,
 `aparencia`, `area` ou `sistema`.
 
@@ -169,6 +181,15 @@ texto (Textual). Na importação de imagens ele oferece recorte central, ajuste 
 O repositório guarda marcadores (`@HOME@`, `@IMAGENS@`, `@DOCUMENTOS@`, `@SAIDA@`) no lugar do
 que é de cada máquina. O `instalar.sh` troca pelos valores detectados, e o `sincronizar.sh`
 faz o caminho inverso.
+
+## Histórico
+
+Só por data; o detalhe de cada mudança está no `git log`.
+
+| Data | Mudança | Como desfazer |
+|---|---|---|
+| 19/12/2026 | Atalhos da fase 2 (etapa A): launcher em Ctrl+Espaço, Super sozinho = área atual, app em Super+I, Super+D, ajuda com busca (Super+F1 / Super+?), menu do Print com gravação, Alt+Tab só da área atual, teclas Fn editáveis, passo do volume/brilho, Caps Lock | App → Atalhos e Sistema → Teclas especiais; ou `git revert` do commit |
+| 19/12/2026 | Escala da tela e tamanho da interface com prévia; ajustes de janelas, teclado, touchpad, Kitty e launcher no app | App → Sistema / Aparência |
 
 ## Licença e créditos
 
