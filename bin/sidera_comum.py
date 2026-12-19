@@ -797,6 +797,28 @@ def teclado_perguntar(nome: str) -> str:
     return chave
 
 
+def luz_scroll_ligada() -> bool:
+    ok, out = run("umbriel", "config", "get", "input.keyboard.options")
+    return ok and XKB_BOOL["scrolllock:"] in out
+
+
+def luz_scroll_acender() -> list[str]:
+    """Acende a luz do Scroll Lock dos teclados externos (pelo logind: sem root, só a sessão ativa)."""
+    acesos = []
+    for led in Path("/sys/class/leds").glob("input*::scrolllock"):
+        try:
+            disp = led.resolve()
+            if re.search(r"/(i8042|serio\d)/", str(disp)) or (led / "brightness").read_text().strip() != "0":
+                continue
+            ok, _ = run("busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto",
+                        "org.freedesktop.login1.Session", "SetBrightness", "ssu", "leds", led.name, "1")
+            if ok:
+                acesos.append((led / "device" / "name").read_text().strip())
+        except OSError:
+            continue
+    return acesos
+
+
 def vigia_teclados() -> None:
     """Autostart: ao ligar um teclado que o Sidera nunca viu, pergunta o layout (uma vez por nome)."""
     import threading
@@ -804,6 +826,8 @@ def vigia_teclados() -> None:
     trava = threading.Lock()
 
     def conferir() -> None:
+        if luz_scroll_ligada():
+            luz_scroll_acender()
         if not teclados_conf()["perguntar"]:
             return
         for nome in teclados_desconhecidos():
@@ -1561,6 +1585,7 @@ def _vigia(tipo: str, token: str) -> None:
 # ================================================================ ajustes simples (antes só por arquivo)
 CAPS_OPCOES = [("", "Normal (maiúsculas)"), ("caps:escape", "Vira Esc"), ("caps:ctrl_modifier", "Vira Ctrl"),
                ("caps:backspace", "Vira Backspace"), ("caps:none", "Desligado")]
+XKB_BOOL = {"scrolllock:": "scrolllock:mod3"}   # liga/desliga que é uma opção xkb (origem "caps")
 SUPER_D_OPCOES = [("workspace-toggle-show-desktop", "Mostrar a área de trabalho (minimiza as janelas)"),
                   ("spawn noctalia msg desktop-widgets-toggle", "Mostrar/esconder os widgets"),
                   ("spawn sh -c '$HOME/.local/bin/sidera-widgets superd'", "Área de trabalho e widgets juntos")]
@@ -1725,12 +1750,13 @@ AJUSTES: dict[str, dict] = {
         ("arrastando", "Opacidade da janela sendo arrastada", "pct", 0.3, 1.0, 0.05, ("umbriel", "appearance.drag_opacity")),
     ]},
     "teclado": {"titulo": "Teclado: modelo e repetição",
-                "dica": "Modelo de todos os teclados (um externo diferente tem o seu em Teclados conhecidos) e a tecla segurada.",
+                "dica": "Modelo de todos os teclados (um externo diferente tem o seu em Teclados conhecidos), a tecla segurada e a luz pelo Scroll Lock.",
                 "itens": [
         ("modelo", "Modelo do teclado", "escolha", MODELOS_TECLADO, None, None, ("umbriel", "input.keyboard.model")),
         ("atraso", "Atraso para repetir (ms)", "int", 150, 1000, 25, ("umbriel", "input.keyboard.repeat_delay")),
         ("taxa", "Repetições por segundo", "int", 10, 80, 1, ("umbriel", "input.keyboard.repeat_rate")),
         ("numlock", "Num Lock ligado ao entrar", "bool", 0, 1, 1, ("umbriel", "input.keyboard.numlock_toggle")),
+        ("luz_scroll", "Luz do teclado pelo Scroll Lock", "bool", 0, 1, 1, ("caps", "scrolllock:")),
     ]},
     "ponteiro": {"titulo": "Touchpad e mouse", "dica": "Vale na hora.", "itens": [
         ("toque", "Touchpad: tocar para clicar", "bool", 0, 1, 1, ("umbriel", "input.touchpad.tap")),
@@ -1889,10 +1915,12 @@ def ajustes_atuais(grupo: str) -> dict:
         elif origem == "passo":
             m = re.search(r"(\d+)\s*$", _kb_acao(alvo.split()[0]))
             v = m.group(1) if m else 5
-        elif origem == "caps":
+        elif origem == "caps":                         # alvo = prefixo da opção xkb ("" = caps:)
             ok, out = run("umbriel", "config", "get", "input.keyboard.options")
             opts = out.strip().strip('"') if ok and out.strip() != "null" else ""
-            v = next((o for o in opts.split(",") if o.startswith("caps:")), "")
+            v = next((o for o in opts.split(",") if o.startswith(alvo or "caps:")), "")
+            if tipo == "bool":
+                v = bool(v)
         elif origem == "acao":
             combo = _combo_da_acao([o for o, _ in lo])
             v = _kb_acao(combo) if combo else lo[0][0]
@@ -1994,11 +2022,17 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
                 if n != 1:
                     return False, f"não achei {combo} em sidera.toml"
                 chaves.add(f'"{combo}"')
-        for _, _, _, v, _ in por_origem.get("caps", []):
+        if por_origem.get("caps"):
             ok, out = run("umbriel", "config", "get", "input.keyboard.options")
-            resto = [o for o in (out.strip().strip('"') if ok and out.strip() != "null" else "").split(",")
-                     if o and not o.startswith("caps:")]
-            txt = _toml_definir(txt, "input.keyboard", "options", json.dumps(",".join(resto + ([v] if v else []))))
+            opts = [o for o in (out.strip().strip('"') if ok and out.strip() != "null" else "").split(",") if o]
+            for _, _, tipo, v, (_, alvo) in por_origem["caps"]:
+                prefixo = alvo or "caps:"
+                opts = [o for o in opts if not o.startswith(prefixo)]
+                if tipo == "bool":
+                    v = XKB_BOOL[prefixo] if v else ""
+                if v:
+                    opts.append(v)
+            txt = _toml_definir(txt, "input.keyboard", "options", json.dumps(",".join(opts)))
             chaves.add("options")
         for _, _, _, v, _ in por_origem.get("acao", []):
             combo = _combo_da_acao([o for o, _ in SUPER_D_OPCOES])
@@ -3029,6 +3063,8 @@ EXPLICA = {
     "passo_volume": "Quanto o volume muda a cada toque nas teclas de volume.",
     "passo_brilho": "Quanto o brilho muda a cada toque nas teclas de brilho.",
     "caps": "O que a tecla Caps Lock faz.",
+    "luz_scroll": "Para teclados cuja luz acende pela luz do Scroll Lock (comum nos teclados gamer USB). "
+                  "Ligado: a luz acende sozinha ao conectar e a tecla Scroll Lock liga e desliga.",
     "alttab_area": "Alt+Tab mostra só as janelas da área atual.",
     "super_area": "Super sozinho mostra só as janelas da área atual.",
     "super_d": "O que o Super+D faz: área de trabalho, widgets, ou os dois.",

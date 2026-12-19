@@ -282,7 +282,7 @@ model        = "abnt2"
 repeat_delay = 400
 repeat_rate  = 30
 numlock_toggle = true
-options = ""
+options = "scrolllock:mod3"
 
 # Touchpad: toque para clicar + rolagem natural. TrackPoint/mouse: padrão do
 # libinput (rolagem segurando o botão do meio no TrackPoint).
