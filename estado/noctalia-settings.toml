@@ -1,5 +1,8 @@
 config_version = 20
 
+[accessibility]
+ui_scale = 1.0
+
 [control_center]
 hidden_tabs = [ "monitor", "system", "weather", "calendar", "screen-time", "power" ]
 show_shortcut_labels = false
@@ -19,11 +22,11 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif" 
     [desktop_widgets.widget.sidera_autor]
     box_height = 30.0
     box_width = 160.0
-    cx = 470.0
-    cy = 712.0
+    cx = 660.61492919921875
+    cy = 1001.25
     output = "@SAIDA@"
-    placement_height = 768.0
-    placement_width = 1366.0
+    placement_height = 1080.0
+    placement_width = 1920.0
     rotation = 0.0
     type = "label"
 
@@ -38,11 +41,11 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif" 
     [desktop_widgets.widget.sidera_citacao]
     box_height = 110.0
     box_width = 520.0
-    cx = 300.0
-    cy = 640.0
+    cx = 421.66912841796875
+    cy = 900.0
     output = "@SAIDA@"
-    placement_height = 768.0
-    placement_width = 1366.0
+    placement_height = 1080.0
+    placement_width = 1920.0
     rotation = 0.0
     type = "label"
 
@@ -58,11 +61,11 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif" 
     [desktop_widgets.widget.sidera_gif]
     box_height = 120.0
     box_width = 120.0
-    cx = 110.0
-    cy = 140.0
+    cx = 154.61201477050781
+    cy = 196.875
     output = "@SAIDA@"
-    placement_height = 768.0
-    placement_width = 1366.0
+    placement_height = 1080.0
+    placement_width = 1920.0
     rotation = 0.0
     type = "sticker"
 
@@ -74,11 +77,11 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif" 
     [desktop_widgets.widget.sidera_midia]
     box_height = 90.0
     box_width = 320.0
-    cx = 1170.0
-    cy = 110.0
+    cx = 1644.509521484375
+    cy = 154.6875
     output = "@SAIDA@"
-    placement_height = 768.0
-    placement_width = 1366.0
+    placement_height = 1080.0
+    placement_width = 1920.0
     rotation = 0.0
     type = "media_player"
 
@@ -103,11 +106,11 @@ widget_order = [ "bloqueio_hora", "bloqueio_data", "lockscreen-login-box@@SAIDA@
     [lockscreen_widgets.widget.bloqueio_data]
     box_height = 34.0
     box_width = 380.0
-    cx = 230.0
-    cy = 222.0
+    cx = 323.27969360351562
+    cy = 312.1875
     output = "@SAIDA@"
-    placement_height = 768.0
-    placement_width = 1366.0
+    placement_height = 1080.0
+    placement_width = 1920.0
     rotation = 0.0
     type = "clock"
 
@@ -122,11 +125,11 @@ widget_order = [ "bloqueio_hora", "bloqueio_data", "lockscreen-login-box@@SAIDA@
     [lockscreen_widgets.widget.bloqueio_hora]
     box_height = 140.0
     box_width = 380.0
-    cx = 230.0
-    cy = 130.0
+    cx = 323.27969360351562
+    cy = 182.8125
     output = "@SAIDA@"
-    placement_height = 768.0
-    placement_width = 1366.0
+    placement_height = 1080.0
+    placement_width = 1920.0
     rotation = 0.0
     type = "clock"
 
@@ -141,11 +144,11 @@ widget_order = [ "bloqueio_hora", "bloqueio_data", "lockscreen-login-box@@SAIDA@
     [lockscreen_widgets.widget."lockscreen-login-box@@SAIDA@"]
     box_height = 70.0
     box_width = 380.0
-    cx = 683.0
-    cy = 330.0
+    cx = 960.0
+    cy = 464.0625
     output = "@SAIDA@"
-    placement_height = 768.0
-    placement_width = 1366.0
+    placement_height = 1080.0
+    placement_width = 1920.0
     rotation = 0.0
     type = "login_box"
 

@@ -11,8 +11,10 @@ import json
 import os
 import re
 import shlex
+import secrets
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import tomllib
@@ -70,6 +72,8 @@ UMBRIEL_SIDERA = CFG / "umbriel" / "sidera.toml"
 UMBRIEL_PACOTE = Path("/usr/share/umbriel/config.toml")
 TECLADOS = CFG / "umbriel" / "sidera-teclados.toml"
 PLAYER_CONF = CFG / "sidera" / "player.conf"     # lido pelo modo Música do launcher
+KITTY_CONF = CFG / "kitty" / "kitty.conf"
+ROFI_RASI = CFG / "rofi" / "sidera.rasi"
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".avif", ".jxl", ".bmp"}
 
 W_CITACAO = 'desktop_widgets.widget.sidera_citacao.settings'
@@ -986,3 +990,353 @@ def alterar_atalho(combo_antigo: str, combo_novo: str) -> Resultado:
     acao = next((a["nome"] for a in atalhos_sidera(True) if a["combo"] == combo_novo), combo_novo)
     return True, commit(f"Atalho: {acao} → {combo_bonito(combo_novo)}")
 
+
+
+# ================================================================ edição segura de arquivos
+def _so_linhas_permitidas(antes: str, depois: str, permitido) -> bool:
+    """True se toda linha que mudou (tirada ou posta) passa em `permitido(linha)` ou é vazia."""
+    import difflib
+    a, b = antes.splitlines(), depois.splitlines()
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op != "equal" and not all(not l.strip() or permitido(l) for l in a[i1:i2] + b[j1:j2]):
+            return False
+    return True
+
+
+def _toml_definir(txt: str, secao: str, chave: str, literal: str, comentario: str = "") -> str:
+    """Troca (ou cria) `chave = literal` dentro de [secao], linha a linha; o resto fica igual."""
+    linhas = txt.split("\n")
+    h = next((i for i, l in enumerate(linhas) if l.strip() == f"[{secao}]"), None)
+    nova = f"{chave} = {literal}" + (f"   # {comentario}" if comentario else "")
+    if h is None:                                     # seção nova, no fim do arquivo
+        return txt.rstrip("\n") + f"\n\n[{secao}]\n{nova}\n"
+    fim = next((i for i in range(h + 1, len(linhas)) if linhas[i].lstrip().startswith("[")), len(linhas))
+    rx = re.compile(r"^(\s*" + re.escape(chave) + r"\s*=\s*)([^#\n]*?)(\s*(#.*)?)$")
+    for i in range(h + 1, fim):
+        m = rx.match(linhas[i])
+        if m:
+            cauda = f"   # {comentario}" if comentario else (m.group(3) or "")
+            linhas[i] = m.group(1) + literal + cauda
+            return "\n".join(linhas)
+    ultima = max((i for i in range(h, fim) if linhas[i].strip() and not linhas[i].lstrip().startswith("#")), default=h)
+    linhas.insert(ultima + 1, nova)
+    return "\n".join(linhas)
+
+
+def _gravar_umbriel(novo: str, chaves: set[str]) -> Resultado:
+    """Grava sidera.toml só se as linhas mudadas forem das `chaves`; valida; desfaz se falhar."""
+    txt = UMBRIEL_SIDERA.read_text()
+    if novo == txt:
+        return True, ""
+    rx = re.compile(r"^\s*(\[[\w.\-@]+\]|(" + "|".join(re.escape(c) for c in chaves) + r")\s*=)")
+    if not _so_linhas_permitidas(txt, novo, lambda l: bool(rx.match(l))):
+        return False, "edição inesperada em sidera.toml; nada foi alterado"
+    UMBRIEL_SIDERA.write_text(novo)
+    ok, out = _umbriel_ok()
+    if not ok:
+        UMBRIEL_SIDERA.write_text(txt)
+        return False, f"validação falhou, desfeito: {out}"
+    time.sleep(0.6)                                   # o Umbriel recarrega sozinho o arquivo
+    return True, ""
+
+
+# ================================================================ escala da tela e tamanho da interface
+# Prévia: aplica na hora (escala = override do Umbriel em memória; interface = config-set
+# do Noctalia) e um processo vigia separado volta ao valor anterior em PREVIA_SEGUNDOS se
+# ninguém confirmar — mesmo que a janela do app trave ou fique fora da tela.
+PREVIA_SEGUNDOS = 15
+ESCALAS = [("100%", 1.0), ("125%", 1.25), ("150%", 1.5)]
+ESCALA_LIMITES = (0.5, 3.0)
+TAMANHOS_UI = [("90%", 0.9), ("100%", 1.0), ("110%", 1.1), ("125%", 1.25)]
+UI_LIMITES = (0.5, 2.0)
+PREVIA_NOMES = {"escala": "Escala da tela", "interface": "Tamanho da interface"}
+MARCA_TELA = "sidera: desta tela"            # sincronizar.sh tira esta linha do repositório
+
+
+def pct(v: float) -> str:
+    return f"{round(v * 100)}%"
+
+
+def escala_atual() -> float:
+    ok, out = run("umbriel", "outputs", "--json")
+    try:
+        for o in json.loads(out) if ok else []:
+            if o.get("name") == SAIDA:
+                return float(o.get("scale") or 1.0)
+    except (json.JSONDecodeError, TypeError, ValueError):
+        pass
+    return 1.0
+
+
+def tamanho_ui_atual() -> float:
+    try:
+        return round(float(cfg_get("accessibility.ui_scale") or 1.0), 3)
+    except ValueError:
+        return 1.0
+
+
+def _previa_arq(tipo: str) -> Path:
+    return CACHE / f"previa-{tipo}.json"
+
+
+def previa_pendente(tipo: str) -> dict | None:
+    try:
+        return json.loads(_previa_arq(tipo).read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _aplicar_valor(tipo: str, valor: float | None) -> Resultado:
+    """valor None = escala volta ao que está no arquivo (tira o override em memória)."""
+    if tipo == "escala":
+        if valor is None:
+            return run("umbriel", "config", "unset", f"output.{SAIDA}.scale")
+        return run("umbriel", "config", "set", f"output.{SAIDA}.scale", f"{valor:g}")
+    return cfg_set("accessibility.ui_scale", round(float(valor), 3))
+
+
+def previa_iniciar(tipo: str, valor: float) -> Resultado:
+    lo, hi = ESCALA_LIMITES if tipo == "escala" else UI_LIMITES
+    valor = round(float(valor), 3)
+    if not lo <= valor <= hi:
+        return False, f"use um valor entre {pct(lo)} e {pct(hi)}"
+    if previa_pendente(tipo):
+        previa_desfazer(tipo)                         # prévia anterior sem resposta: volta antes
+    antigo = escala_atual() if tipo == "escala" else tamanho_ui_atual()
+    if abs(antigo - valor) < 0.001:
+        return False, f"já está em {pct(valor)}"
+    token = secrets.token_hex(6)
+    CACHE.mkdir(parents=True, exist_ok=True)
+    _previa_arq(tipo).write_text(json.dumps({"token": token, "antigo": antigo, "novo": valor,
+                                             "prazo": time.time() + PREVIA_SEGUNDOS}))
+    ok, out = _aplicar_valor(tipo, valor)
+    if not ok:
+        _previa_arq(tipo).unlink(missing_ok=True)
+        return False, f"erro: {out}"
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "vigia", tipo, token],
+                     start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True, f"{PREVIA_NOMES[tipo]} em {pct(valor)} — confirme em {PREVIA_SEGUNDOS} s ou volta para {pct(antigo)}"
+
+
+def _reservar(tipo: str, token: str | None = None) -> dict | None:
+    """Pega a prévia para si (rename atômico): só um entre confirmar e desfazer vence."""
+    arq = _previa_arq(tipo)
+    dados = previa_pendente(tipo)
+    if not dados or (token and dados.get("token") != token):
+        return None
+    tmp = arq.with_name(f"{arq.name}.{os.getpid()}")
+    try:
+        os.rename(arq, tmp)
+    except OSError:
+        return None
+    tmp.unlink(missing_ok=True)
+    return dados
+
+
+def previa_desfazer(tipo: str, token: str | None = None) -> Resultado:
+    dados = _reservar(tipo, token)
+    if not dados:                                     # o vigia (ou outra tela) já voltou
+        return True, f"{PREVIA_NOMES[tipo]}: valor anterior mantido"
+    ok, out = _aplicar_valor(tipo, None if tipo == "escala" else dados["antigo"])
+    if tipo == "escala" and ok and abs(escala_atual() - dados["antigo"]) > 0.001:
+        ok, out = _aplicar_valor(tipo, dados["antigo"])   # havia outro override: põe o valor antigo
+    return (True, f"{PREVIA_NOMES[tipo]} voltou para {pct(dados['antigo'])}") if ok else (False, f"erro: {out}")
+
+
+def previa_confirmar(tipo: str) -> Resultado:
+    dados = _reservar(tipo)
+    if not dados:
+        return False, "o tempo acabou e o valor anterior voltou; teste de novo"
+    novo = dados["novo"]
+    if tipo == "interface":                          # o config-set já gravou na camada da interface
+        return True, commit(f"Tamanho da interface: {pct(novo)}")
+    txt = _toml_definir(UMBRIEL_SIDERA.read_text(), f"output.{SAIDA}", "scale", str(float(novo)), MARCA_TELA)
+    ok, out = _gravar_umbriel(txt, {"scale"})
+    if not ok:
+        _aplicar_valor("escala", None)
+        return False, out
+    run("umbriel", "config", "unset", f"output.{SAIDA}.scale")   # agora vale o arquivo
+    return True, commit(f"Escala da tela: {pct(novo)}")
+
+
+def _vigia(tipo: str, token: str) -> None:
+    dados = previa_pendente(tipo)
+    if not dados or dados.get("token") != token:
+        return
+    time.sleep(max(0.0, dados["prazo"] - time.time()))
+    previa_desfazer(tipo, token)
+
+
+# ================================================================ ajustes simples (antes só por arquivo)
+# Cada item: id, rótulo, tipo (int|float|bool|pct), mín, máx, passo, onde (origem, caminho).
+# Origens: umbriel (sidera.toml, chave "seção.chave"), inativas (regra de janela sem foco),
+# kitty (kitty.conf), rofi (sidera.rasi). Telas (app e TUI) montam os controles desta lista.
+AJUSTES: dict[str, dict] = {
+    "janelas": {"titulo": "Janelas", "dica": "Bordas, cantos, espaço e efeitos do Umbriel. Vale na hora.",
+                "itens": [
+        ("cantos", "Cantos arredondados (px)", "int", 0, 30, 1, ("umbriel", "appearance.corner_radius")),
+        ("borda", "Espessura da borda (px)", "int", 0, 8, 1, ("umbriel", "appearance.border_width")),
+        ("espaco", "Espaço entre janelas (px)", "int", 0, 40, 1, ("umbriel", "layout.gap")),
+        ("inativas", "Opacidade das janelas sem foco", "pct", 0.5, 1.0, 0.02, ("inativas", "")),
+        ("sombra", "Sombra", "bool", 0, 1, 1, ("umbriel", "appearance.shadow.enabled")),
+        ("desfoque", "Desfoque (vidro)", "bool", 0, 1, 1, ("umbriel", "appearance.blur.enabled")),
+        ("animacoes", "Animações", "bool", 0, 1, 1, ("umbriel", "animation.enabled")),
+    ]},
+    "teclado": {"titulo": "Repetição do teclado", "dica": "Tecla segurada: quanto espera e quantas vezes por segundo repete.",
+                "itens": [
+        ("atraso", "Atraso para repetir (ms)", "int", 150, 1000, 25, ("umbriel", "input.keyboard.repeat_delay")),
+        ("taxa", "Repetições por segundo", "int", 10, 80, 1, ("umbriel", "input.keyboard.repeat_rate")),
+        ("numlock", "Num Lock ligado ao entrar", "bool", 0, 1, 1, ("umbriel", "input.keyboard.numlock_toggle")),
+    ]},
+    "ponteiro": {"titulo": "Touchpad e mouse", "dica": "Vale na hora.", "itens": [
+        ("toque", "Touchpad: tocar para clicar", "bool", 0, 1, 1, ("umbriel", "input.touchpad.tap")),
+        ("arrastar", "Touchpad: tocar e arrastar", "bool", 0, 1, 1, ("umbriel", "input.touchpad.tap_and_drag")),
+        ("natural_tp", "Touchpad: rolagem natural", "bool", 0, 1, 1, ("umbriel", "input.touchpad.natural_scroll")),
+        ("digitando", "Touchpad: desligar enquanto digita", "bool", 0, 1, 1, ("umbriel", "input.touchpad.disable_while_typing")),
+        ("vel_tp", "Touchpad: velocidade (-1 a 1)", "float", -1.0, 1.0, 0.1, ("umbriel", "input.touchpad.sensitivity")),
+        ("natural_mouse", "Mouse: rolagem natural", "bool", 0, 1, 1, ("umbriel", "input.mouse.natural_scroll")),
+        ("vel_mouse", "Mouse: velocidade (-1 a 1)", "float", -1.0, 1.0, 0.1, ("umbriel", "input.mouse.sensitivity")),
+    ]},
+    "terminal": {"titulo": "Terminal (Kitty)", "dica": "Os terminais abertos recarregam na hora.", "itens": [
+        ("fonte_kitty", "Tamanho da fonte (pt)", "float", 8.0, 20.0, 0.5, ("kitty", "font_size")),
+        ("opac_kitty", "Opacidade do fundo", "pct", 0.5, 1.0, 0.02, ("kitty", "background_opacity")),
+    ]},
+    "launcher": {"titulo": "Launcher (rofi)", "dica": "Vale na próxima vez que o launcher abrir.", "itens": [
+        ("largura", "Largura (% da tela)", "int", 30, 80, 1, ("rofi", "largura")),
+        ("fonte_rofi", "Tamanho da fonte (pt)", "int", 8, 16, 1, ("rofi", "fonte")),
+    ]},
+}
+
+
+def _num(tipo: str, v):
+    if tipo == "bool":
+        return v if isinstance(v, bool) else str(v).lower() == "true"
+    if tipo == "int":
+        return int(round(float(v)))
+    return round(float(v), 3)
+
+
+def _ler_kitty(chave: str) -> str:
+    try:
+        m = re.search(r"^" + re.escape(chave) + r"\s+(\S+)", KITTY_CONF.read_text(), re.M)
+        return m.group(1) if m else ""
+    except OSError:
+        return ""
+
+
+def _ler_rofi(qual: str) -> str:
+    try:
+        txt = ROFI_RASI.read_text()
+    except OSError:
+        return ""
+    if qual == "largura":
+        m = re.search(r"^window\s*\{[^}]*?^\s*width:\s*(\d+)%;", txt, re.M | re.S)
+    else:
+        m = re.search(r'"Outfit (\d+)"', txt)
+    return m.group(1) if m else ""
+
+
+def _ler_inativas() -> str:
+    m = re.search(r"^match\.is_focused\s*=\s*false\s*\nopacity\s*=\s*([\d.]+)", UMBRIEL_SIDERA.read_text(), re.M)
+    return m.group(1) if m else "1.0"
+
+
+PADROES_AJUSTE = {"input.touchpad.sensitivity": 0.0, "input.mouse.sensitivity": 0.0}
+
+
+def ajustes_atuais(grupo: str) -> dict:
+    vals = {}
+    for ident, _, tipo, lo, hi, _, (origem, alvo) in AJUSTES[grupo]["itens"]:
+        if origem == "umbriel":
+            ok, out = run("umbriel", "config", "get", alvo)
+            v = out.strip() if ok and out.strip() not in ("", "null") else PADROES_AJUSTE.get(alvo, lo)
+        elif origem == "inativas":
+            v = _ler_inativas()
+        elif origem == "kitty":
+            v = _ler_kitty(alvo) or (1.0 if tipo == "pct" else 12)
+        else:
+            v = _ler_rofi(alvo) or lo
+        try:
+            vals[ident] = _num(tipo, v)
+        except (TypeError, ValueError):
+            vals[ident] = _num(tipo, lo)
+    return vals
+
+
+def _texto_valor(tipo: str, v) -> str:
+    if tipo == "bool":
+        return "ligado" if v else "desligado"
+    if tipo == "pct":
+        return pct(v)
+    return f"{v:g}"
+
+
+def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
+    """Aplica os itens que mudaram, todos juntos; valida; desfaz se falhar; um commit."""
+    g = AJUSTES[grupo]
+    atuais = ajustes_atuais(grupo)
+    mud = []
+    for ident, rot, tipo, lo, hi, _, onde in g["itens"]:
+        if ident not in novos:
+            continue
+        v = _num(tipo, novos[ident])
+        if tipo != "bool" and not lo <= v <= hi:
+            return False, f"{rot}: use um valor entre {lo:g} e {hi:g}"
+        if v != atuais[ident]:
+            mud.append((ident, rot, tipo, v, onde))
+    if not mud:
+        return True, "nada mudou"
+    por_origem: dict[str, list] = {}
+    for m in mud:
+        por_origem.setdefault(m[4][0], []).append(m)
+
+    if por_origem.get("umbriel") or por_origem.get("inativas"):
+        txt = UMBRIEL_SIDERA.read_text()
+        chaves = set()
+        for _, _, tipo, v, (_, alvo) in por_origem.get("umbriel", []):
+            secao, chave = alvo.rsplit(".", 1)
+            txt = _toml_definir(txt, secao, chave, literal_toml(v))
+            chaves.add(chave)
+        for _, _, _, v, _ in por_origem.get("inativas", []):
+            txt, n = re.subn(r"^(match\.is_focused\s*=\s*false\s*\nopacity\s*=\s*)[\d.]+", rf"\g<1>{v:g}", txt, count=1, flags=re.M)
+            if n != 1:
+                return False, "não achei a regra das janelas sem foco em sidera.toml"
+            chaves.add("opacity")
+        ok, out = _gravar_umbriel(txt, chaves)
+        if not ok:
+            return False, out
+
+    if por_origem.get("kitty"):
+        txt = KITTY_CONF.read_text()
+        novo = txt
+        for _, _, _, v, (_, chave) in por_origem["kitty"]:
+            lit = f"{v:.1f}" if chave == "font_size" else f"{v:.2f}"
+            novo, n = re.subn(r"^(" + re.escape(chave) + r"\s+)\S+", lambda m: m.group(1) + lit, novo, count=1, flags=re.M)
+            if n != 1:
+                novo = novo.rstrip("\n") + f"\n{chave} {lit}\n"
+        KITTY_CONF.write_text(novo)
+        run("pkill", "-USR1", "-x", "kitty")         # kitty recarrega a config com SIGUSR1
+
+    if por_origem.get("rofi"):
+        txt = ROFI_RASI.read_text()
+        novo = txt
+        for _, _, _, v, (_, qual) in por_origem["rofi"]:
+            if qual == "largura":
+                novo, n = re.subn(r"(^window\s*\{[^}]*?^\s*width:\s*)\d+%;", rf"\g<1>{v}%;", novo, count=1, flags=re.M | re.S)
+            else:                                     # todas as fontes andam juntas (mantém a hierarquia)
+                delta = v - int(_ler_rofi("fonte") or v)
+                novo, n = re.subn(r'"Outfit (\d+)"', lambda m: f'"Outfit {max(6, int(m.group(1)) + delta)}"', novo)
+            if not n:
+                return False, "não achei o valor no sidera.rasi"
+        ROFI_RASI.write_text(novo)
+        ok, out = run("rofi", "-theme", str(ROFI_RASI), "-dump-theme")
+        if not ok:
+            ROFI_RASI.write_text(txt)
+            return False, f"o rofi recusou o tema, desfeito: {out[:200]}"
+
+    resumo = ", ".join(f"{rot.split(' (')[0].lower()} {_texto_valor(tipo, v)}" for _, rot, tipo, v, _ in mud)
+    return True, commit(f"{g['titulo']}: {resumo}")
+
+
+if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] == "vigia":
+    _vigia(sys.argv[2], sys.argv[3])

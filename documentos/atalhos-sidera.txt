@@ -67,6 +67,19 @@ LAUNCHER (dentro do rofi)
   ♫  tocando agora + Tocar/Pausar, Anterior, Próxima, Abrir player
      (player escolhido no app Sidera → Área de trabalho, ou no menu sidera)
 
+ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
+  Escala da tela .............. App → Sistema → Tela (100/125/150%/personalizado)
+  Tamanho da interface ........ App → Sistema → Tela (barra, painéis, menus)
+                                Testar = aplica na hora; Manter confirma. Sem
+                                resposta em 15 s (ou Esc/Voltar) volta sozinho.
+  Repetição do teclado ........ App → Sistema (atraso, velocidade, Num Lock)
+  Touchpad e mouse ............ App → Sistema (toque, rolagem natural, velocidade)
+  Janelas ..................... App → Aparência (cantos, borda, espaço, opacidade
+                                sem foco, sombra, desfoque, animações)
+  Terminal / launcher ......... App → Aparência (fonte, opacidade / largura, fonte)
+  Menu "sidera": itens Tela, Janelas, Teclado: repetição, Touchpad e mouse,
+  Terminal, Launcher. O resto: Configurações do Noctalia (Super+,).
+
 BATERIA
   IdeaPad: "conservation mode" LIGADO — para de carregar em ~60%
            (o firmware da Lenovo só tem ligado ~60% ou desligado 100%).

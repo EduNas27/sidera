@@ -29,7 +29,7 @@ marcadores() {
             -e "s|$(esc_re "$DOCUMENTOS")|@DOCUMENTOS@|g" -e "s|~/$(esc_re "${DOCUMENTOS#"$HOME"/}")|@DOCUMENTOS@|g" \
             -e "s|$(esc_re "$HOME")|@HOME@|g" \
             -e "s|\\b$(esc_re "$SAIDA")\\b|@SAIDA@|g" \
-            -e '/# sidera: detectada$/d' \
+            -e '/# sidera: detectada$/d' -e '/# sidera: desta tela$/d' \
             "$f"
     done
 }

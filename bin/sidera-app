@@ -6,6 +6,7 @@ valida e faz commit automático no repositório do Sidera. As ações rodam numa
 para a janela não travar; o resultado aparece num aviso (toast) embaixo.
 
 Uso: sidera-app [papel|bloqueio|banner|atalhos|aparencia|area|sistema]
+(sistema: escala da tela, tamanho da interface, teclado, touchpad, bateria, backup)
 """
 from __future__ import annotations
 
@@ -196,6 +197,50 @@ class Secao(Gtk.ScrolledWindow):
                 ao_escolher(Path(f.get_path()))
         dlg.open(self.janela, None, fim)
 
+
+    def grupo_ajustes(self, chave: str) -> Adw.PreferencesGroup:
+        """Controles de um grupo de sc.AJUSTES + botão Aplicar (aplica tudo de uma vez)."""
+        g = sc.AJUSTES[chave]
+        grupo = Adw.PreferencesGroup(title=g["titulo"], description=g["dica"])
+        atuais = sc.ajustes_atuais(chave)
+        controles = {}
+        for ident, rot, tipo, lo, hi, passo, _ in g["itens"]:
+            if tipo == "bool":
+                r = Adw.SwitchRow(title=rot, active=bool(atuais[ident]))
+            else:
+                k = 100 if tipo == "pct" else 1
+                r = Adw.SpinRow.new_with_range(lo * k, hi * k, passo * k)
+                r.set_title(rot + (" (%)" if tipo == "pct" else ""))
+                r.set_digits(0 if tipo in ("int", "pct") else (1 if passo >= 0.1 else 2))
+                r.set_value(atuais[ident] * k)
+            r.tipo = tipo
+            controles[ident] = r
+            grupo.add(r)
+        aplicar = botao("Aplicar", lambda: self.aplicar_ajustes(chave, controles), "suggested-action")
+        aplicar.set_valign(Gtk.Align.CENTER)
+        grupo.set_header_suffix(aplicar)
+        return grupo
+
+    def aplicar_ajustes(self, chave: str, controles: dict):
+        vals = {}
+        for ident, r in controles.items():
+            if r.tipo == "bool":
+                vals[ident] = r.get_active()
+            else:
+                vals[ident] = r.get_value() / (100 if r.tipo == "pct" else 1)
+        self.executar(sc.aplicar_ajustes, chave, vals, ocupado="Validando e aplicando…")
+
+    def testar_previa(self, tipo: str, valor: float, depois=None):
+        """Aplica na hora e pergunta se mantém; sem resposta em 15 s, volta sozinho."""
+        self.aviso("Aplicando prévia…")
+
+        def pronto(r):
+            ok, msg = r
+            if not ok:
+                return self.aviso(f"⚠ {msg}")
+            self.janela.toasts.dismiss_all()
+            ConfirmarPrevia(self, tipo, valor, depois).present(self.janela)
+        em_thread(sc.previa_iniciar, tipo, valor, pronto=pronto)
 
     def importar(self, destino: str, ao_importar):
         """Seletor do sistema (portal) → diálogo de ajuste se a proporção não bater → cópia nova."""
@@ -433,6 +478,50 @@ class ImportarImagem(Adw.Dialog):
         caixa_ = self.area.caixa_real(self.OW) if modo == "recortar" else None
         self.close()
         self.secao.importar_agora(self.src, self.destino, modo, caixa_, self.ao_importar)
+
+
+# ================================================================ prévia com confirmação
+class ConfirmarPrevia(Adw.AlertDialog):
+    """“Manter?” com contagem regressiva. Esc, Voltar ou o tempo acabar = valor anterior.
+    Mesmo se esta janela sumir, o vigia do sidera_comum volta sozinho no prazo."""
+
+    def __init__(self, secao: Secao, tipo: str, valor: float, depois=None):
+        dados = sc.previa_pendente(tipo) or {"antigo": valor, "prazo": 0}
+        self.secao, self.tipo, self.depois, self.antigo = secao, tipo, depois, dados["antigo"]
+        self.prazo = dados["prazo"]
+        super().__init__(heading=f"Manter {sc.PREVIA_NOMES[tipo].lower()} em {sc.pct(valor)}?")
+        self.add_response("voltar", "Voltar")
+        self.add_response("manter", "Manter")
+        self.set_response_appearance("manter", Adw.ResponseAppearance.SUGGESTED)
+        self.set_default_response("voltar")
+        self.set_close_response("voltar")
+        self.respondido = False
+        self.connect("response", self.resposta)
+        self.tique()
+        self.timer = GLib.timeout_add(250, self.tique)
+
+    def restante(self) -> int:
+        return max(0, math.ceil(self.prazo - GLib.get_real_time() / 1e6))
+
+    def tique(self):
+        n = self.restante()
+        self.set_body(f"Sem resposta, volta para {sc.pct(self.antigo)} em {n} s.")
+        if n <= 0:
+            self.timer = 0
+            self.close()                              # dispara a resposta "voltar"
+            return False
+        return True
+
+    def resposta(self, _d, r: str):
+        if self.respondido:
+            return
+        self.respondido = True
+        if self.timer:
+            GLib.source_remove(self.timer)
+            self.timer = 0
+        fn = sc.previa_confirmar if r == "manter" else sc.previa_desfazer
+        self.secao.executar(fn, self.tipo, depois=lambda ok: self.depois and self.depois(),
+                            ocupado="Gravando…" if r == "manter" else "Voltando…")
 
 
 # ================================================================ seções
@@ -691,6 +780,8 @@ class Aparencia(Secao):
         self.corpo.append(self.mostra)
         self.corpo.append(botao("Aplicar estilo das áreas", self.aplicar_areas, "suggested-action", "pill"))
         self.previa()
+        for chave in ("janelas", "terminal", "launcher"):
+            self.corpo.append(self.grupo_ajustes(chave))
 
     def simbolos(self) -> list[str]:
         i = self.combo.get_selected()
@@ -782,6 +873,7 @@ class Sistema(Secao):
     TITULO, ICONE = "Sistema", "emblem-system-symbolic"
 
     def construir(self):
+        self.corpo.append(self.grupo_tela())
         g = Adw.PreferencesGroup(title="Teclado", description=f"Ativos: {sc.layouts_ativos()}")
         tem_us = "English" in sc.layouts_ativos()
         primeiro = None
@@ -803,6 +895,8 @@ class Sistema(Secao):
         g.add(self.lay)
         g.add(linha_botao("Remover layouts por teclado", "", botao("Remover", lambda: self.executar(sc.limpar_teclados), "flat")))
         self.corpo.append(g)
+        self.corpo.append(self.grupo_ajustes("teclado"))
+        self.corpo.append(self.grupo_ajustes("ponteiro"))
 
         info = sc.bateria_info()
         g2 = Adw.PreferencesGroup(title="Bateria", description=sc.bateria_descricao(info))
@@ -832,6 +926,39 @@ class Sistema(Secao):
         self.log.add_css_class("mono")
         self.log_moldura = Gtk.Frame(child=self.log, visible=False)
         self.corpo.append(self.log_moldura)
+
+    def grupo_tela(self) -> Adw.PreferencesGroup:
+        g = Adw.PreferencesGroup(
+            title="Tela", description=f"Aplica na hora como prévia; sem confirmar em {sc.PREVIA_SEGUNDOS} s, "
+                                      "volta sozinho ao valor anterior.")
+        self.tela = {}
+        for tipo, opcoes, (lo, hi), atual, sub in (
+                ("escala", sc.ESCALAS, sc.ESCALA_LIMITES, sc.escala_atual(),
+                 f"Umbriel, tela {sc.SAIDA}: tudo (janelas, barra, apps) fica maior ou menor"),
+                ("interface", sc.TAMANHOS_UI, sc.UI_LIMITES, sc.tamanho_ui_atual(),
+                 "Noctalia: só barra, painéis e menus (os apps não mudam)")):
+            nomes = [n for n, _ in opcoes] + ["Personalizado"]
+            combo = Adw.ComboRow(title=sc.PREVIA_NOMES[tipo], subtitle=sub, model=Gtk.StringList.new(nomes))
+            ini = next((i for i, (_, v) in enumerate(opcoes) if abs(v - atual) < 0.001), len(opcoes))
+            combo.set_selected(ini)
+            livre = Adw.SpinRow.new_with_range(lo * 100, hi * 100, 5)
+            livre.set_title("Personalizado (%)")
+            livre.set_value(round(atual * 100))
+            testar = botao("Testar", lambda t=tipo: self.testar_tela(t), "suggested-action")
+            testar.set_valign(Gtk.Align.CENTER)
+            combo.add_suffix(testar)
+            combo.connect("notify::selected", lambda c, l=livre, n=len(opcoes): l.set_visible(c.get_selected() == n))
+            livre.set_visible(ini == len(opcoes))
+            g.add(combo)
+            g.add(livre)
+            self.tela[tipo] = (combo, livre, opcoes)
+        return g
+
+    def testar_tela(self, tipo: str):
+        combo, livre, opcoes = self.tela[tipo]
+        i = combo.get_selected()
+        valor = opcoes[i][1] if i < len(opcoes) else livre.get_value() / 100
+        self.testar_previa(tipo, valor, depois=self.montar)
 
     def por_dev(self):
         if not self.devs:

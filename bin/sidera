@@ -17,10 +17,10 @@ from textual import on
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
-from textual.screen import Screen
+from textual.screen import ModalScreen, Screen
 from textual.theme import Theme
 from textual.widgets import (Button, Footer, Input, Label, ListItem, ListView,
-                             Log, Select, Static, TextArea)
+                             Log, Select, Static, Switch, TextArea)
 
 import sidera_comum as sc
 
@@ -396,6 +396,128 @@ class Bateria(Sub):
         self.status(sc.bateria_aplicar(ev.button.id))
 
 
+class ConfirmarPrevia(ModalScreen):
+    """“Manter?” com contagem; Esc/Voltar ou o tempo acabar = valor anterior.
+    Mesmo que o terminal feche, o vigia do sidera_comum volta sozinho no prazo."""
+    BINDINGS = [Binding("escape", "voltar", "Voltar")]
+
+    def __init__(self, tipo: str, valor: float):
+        super().__init__()
+        self.tipo, self.valor = tipo, valor
+        d = sc.previa_pendente(tipo) or {"antigo": valor, "prazo": 0}
+        self.antigo, self.prazo, self.feito = d["antigo"], d["prazo"], False
+
+    def compose(self) -> ComposeResult:
+        import time
+        self._time = time
+        with Vertical(id="dialogo"):
+            yield Label(f"Manter {sc.PREVIA_NOMES[self.tipo].lower()} em {sc.pct(self.valor)}?", id="titulo")
+            yield Label("", id="conta")
+            with Horizontal(classes="botoes"):
+                yield Button("Manter", id="manter", variant="primary")
+                yield Button("Voltar", id="voltar")
+
+    def on_mount(self):
+        self.query_one("#voltar", Button).focus()    # Enter por engano não mantém
+        self.tique()
+        self.set_interval(0.25, self.tique)
+
+    def tique(self):
+        n = max(0, int(self.prazo - self._time.time() + 0.999))
+        self.query_one("#conta", Label).update(f"Sem resposta, volta para {sc.pct(self.antigo)} em {n} s.")
+        if n <= 0:
+            self.action_voltar()
+
+    def action_voltar(self):
+        self.fim(sc.previa_desfazer)
+
+    @on(Button.Pressed)
+    def botao(self, ev: Button.Pressed):
+        self.fim(sc.previa_confirmar if ev.button.id == "manter" else sc.previa_desfazer)
+
+    def fim(self, fn):
+        if self.feito:
+            return
+        self.feito = True
+        self.dismiss(fn(self.tipo))
+
+
+class Tela(Sub):
+    TITULO = "Tela: escala e tamanho da interface"
+
+    def compose_corpo(self):
+        yield Label(f"Aplica na hora; sem confirmar em {sc.PREVIA_SEGUNDOS} s, volta sozinho ao valor anterior.",
+                    classes="dica")
+        for tipo, opcoes, (lo, hi), atual, sub in (
+                ("escala", sc.ESCALAS, sc.ESCALA_LIMITES, sc.escala_atual(),
+                 f"Umbriel, tela {sc.SAIDA}: tudo fica maior ou menor"),
+                ("interface", sc.TAMANHOS_UI, sc.UI_LIMITES, sc.tamanho_ui_atual(),
+                 "Noctalia: só barra, painéis e menus")):
+            yield Label(f"{sc.PREVIA_NOMES[tipo]} — atual {sc.pct(atual)} ({sub})")
+            ini = next((v for _, v in opcoes if abs(v - atual) < 0.001), "livre")
+            with Horizontal(classes="botoes"):
+                yield Select([(n, v) for n, v in opcoes] + [("Personalizado", "livre")], value=ini,
+                             allow_blank=False, id=f"sel-{tipo}")
+                yield Input(str(round(atual * 100)), placeholder=f"{round(lo * 100)}–{round(hi * 100)}",
+                            id=f"livre-{tipo}", type="integer")
+                yield Button("Testar", id=f"testar-{tipo}", variant="primary")
+
+    @on(Button.Pressed, "#testar-escala, #testar-interface")
+    def testar(self, ev: Button.Pressed):
+        tipo = ev.button.id.removeprefix("testar-")
+        v = self.query_one(f"#sel-{tipo}", Select).value
+        if v == "livre":
+            try:
+                v = int(self.query_one(f"#livre-{tipo}", Input).value) / 100
+            except ValueError:
+                return self.status("Digite a porcentagem.")
+        ok, msg = sc.previa_iniciar(tipo, v)
+        if not ok:
+            return self.status(msg)
+        self.app.push_screen(ConfirmarPrevia(tipo, v), callback=self.status)
+
+
+class Ajustes(Sub):
+    """Uma tela por grupo de sc.AJUSTES (mesmos controles do app)."""
+    GRUPO = ""
+
+    def compose_corpo(self):
+        g = sc.AJUSTES[self.GRUPO]
+        atuais = sc.ajustes_atuais(self.GRUPO)
+        yield Label(g["dica"], classes="dica")
+        with VerticalScroll(classes="ajustes"):
+            for ident, rot, tipo, lo, hi, _, _ in g["itens"]:
+                with Horizontal(classes="linha"):
+                    if tipo == "bool":
+                        yield Label(rot, classes="rot")
+                        yield Switch(value=bool(atuais[ident]), id=f"aj-{ident}")
+                    else:
+                        k = 100 if tipo == "pct" else 1
+                        faixa = f"{lo * k:g}–{hi * k:g}" + ("%" if tipo == "pct" else "")
+                        yield Label(f"{rot} [{faixa}]", classes="rot", markup=False)
+                        yield Input(f"{atuais[ident] * k:g}", id=f"aj-{ident}",
+                                    type="integer" if tipo in ("int", "pct") else "number")
+        yield Button("Aplicar", id="aplicar-ajustes", variant="primary")
+
+    @on(Button.Pressed, "#aplicar-ajustes")
+    def aplicar(self):
+        vals = {}
+        for ident, rot, tipo, *_ in sc.AJUSTES[self.GRUPO]["itens"]:
+            w = self.query_one(f"#aj-{ident}")
+            if tipo == "bool":
+                vals[ident] = w.value
+                continue
+            try:
+                vals[ident] = float(w.value) / (100 if tipo == "pct" else 1)
+            except ValueError:
+                return self.status(f"{rot}: valor inválido")
+        self.status(sc.aplicar_ajustes(self.GRUPO, vals))
+
+
+def tela_ajustes(grupo: str) -> type:
+    return type(f"Ajustes_{grupo}", (Ajustes,), {"GRUPO": grupo, "TITULO": sc.AJUSTES[grupo]["titulo"]})
+
+
 # ---------------------------------------------------------------- app
 ITENS = [
     ("papel", "Papel de parede", Papel),
@@ -411,6 +533,12 @@ ITENS = [
     ("player", "Player de música (launcher → Música)", Player),
     ("colinha", "Colinha de atalhos", Colinha),
     ("bateria", "Bateria: limite de carga", Bateria),
+    ("tela", "Tela: escala e tamanho da interface (com prévia)", Tela),
+    ("janelas", "Janelas: cantos, borda, espaço, sombra, desfoque, animações", tela_ajustes("janelas")),
+    ("repeticao", "Teclado: repetição e Num Lock", tela_ajustes("teclado")),
+    ("ponteiro", "Touchpad e mouse", tela_ajustes("ponteiro")),
+    ("terminal", "Terminal (Kitty): fonte e opacidade", tela_ajustes("terminal")),
+    ("launcher", "Launcher (rofi): largura e fonte", tela_ajustes("launcher")),
 ]
 
 
@@ -421,6 +549,7 @@ class Sidera(App):
     #caixa, #menu { padding: 1 3; }
     #titulo, #logo { color: $primary; text-style: bold; padding-bottom: 1; }
     #lista, #itens { height: auto; max-height: 14; background: $surface; border: round $panel; }
+    #itens { max-height: 22; }
     ListItem { padding: 0 1; }
     ListItem.-highlight { background: $primary 30%; }
     .botoes { height: auto; margin-top: 1; }
@@ -435,6 +564,12 @@ class Sidera(App):
     #log { height: 1fr; min-height: 8; border: round $panel; }
     #rolagem { border: round $panel; }
     .off { color: $text-disabled; }
+    #dialogo { width: 60; height: auto; padding: 1 2; background: $surface; border: round $primary; }
+    ConfirmarPrevia { align: center middle; }
+    .ajustes { height: auto; max-height: 70%; }
+    .linha { height: auto; }
+    .rot { width: 1fr; padding: 1 0 0 0; }
+    .linha Input { width: 16; }
     """
     BINDINGS = [Binding("q", "quit", "Sair"), Binding("escape", "quit", "Sair", show=False)]
 
