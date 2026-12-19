@@ -74,6 +74,8 @@ perfil deste notebook, exportar (um arquivo `.json` em Documentos) e importar.
 | Escala ou atalho deixou a tela ruim | Não confirme: volta sozinho em 15 s. |
 | Atualizei o sistema e algo quebrou | Notificação do login → Restaurar último funcionando, ou App → Sobre e diagnóstico. |
 | Quero voltar o sistema inteiro | App → Sistema → Backup: pontos do snapper e Btrfs Assistant. |
+| Gravação aparece como indisponível | Falta o driver de vídeo do RPM Fusion: veja [Instalação](referencia-tecnica.md#instalação). |
+| Microfone chiando ou estourado na gravação | Baixe o volume de entrada no painel de áudio do Noctalia (uns 35%). |
 | A sessão não abre | Entre em outra sessão ou no console (`Ctrl+Alt+F3`) e rode `~/sidera/instalar.sh --so-configs`. |
 
 ## O que não muda pela interface

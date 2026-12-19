@@ -80,7 +80,13 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 tentativa), a tela e a escala, a bateria, o leitor de digital, o Btrfs e as pastas do usuário.
 Opções: `--dry-run`, `--so-configs`, `--sim`. Os nomes dos pacotes por distro estão em
 `pacotes.conf`. Gravação de tela no Fedora precisa do driver VA-API do RPM Fusion
-(`mesa-va-drivers-freeworld` na AMD, `intel-media-driver` na Intel).
+(`mesa-va-drivers-freeworld` na AMD, `intel-media-driver` na Intel). Fica fora da instalação
+automática por ser repositório de terceiros; os comandos estão no comentário do `pacotes.conf`.
+Na AMD é `dnf install`, não `swap`: os arquivos vão para `/usr/lib64/dri-freeworld` e não
+conflitam com o `mesa-dri-drivers` (o dnf só atualiza o mesa para a mesma versão). Conferir com
+`vainfo` (linhas `VAEntrypointEncSlice`) e `gpu-screen-recorder --info` (seção `video_codecs`).
+O ffmpeg do Fedora não decodifica H.264 (só o openh264): para inspecionar uma gravação use o
+`ffprobe -hide_banner arquivo` (o modo JSON falha) ou um player como o mpv/Celluloid.
 
 ## O que não muda pela interface
 

@@ -146,6 +146,9 @@ ou os dois; Print de novo → Parar) usa o [gpu-screen-recorder](https://git.dec
 e precisa de codificação de vídeo por hardware. No Fedora, a AMD precisa do
 `mesa-va-drivers-freeworld` e a Intel do `intel-media-driver`, os dois do
 [RPM Fusion](https://rpmfusion.org); sem eles a opção aparece como indisponível, com o motivo.
+Comandos testados no Fedora 45 (AMD: `install`, não `swap`) no comentário do `pacotes.conf`.
+Microfone estourado na gravação = ganho alto demais: baixe o volume de entrada no painel de áudio
+do Noctalia (no ThinkPad L14 AMD, 100% chega a +30 dB e satura; uns 35% ficam limpos).
 
 ## App Sidera e menu no terminal
 
@@ -267,6 +270,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 19/12/2026 | Gravação de tela funcionando: driver VA-API do RPM Fusion (`mesa-va-drivers-freeworld`) instalado e os 4 modos de áudio testados (H.264 1080p60 pela GPU, áudio Opus) | Print → Gravar tela; opções em App → Sistema → Captura | `sudo dnf remove mesa-va-drivers-freeworld` (a opção volta a "indisponível") | (este) | `G-depois-gravacao-menu` |
 | 19/12/2026 | Revisão final (etapa G): prints de todas as telas em `docs/telas.md`; canto quente e fastfetch já vieram na etapa D | — | `git revert` do commit | 64dab25 | `G-*` |
 | 19/12/2026 | Documentação (etapa E): guia rápido, guia de uso e referência técnica em `docs/`, os mesmos na Ajuda do app e da TUI e no doc online; lista do que não muda pela interface | App → Ajuda; TUI → Ajuda | `git revert` do commit | 2f2e5a3 | `E-*` |
 | 19/12/2026 | App (etapa D): ajuste vale na hora com Desfazer; atalhos com prévia de 15 s; busca Ctrl+F; seções Tela e escala, Barra, Launcher, Notificações e Central, Terminal e shell, Sobre e diagnóstico, Ajuda; botão do Sidera na barra; perfis por notebook; checagem no login; canto quente 200 ms; fastfetch ao abrir o Kitty | Todas as seções novas; botão ⚙ da barra | Desfazer no app; `git revert` | c410cff | `D-*` |
