@@ -2858,3 +2858,78 @@ def busca_global(termo: str) -> list[dict]:
                       "texto": combo_bonito(a["combo"])})
     # palavra inteira no nome primeiro ("som" acha "Tocar som" antes de "Sombra")
     return sorted(r, key=lambda x: 0 if re.search(r"\b" + re.escape(t) + r"\b", x["rotulo"].lower()) else 1)
+
+
+# ================================================================ guias (Ajuda offline: docs/*.md do repositório)
+GUIAS = [("guia-rapido", "Guia rápido"), ("guia-de-uso", "Guia de uso"), ("referencia-tecnica", "Referência técnica")]
+
+
+def pasta_docs() -> Path:
+    for p in (REPO / "docs", HOME / ".local/share/sidera/docs"):
+        if (p / "guia-rapido.md").exists():
+            return p
+    return REPO / "docs"
+
+
+def ancora_md(titulo: str) -> str:
+    """Âncora no estilo do GitHub: minúsculas, sem pontuação, espaços → hífen (acentos ficam)."""
+    t = re.sub(r"[^\w\- ]", "", titulo.strip().lower())
+    return t.replace(" ", "-")
+
+
+def guia_texto(nome: str) -> str:
+    try:
+        return (pasta_docs() / f"{nome}.md").read_text()
+    except OSError:
+        return f"# {dict(GUIAS).get(nome, nome)}\n\nArquivo `docs/{nome}.md` não encontrado no repositório."
+
+
+def guia_blocos(nome: str) -> list[dict]:
+    """Markdown simples → blocos: titulo (nivel, texto, ancora), paragrafo, lista (itens, numerada), tabela (linhas)."""
+    blocos: list[dict] = []
+    linhas = guia_texto(nome).splitlines()
+    i = 0
+    while i < len(linhas):
+        l = linhas[i]
+        if not l.strip():
+            i += 1
+            continue
+        if m := re.match(r"^(#{1,4})\s+(.*)", l):
+            blocos.append({"tipo": "titulo", "nivel": len(m.group(1)), "texto": m.group(2),
+                           "ancora": ancora_md(m.group(2))})
+            i += 1
+        elif l.lstrip().startswith("|"):
+            tab = []
+            while i < len(linhas) and linhas[i].lstrip().startswith("|"):
+                cel = [c.strip() for c in linhas[i].strip().strip("|").split("|")]
+                if not all(re.fullmatch(r":?-+:?", c) for c in cel):
+                    tab.append(cel)
+                i += 1
+            blocos.append({"tipo": "tabela", "linhas": tab})
+        elif re.match(r"^\s*([-*]|\d+\.)\s+", l):
+            numerada = bool(re.match(r"^\s*\d+\.", l))
+            itens: list[str] = []
+            while i < len(linhas) and linhas[i].strip():
+                if m := re.match(r"^\s*(?:[-*]|\d+\.)\s+(.*)", linhas[i]):
+                    itens.append(m.group(1))
+                elif itens:
+                    itens[-1] += " " + linhas[i].strip()
+                i += 1
+            blocos.append({"tipo": "lista", "itens": itens, "numerada": numerada})
+        else:
+            par = []
+            while i < len(linhas) and linhas[i].strip() and not re.match(r"^(#|\s*\||\s*([-*]|\d+\.)\s)", linhas[i]):
+                par.append(linhas[i].strip())
+                i += 1
+            blocos.append({"tipo": "paragrafo", "texto": " ".join(par)})
+    return blocos
+
+
+def md_para_pango(txt: str) -> str:
+    """Negrito, código e links do markdown → markup do Pango (escapado)."""
+    import html
+    t = html.escape(txt, quote=False)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    t = re.sub(r"`([^`]+)`", r"<tt>\1</tt>", t)
+    t = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", lambda m: f'<a href="{html.escape(m.group(2))}">{m.group(1)}</a>', t)
+    return t

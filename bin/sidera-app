@@ -1432,9 +1432,20 @@ class Sobre(Secao):
 
 class Ajuda(Secao):
     TITULO, ICONE = "Ajuda", "help-browser-symbolic"
-    DICA = "Ajuda offline: o que cada opção faz. Ctrl+F busca em tudo; o ícone ⓘ ao lado de cada grupo traz para cá."
+    DICA = ("Ajuda offline, o mesmo texto do README e do doc online: guia rápido, guia de uso, referência "
+            "técnica e o que cada opção faz. Ctrl+F busca nas opções; o ícone ⓘ de cada grupo traz para cá.")
 
     def construir(self):
+        topo = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, column_spacing=8,
+                           row_spacing=8)
+        for nome, titulo in sc.GUIAS + [("opcoes", "O que cada opção faz")]:
+            topo.append(botao(titulo, lambda n=nome: self.rolar_ate(n), "pill"))
+        self.corpo.append(topo)
+        for nome, titulo in sc.GUIAS:
+            self.guia(nome)
+        cab = rotulo("O que cada opção faz", "titulo-secao")
+        self.ancoras["opcoes"] = cab
+        self.corpo.append(cab)
         for chave, d in sc.AJUSTES.items():
             g = Adw.PreferencesGroup(title=d["titulo"], description=d["dica"])
             sec = self.janela.secao_do_grupo(chave)
@@ -1453,6 +1464,64 @@ class Ajuda(Secao):
             g.add(Adw.ActionRow(title=texto, title_lines=6))
             self.ancoras[chave] = g
             self.corpo.append(g)
+
+    def link(self, nome: str, href: str) -> bool:
+        if href.startswith("#"):
+            self.rolar_ate(f"{nome}:{href[1:]}")
+        elif ".md" in href and not href.startswith("http"):
+            arq, _, anc = href.partition("#")
+            outro = Path(arq).stem
+            self.rolar_ate(f"{outro}:{anc}" if anc else outro)
+        else:
+            sc.abrir("xdg-open", href)
+        return True
+
+    def texto(self, nome: str, md: str, *classes: str) -> Gtk.Label:
+        lb = Gtk.Label(label=sc.md_para_pango(md), use_markup=True, wrap=True, xalign=0.0, selectable=False,
+                       wrap_mode=Pango.WrapMode.WORD_CHAR)
+        for c in classes:
+            lb.add_css_class(c)
+        lb.connect("activate-link", lambda _l, href, n=nome: self.link(n, href))
+        return lb
+
+    def guia(self, nome: str):
+        primeiro = True
+        for b in sc.guia_blocos(nome):
+            if b["tipo"] == "titulo":
+                w = self.texto(nome, b["texto"], "titulo-secao" if b["nivel"] == 1 else "heading")
+                if b["nivel"] > 1:
+                    w.set_margin_top(10)
+                if primeiro:
+                    self.ancoras[nome] = w
+                    primeiro = False
+                self.ancoras[f"{nome}:{b['ancora']}"] = w
+                self.ancoras.setdefault(b["ancora"], w)
+            elif b["tipo"] == "paragrafo":
+                w = self.texto(nome, b["texto"])
+            elif b["tipo"] == "lista":
+                w = caixa(espaco=4)
+                for n, item in enumerate(b["itens"], 1):
+                    linha = caixa(False, 8)
+                    linha.append(rotulo(f"{n}." if b["numerada"] else "•", "dica"))
+                    lb = self.texto(nome, item)
+                    lb.set_hexpand(True)
+                    linha.append(lb)
+                    w.append(linha)
+            else:
+                w = Gtk.Grid(column_spacing=16, row_spacing=6)
+                w.add_css_class("card")
+                for y, cels in enumerate(b["linhas"]):
+                    for x, cel in enumerate(cels):
+                        lb = self.texto(nome, f"**{cel}**" if y == 0 else cel)
+                        lb.set_margin_start(10 if x == 0 else 0)
+                        lb.set_margin_end(10)
+                        lb.set_margin_top(6 if y == 0 else 0)
+                        lb.set_max_width_chars(46 if x else 26)
+                        lb.set_hexpand(x == len(cels) - 1)
+                        w.attach(lb, x, y, 1, 1)
+                w.set_margin_bottom(4)
+            self.corpo.append(w)
+        self.corpo.append(Gtk.Separator(margin_top=12, margin_bottom=6))
 
 
 AJUDA_EXTRA = [

@@ -1,0 +1,82 @@
+# Guia de uso do Sidera
+
+Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no terminal
+(`Super+Shift+Enter`) e o botão ⚙ da barra. Nada aqui pede para editar arquivo.
+
+## Sumário
+
+- [Como o app funciona](#como-o-app-funciona)
+- [Botão do Sidera na barra](#botão-do-sidera-na-barra)
+- [Seções do app](#seções-do-app)
+- [Menu no terminal](#menu-no-terminal)
+- [Perfis por notebook](#perfis-por-notebook)
+- [Desfazer e recuperar](#desfazer-e-recuperar)
+- [O que não muda pela interface](#o-que-não-muda-pela-interface)
+
+## Como o app funciona
+
+- **Vale na hora.** Cada ajuste é aplicado assim que você muda o controle (números esperam você
+  parar de clicar). O aviso embaixo tem **Desfazer** por alguns segundos.
+- **Prévia de 15 s.** Escala da tela, tamanho da interface e atalhos perguntam "Manter?". Sem
+  resposta, voltam sozinhos, mesmo que o app feche.
+- **Validado.** Antes de ficar, a configuração é conferida pelo Umbriel ou pelo Noctalia; se
+  falhar, volta ao que era e o aviso diz o motivo.
+- **Gravado.** Cada mudança vira um commit no clone do Sidera (o histórico completo).
+- **Busca.** `Ctrl+F` acha qualquer opção ou atalho e leva até ela, com destaque.
+- **Ajuda.** Toda opção tem uma explicação curta; o ícone ⓘ de cada grupo abre esta ajuda.
+
+## Botão do Sidera na barra
+
+O ícone ⚙ ao lado do layout do teclado. Clique: ações rápidas (papel de parede, paleta, escala
+com prévia, editar e concluir os widgets, abrir o app, ajuda). Clique direito: abre o app. Se ele
+sumir da barra: App → Barra → Botão do Sidera → Pôr na barra.
+
+## Seções do app
+
+| Seção | O que dá para fazer |
+|---|---|
+| Papel de parede | Clicar numa miniatura aplica (com fade). Importar imagem: recortar, preencher, ajustar ou usar como está; o original não muda. |
+| Tela de bloqueio | Escolher o fundo com prévia; abrir o editor do bloqueio. |
+| Banner do launcher | Imagem, posição e zoom do banner do topo do launcher. |
+| Aparência | Paleta (Sidera, Yuno ou do papel de parede) e estilo das áreas (pontos, números, símbolos). |
+| Tela e escala | Escala da tela (100, 125, 150% ou personalizada) e tamanho da interface, com prévia. |
+| Barra | Altura, tamanho do texto, cápsulas, posição, esconder sozinha; itens de cada lado: ordem, trocar de lado, tirar, adicionar. |
+| Launcher | Largura e fonte; modos ligados e a ordem (o primeiro é o que abre); banner. |
+| Janelas | Borda, brilho, cantos, espaço, transparência sem foco, sombra, desfoque, animações, canto quente; encaixe ao arrastar (cada borda e canto) e pelo teclado. |
+| Widgets | Sistema, Música, Frase e GIF: ligar, estilo, tamanho, comportamento com as janelas, posição na tela; texto da frase, GIF e player do launcher. |
+| Notificações e Central | Posição, tempo, largura, limite, nome do app, botões, som; Central: largura, barra lateral, botão de sessão, visualizador. |
+| Terminal e shell | Kitty (fonte, tamanho, opacidade, espaço interno, cursor, histórico) e zsh (fastfetch ao abrir, Ctrl+L, prompt). |
+| Atalhos | Trocar a tecla de cada atalho, inclusive Fn e mídia; conflitos são avisados. |
+| Sistema | Teclado, repetição, Caps Lock, teclas especiais, touchpad e mouse, captura e gravação, bateria, backup. |
+| Sobre e diagnóstico | Versões, validar tudo, registros, relatório sem dados pessoais, restaurar o último funcionando, perfis. |
+| Ajuda | Este guia, o guia rápido, a referência técnica e o que cada opção faz. |
+
+O fastfetch ao abrir o terminal só aparece no Kitty aberto direto: não em ssh, no terminal do
+VS Code, em scripts ou num zsh dentro de outro.
+
+## Menu no terminal
+
+`Super+Shift+Enter` (comando `sidera`): as mesmas opções em modo texto. `/` busca; cada tela de
+ajustes tem Aplicar e Desfazer. Como o terminal não recebe a tecla Super, atalhos são digitados
+(por exemplo `Super+Shift+K`).
+
+## Perfis por notebook
+
+O Sidera reconhece o modelo do notebook. Ao levar o SSD para outro notebook, no login ele guarda
+o perfil do anterior e aplica o do atual, se existir. Em App → Sobre e diagnóstico: salvar o
+perfil deste notebook, exportar (um arquivo `.json` em Documentos) e importar.
+
+## Desfazer e recuperar
+
+| Situação | O que fazer |
+|---|---|
+| Acabei de mudar algo | Desfazer no aviso do app (ou Desfazer na tela do menu de terminal). |
+| Escala ou atalho deixou a tela ruim | Não confirme: volta sozinho em 15 s. |
+| Atualizei o sistema e algo quebrou | Notificação do login → Restaurar último funcionando, ou App → Sobre e diagnóstico. |
+| Quero voltar o sistema inteiro | App → Sistema → Backup: pontos do snapper e Btrfs Assistant. |
+| A sessão não abre | Entre em outra sessão ou no console (`Ctrl+Alt+F3`) e rode `~/sidera/instalar.sh --so-configs`. |
+
+## O que não muda pela interface
+
+A lista completa, com o motivo e o plano de cada item, está na
+[Referência técnica](referencia-tecnica.md#o-que-não-muda-pela-interface).

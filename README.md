@@ -17,6 +17,30 @@ como um commit no seu clone deste repositório.
 | **Tela de bloqueio** (prévia no app) | **App Sidera** |
 | ![Tela de bloqueio](capturas/bloqueio.png) | ![App Sidera](capturas/app-papel.png) |
 
+## Sumário
+
+- [Documentação](#documentação)
+- [Instalação](#instalação)
+- [Atalhos principais](#atalhos-principais)
+- [App Sidera e menu no terminal](#app-sidera-e-menu-no-terminal)
+- [Como restaurar](#como-restaurar)
+- [Estrutura](#estrutura)
+- [Histórico](#histórico)
+- [Licença e créditos](#licença-e-créditos)
+
+## Documentação
+
+O mesmo texto está em três lugares: aqui (pasta [`docs/`](docs/)), na **Ajuda** do app (offline,
+`Super+I` → Ajuda; no menu de terminal, item Ajuda) e no documento técnico online.
+
+| Guia | Para quê |
+|---|---|
+| [Guia rápido](docs/guia-rapido.md) | Uma página: atalhos principais e as 10 tarefas mais comuns |
+| [Guia de uso](docs/guia-de-uso.md) | Como usar e ajustar tudo pela interface; desfazer e recuperar |
+| [Referência técnica](docs/referencia-tecnica.md) | Arquitetura, arquivos, app e TUI, segurança e recuperação, instalação, o que não muda pela interface |
+
+Prints de cada tela e de cada mudança (antes/depois) ficam em [`docs/prints/`](docs/prints/).
+
 ## Instalação
 
 Requisitos: uma sessão Wayland com o Umbriel (o instalador instala o Umbriel e o Noctalia).
@@ -238,15 +262,16 @@ pacote (por exemplo `Super+M`, maximizar sem espaço).
 
 ## Histórico
 
-Só por data; o detalhe de cada mudança está no `git log`.
+Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/prints/<data>-<etapa>-*`.
 
-| Data | Mudança | Como desfazer |
-|---|---|---|
-| 19/12/2026 | App (etapa D): ajuste vale na hora com Desfazer; atalhos com prévia de 15 s; busca Ctrl+F; seções Tela e escala, Barra, Launcher, Notificações e Central, Terminal e shell, Sobre e diagnóstico, Ajuda; botão do Sidera na barra; perfis por notebook; checagem no login com "Restaurar último funcionando"; canto quente em 200 ms; fastfetch ao abrir o Kitty (só Kitty direto) | Desfazer no app; ou `git revert` do commit |
-| 19/12/2026 | Widgets (etapa C): widget Sistema novo; liga/desliga, estilo e tamanho da Música no app e na TUI; comportamento com as janelas; posição em fração da tela; desfoque no estilo vidro | App → Área de trabalho; ou `git revert` do commit |
-| 19/12/2026 | Janelas (etapa B): seção própria no app e na TUI; brilho da borda, contorno, tamanho da sombra, velocidade e tipo das animações; encaixe por zona ao arrastar e pelo teclado, cada um ligável e com tecla editável | App → Janelas; ou `git revert` do commit |
-| 19/12/2026 | Atalhos da fase 2 (etapa A): launcher em Ctrl+Espaço, Super sozinho = área atual, app em Super+I, Super+D, ajuda com busca (Super+F1 / Super+?), menu do Print com gravação, Alt+Tab só da área atual, teclas Fn editáveis, passo do volume/brilho, Caps Lock | App → Atalhos e Sistema → Teclas especiais; ou `git revert` do commit |
-| 19/12/2026 | Escala da tela e tamanho da interface com prévia; ajustes de janelas, teclado, touchpad, Kitty e launcher no app | App → Sistema / Aparência |
+| Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
+|---|---|---|---|---|---|
+| 19/12/2026 | Documentação (etapa E): guia rápido, guia de uso e referência técnica em `docs/`, os mesmos na Ajuda do app e da TUI e no doc online; lista do que não muda pela interface | App → Ajuda; TUI → Ajuda | `git revert` do commit | (este) | `E-*` |
+| 19/12/2026 | App (etapa D): ajuste vale na hora com Desfazer; atalhos com prévia de 15 s; busca Ctrl+F; seções Tela e escala, Barra, Launcher, Notificações e Central, Terminal e shell, Sobre e diagnóstico, Ajuda; botão do Sidera na barra; perfis por notebook; checagem no login; canto quente 200 ms; fastfetch ao abrir o Kitty | Todas as seções novas; botão ⚙ da barra | Desfazer no app; `git revert` | c410cff | `D-*` |
+| 19/12/2026 | Widgets (etapa C): widget Sistema; liga/desliga, estilo, tamanho da Música; comportamento com as janelas; posição em fração da tela; desfoque no estilo vidro | App → Widgets; TUI → Widgets | App → Widgets; `git revert` | 952201f | `C-*` |
+| 19/12/2026 | Janelas (etapa B): seção própria; brilho da borda, contorno, sombra, velocidade e tipo das animações; encaixe por zona ao arrastar e pelo teclado | App → Janelas; TUI → Janelas | App → Janelas; `git revert` | f8ad517 | `B-*` |
+| 19/12/2026 | Atalhos (etapa A): launcher em Ctrl+Espaço, Super sozinho = área atual, app em Super+I, Super+D, ajuda com busca, menu do Print com gravação, Alt+Tab da área atual, teclas Fn editáveis, passo do volume/brilho, Caps Lock | App → Atalhos e Sistema → Teclas especiais | App → Atalhos; `git revert` | 897ae18 | `A-*` |
+| 19/12/2026 | Escala da tela e tamanho da interface com prévia; ajustes de janelas, teclado, touchpad, Kitty e launcher no app | App → Tela e escala, Sistema | Prévia volta sozinha; `git revert` | 48583bd | — |
 
 ## Licença e créditos
 

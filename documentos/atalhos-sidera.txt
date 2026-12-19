@@ -4,6 +4,7 @@ Na tela: Super+F1 ou Super+? abre a lista de TODOS os atalhos ativos, com busca
 App do tema: Super+I (ou "Sidera" no launcher, ou clique direito no ⚙ da barra).
 Menu no terminal: Super+Shift+Enter. No app: Ctrl+F busca qualquer opção; toda mudança
 vale na hora e o aviso embaixo tem "Desfazer". Atalhos e escala voltam sozinhos em 15 s.
+Guias (rápido, de uso, técnico): App → Ajuda, menu "sidera" → Ajuda, ou a pasta docs/ do repo.
 
 ESSENCIAIS
   Ctrl+Espaço ................. launcher (rofi com banner) — também o ✦ da barra

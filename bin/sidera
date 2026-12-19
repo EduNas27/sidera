@@ -922,15 +922,29 @@ class Busca(Sub):
 
 
 class Ajuda(Sub):
-    TITULO = "Ajuda: o que cada opção faz"
+    """Os mesmos guias do app, do README e do doc online (docs/*.md), com sumário."""
+    TITULO = "Ajuda"
 
     def compose_corpo(self):
-        linhas = []
+        from textual.widgets import MarkdownViewer
+        with Horizontal(classes="botoes"):
+            for nome, titulo in sc.GUIAS + [("opcoes", "O que cada opção faz")]:
+                yield Button(titulo, id=f"g-{nome}")
+        yield MarkdownViewer(sc.guia_texto("guia-rapido"), show_table_of_contents=True, id="guia")
+
+    @staticmethod
+    def opcoes_md() -> str:
+        partes = ["# O que cada opção faz"]
         for d in sc.AJUSTES.values():
-            linhas.append(f"\n■ {d['titulo']} — {d['dica']}")
-            linhas += [f"  • {rot}: {sc.explicacao(ident)}" for ident, rot, *_ in d["itens"]]
-        with VerticalScroll(id="rolagem"):
-            yield Static("\n".join(linhas).strip(), markup=False)
+            partes.append(f"## {d['titulo']}\n\n{d['dica']}\n")
+            partes += [f"- **{rot}:** {sc.explicacao(ident)}" for ident, rot, *_ in d["itens"]]
+        return "\n".join(partes)
+
+    @on(Button.Pressed)
+    def trocar(self, ev: Button.Pressed):
+        nome = (ev.button.id or "").removeprefix("g-")
+        md = self.opcoes_md() if nome == "opcoes" else sc.guia_texto(nome)
+        self.query_one("#guia").document.update(md)
 
 
 
@@ -1007,6 +1021,7 @@ class Sidera(App):
     .linha Input.texto { width: 40; }
     .linha Select.escolha { width: 44; }
     .explica { padding: 0 0 0 2; }
+    #guia { height: 1fr; border: round $panel; }
     #lado { width: 20; }
     """
     BINDINGS = [Binding("q", "quit", "Sair"), Binding("escape", "quit", "Sair", show=False),

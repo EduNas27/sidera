@@ -1,0 +1,112 @@
+# Referência técnica do Sidera
+
+Arquitetura, arquivos, funcionamento do app e da TUI, segurança e recuperação, instalação e o que
+ainda não muda pela interface.
+
+## Sumário
+
+- [Arquitetura](#arquitetura)
+- [Arquivos](#arquivos)
+- [App e menu no terminal](#app-e-menu-no-terminal)
+- [Segurança e recuperação](#segurança-e-recuperação)
+- [Instalação](#instalação)
+- [O que não muda pela interface](#o-que-não-muda-pela-interface)
+- [Histórico e prints](#histórico-e-prints)
+
+## Arquitetura
+
+| Camada | Papel |
+|---|---|
+| Umbriel | Compositor Wayland: janelas, áreas de trabalho, atalhos, animações, efeitos, canto quente. |
+| Noctalia | Shell: barra, Central de controle, notificações, widgets da área de trabalho, bloqueio, paletas. |
+| rofi | Launcher (Apps, Arquivos, Área de transferência, Música), ajuda de atalhos, menus do Print e do botão ⚙. |
+| `sidera_comum.py` | Toda a lógica: ler, aplicar, validar, desfazer, prévia, commit, perfis, diagnóstico. |
+| `sidera-app` | App GTK4/libadwaita: só telas, chama o `sidera_comum`. |
+| `sidera` | Menu no terminal (Textual): só telas, a mesma lógica. |
+| Scripts | `sidera-launcher`, `sidera-rapido`, `sidera-captura`, `sidera-ajuda`, `sidera-widgets`, `sidera-rofi-*`. |
+
+Regra do projeto: toda configuração tem controle no app **e** no menu de terminal, ou está nas
+Configurações do Noctalia. Ajustes simples são declarados uma vez em `sc.AJUSTES` (com a
+explicação em `sc.EXPLICA`) e as duas telas montam os controles sozinhas.
+
+## Arquivos
+
+| O quê | No sistema | No repositório |
+|---|---|---|
+| Umbriel | `~/.config/umbriel/config.toml` → `sidera.toml` | `config/umbriel/` |
+| Noctalia (base) | `~/.config/noctalia/*.toml` | `config/noctalia/` |
+| Noctalia (interface, vence a base) | `~/.local/state/noctalia/settings.toml` | `estado/` |
+| Launcher | `~/.config/rofi/sidera.rasi` | `config/rofi/` |
+| Kitty, zsh, starship, fastfetch | `~/.config/kitty/`, `~/.zshrc`, `~/.config/starship.toml`, `~/.config/fastfetch/` | `config/` |
+| Lógica, app, TUI, scripts | `~/.local/bin/` | `bin/` |
+| Preferências locais | `~/.config/sidera/` (captura, widgets, shell, launcher, perfis, último funcionando) | fora do repo |
+| Prévias pendentes | `~/.cache/sidera/previa-<tipo>.json` | — |
+| Guias | `docs/*.md` (lidos pelo app e pela TUI) | `docs/` |
+
+Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do rofi e do Kitty.
+
+## App e menu no terminal
+
+- **Aplicar:** cada controle chama `aplicar_ajustes(grupo, {item: valor})`. Edições no
+  `sidera.toml` trocam só a linha alvo; `_gravar_umbriel` confere que nada mais mudou, valida com
+  `umbriel config validate` e desfaz se falhar. No Noctalia, `noctalia msg config-set`.
+- **Desfazer:** o app guarda o valor anterior e reaplica pelo mesmo caminho.
+- **Prévia:** escala, tamanho da interface e atalhos gravam `previa-<tipo>.json` e abrem um
+  processo vigia; sem confirmação no prazo, o vigia volta. Confirmar e desfazer disputam o arquivo
+  por `rename` atômico.
+- **Commit:** `commit()` roda `sincronizar.sh` (sistema → repo, com marcadores no lugar do que é
+  de cada máquina) e faz o commit em português.
+- **Busca:** `busca_global()` procura em títulos, explicações e atalhos; cada seção declara seus
+  grupos e âncoras.
+- **Botão da barra:** `custom_button` nativo do Noctalia (`widget.sidera_rapido`).
+
+## Segurança e recuperação
+
+- Nada pessoal no repositório: caminhos viram marcadores (`@HOME@`, `@IMAGENS@`, …), a escala
+  desta tela fica fora, prints são recortados nas janelas. Antes de publicar: gitleaks, busca por
+  IPs, e-mails e `/home/`, shellcheck e instalação de teste em containers.
+- Cada instalação guarda o que substituir em `~/backup-sidera-<data>/`.
+- Snapper (Btrfs) cria pontos antes e depois de cada `dnf`; o app cria pontos manuais.
+- No login (10 s depois), `checar-login` aplica o perfil do notebook e valida Umbriel, Noctalia,
+  rofi e zsh. Tudo válido → o commit atual vira o "último funcionando". Algo quebrado (por exemplo
+  depois de atualizar o Noctalia ou o Umbriel) → notificação com **Restaurar último funcionando**,
+  que reinstala as configs daquele commit (worktree temporário + `instalar.sh --so-configs`).
+- O relatório de diagnóstico troca a pasta pessoal por `~` e o nome do usuário por `<usuário>`.
+- `sudo` nunca roda sozinho: o instalador pede, e o app só usa o que a regra udev permite.
+
+## Instalação
+
+`./instalar.sh` detecta a distro (Fedora e Arch principais; Debian/Ubuntu e openSUSE como
+tentativa), a tela e a escala, a bateria, o leitor de digital, o Btrfs e as pastas do usuário.
+Opções: `--dry-run`, `--so-configs`, `--sim`. Os nomes dos pacotes por distro estão em
+`pacotes.conf`. Gravação de tela no Fedora precisa do driver VA-API do RPM Fusion
+(`mesa-va-drivers-freeworld` na AMD, `intel-media-driver` na Intel).
+
+## O que não muda pela interface
+
+| Item | Motivo | Plano |
+|---|---|---|
+| Desligar um atalho que vem do pacote do Umbriel | O Umbriel 1.1 não tem "desligar atalho" | Esperar suporte no Umbriel |
+| Ação de cada atalho (o app troca só a tecla) | Ação errada pode travar a sessão | Lista de ações do schema do Umbriel, com validação |
+| Autostart e variáveis de ambiente do Umbriel | Erro aqui impede a sessão de abrir | Editor com validação e prévia |
+| Regras de janela por app, desfoque por camada, detalhes de sombra e mola | Opções avançadas, pouco usadas | Controle quando forem mexidas |
+| Gestos de 3/4 dedos e TrackPoint | Dependem do hardware | Seção Sistema → Touchpad e mouse |
+| Teclas do rofi, altura do banner, ícones e cantos do launcher | Mudam o layout do tema | Controle quando forem mexidas |
+| Abas do Kitty | Pouco usadas | Controle quando forem mexidas |
+| Aliases do zsh, conteúdo do starship e do fastfetch | Vêm de outro repositório do usuário | Ajustar lá; o Sidera só escolhe o prompt |
+| Aliases de fonte (fontconfig) e Qt (qt6ct) | Qt tem app próprio | Fica no qt6ct |
+| Regra udev da bateria, ações do snapper | Precisam de root | Ficam no instalador |
+| Lembrar tamanho/posição por app, ímã, terços, redimensionar duas juntas | Não existem no Umbriel 1.1 | Esperar o Umbriel |
+| Progresso e fila na Música, texto estilo fastfetch, comportamento por widget | Não existem no Noctalia 5.8 | Esperar o Noctalia |
+| Altura e alinhamento da Central de controle | Não existem no Noctalia 5.8 | Esperar o Noctalia |
+| Driver de gravação de tela | Instala pacote com sudo | Instalador / comando manual |
+| Tela de login (greeter) | Troca o GDM; só com confirmação explícita | Etapa própria |
+
+O resto do Noctalia (barra, notificações, Central…) que o app não cobre está nas Configurações do
+Noctalia (`Super+,`).
+
+## Histórico e prints
+
+Cada mudança registra uma linha no histórico (README e doc online): data, o que mudou, commit,
+como desfazer e onde fica na interface. Prints antes/depois ficam em
+`docs/prints/AAAA-MM-DD-<etapa>-{antes,depois}-*.png`, recortados nas janelas.
