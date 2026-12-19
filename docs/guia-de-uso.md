@@ -69,6 +69,11 @@ ajustes tem Aplicar e Desfazer. Como o terminal não recebe a tecla Super, atalh
   sem escolher deixa ABNT2.
 - **Teclados conhecidos** (App → Sistema; no menu de terminal, Teclado): trocar o layout de cada
   um, esquecer (ele pergunta de novo) e ligar ou desligar a pergunta.
+- **Luz pelo Scroll Lock:** muitos teclados USB com luz (os "gamer" baratos) acendem a luz pelo
+  LED do Scroll Lock, que o Wayland deixa apagado. Com "Luz do teclado pelo Scroll Lock" ligado
+  (App → Sistema → Teclado; ligado por padrão), a luz acende sozinha ao conectar o teclado e a tecla
+  Scroll Lock liga e desliga. Logo depois de conectar, a primeira vez que se aperta Scroll Lock a luz
+  continua acesa; da segunda em diante ela alterna.
 - **Tecla / ? do ThinkPad brasileiro:** alguns notebooks Lenovo mandam essa tecla como se fosse o
   Ctrl direito. O instalador corrige no sistema (regra do udev); veja a
   [referência técnica](referencia-tecnica.md#teclado-e-tela).

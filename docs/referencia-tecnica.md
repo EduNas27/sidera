@@ -75,6 +75,11 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   por teclado que não é ABNT2. O `vigia-teclados` (autostart do Umbriel) escuta
   `udevadm monitor --udev --subsystem-match=input`; teclado novo = com LEDs (`EV=120013`), fora do
   i8042, e sem nome na lista → `notify-send` com os layouts.
+- **Luz pelo Scroll Lock:** a opção xkb nativa `scrolllock:mod3` (`input.keyboard.options`) faz a
+  tecla Scroll Lock travar um modificador; o LED do Scroll Lock segue esse estado em todos os
+  teclados, e o wlroots não o apaga mais ao mexer no Caps Lock. Ao conectar um teclado externo, o
+  `vigia-teclados` acende o LED dele pelo logind (`SetBrightness` da sessão, sem root). Controle:
+  `luz_scroll` em `sc.AJUSTES["teclado"]` (origem `caps` com prefixo `scrolllock:`).
 - **Tecla / ? (Lenovo ABNT2):** no ThinkPad L14 Gen 1 AMD brasileiro ela manda o scancode `0x9d`
   (o kernel lê `KEY_RIGHTCTRL`; o teclado não tem Ctrl direito). `sistema/61-sidera-teclado.hwdb`
   troca por `ro` (a tecla ABNT2), como o systemd já faz para o T14 Gen 1 AMD brasileiro. Casa pelo

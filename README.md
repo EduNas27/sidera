@@ -270,6 +270,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 19/12/2026 | Teclado com luz pelo Scroll Lock: a luz acende sozinha ao conectar e a tecla Scroll Lock liga/desliga (opção xkb `scrolllock:mod3` + LED pelo logind, sem root) | App → Sistema → Teclado → Luz do teclado pelo Scroll Lock | Desligar a opção no app | 46c636f | `teclado-depois-app-luz-scroll` |
 | 19/12/2026 | Escala 125% aplicada pela densidade da tela; tela interna detectada na hora (sem nome fixo) e acertada no login | App → Tela e escala | Escolher outra escala (prévia de 15 s) | d332b22 | `escala-depois-*` |
 | 19/12/2026 | Teclado: modelo ABNT2; tecla / ? do ThinkPad brasileiro corrigida (hwdb `9d=ro`); teclado externo novo pergunta o layout uma vez e é lembrado pelo nome | App → Sistema → Teclado / Teclados conhecidos | Trocar no app; tirar `/etc/udev/hwdb.d/61-sidera-teclado.hwdb` + `systemd-hwdb update` | 5755632 | `teclado-depois-*` |
 | 19/12/2026 | Gravação de tela funcionando: driver VA-API do RPM Fusion (`mesa-va-drivers-freeworld`) instalado e os 4 modos de áudio testados (H.264 1080p60 pela GPU, áudio Opus) | Print → Gravar tela; opções em App → Sistema → Captura | `sudo dnf remove mesa-va-drivers-freeworld` (a opção volta a "indisponível") | a80db31 | `G-depois-gravacao-menu` |

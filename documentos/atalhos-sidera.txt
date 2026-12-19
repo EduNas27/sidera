@@ -100,10 +100,15 @@ LAUNCHER (dentro do rofi)
 
 ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
   Escala da tela .............. App → Tela e escala (100/125/150%/personalizado)
-  Tamanho da interface ........ App → Tela e escala (barra, painéis, menus)
+  Tamanho da interface ........ App → Tela e escala (barra, painéis, menus); também em
+                                Configurações do Noctalia → Aparência → Escala da Interface
                                 Testar = aplica na hora; Manter confirma. Sem
                                 resposta em 15 s (ou Esc/Voltar) volta sozinho.
-  Repetição do teclado ........ App → Sistema (atraso, velocidade, Num Lock)
+  Repetição do teclado ........ App → Sistema (modelo ABNT2, atraso, velocidade, Num Lock)
+  Teclados externos ........... App → Sistema → Teclados conhecidos (teclado novo:
+                                o Sidera pergunta o layout uma vez e lembra pelo nome)
+  Luz do teclado (Scroll Lock) . App → Sistema → Teclado: acende ao conectar;
+                                a tecla Scroll Lock liga/desliga a luz
   Touchpad e mouse ............ App → Sistema (toque, rolagem natural, velocidade)
   Janelas ..................... App → Janelas (borda, brilho, cantos, espaço, opacidade
                                 sem foco, sombra, desfoque, animações, canto quente)

@@ -127,3 +127,7 @@ Teclados conhecidos no app e no menu de terminal, e a pergunta ao conectar um te
 ![Sistema → Teclados conhecidos](prints/2026-12-19-teclado-depois-app-teclados-conhecidos.png)
 ![Menu de terminal → Teclado](prints/2026-12-19-teclado-depois-tui-teclados.png)
 ![Pergunta do teclado novo](prints/2026-12-19-teclado-depois-pergunta-teclado-novo.png)
+
+Luz do teclado pelo Scroll Lock (App → Sistema → Teclado):
+
+![Luz do teclado pelo Scroll Lock](prints/2026-12-19-teclado-depois-app-luz-scroll.png)
