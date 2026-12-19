@@ -5,6 +5,13 @@
 #       ./instalar.sh --dry-run     só mostra o que faria; não muda nada
 #       ./instalar.sh --so-configs  só copia as configs (sem pacotes, sem sudo)
 #       ./instalar.sh --sim         responde "sim" às perguntas (paru, zsh)
+#       ./instalar.sh --externos    Fedora: aceita repositórios externos sem perguntar
+#       ./instalar.sh --sem-externos  Fedora: nunca habilita repositório externo
+#       ./instalar.sh --procurar <pacote…>  Fedora: só procura onde cada pacote existe
+#
+# Fedora: confere o que já está instalado, instala o que falta pelos repositórios
+# habilitados e, para o que não existir neles, procura na internet (Terra, RPM Fusion e
+# COPR, conferindo se o pacote existe mesmo para esta versão) e pergunta de onde puxar.
 #
 # Distros: Fedora (dnf + Terra + Flathub) e Arch (pacman + paru/yay para o AUR) são as
 # principais. Debian/Ubuntu (apt) e openSUSE (zypper) são tentativa: o que não existir
@@ -15,13 +22,17 @@ set -euo pipefail
 R="$(cd "$(dirname "$0")" && pwd)"
 C="${XDG_CONFIG_HOME:-$HOME/.config}"
 BK="$HOME/backup-sidera-$(date +%Y-%m-%d-%H%M%S)"
-DRY=false; SO_CONFIGS=false; SIM=false
+DRY=false; SO_CONFIGS=false; SIM=false; EXTERNOS=perguntar; PROCURAR=()
 for a in "$@"; do
+    if [ "${#PROCURAR[@]}" -gt 0 ] || [ "${PROCURANDO:-}" = 1 ]; then PROCURAR+=("$a"); continue; fi
     case "$a" in
+        --externos)              EXTERNOS=sim ;;
+        --sem-externos)          EXTERNOS=nao ;;
+        --procurar)              PROCURANDO=1 ;;
         --dry-run)               DRY=true ;;
         --so-configs|--sem-sudo) SO_CONFIGS=true ;;
         --sim|-y)                SIM=true ;;
-        -h|--help)               sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)               sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "opção desconhecida: $a (veja --help)" >&2; exit 2 ;;
     esac
 done
@@ -108,6 +119,15 @@ detecta_digital() {
     done
     echo nao
 }
+detecta_gpu() {   # amd | intel | nvidia | outra: fabricante da placa de vídeo principal
+    local v f
+    for f in /sys/class/drm/card[0-9]/device/vendor; do
+        [ -r "$f" ] || continue
+        v="$(cat "$f")"
+        case "$v" in 0x1002) echo amd; return ;; 0x8086) echo intel; return ;; 0x10de) echo nvidia; return ;; esac
+    done
+    echo outra
+}
 detecta_btrfs() { [ "$(findmnt -no FSTYPE / 2>/dev/null)" = btrfs ] && echo sim || echo nao; }
 pasta_xdg() {   # pasta_xdg PICTURES Imagens
     local p=""
@@ -121,11 +141,12 @@ ESCALA="$(detecta_escala "$SAIDA")"
 BATERIA="$(detecta_bateria)"
 DIGITAL="$(detecta_digital)"
 BTRFS="$(detecta_btrfs)"
+GPU="$(detecta_gpu)"
 IMAGENS="$(pasta_xdg PICTURES Imagens)"
 DOCUMENTOS="$(pasta_xdg DOCUMENTS Documentos)"
 
 aviso "Sidera — instalação$($DRY && echo ' (dry-run: nada será alterado)')"
-info "distro: $DISTRO · tela: $SAIDA (escala $ESCALA) · bateria: $BATERIA · digital: $DIGITAL · Btrfs: $BTRFS"
+info "distro: $DISTRO · tela: $SAIDA (escala $ESCALA) · bateria: $BATERIA · digital: $DIGITAL · Btrfs: $BTRFS · vídeo: $GPU"
 info "imagens: $IMAGENS · documentos: $DOCUMENTOS · repositório: $R"
 
 # ------------------------------------------------------------------ pacotes
@@ -135,6 +156,7 @@ condicao_ok() {
         btrfs)   [ "$BTRFS" = sim ] ;;
         digital) [ "$DIGITAL" = sim ] ;;
         bateria) [ "$BATERIA" != nenhuma ] ;;
+        amd|intel) [ "$GPU" = "$1" ] ;;
         *)       return 1 ;;
     esac
 }
@@ -168,6 +190,140 @@ disponivel() {   # disponivel <pacote> → 0 se o gerenciador da distro o conhec
     esac
 }
 
+# ------------------------------------------------------------------ Fedora: análise e fontes externas
+ARQ="$(uname -m)"
+fedora_ver() { rpm -E %fedora 2>/dev/null; }
+instalado() { rpm -q --whatprovides "$1" >/dev/null 2>&1; }
+# provedor <nome>: nos repositórios habilitados, o pacote que fornece <nome> (renomeado, virtual…)
+provedor() {
+    dnf -q repoquery --available --whatprovides "$1" --arch "$ARQ,noarch" --qf '%{name}\n' 2>/dev/null | head -n1
+}
+# repo_tem <id> <url> <pacote>: o repositório tem o pacote para esta arquitetura? (sem habilitar nada)
+repo_tem() {
+    grep -q . < <(dnf -q repoquery --repofrompath "$1,$2" --repo "$1" --setopt="$1.gpgcheck=0" \
+                     --available --arch "$ARQ,noarch" "$3" 2>/dev/null)
+}
+# Fontes conhecidas: id|nome|urls (separadas por espaço; %V = versão do Fedora, %A = arquitetura)|aviso
+FONTES_CONHECIDAS=(
+    "terra|Terra (Fyra Labs; já usado pelo Sidera)|https://repos.fyralabs.com/terra%V|"
+    "rpmfusion-free|RPM Fusion free (codecs e drivers livres com patente)|https://download1.rpmfusion.org/free/fedora/releases/%V/Everything/%A/os/ https://download1.rpmfusion.org/free/fedora/updates/%V/%A/|"
+    "rpmfusion-nonfree|RPM Fusion nonfree (software não livre)|https://download1.rpmfusion.org/nonfree/fedora/releases/%V/Everything/%A/os/ https://download1.rpmfusion.org/nonfree/fedora/updates/%V/%A/|não livre"
+)
+url_de() { local u="${1//%V/$(fedora_ver)}"; echo "${u//%A/$ARQ}"; }
+# copr_busca <pacote>: projetos do COPR (busca na internet) com build para esta versão: dono/projeto|url|descrição
+copr_busca() {
+    python3 - "$1" "fedora-$(fedora_ver)-$ARQ" <<'PY' 2>/dev/null || true
+import json, sys, urllib.parse, urllib.request
+nome, chroot = sys.argv[1], sys.argv[2]
+url = "https://copr.fedorainfracloud.org/api_3/project/search?" + urllib.parse.urlencode({"query": nome})
+try:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "sidera-instalar"}), timeout=20) as r:
+        itens = json.load(r).get("items", [])
+except Exception:
+    sys.exit(0)
+for p in itens[:10]:
+    base = (p.get("chroot_repos") or {}).get(chroot)
+    if base:
+        desc = " ".join((p.get("description") or "").split("[")[0].split())[:60]
+        print(f"{p['full_name']}|{base}|{desc}")
+PY
+}
+# fontes_de <pacote>: linhas "tipo|id|nome|aviso" das fontes externas que têm o pacote
+fontes_de() {
+    local f id nome urls aviso_f u achou n=0 achados=0 linha dono base desc
+    for f in "${FONTES_CONHECIDAS[@]}"; do
+        IFS='|' read -r id nome urls aviso_f <<< "$f"
+        grep -qE "^${id}[[:space:]]" < <(dnf repolist --enabled 2>/dev/null) && continue   # já habilitado: já foi procurado
+        achou=false
+        for u in $urls; do repo_tem "sidera-busca-$id" "$(url_de "$u")" "$1" && { achou=true; break; }; done
+        $achou && echo "conhecida|$id|$nome|$aviso_f"
+    done
+    while IFS='|' read -r dono base desc; do
+        [ -n "$dono" ] || continue
+        n=$((n + 1))
+        linha="sidera-copr-$n"
+        if repo_tem "$linha" "$base" "$1"; then
+            echo "copr|$dono|COPR $dono${desc:+ — $desc}|repositório de um usuário do COPR"
+            achados=$((achados + 1)); [ "$achados" -ge 5 ] && break
+        fi
+    done < <(copr_busca "$1")
+}
+# habilita_fonte <tipo> <id>
+habilita_fonte() {
+    local v; v="$(fedora_ver)"
+    case "$1:$2" in
+        conhecida:terra)
+            # shellcheck disable=SC2016  # $releasever é do dnf, não do shell
+            faz "${SUDO[@]}" dnf install -y --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release ;;
+        conhecida:rpmfusion-free|conhecida:rpmfusion-nonfree)
+            local tipo="${2#rpmfusion-}"
+            faz "${SUDO[@]}" dnf install -y "https://mirrors.rpmfusion.org/$tipo/fedora/rpmfusion-$tipo-release-$v.noarch.rpm" ;;
+        copr:*) faz "${SUDO[@]}" dnf copr enable -y "$2" ;;
+        *) return 1 ;;
+    esac
+}
+# escolhe <máximo>: número digitado (0 = nenhuma). Sem terminal: 1 com --externos, senão 0.
+escolhe() {
+    if [ "$EXTERNOS" = sim ]; then echo 1; return; fi
+    if [ "$EXTERNOS" = nao ] || [ ! -t 0 ]; then echo 0; return; fi
+    local r; read -r -p "  Número da fonte (0 = pular): " r
+    if [[ "$r" =~ ^[0-9]+$ ]] && [ "$r" -le "$1" ]; then echo "$r"; else echo 0; fi
+}
+# procura_externa <pacote…>: para cada pacote, mostra onde existe e instala da fonte escolhida
+HABILITADAS=" "
+procura_externa() {
+    local p fontes i esc tipo id nome aviso_f
+    for p in "$@"; do
+        info "procurando \"$p\" na internet (Terra, RPM Fusion, COPR)…"
+        mapfile -t fontes < <(fontes_de "$p")
+        if [ "${#fontes[@]}" -eq 0 ]; then
+            info "  não achei \"$p\" para o Fedora $(fedora_ver) ($ARQ) em nenhuma fonte conhecida"
+            MANUAL+=("$p (não encontrado no Fedora nem em fontes externas)"); continue
+        fi
+        i=0
+        for f in "${fontes[@]}"; do
+            IFS='|' read -r tipo id nome aviso_f <<< "$f"; i=$((i + 1))
+            info "  $i) $nome${aviso_f:+  [$aviso_f]}"
+        done
+        if [ "$EXTERNOS" = perguntar ] && [ ! -t 0 ]; then
+            MANUAL+=("$p (existe em: $(IFS='|' read -r _ _ nome _ <<< "${fontes[0]}"; echo "$nome"); rode de novo num terminal ou com --externos)")
+            continue
+        fi
+        esc="$(escolhe "${#fontes[@]}")"
+        if [ "$esc" -eq 0 ]; then MANUAL+=("$p (pulado: fonte externa recusada)"); continue; fi
+        IFS='|' read -r tipo id nome aviso_f <<< "${fontes[$((esc - 1))]}"
+        if [[ "$HABILITADAS" != *" $id "* ]]; then
+            info "  habilitando: $nome"
+            habilita_fonte "$tipo" "$id" || { MANUAL+=("$p (falhou ao habilitar $nome)"); continue; }
+            HABILITADAS+="$id "
+        fi
+        if ! faz "${SUDO[@]}" dnf install -y "$p"; then
+            if pergunta "\"$p\" conflita com pacotes instalados. Trocar os pacotes em conflito (dnf --allowerasing)?"; then
+                faz "${SUDO[@]}" dnf install -y --allowerasing "$p" || MANUAL+=("$p (dnf falhou, veja a saída)")
+            else
+                MANUAL+=("$p (conflito com pacotes instalados)")
+            fi
+        fi
+    done
+}
+# analisa_fedora: separa QUERO em instalados, a instalar (repositórios habilitados) e sem fonte
+analisa_fedora() {
+    local p alt inst=() faltam=()
+    A_INSTALAR=(); SEM_FONTE=()
+    for p in "${QUERO[@]}"; do
+        if instalado "$p"; then inst+=("$p"); else faltam+=("$p"); fi
+    done
+    info "já instalados: ${#inst[@]} de ${#QUERO[@]}"
+    [ "${#faltam[@]}" -eq 0 ] && return
+    info "faltando: ${faltam[*]}"
+    $DRY && { A_INSTALAR=("${faltam[@]}"); return; }
+    for p in "${faltam[@]}"; do
+        if disponivel "$p"; then A_INSTALAR+=("$p")
+        elif alt="$(provedor "$p")" && [ -n "$alt" ]; then info "\"$p\" vem no pacote \"$alt\""; A_INSTALAR+=("$alt")
+        else SEM_FONTE+=("$p"); fi
+    done
+}
+
 AJUDA=""
 ajuda_aur() {   # paru ou yay em AJUDA; sem nenhum, oferece instalar o paru
     if tem paru; then AJUDA=paru; return; fi
@@ -199,6 +355,20 @@ instala_pacotes() {
         opensuse) faz "${SUDO[@]}" zypper -n refresh ;;
         desconhecida) info "distro não reconhecida: nenhum pacote será instalado." ;;
     esac
+    if [ "$DISTRO" = fedora ]; then
+        analisa_fedora
+        if [ "${#A_INSTALAR[@]}" -gt 0 ]; then
+            info "instalando dos repositórios habilitados: ${A_INSTALAR[*]}"
+            faz "${SUDO[@]}" dnf install -y "${A_INSTALAR[@]}" || MANUAL+=("(o dnf falhou: confira a saída acima)")
+        fi
+        if [ "${#SEM_FONTE[@]}" -gt 0 ]; then
+            aviso "Fora dos repositórios habilitados: ${SEM_FONTE[*]}"
+            procura_externa "${SEM_FONTE[@]}"
+        fi
+        MANUAL+=("${SEM_NOME[@]}")
+        instala_flatpak
+        return
+    fi
     for p in "${QUERO[@]}"; do
         if [[ "$p" == aur:* ]]; then IFS=, read -r -a ps <<< "${p#aur:}"; aur+=("${ps[@]}"); continue; fi
         if $DRY || disponivel "$p"; then ok+=("$p"); else falta+=("$p"); fi
@@ -226,7 +396,10 @@ instala_pacotes() {
         else MANUAL+=("${aur[@]} (AUR)"); fi
     fi
     MANUAL+=("${falta[@]}" "${SEM_NOME[@]}")
+    instala_flatpak
+}
 
+instala_flatpak() {
     aviso "Flathub (sem filtro) e apps Flatpak"
     if tem flatpak || $DRY; then
         faz "${SUDO[@]}" flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -248,18 +421,18 @@ ajustes_sistema() {
         info "grupo que pode alternar o limite: $grupo"
         if $DRY; then regra="$R/sistema/90-sidera-bateria.rules"
         else regra="$(mktemp)"; sed "s/chgrp wheel/chgrp $grupo/g" "$R/sistema/90-sidera-bateria.rules" > "$regra"; fi
-        faz "${SUDO[@]}" install -m 644 "$regra" /etc/udev/rules.d/90-sidera-bateria.rules
+        faz "${SUDO[@]}" install -D -m 644 "$regra" /etc/udev/rules.d/90-sidera-bateria.rules
         faz "${SUDO[@]}" udevadm control --reload || true
         faz "${SUDO[@]}" udevadm trigger -s platform -s power_supply || true
     fi
     if [ "$BTRFS" = sim ] && [ -d /etc/dnf/libdnf5-plugins/actions.d ]; then
         info "snapshot do snapper antes/depois de cada dnf"
-        faz "${SUDO[@]}" install -m 644 "$R/sistema/snapper.actions" /etc/dnf/libdnf5-plugins/actions.d/snapper.actions
+        faz "${SUDO[@]}" install -D -m 644 "$R/sistema/snapper.actions" /etc/dnf/libdnf5-plugins/actions.d/snapper.actions
     fi
     if tem systemd-hwdb; then
         # Só casa com os modelos listados no arquivo (pelo número do produto); nos outros não faz nada.
         info "tecla / ? de teclados ABNT2 da Lenovo (hwdb)"
-        faz "${SUDO[@]}" install -m 644 "$R/sistema/61-sidera-teclado.hwdb" /etc/udev/hwdb.d/61-sidera-teclado.hwdb
+        faz "${SUDO[@]}" install -D -m 644 "$R/sistema/61-sidera-teclado.hwdb" /etc/udev/hwdb.d/61-sidera-teclado.hwdb
         faz "${SUDO[@]}" systemd-hwdb update || true
         faz "${SUDO[@]}" udevadm trigger -s input || true
     fi
@@ -368,6 +541,20 @@ recarrega() {
 }
 
 # ------------------------------------------------------------------ execução
+if [ "${#PROCURAR[@]}" -gt 0 ] || [ "${PROCURANDO:-}" = 1 ]; then   # --procurar: só procura, não muda nada
+    [ "$DISTRO" = fedora ] || { echo "--procurar é só para o Fedora" >&2; exit 2; }
+    [ "${#PROCURAR[@]}" -gt 0 ] || { echo "uso: ./instalar.sh --procurar <pacote…>" >&2; exit 2; }
+    for p in "${PROCURAR[@]}"; do
+        aviso "$p"
+        if instalado "$p"; then info "já instalado"; continue; fi
+        if disponivel "$p"; then info "nos repositórios habilitados: dnf install $p"; continue; fi
+        alt="$(provedor "$p")"; [ -n "$alt" ] && { info "vem no pacote \"$alt\" (repositórios habilitados)"; continue; }
+        mapfile -t fontes < <(fontes_de "$p")
+        [ "${#fontes[@]}" -eq 0 ] && { info "não encontrado para o Fedora $(fedora_ver) ($ARQ)"; continue; }
+        for f in "${fontes[@]}"; do IFS='|' read -r _ id nome aviso_f <<< "$f"; info "• $nome${aviso_f:+  [$aviso_f]}"; done
+    done
+    exit 0
+fi
 if ! $SO_CONFIGS; then
     if [ "${#SUDO[@]}" -gt 0 ] && ! $DRY; then
         aviso "Vou usar sudo para: pacotes, Flathub e ajustes do sistema (bateria, snapper, fstrim)."

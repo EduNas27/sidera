@@ -134,9 +134,19 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 `./instalar.sh` detecta a distro (Fedora e Arch principais; Debian/Ubuntu e openSUSE como
 tentativa), a tela e a escala, a bateria, o leitor de digital, o Btrfs e as pastas do usuário.
 Opções: `--dry-run`, `--so-configs`, `--sim`. Os nomes dos pacotes por distro estão em
-`pacotes.conf`. Gravação de tela no Fedora precisa do driver VA-API do RPM Fusion
-(`mesa-va-drivers-freeworld` na AMD, `intel-media-driver` na Intel). Fica fora da instalação
-automática por ser repositório de terceiros; os comandos estão no comentário do `pacotes.conf`.
+`pacotes.conf`.
+
+No Fedora, `instala_pacotes` faz: `rpm -q --whatprovides` (já instalado) → `dnf repoquery
+--available` nos repositórios habilitados (ou `--whatprovides`, para nome renomeado/virtual) →
+o resto vai para `procura_externa`: cada fonte conhecida (Terra, RPM Fusion free/nonfree) e até
+10 projetos da busca do COPR (`api_3/project/search`, só os com build `fedora-<versão>-<arq>`)
+são conferidos SEM habilitar nada, com `dnf repoquery --repofrompath <id>,<url> --repo <id>`.
+A lista mostra no máximo 5 do COPR; o usuário escolhe pelo número (0 pula). Sem terminal, pula e
+anota em "instalar manualmente", a menos que `--externos`. Conflito na instalação → pergunta
+antes de `--allowerasing`. `--procurar <pacote…>` roda só a busca. Gravação de tela no Fedora
+precisa do driver VA-API do RPM Fusion (`mesa-va-drivers-freeworld` na AMD, `intel-media-driver`
+na Intel): itens `video-amd`/`video-intel` do `pacotes.conf`, condição pela placa (`detecta_gpu`,
+`/sys/class/drm/card*/device/vendor`).
 Na AMD é `dnf install`, não `swap`: os arquivos vão para `/usr/lib64/dri-freeworld` e não
 conflitam com o `mesa-dri-drivers` (o dnf só atualiza o mesa para a mesma versão). Conferir com
 `vainfo` (linhas `VAEntrypointEncSlice`) e `gpu-screen-recorder --info` (seção `video_codecs`).
@@ -160,7 +170,7 @@ O ffmpeg do Fedora não decodifica H.264 (só o openh264): para inspecionar uma 
 | Lembrar tamanho/posição por app, ímã, terços, redimensionar duas juntas | Não existem no Umbriel 1.1 | Esperar o Umbriel |
 | Progresso e fila na Música, texto estilo fastfetch, comportamento por widget | Não existem no Noctalia 5.8 | Esperar o Noctalia |
 | Altura e alinhamento da Central de controle | Não existem no Noctalia 5.8 | Esperar o Noctalia |
-| Driver de gravação de tela | Instala pacote com sudo | Comando manual, documentado no `pacotes.conf` (testado no Fedora 45) |
+| Driver de gravação de tela | Instala pacote com sudo e repositório externo | `instalar.sh` oferece (pergunta); comandos manuais no `pacotes.conf` (testado no Fedora 45) |
 | Tela de login (greeter) | Troca o GDM; só com confirmação explícita | Etapa própria |
 
 O resto do Noctalia (barra, notificações, Central…) que o app não cobre está nas Configurações do

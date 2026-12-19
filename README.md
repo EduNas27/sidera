@@ -81,6 +81,15 @@ cd ~/sidera && ./instalar.sh
 Usa o `dnf`, habilita o repositório [Terra](https://terra.fyralabs.com) (de onde vêm o
 Noctalia, o Umbriel, o Luciole e as Nerd Fonts) e o Flathub completo, sem o filtro do Fedora.
 
+Antes de instalar, confere o que já está no sistema e só baixa o que falta. O que não existir
+nos repositórios habilitados (por nome ou como "fornecido por") é procurado na internet: Terra,
+RPM Fusion free e nonfree, e projetos do [COPR](https://copr.fedorainfracloud.org), conferindo
+se o pacote existe mesmo para a sua versão do Fedora e arquitetura. O instalador lista as fontes
+e pergunta de qual puxar (0 = pular); nada externo é habilitado sem você escolher. O driver de
+vídeo da gravação de tela entra assim: AMD → `mesa-va-drivers-freeworld` (RPM Fusion free),
+Intel → `intel-media-driver` (RPM Fusion nonfree; troca o pacote em conflito só se você aceitar).
+Para só saber onde um pacote existe, sem mudar nada: `./instalar.sh --procurar <pacote…>`.
+
 ### Arch Linux (e derivados)
 
 ```sh
@@ -107,6 +116,9 @@ manualmente", sem interromper o resto.
 | `--dry-run` | Só mostra o que faria (pacotes, comandos com sudo, arquivos copiados). |
 | `--so-configs` | Só copia as configurações, sem pacotes e sem sudo. |
 | `--sim` | Responde "sim" às perguntas (instalar o paru, usar o zsh). |
+| `--externos` | Fedora: puxa de repositórios externos sem perguntar (a primeira fonte achada: Terra/RPM Fusion antes do COPR). |
+| `--sem-externos` | Fedora: nunca habilita repositório externo; o que faltar vai para "instalar manualmente". |
+| `--procurar <pacote…>` | Fedora: só mostra onde cada pacote existe (instalado, repositórios habilitados, Terra, RPM Fusion, COPR). |
 
 ### O que é detectado na hora
 
@@ -165,8 +177,9 @@ com aviso (Abrir, Pasta, Editar). Feita em GTK4 + `gtk4-layer-shell`.
 ou os dois; Print de novo ou o ■ ao lado do relógio → Parar) usa o [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/)
 e precisa de codificação de vídeo por hardware. No Fedora, a AMD precisa do
 `mesa-va-drivers-freeworld` e a Intel do `intel-media-driver`, os dois do
-[RPM Fusion](https://rpmfusion.org); sem eles a opção aparece como indisponível, com o motivo.
-Comandos testados no Fedora 45 (AMD: `install`, não `swap`) no comentário do `pacotes.conf`.
+[RPM Fusion](https://rpmfusion.org); o `instalar.sh` detecta a placa de vídeo e oferece o driver.
+Sem ele a opção aparece como indisponível, com o motivo. Comandos manuais testados no Fedora 45
+(AMD: `install`, não `swap`) no comentário do `pacotes.conf`.
 Microfone estourado na gravação = ganho alto demais: baixe o volume de entrada no painel de áudio
 do Noctalia (no ThinkPad L14 AMD, 100% chega a +30 dB e satura; uns 35% ficam limpos).
 
@@ -293,6 +306,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 |---|---|---|---|---|---|
 | 19/12/2026 | Fastfetch ao abrir o Kitty voltou a aparecer: o Sidera passa a reconhecer o Kitty pelo processo pai (a sessão já passava SHLVL=1 e o teste antigo falhava). `Ctrl+L` segue limpando e mostrando o fastfetch sem o comando visível | App → Terminal e shell | `git revert` do commit | 0578058 | — |
 | 19/12/2026 | Guia rápido de consulta em PDF (ferramentas de gerenciamento, onde mudar cada coisa, atalhos, socorro). "A sessão não abre": o caminho do `instalar.sh` passa a valer em qualquer pasta do repositório | `ferramentas/guia-pdf/consulta.py` | `git revert` do commit | 9052e12 | — |
+| 19/12/2026 | Instalador no Fedora: confere o que já está instalado, instala o que falta e, para o que não existe no Fedora, procura na internet (Terra, RPM Fusion, COPR, conferindo versão e arquitetura) e pergunta de onde puxar; driver de vídeo da gravação pela placa (AMD/Intel); `--externos`, `--sem-externos`, `--procurar` | `./instalar.sh` | `--sem-externos`; `git revert` do commit | (este commit) | — |
 | 19/12/2026 | Nova ferramenta de captura: tela congelada com seleção azul, barra de vidro (Área, Tela, Janela, Foto, Vídeo, áudio, cursor), foto copiada + salva + aviso com Abrir/Pasta/Editar, gravação de área ou janela com o tempo ao lado do relógio; `Super+Print` grava direto | `Print`; App → Captura; TUI → Captura: foto / vídeo | App → Captura → Usar o menu antigo do Print | 9cc2557 | `captura-comparar-*`, `captura-depois-*` |
 | 19/12/2026 | Gerador do vídeo-pitch (cenas animadas com os prints do app, cores e logos da marca, trilha ambiente gerada) | `ferramentas/video-pitch/gerar.py` | `git revert` do commit | 8463854 | — |
 | 19/12/2026 | Gerador do guia ilustrado em PDF com o tema Sidera (cores e fontes da marca, capa e contracapa) | `ferramentas/guia-pdf/gerar.py` | `git revert` do commit | 29fa531 | `guia-*` |
