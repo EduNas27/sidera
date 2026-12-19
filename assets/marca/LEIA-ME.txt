@@ -1,0 +1,31 @@
+MARCA SIDERA E EDUNASC
+======================
+
+Sidera é um produto EduNasc.
+
+Conteúdo
+--------
+Manual-de-marca-Sidera-EduNasc.pdf  Manual de 5 páginas: por que Sidera (nome e filosofia), logos, símbolos, conceito, regras de uso, cores e fontes.
+
+Sidera/ e EduNasc/
+  Logo-completo/   Símbolo + nome (versão estendida), para fundo escuro e fundo claro.
+                   SVG (vetor, qualquer tamanho) e PNG (normal e -2x, alta resolução).
+  Simbolo/         Só o símbolo, sem o nome, para fundo escuro e fundo claro.
+  Icone-app/       Ícone de app (quadrado arredondado), SVG e PNG de 16 a 512 px.
+
+Fontes/
+  Outfit/          Interface, títulos e textos.
+  JetBrains-Mono/  Logotipos, código e rótulos técnicos.
+  As duas usam a SIL Open Font License 1.1 (arquivo OFL.txt em cada pasta).
+  Para instalar: copie os .ttf para ~/.local/share/fonts e rode fc-cache -f.
+
+Cores
+-----
+Noite #0A0E1A · Superfície #121829 · Azul Sidera #4F8CFF · Azul estrela #8FB8FF
+Índigo #6C7CFF · Névoa #DCE6FF · Contorno #2A3550 · Acento Yuno (opcional) #E46A9A
+
+Qual usar
+---------
+Cabeçalhos, capas, README  -> Logo-completo
+Ícones, avatares, favicons -> Simbolo ou Icone-app
+Fundo escuro -> arquivos "fundo-escuro"; fundo claro -> "fundo-claro"

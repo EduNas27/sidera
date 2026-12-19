@@ -43,6 +43,7 @@ explicação em `sc.EXPLICA`) e as duas telas montam os controles sozinhas.
 | Preferências locais | `~/.config/sidera/` (captura, widgets, shell, launcher, perfis, último funcionando) | fora do repo |
 | Prévias pendentes | `~/.cache/sidera/previa-<tipo>.json` | — |
 | Guias | `docs/*.md` (lidos pelo app e pela TUI) | `docs/` |
+| Marca (logos, ícones, manual, fontes) | — | `assets/marca/` (ver `LEIA-ME.txt`) |
 
 Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do rofi e do Kitty.
 
