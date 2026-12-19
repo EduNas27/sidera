@@ -62,7 +62,46 @@ REPO = Path(_INST["REPO"]) if _INST.get("REPO") else next(
     (p for p in (HOME / "sidera", HOME / "sidera-dotfiles") if (p / ".git").exists()), HOME / "sidera")
 IMAGENS = Path(_INST.get("IMAGENS") or _pasta_xdg("PICTURES", "Imagens"))
 DOCUMENTOS = Path(_INST.get("DOCUMENTOS") or _pasta_xdg("DOCUMENTS", "Documentos"))
-SAIDA = _INST.get("SAIDA") or "eDP-1"             # tela principal, detectada pelo instalar.sh
+
+
+def _drm_conectadas() -> list[tuple[str, Path]]:
+    """(nome, pasta no /sys) das saídas conectadas, na ordem do kernel."""
+    saidas = []
+    for d in sorted(Path("/sys/class/drm").glob("card*-*")):
+        try:
+            if (d / "status").read_text().strip() == "connected":
+                saidas.append((d.name.split("-", 1)[1], d))
+        except OSError:
+            pass
+    return saidas
+
+
+def tela_interna() -> str | None:
+    """A tela interna do notebook (eDP/LVDS/DSI), lida na hora: nada de nome fixo."""
+    return next((n for n, _ in _drm_conectadas() if n.split("-")[0] in ("eDP", "LVDS", "DSI")), None)
+
+
+def escala_sugerida(saida: str) -> float:
+    """Escala pela densidade (pixels ÷ largura física do EDID), a mesma regra do instalar.sh:
+    < 135 ppp = 100%, < 165 = 125% (Full HD de 13–14"), < 200 = 150%, senão 200%."""
+    for n, d in _drm_conectadas():
+        if n != saida:
+            continue
+        try:
+            larg = int((d / "modes").read_text().split("x", 1)[0])
+            cm = (d / "edid").read_bytes()[21]
+        except (OSError, ValueError, IndexError):
+            return 1.0
+        if cm <= 0:
+            return 1.0
+        ppp = larg * 2.54 / cm
+        return 1.0 if ppp < 135 else 1.25 if ppp < 165 else 1.5 if ppp < 200 else 2.0
+    return 1.0
+
+
+# Tela principal: a interna detectada agora; sem ela (monitor só externo), a do instalar.sh ou a
+# primeira conectada. O [output.<nome>] do sidera.toml é acertado no login (tela_garantir).
+SAIDA = tela_interna() or _INST.get("SAIDA") or next((n for n, _ in _drm_conectadas()), "eDP-1")
 WALLS = IMAGENS / "Wallpapers"
 GIFS = WALLS / "gifs"
 BANNER = WALLS / "launcher-banner.png"
@@ -2720,8 +2759,53 @@ def restaurar_ultimo_funcionando() -> Resultado:
     return True, commit(f"Restaurado o último funcionando ({alvo})")
 
 
+def tela_garantir() -> str:
+    """Login: o [output.<nome>] do sidera.toml aponta para a tela interna DESTE notebook (outro modelo
+    pode chamá-la eDP-2, LVDS-1…) e, se ela não tem escala gravada, aplica a sugerida pela densidade."""
+    txt = UMBRIEL_SIDERA.read_text()
+    secoes = re.findall(r"^\[output\.([^\]]+)\]", txt, re.M)
+    conectadas = {n for n, _ in _drm_conectadas()}
+    feito = []
+    if SAIDA not in secoes:
+        velha = next((s for s in secoes if s not in conectadas), None)
+        if velha is None:
+            return ""
+        txt = re.sub(r"^\[output\." + re.escape(velha) + r"\]", f"[output.{SAIDA}]", txt, count=1, flags=re.M)
+        ok, out = _gravar_umbriel(txt, set())
+        if not ok:
+            return f"tela: {out}"
+        _instalacao_definir("SAIDA", SAIDA)
+        feito.append(f"configuração da tela passou de {velha} para {SAIDA}")
+    bloco = re.search(r"^\[output\." + re.escape(SAIDA) + r"\][^\[]*", UMBRIEL_SIDERA.read_text(), re.M)
+    if bloco and not re.search(r"^\s*scale\s*=", bloco.group(0), re.M):
+        v = escala_sugerida(SAIDA)
+        if abs(v - 1.0) > 0.001:
+            txt = _toml_definir(UMBRIEL_SIDERA.read_text(), f"output.{SAIDA}", "scale", str(v), MARCA_TELA)
+            ok, out = _gravar_umbriel(txt, {"scale"})
+            feito.append(f"escala {pct(v)} pela densidade da tela" if ok else f"escala: {out}")
+    if feito:
+        msg = commit("Tela interna: " + "; ".join(feito))
+        avisar("Sidera: tela", "; ".join(feito).capitalize() + ". Mude em App → Tela e escala.")
+        return msg
+    return ""
+
+
+def _instalacao_definir(chave: str, valor: str) -> None:
+    arq = CFG / "sidera" / "instalacao.conf"
+    try:
+        txt = arq.read_text()
+    except OSError:
+        return
+    novo, n = re.subn(rf'^{chave}=.*$', f'{chave}="{valor}"', txt, flags=re.M)
+    arq.write_text(novo if n else txt.rstrip("\n") + f'\n{chave}="{valor}"\n')
+
+
 def checar_no_login() -> None:
-    """Autostart: perfil do notebook + checagem; se algo quebrou, notificação com o botão de restaurar."""
+    """Autostart: tela interna, perfil do notebook + checagem; se algo quebrou, notificação com o botão de restaurar."""
+    try:
+        tela_garantir()
+    except Exception as e:                            # nunca impede o resto
+        avisar("Sidera: tela", f"erro ao ver a tela: {e}")
     try:
         perfil_no_login()
     except Exception as e:                            # nunca impede o resto

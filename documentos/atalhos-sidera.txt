@@ -63,6 +63,8 @@ SISTEMA
                                 janela e GRAVAR A TELA (sem áudio, sistema,
                                 microfone ou os dois). Print de novo → Parar.
                                 Vídeos em ~/Vídeos/Gravações (muda no app).
+                                Microfone estourado: baixe a entrada no painel
+                                de áudio do Noctalia (~35%).
   Super+L ..................... bloquear
   Super+S ..................... suspender
   Super+Alt+Espaço ............ trocar layout do teclado (ABNT2 ⇄ US Intl)
