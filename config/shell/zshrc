@@ -16,6 +16,18 @@ alias cr='cd ~'
 alias vc='veracrypt'
 alias codex='npx @openai/codex'
 
+# >>> Sidera: fastfetch e prompt (app Sidera → Terminal e shell; grava ~/.config/sidera/shell.conf)
+SIDERA_FF_ABRIR=1 SIDERA_FF_CTRL_L=1 SIDERA_PROMPT=sidera
+[[ -r ~/.config/sidera/shell.conf ]] && source ~/.config/sidera/shell.conf
+# Só no Kitty interativo e direto (nada em ssh, scripts, VS Code ou zsh dentro de zsh).
+_sidera_kitty_direto() {
+  [[ -n $KITTY_WINDOW_ID && -z $SSH_CONNECTION && -z $SSH_TTY && $TERM_PROGRAM != vscode && $SHLVL -le 1 ]]
+}
+if [[ $SIDERA_PROMPT != sidera && -r ~/.config/sidera/starship-preset.toml ]]; then
+  export STARSHIP_CONFIG=~/.config/sidera/starship-preset.toml
+fi
+# <<< Sidera
+
 typeset -gi _CLEAR_FASTFETCH=0
 function clear_fastfetch() {
   _CLEAR_FASTFETCH=1
@@ -29,7 +41,7 @@ function _clear_fastfetch_precmd() {
   if (( _CLEAR_FASTFETCH )); then
     _CLEAR_FASTFETCH=0
     printf '\033[H\033[2J\033[3J'
-    command fastfetch
+    (( SIDERA_FF_CTRL_L )) && command fastfetch
   fi
 }
 autoload -Uz add-zsh-hook
@@ -37,4 +49,9 @@ add-zsh-hook precmd _clear_fastfetch_precmd
 
 if command -v starship >/dev/null 2>&1; then
   eval "$(starship init zsh)"
+fi
+
+# Sidera: fastfetch ao abrir janela ou aba do Kitty (desliga no app → Terminal e shell)
+if (( SIDERA_FF_ABRIR )) && _sidera_kitty_direto && command -v fastfetch >/dev/null 2>&1; then
+  command fastfetch
 fi

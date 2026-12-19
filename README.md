@@ -112,6 +112,7 @@ app aparece lá sem editar nada. A colinha fica em `~/Documentos/atalhos-sidera.
 | `Super+Alt+Espaço` | Trocar o layout do teclado |
 | `Print` | Menu de captura: região (com ou sem anotação), tela, janela e gravação de tela |
 | `Ctrl+L` (no terminal) | Limpar a tela e mostrar o fastfetch |
+| Mouse no canto superior esquerdo | Visão geral de todas as áreas (em 200 ms; ajustável em App → Janelas) |
 
 No launcher, `←` / `→` trocam de modo e `Enter` abre ou copia.
 
@@ -123,19 +124,44 @@ e precisa de codificação de vídeo por hardware. No Fedora, a AMD precisa do
 
 ## App Sidera e menu no terminal
 
-O **app Sidera** (`Super+I`, ou "Sidera" no launcher) é uma janela GTK4/libadwaita com
-sete seções:
+O **app Sidera** (`Super+I`, o botão ⚙ da barra com clique direito, ou "Sidera" no launcher) é
+uma janela GTK4/libadwaita. **Cada ajuste vale na hora**, e o aviso embaixo tem **Desfazer** por
+alguns segundos; escala, tamanho da interface e **atalhos** são prévias que **voltam sozinhas em
+15 s** sem confirmação. **`Ctrl+F`** busca qualquer opção (e atalho) em qualquer seção e leva até
+ela. Cada opção tem uma explicação curta, e o ícone ⓘ de cada grupo abre a **Ajuda** offline no
+ponto certo. Não há "modo avançado": tudo fica à vista.
 
 | Seção | O que ajusta |
 |---|---|
 | Papel de parede | Clique numa miniatura para aplicar (com fade). |
 | Tela de bloqueio | Fundo, com prévia. |
 | Banner do launcher | Imagem e recorte, com prévia no formato do banner. |
-| Atalhos | Clique na tecla e aperte a nova combinação; conflitos são avisados e a mudança é validada antes de valer. Inclui as teclas Fn e de mídia. |
-| Janelas | Borda (espessura, contorno, brilho fixo ou pulsante), cantos, espaço, transparência sem foco, sombra, desfoque, animações (velocidade e tipo ao abrir, fechar e trocar de área) e encaixe: cada borda e canto da tela escolhe o que faz ao arrastar, e cada encaixe pelo teclado (metades, quartos, maximizar, centralizar, voltar) liga e desliga, com a tecla editável. |
-| Aparência | Paleta (Sidera, Yuno ou gerada do papel de parede), estilo das áreas, Kitty e launcher. |
-| Área de trabalho | Widgets Sistema (CPU e memória), Música, Frase e GIF: cada um liga e desliga, com estilo (vidro com desfoque, fundo sólido ou sem fundo); tamanho da Música (compacto, médio, grande); comportamento com as janelas (atrás, somem com janela maximizada, só no Super+D); editar posição e tamanho na tela. Também a frase, o GIF e o player do launcher. |
-| Sistema | Escala da tela e tamanho da interface (com prévia que volta sozinha em 15 s), teclado (layout, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, captura e gravação, bateria, backup e Btrfs Assistant. |
+| Aparência | Paleta (Sidera, Yuno ou gerada do papel de parede) e estilo das áreas. |
+| Tela e escala | Escala da tela e tamanho da interface (prévia de 15 s). |
+| Barra | Altura, tamanho do texto, opacidade das cápsulas, posição, esconder sozinha; itens de cada lado, ordem, tirar e adicionar; botão do Sidera. |
+| Launcher | Largura e fonte; modos (Apps, Arquivos, Área de transferência, Música): ligar, desligar e ordem; atalho para o banner. |
+| Janelas | Borda (espessura, contorno, brilho fixo ou pulsante), cantos, espaço, transparência sem foco, sombra, desfoque, animações (velocidade e tipo ao abrir, fechar e trocar de área), canto quente; encaixe ao arrastar (cada borda e canto) e pelo teclado (metades, quartos, maximizar, centralizar, voltar), com a tecla editável. |
+| Widgets | Sistema (CPU e memória), Música, Frase e GIF: liga/desliga, estilo (vidro, sólido, sem fundo), tamanho da Música, comportamento com as janelas, posição e tamanho na tela; texto da frase, GIF e player do launcher. |
+| Notificações e Central | Posição, tempo na tela, largura, quantas ao mesmo tempo, nome do app, botões, som; Central de controle: largura, barra lateral, botão de sessão, visualizador. |
+| Terminal e shell | Kitty: fonte, tamanho, opacidade, espaço interno, cursor, histórico. zsh: fastfetch ao abrir janela ou aba, Ctrl+L com ou sem fastfetch, prompt (o EDU BLUE ou um preset do starship). |
+| Atalhos | Clique na tecla e aperte a nova combinação; conflitos são avisados, a mudança é validada e vale como prévia de 15 s. Inclui as teclas Fn e de mídia. |
+| Sistema | Teclado (layout, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, captura e gravação, bateria, backup e Btrfs Assistant. |
+| Sobre e diagnóstico | Versões (Noctalia, Umbriel, rofi, Kitty…), validar tudo, registros, exportar relatório sem dados pessoais, restaurar o último estado que funcionou; perfis por notebook (salvar, exportar, importar). |
+| Ajuda | O que cada opção faz, offline. |
+
+**Botão do Sidera na barra** (ícone ⚙ ao lado do layout do teclado; é um `custom_button` nativo
+do Noctalia): clique abre as ações rápidas (papel de parede, paleta, escala com prévia, editar e
+concluir os widgets, abrir o app, ajuda); clique direito abre o app.
+
+**Perfis por notebook:** o modelo é lido do DMI (`/sys/class/dmi/id`). No login, se o SSD foi
+para outro notebook, o Sidera guarda o perfil do anterior e aplica o do modelo atual, se existir
+(`~/.config/sidera/perfis/<modelo>.json`). Exportar gera um arquivo `.json` único; importar
+aplica parte por parte, com a mesma validação do app.
+
+**Depois de atualizar o Noctalia ou o Umbriel:** no login o Sidera valida a configuração. Se
+está tudo certo, marca o commit atual como "último funcionando"; se algo quebrou, mostra uma
+notificação com **Restaurar último funcionando** (as configs voltam às desse commit, com backup
+do que for substituído) e **Abrir diagnóstico**.
 
 **Importar imagem…** (em Papel de parede, Tela de bloqueio e Banner) abre o seletor de
 arquivos do sistema. Se a proporção da imagem não for a do destino (a da tela, ou 2,4:1 no
@@ -147,13 +173,18 @@ ou usar como está. O original nunca é alterado: o resultado é uma cópia nova
 ![Atalhos no app](capturas/app-atalhos.png)
 
 O **menu no terminal** (`Super+Shift+Enter`, comando `sidera`) tem as mesmas opções em modo
-texto (Textual). Como o terminal não recebe a tecla Super, em Atalhos a combinação é digitada
+texto (Textual), incluindo a busca (`/`), a ajuda, os perfis e o diagnóstico. Os ajustes têm
+Aplicar e Desfazer. Como o terminal não recebe a tecla Super, em Atalhos a combinação é digitada
 (por exemplo `Super+Shift+K`). Na importação de imagens ele oferece recorte central, ajuste ou "como está".
-`sidera-app <seção>` abre o app direto numa seção: `papel`, `bloqueio`, `banner`, `atalhos`,
-`janelas`, `aparencia`, `area` ou `sistema`.
+`sidera-app <seção>` abre o app direto numa seção: `papel`, `bloqueio`, `banner`, `aparencia`,
+`tela`, `barra`, `launcher`, `janelas`, `widgets`, `notificacoes`, `terminal`, `atalhos`,
+`sistema`, `sobre` ou `ajuda`.
 
 ## Como restaurar
 
+- **O que acabou de mudar no app:** "Desfazer" no aviso embaixo (alguns segundos).
+- **Uma atualização do Noctalia/Umbriel quebrou algo:** a notificação do login, ou App → Sobre e
+  diagnóstico → Restaurar último funcionando.
 - **Um ajuste que não ficou bom:** cada ajuste é um commit. Veja com `git log` no clone e
   volte com `git revert <commit>`, depois rode `./instalar.sh --so-configs`.
 - **O que existia antes do Sidera:** cada instalação guarda os arquivos substituídos em
@@ -211,6 +242,7 @@ Só por data; o detalhe de cada mudança está no `git log`.
 
 | Data | Mudança | Como desfazer |
 |---|---|---|
+| 19/12/2026 | App (etapa D): ajuste vale na hora com Desfazer; atalhos com prévia de 15 s; busca Ctrl+F; seções Tela e escala, Barra, Launcher, Notificações e Central, Terminal e shell, Sobre e diagnóstico, Ajuda; botão do Sidera na barra; perfis por notebook; checagem no login com "Restaurar último funcionando"; canto quente em 200 ms; fastfetch ao abrir o Kitty (só Kitty direto) | Desfazer no app; ou `git revert` do commit |
 | 19/12/2026 | Widgets (etapa C): widget Sistema novo; liga/desliga, estilo e tamanho da Música no app e na TUI; comportamento com as janelas; posição em fração da tela; desfoque no estilo vidro | App → Área de trabalho; ou `git revert` do commit |
 | 19/12/2026 | Janelas (etapa B): seção própria no app e na TUI; brilho da borda, contorno, tamanho da sombra, velocidade e tipo das animações; encaixe por zona ao arrastar e pelo teclado, cada um ligável e com tecla editável | App → Janelas; ou `git revert` do commit |
 | 19/12/2026 | Atalhos da fase 2 (etapa A): launcher em Ctrl+Espaço, Super sozinho = área atual, app em Super+I, Super+D, ajuda com busca (Super+F1 / Super+?), menu do Print com gravação, Alt+Tab só da área atual, teclas Fn editáveis, passo do volume/brilho, Caps Lock | App → Atalhos e Sistema → Teclas especiais; ou `git revert` do commit |

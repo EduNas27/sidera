@@ -1072,6 +1072,14 @@ def conflitos(combo_novo: str, ignorar: str = "") -> list[tuple[str, str, bool]]
 
 def alterar_atalho(combo_antigo: str, combo_novo: str) -> Resultado:
     """Troca a tecla de um atalho do sidera.toml. Valida; se falhar, desfaz sozinho."""
+    ok, out = _alterar_atalho(combo_antigo, combo_novo)
+    if not ok or out == "a combinação é a mesma":
+        return ok, out
+    acao = next((a["nome"] for a in atalhos_sidera(True) if a["combo"] == combo_novo), combo_novo)
+    return True, commit(f"Atalho: {acao} → {combo_bonito(combo_novo)}")
+
+
+def _alterar_atalho(combo_antigo: str, combo_novo: str) -> Resultado:
     if normalizar(combo_antigo) == normalizar(combo_novo):
         return True, "a combinação é a mesma"
     if any(do_sidera for _, _, do_sidera in conflitos(combo_novo, ignorar=combo_antigo)):
@@ -1091,8 +1099,7 @@ def alterar_atalho(combo_antigo: str, combo_novo: str) -> Resultado:
     if not ok:
         UMBRIEL_SIDERA.write_text(txt)
         return False, f"validação falhou, desfeito: {out}"
-    acao = next((a["nome"] for a in atalhos_sidera(True) if a["combo"] == combo_novo), combo_novo)
-    return True, commit(f"Atalho: {acao} → {combo_bonito(combo_novo)}")
+    return True, "ok"
 
 
 
@@ -1135,6 +1142,11 @@ def definir_atalho_acao(acao: str, combo_novo: str) -> Resultado:
     antigo = next((a["combo"] for a in atalhos_sidera(True) if a["acao"] == acao), "")
     if antigo:
         return alterar_atalho(antigo, combo_novo)
+    ok, out = _definir_atalho(acao, combo_novo)
+    return (True, commit(f"Atalho: {nome_acao(acao)} → {combo_bonito(combo_novo)}")) if ok else (False, out)
+
+
+def _definir_atalho(acao: str, combo_novo: str) -> Resultado:
     if any(do_sidera for _, _, do_sidera in conflitos(combo_novo)):
         c = conflitos(combo_novo)[0]
         return False, f"{combo_bonito(combo_novo)} já é \"{nome_acao(c[1])}\" no Sidera"
@@ -1149,7 +1161,35 @@ def definir_atalho_acao(acao: str, combo_novo: str) -> Resultado:
     if normalizar(combo_novo) not in {normalizar(c) for c in atalhos_ativos()}:
         UMBRIEL_SIDERA.write_text(txt)
         return False, "o Umbriel não carregou o atalho novo; desfeito"
-    return True, commit(f"Atalho: {nome_acao(acao)} → {combo_bonito(combo_novo)}")
+    return True, "ok"
+
+
+def _tirar_linha_atalho(combo: str) -> Resultado:
+    txt = UMBRIEL_SIDERA.read_text()
+    novo, n = re.subn(r'^\s*"' + re.escape(combo) + r'"\s*=.*\n', "", txt, count=1, flags=re.M)
+    return _gravar_umbriel(novo, {f'"{combo}"'}) if n == 1 else (False, f"não achei {combo}")
+
+
+def atalho_testar(combo_antigo: str, combo_novo: str, acao: str = "") -> Resultado:
+    """Aplica o atalho novo como prévia: sem confirmar em 15 s, volta sozinho (mesmo vigia da escala)."""
+    if previa_pendente("atalho"):
+        previa_desfazer("atalho")
+    if not combo_antigo and acao:
+        ok, out = _definir_atalho(acao, combo_novo)
+    else:
+        ok, out = _alterar_atalho(combo_antigo, combo_novo)
+        if out == "a combinação é a mesma":
+            return False, out
+    if not ok:
+        return False, out
+    nome = nome_acao(acao or _kb_acao(combo_novo))
+    token = secrets.token_hex(6)
+    CACHE.mkdir(parents=True, exist_ok=True)
+    _previa_arq("atalho").write_text(json.dumps({"token": token, "antigo": combo_antigo, "novo": combo_novo,
+                                                 "nome": nome, "prazo": time.time() + PREVIA_SEGUNDOS}))
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "vigia", "atalho", token],
+                     start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True, f"{nome}: {combo_bonito(combo_novo)} — confirme em {PREVIA_SEGUNDOS} s ou volta sozinho"
 
 
 def remover_atalho_acao(acao: str) -> Resultado:
@@ -1231,7 +1271,7 @@ ESCALAS = [("100%", 1.0), ("125%", 1.25), ("150%", 1.5)]
 ESCALA_LIMITES = (0.5, 3.0)
 TAMANHOS_UI = [("90%", 0.9), ("100%", 1.0), ("110%", 1.1), ("125%", 1.25)]
 UI_LIMITES = (0.5, 2.0)
-PREVIA_NOMES = {"escala": "Escala da tela", "interface": "Tamanho da interface"}
+PREVIA_NOMES = {"escala": "Escala da tela", "interface": "Tamanho da interface", "atalho": "Atalho"}
 MARCA_TELA = "sidera: desta tela"            # sincronizar.sh tira esta linha do repositório
 
 
@@ -1319,6 +1359,11 @@ def previa_desfazer(tipo: str, token: str | None = None) -> Resultado:
     dados = _reservar(tipo, token)
     if not dados:                                     # o vigia (ou outra tela) já voltou
         return True, f"{PREVIA_NOMES[tipo]}: valor anterior mantido"
+    if tipo == "atalho":
+        ok, out = (_alterar_atalho(dados["novo"], dados["antigo"]) if dados["antigo"]
+                   else _tirar_linha_atalho(dados["novo"]))
+        volta = combo_bonito(dados["antigo"]) if dados["antigo"] else "sem atalho"
+        return (True, f"{dados['nome']}: voltou para {volta}") if ok else (False, f"erro: {out}")
     ok, out = _aplicar_valor(tipo, None if tipo == "escala" else dados["antigo"])
     if tipo == "escala" and ok and abs(escala_atual() - dados["antigo"]) > 0.001:
         ok, out = _aplicar_valor(tipo, dados["antigo"])   # havia outro override: põe o valor antigo
@@ -1330,6 +1375,8 @@ def previa_confirmar(tipo: str) -> Resultado:
     if not dados:
         return False, "o tempo acabou e o valor anterior voltou; teste de novo"
     novo = dados["novo"]
+    if tipo == "atalho":
+        return True, commit(f"Atalho: {dados['nome']} → {combo_bonito(novo)}")
     if tipo == "interface":                          # o config-set já gravou na camada da interface
         return True, commit(f"Tamanho da interface: {pct(novo)}")
     txt = _toml_definir(UMBRIEL_SIDERA.read_text(), f"output.{SAIDA}", "scale", str(float(novo)), MARCA_TELA)
@@ -1402,6 +1449,30 @@ COMPORTAMENTO_OPCOES = [("atras", "Atrás das janelas (sempre)"),
 ESTILO_WIDGET_OPCOES = [("vidro", "Vidro com desfoque"), ("solido", "Fundo sólido"), ("texto", "Sem fundo (só o conteúdo)")]
 MUSICA_TAMANHO_OPCOES = [("compacto", "Compacto"), ("medio", "Médio, com a capa de fundo"),
                          ("grande", "Grande, vertical, com capa e visualizador")]
+NOTIF_POS_OPCOES = [("top_right", "Em cima, à direita"), ("top_center", "Em cima, no centro"),
+                    ("top_left", "Em cima, à esquerda"), ("bottom_right", "Embaixo, à direita"),
+                    ("bottom_center", "Embaixo, no centro"), ("bottom_left", "Embaixo, à esquerda")]
+BARRA_POS_OPCOES = [("top", "Em cima"), ("bottom", "Embaixo")]
+CENTRAL_LATERAL_OPCOES = [("compact", "Só ícones"), ("full", "Ícones e nomes"), ("none", "Sem barra lateral")]
+CURSOR_OPCOES = [("block", "Bloco"), ("beam", "Barra fina"), ("underline", "Sublinhado")]
+PROMPT_OPCOES = [("sidera", "EDU BLUE (o seu, padrão do Sidera)"), ("pure-preset", "Pure (mínimo)"),
+                 ("plain-text-symbols", "Só texto"), ("nerd-font-symbols", "Ícones Nerd Font"),
+                 ("tokyo-night", "Tokyo Night"), ("pastel-powerline", "Pastel powerline"),
+                 ("gruvbox-rainbow", "Gruvbox rainbow"), ("jetpack", "Jetpack")]
+
+
+def _fontes_mono() -> list[tuple[str, str]]:
+    ok, out = run("fc-list", ":spacing=mono", "family", timeout=10)
+    fams = sorted({l.split(",")[0].strip() for l in out.splitlines() if l.strip()} if ok else set())
+    fams = [f for f in fams if "Emoji" not in f and "Symbols" not in f] or ["JetBrains Mono"]
+    return [(f, f) for f in fams]
+
+
+CANTO_OPCOES = [("overview-open", "Visão geral de todas as áreas"), ("overview-open spread", "Janelas da área atual"),
+                ("spawn sh -c '$HOME/.local/bin/sidera-launcher'", "Abrir o launcher"),
+                ("spawn noctalia msg panel-toggle control-center", "Central de controle"), ("", "Desligado")]
+
+
 ZONAS_OPCOES = [("region", "Encaixar (metade ou quarto)"), ("maximize", "Maximizar"), ("none", "Nada")]
 ABRIR_OPCOES = [("popin", "Surgir"), ("zoom", "Zoom"), ("slide", "Deslizar"), ("fade", "Esmaecer"), ("none", "Sem animação")]
 FECHAR_OPCOES = [("popin", "Encolher"), ("zoom", "Zoom"), ("slide", "Deslizar"), ("fade", "Esmaecer")]
@@ -1432,6 +1503,8 @@ AJUSTES: dict[str, dict] = {
         ("abrir", "Animação ao abrir", "escolha", ABRIR_OPCOES, None, None, ("umbriel", "animation.windows_in.style")),
         ("fechar", "Animação ao fechar", "escolha", FECHAR_OPCOES, None, None, ("umbriel", "animation.windows_out.style")),
         ("trocar_area", "Animação ao trocar de área", "escolha", AREAS_ANIM_OPCOES, None, None, ("umbriel", "animation.workspaces.style")),
+        ("quente", "Canto quente (superior esquerdo)", "escolha", CANTO_OPCOES, None, None, ("canto", "top_left")),
+        ("quente_atraso", "Canto quente: espera (ms)", "int", 0, 1500, 50, ("umbriel", "hot_corners.top_left.delay_ms")),
     ]},
     "widgets": {"titulo": "Widgets", "dica": "Cada widget liga e desliga, com estilo próprio. O comportamento com as "
                                          "janelas vale para todos.",
@@ -1446,6 +1519,34 @@ AJUSTES: dict[str, dict] = {
         ("estilo_frase", "Frase: estilo", "escolha", ESTILO_WIDGET_OPCOES, None, None, ("wid", "estilo:frase")),
         ("w_gif", "GIF ou imagem", "bool", 0, 1, 1, ("wid", "ligado:gif")),
         ("estilo_gif", "GIF ou imagem: estilo", "escolha", ESTILO_WIDGET_OPCOES, None, None, ("wid", "estilo:gif")),
+    ]},
+    "barra": {"titulo": "Barra", "dica": "Altura, posição e aparência da barra do Noctalia.", "itens": [
+        ("b_altura", "Altura (px)", "int", 28, 64, 1, ("noctalia", "bar.default.thickness")),
+        ("b_fonte", "Tamanho do texto", "float", 0.8, 1.5, 0.05, ("noctalia", "bar.default.font_scale")),
+        ("b_capsula", "Opacidade das cápsulas", "pct", 0.2, 1.0, 0.02, ("noctalia", "bar.default.capsule_opacity")),
+        ("b_pos", "Posição", "escolha", BARRA_POS_OPCOES, None, None, ("noctalia", "bar.default.position")),
+        ("b_esconder", "Esconder sozinha", "bool", 0, 1, 1, ("noctalia", "bar.default.auto_hide")),
+    ]},
+    "notificacoes": {"titulo": "Notificações", "dica": "Onde aparecem, por quanto tempo e o que mostram.", "itens": [
+        ("n_pos", "Posição", "escolha", NOTIF_POS_OPCOES, None, None, ("noctalia", "notification.position")),
+        ("n_tempo", "Tempo na tela (s)", "int", 2, 30, 1, ("noctalia_ms", "notification.filter.sidera_8s.override_duration")),
+        ("n_largura", "Largura (px)", "int", 280, 560, 10, ("noctalia", "notification.width")),
+        ("n_max", "Quantas ao mesmo tempo (0 = sem limite)", "int", 0, 10, 1, ("noctalia", "notification.max_visible")),
+        ("n_app", "Mostrar o nome do app", "bool", 0, 1, 1, ("noctalia", "notification.show_app_name")),
+        ("n_acoes", "Mostrar os botões de ação", "bool", 0, 1, 1, ("noctalia", "notification.show_actions")),
+        ("n_som", "Tocar som", "bool", 0, 1, 1, ("noctalia", "notification.filter.sidera_8s.play_sound")),
+    ]},
+    "central": {"titulo": "Central de controle", "dica": "Super+A ou botão direito na barra.", "itens": [
+        ("c_largura", "Largura (px)", "int", 600, 900, 10, ("noctalia", "control_center.width")),
+        ("c_lateral", "Barra lateral", "escolha", CENTRAL_LATERAL_OPCOES, None, None, ("central_lateral", "")),
+        ("c_sessao", "Botão de sessão (desligar, sair)", "bool", 0, 1, 1, ("noctalia", "control_center.show_session_button")),
+        ("c_visual", "Visualizador na aba Mídia", "bool", 0, 1, 1, ("noctalia", "control_center.media.show_visualizer")),
+    ]},
+    "shell": {"titulo": "Shell (zsh)", "dica": "Vale no próximo terminal aberto. Só no Kitty interativo: nada muda em "
+                                             "ssh, scripts, terminal do VS Code ou zsh dentro de zsh.", "itens": [
+        ("ff_abrir", "Fastfetch ao abrir janela ou aba", "bool", 0, 1, 1, ("shellconf", "SIDERA_FF_ABRIR")),
+        ("ff_ctrl_l", "Ctrl+L limpa e mostra o fastfetch", "bool", 0, 1, 1, ("shellconf", "SIDERA_FF_CTRL_L")),
+        ("prompt", "Prompt (starship)", "escolha", PROMPT_OPCOES, None, None, ("prompt", "")),
     ]},
     "encaixe": {"titulo": "Encaixe ao arrastar",
                 "dica": "Arraste a janela até a borda ou o canto da tela. Cada zona pode encaixar, maximizar ou não fazer nada.",
@@ -1476,9 +1577,13 @@ AJUSTES: dict[str, dict] = {
         ("natural_mouse", "Mouse: rolagem natural", "bool", 0, 1, 1, ("umbriel", "input.mouse.natural_scroll")),
         ("vel_mouse", "Mouse: velocidade (-1 a 1)", "float", -1.0, 1.0, 0.1, ("umbriel", "input.mouse.sensitivity")),
     ]},
-    "terminal": {"titulo": "Terminal (Kitty)", "dica": "Os terminais abertos recarregam na hora.", "itens": [
+    "terminal": {"titulo": "Terminal (Kitty)", "dica": "Os terminais abertos recarregam na hora (a fonte nova vale em janelas novas).", "itens": [
         ("fonte_kitty", "Tamanho da fonte (pt)", "float", 8.0, 20.0, 0.5, ("kitty", "font_size")),
         ("opac_kitty", "Opacidade do fundo", "pct", 0.5, 1.0, 0.02, ("kitty", "background_opacity")),
+        ("familia_kitty", "Fonte", "escolha", _fontes_mono(), None, None, ("kitty", "font_family")),
+        ("margem_kitty", "Espaço interno (px)", "int", 0, 30, 1, ("kitty", "window_padding_width")),
+        ("cursor_kitty", "Cursor", "escolha", CURSOR_OPCOES, None, None, ("kitty", "cursor_shape")),
+        ("historico_kitty", "Linhas de histórico", "int", 1000, 100000, 1000, ("kitty", "scrollback_lines")),
     ]},
     "teclas": {"titulo": "Teclas especiais e comportamento",
                "dica": "Passo do volume/brilho nas teclas Fn, Caps Lock, Alt+Tab, Super sozinho e Super+D.",
@@ -1514,9 +1619,13 @@ def _num(tipo: str, v):
     return round(float(v), 3)
 
 
+KITTY_PADROES = {"font_family": "monospace", "window_padding_width": 0, "cursor_shape": "block",
+                 "scrollback_lines": 2000}
+
+
 def _ler_kitty(chave: str) -> str:
     try:
-        m = re.search(r"^" + re.escape(chave) + r"\s+(\S+)", KITTY_CONF.read_text(), re.M)
+        m = re.search(r"^" + re.escape(chave) + r"\s+(.+?)\s*$", KITTY_CONF.read_text(), re.M)
         return m.group(1) if m else ""
     except OSError:
         return ""
@@ -1591,10 +1700,21 @@ def ajustes_atuais(grupo: str) -> dict:
             v = _brilho_atual()
         elif origem == "mola":
             v = _mola_atual()
+        elif origem == "canto":
+            c = _umbriel_valor(f"hot_corners.{alvo}") or {}
+            v = (c.get("action") or "") if c.get("enabled") else ""
         elif origem == "inativas":
             v = _ler_inativas()
         elif origem == "kitty":
-            v = _ler_kitty(alvo) or (1.0 if tipo == "pct" else 12)
+            v = _ler_kitty(alvo) or KITTY_PADROES.get(alvo, 1.0 if tipo == "pct" else 12)
+        elif origem == "noctalia_ms":
+            v = round(float(cfg_get(alvo) or 8000) / 1000)
+        elif origem == "central_lateral":
+            v = cfg_get("control_center.sidebar_section") or "compact"
+        elif origem == "shellconf":
+            v = shell_conf().get(alvo, "1") == "1"
+        elif origem == "prompt":
+            v = prompt_atual()
         elif origem == "rofi":
             v = _ler_rofi(alvo) or lo
         elif origem == "noctalia":
@@ -1694,7 +1814,7 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
         por_origem.setdefault(m[4][0], []).append(m)
 
     linhas_novas = frozenset(BLOCO_BRILHO.splitlines())
-    umb = [o for o in ("umbriel", "inativas", "umbriel_inv", "passo", "caps", "acao", "brilho", "mola")
+    umb = [o for o in ("umbriel", "inativas", "umbriel_inv", "passo", "caps", "acao", "brilho", "mola", "canto")
            if por_origem.get(o)]
     if umb:
         txt = UMBRIEL_SIDERA.read_text()
@@ -1728,6 +1848,11 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
             if v:
                 txt = _toml_definir(txt, BRILHO_SECAO, "speed", "0.0" if v == "fixo" else "1.0")
             chaves |= {"border", "speed"}
+        for _, _, _, v, (_, canto) in por_origem.get("canto", []):
+            txt = _toml_definir(txt, f"hot_corners.{canto}", "enabled", literal_toml(bool(v)))
+            if v:
+                txt = _toml_definir(txt, f"hot_corners.{canto}", "action", json.dumps(v))
+            chaves |= {"enabled", "action"}
         for _, _, _, v, _ in por_origem.get("mola", []):
             ok, out = run("umbriel", "config", "get", "animation.springs.sidera.damping")
             amort = out.strip() if ok and out.strip() not in ("", "null") else "1.0"
@@ -1752,6 +1877,20 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
         ok, out = cfg_set(alvo, v)
         if not ok:
             return False, f"erro no Noctalia: {out}"
+    for _, _, _, v, (_, alvo) in por_origem.get("noctalia_ms", []):
+        cfg_set(alvo, int(v) * 1000)
+    for _, _, _, v, _ in por_origem.get("central_lateral", []):
+        cfg_set("control_center.sidebar_section", v)
+        cfg_set("control_center.sidebar", v)
+    if por_origem.get("shellconf"):
+        d = shell_conf()
+        for _, _, _, v, (_, chave) in por_origem["shellconf"]:
+            d[chave] = "1" if v else "0"
+        _gravar_shell_conf(d)
+    for _, _, _, v, _ in por_origem.get("prompt", []):
+        ok, out = prompt_aplicar(v)
+        if not ok:
+            return False, out
 
     if por_origem.get("conf"):
         d = captura_conf()
@@ -1762,9 +1901,10 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
     if por_origem.get("kitty"):
         txt = KITTY_CONF.read_text()
         novo = txt
-        for _, _, _, v, (_, chave) in por_origem["kitty"]:
-            lit = f"{v:.1f}" if chave == "font_size" else f"{v:.2f}"
-            novo, n = re.subn(r"^(" + re.escape(chave) + r"\s+)\S+", lambda m: m.group(1) + lit, novo, count=1, flags=re.M)
+        for _, _, tipo, v, (_, chave) in por_origem["kitty"]:
+            lit = (f"{v:.1f}" if chave == "font_size" else f"{v:.2f}" if tipo == "pct" else
+                   str(v) if tipo != "escolha" else v)
+            novo, n = re.subn(r"^(" + re.escape(chave) + r"\s+).+?$", lambda m: m.group(1) + lit, novo, count=1, flags=re.M)
             if n != 1:
                 novo = novo.rstrip("\n") + f"\n{chave} {lit}\n"
         KITTY_CONF.write_text(novo)
@@ -2180,3 +2320,541 @@ def widgets_aplicar(novos: dict) -> Resultado:
 
 if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] == "widgets-vigia":
     widgets_vigia()
+
+
+# ================================================================ terminal e shell (etapa D/G)
+SHELL_CONF = CFG / "sidera" / "shell.conf"
+SHELL_PADRAO = {"SIDERA_FF_ABRIR": "1", "SIDERA_FF_CTRL_L": "1", "SIDERA_PROMPT": "sidera"}
+STARSHIP_PRESET = CFG / "sidera" / "starship-preset.toml"
+
+
+def shell_conf() -> dict:
+    d = dict(SHELL_PADRAO)
+    try:
+        for linha in SHELL_CONF.read_text().splitlines():
+            k, _, v = linha.partition("=")
+            if k.strip() in d:
+                d[k.strip()] = v.strip().strip('"')
+    except OSError:
+        pass
+    return d
+
+
+def _gravar_shell_conf(d: dict) -> None:
+    SHELL_CONF.parent.mkdir(parents=True, exist_ok=True)
+    SHELL_CONF.write_text("# Sidera — shell (app Sidera → Terminal e shell). Lido pelo ~/.zshrc.\n"
+                          + "".join(f"{k}={d[k]}\n" for k in SHELL_PADRAO))
+
+
+def prompt_atual() -> str:
+    return shell_conf()["SIDERA_PROMPT"]
+
+
+def prompt_aplicar(nome: str) -> Resultado:
+    """"sidera" = o starship.toml do Sidera (EDU BLUE); outro = preset oficial do starship, num
+    arquivo à parte (o starship.toml original nunca é sobrescrito)."""
+    if nome not in dict(PROMPT_OPCOES):
+        return False, "prompt desconhecido"
+    if nome != "sidera":
+        if shutil.which("starship") is None:
+            return False, "starship não instalado"
+        STARSHIP_PRESET.parent.mkdir(parents=True, exist_ok=True)
+        ok, out = run("starship", "preset", nome, "-o", str(STARSHIP_PRESET))
+        if not ok:
+            return False, f"starship recusou o preset: {out}"
+    d = shell_conf()
+    d["SIDERA_PROMPT"] = nome
+    _gravar_shell_conf(d)
+    return True, "ok"
+
+
+# ================================================================ launcher: modos e ordem
+LAUNCHER_CONF = CFG / "sidera" / "launcher.conf"
+LAUNCHER_MODOS = {"drun": "Apps", "filebrowser": "Arquivos", "clip": "Área de transferência", "musica": "Música"}
+
+
+def launcher_modos() -> list[tuple[str, bool]]:
+    """[(modo, ligado)] na ordem do launcher; os desligados vão no fim."""
+    try:
+        txt = LAUNCHER_CONF.read_text()
+        m = re.search(r'^MODOS="?([\w,]*)"?', txt, re.M)
+        ativos = [x for x in (m.group(1).split(",") if m else []) if x in LAUNCHER_MODOS]
+    except OSError:
+        ativos = []
+    ativos = ativos or list(LAUNCHER_MODOS)
+    return [(x, True) for x in ativos] + [(x, False) for x in LAUNCHER_MODOS if x not in ativos]
+
+
+def launcher_definir_modos(lista: list[tuple[str, bool]]) -> Resultado:
+    ativos = [m for m, lig in lista if lig and m in LAUNCHER_MODOS]
+    if not ativos:
+        return False, "deixe pelo menos um modo ligado"
+    LAUNCHER_CONF.parent.mkdir(parents=True, exist_ok=True)
+    LAUNCHER_CONF.write_text("# Sidera — modos do launcher, na ordem (app Sidera → Launcher).\n"
+                             f'MODOS="{",".join(ativos)}"\n')
+    return True, commit("Launcher: modos " + " → ".join(LAUNCHER_MODOS[m] for m in ativos))
+
+
+# ================================================================ barra: widgets e ordem
+LADOS_BARRA = [("start", "Esquerda"), ("center", "Centro"), ("end", "Direita")]
+
+
+def _lista_toml(txt: str) -> list[str]:
+    try:
+        return list(tomllib.loads(f"v = {txt}")["v"])
+    except tomllib.TOMLDecodeError:
+        return []
+
+
+def barra_widgets() -> dict[str, list[str]]:
+    return {lado: _lista_toml(cfg_get(f"bar.default.{lado}") or "[]") for lado, _ in LADOS_BARRA}
+
+
+def barra_disponiveis() -> list[str]:
+    ok, out = nmsg("config-get", "widget")
+    try:
+        nomes = list(tomllib.loads(out)) if ok else []
+    except tomllib.TOMLDecodeError:
+        nomes = []
+    usados = {w for l in barra_widgets().values() for w in l}
+    return [n for n in sorted(set(nomes) | {"tray", "notifications", "session", "group:status"}) if n not in usados]
+
+
+def barra_nome(w: str) -> str:
+    return {"launcher": "Launcher ✦", "workspaces": "Áreas de trabalho", "media": "Música tocando", "clock": "Relógio",
+            "tray": "Bandeja", "keyboard_layout": "Layout do teclado", "group:status": "Wi-Fi, volume e bateria",
+            "notifications": "Notificações", "session": "Sessão (desligar)", "sidera_rapido": "Sidera (ações rápidas)",
+            "active_window": "Janela ativa", "cpu": "CPU", "date": "Data", "input_volume": "Microfone",
+            "lock_keys": "Caps/Num Lock"}.get(w, w.replace("_", " "))
+
+
+def barra_definir(lados: dict[str, list[str]], resumo: str) -> Resultado:
+    for lado, _ in LADOS_BARRA:
+        ok, out = cfg_set_literal(f"bar.default.{lado}", "[" + ", ".join(json.dumps(w) for w in lados.get(lado, [])) + "]")
+        if not ok:
+            return False, f"erro no Noctalia: {out}"
+    return True, commit(f"Barra: {resumo}")
+
+
+def cfg_set_literal(path: str, literal: str) -> Resultado:
+    return nmsg("config-set", path, literal)
+
+
+def barra_mover(w: str, acao: str) -> Resultado:
+    """acao: cima|baixo (ordem no lado), esq|dir (muda de lado), tirar, ou start|center|end (adicionar)."""
+    lados = barra_widgets()
+    lado = next((l for l, ws in lados.items() if w in ws), None)
+    nomes = [l for l, _ in LADOS_BARRA]
+    if acao in nomes:
+        lados[acao].append(w)
+        return barra_definir(lados, f"{barra_nome(w)} adicionado")
+    if lado is None:
+        return False, "widget não está na barra"
+    ws = lados[lado]
+    i = ws.index(w)
+    if acao in ("cima", "baixo"):
+        j = i - 1 if acao == "cima" else i + 1
+        if not 0 <= j < len(ws):
+            return True, "já está na ponta"
+        ws[i], ws[j] = ws[j], ws[i]
+    elif acao in ("esq", "dir"):
+        k = nomes.index(lado) + (-1 if acao == "esq" else 1)
+        if not 0 <= k < len(nomes):
+            return True, "já está na ponta"
+        ws.pop(i)
+        lados[nomes[k]].append(w) if acao == "esq" else lados[nomes[k]].insert(0, w)
+    elif acao == "tirar":
+        ws.pop(i)
+    return barra_definir(lados, f"{barra_nome(w)} ({acao})")
+
+
+# ================================================================ botão Sidera na barra (ações rápidas)
+BOTAO_BARRA = "sidera_rapido"
+
+
+def botao_barra_garantir() -> Resultado:
+    """Cria o custom_button do Sidera (nativo do Noctalia) e põe antes da bandeja, se faltar."""
+    ok, out = nmsg("config-get", f"widget.{BOTAO_BARRA}")
+    if not ok or not out.strip():
+        for chave, lit in (("type", '"custom_button"'), ("glyph", '"adjustments-horizontal"'),
+                           ("tooltip", '"Sidera: ações rápidas (clique direito: app)"'),
+                           ("actions.left", json.dumps("exec sh -c '$HOME/.local/bin/sidera-rapido'")),
+                           ("actions.right", json.dumps("exec sh -c '$HOME/.local/bin/sidera-app'"))):
+            ok, out = cfg_set_literal(f"widget.{BOTAO_BARRA}.{chave}", lit)
+            if not ok:
+                return False, out
+    lados = barra_widgets()
+    if not any(BOTAO_BARRA in ws for ws in lados.values()):
+        fim = lados["end"]
+        fim.insert(fim.index("tray") if "tray" in fim else 0, BOTAO_BARRA)
+        return barra_definir(lados, "botão do Sidera (ações rápidas)")
+    return True, "o botão já está na barra"
+
+
+# ================================================================ sobre e diagnóstico
+def versoes() -> list[tuple[str, str]]:
+    def v(*cmd):
+        ok, out = run(*cmd, timeout=10)
+        return (out.splitlines() or ["?"])[0].strip() if ok else "não instalado"
+    import platform
+    return [("Noctalia", v("noctalia", "--version")), ("Umbriel", v("umbriel", "--version")),
+            ("rofi", v("rofi", "-version")), ("Kitty", v("kitty", "--version")),
+            ("Python", platform.python_version()), ("Sistema", _os_nome()), ("Kernel", platform.release()),
+            ("Notebook", modelo_notebook() or "desconhecido"),
+            ("Sidera (repo)", run("git", "-C", str(REPO), "log", "-1", "--format=%h %cs %s")[1][:70])]
+
+
+def _os_nome() -> str:
+    try:
+        return next(l.split("=", 1)[1].strip('"') for l in Path("/etc/os-release").read_text().splitlines()
+                    if l.startswith("PRETTY_NAME="))
+    except (OSError, StopIteration):
+        return "?"
+
+
+def validar_tudo() -> list[tuple[str, bool, str]]:
+    r = []
+    ok, out = run("umbriel", "config", "validate")
+    r.append(("Umbriel", ok, out.splitlines()[-1] if out else ""))
+    ok, out = run("noctalia", "config", "validate")
+    r.append(("Noctalia", ok, out.splitlines()[-1] if out else ""))
+    ok, out = run("rofi", "-theme", str(ROFI_RASI), "-dump-theme")
+    r.append(("rofi (tema)", ok, "tema ok" if ok else out[:120]))
+    ok, out = run("zsh", "-n", str(HOME / ".zshrc"))
+    r.append(("zsh (~/.zshrc)", ok, "sintaxe ok" if ok else out[:120]))
+    return r
+
+
+def logs(linhas: int = 80) -> str:
+    ok, out = run("journalctl", "--user", "-b", "--no-pager", "-n", str(linhas), "-o", "short-iso",
+                  "--grep", "noctalia|umbriel|sidera", timeout=15)
+    return out if ok and out.strip() else "sem registros desta sessão no journal do usuário"
+
+
+def exportar_relatorio() -> Resultado:
+    """Relatório para diagnóstico, sem dados pessoais (caminhos com ~, sem nomes de usuário)."""
+    linhas = ["# Sidera — relatório de diagnóstico", f"gerado em {time.strftime('%Y-%m-%d %H:%M')}", ""]
+    linhas += [f"{k}: {v}" for k, v in versoes()] + ["", "## Validação"]
+    linhas += [f"{'ok ' if ok else 'ERRO'} {n}: {m}" for n, ok, m in validar_tudo()]
+    linhas += ["", "## Últimos commits do Sidera", run("git", "-C", str(REPO), "log", "-8", "--format=%h %cs %s")[1],
+               "", "## Log (journal do usuário)", logs(60)]
+    txt = "\n".join(linhas).replace(str(HOME), "~").replace(os.environ.get("USER", "\0"), "<usuário>")
+    destino = DOCUMENTOS / f"sidera-relatorio-{time.strftime('%Y%m%d-%H%M')}.txt"
+    destino.write_text(txt + "\n")
+    return True, f"relatório salvo em {curto(destino)}"
+
+
+# ================================================================ perfis por notebook + exportar/importar
+PERFIS = CFG / "sidera" / "perfis"
+_ESTADO_PERFIL = CFG / "sidera" / "perfil-estado.json"
+GRUPOS_PERFIL = ["janelas", "encaixe", "teclado", "teclas", "ponteiro", "terminal", "launcher", "barra",
+                 "notificacoes", "central", "shell", "captura", "widgets"]
+
+
+def modelo_notebook() -> str:
+    """Nome do modelo pelo DMI (ex.: "ThinkPad L14 Gen 1", "IdeaPad 3 15ALC6")."""
+    base = Path("/sys/class/dmi/id")
+    for arq in ("product_version", "product_family", "product_name"):
+        try:
+            v = (base / arq).read_text().strip()
+        except OSError:
+            continue
+        if v and v.lower() not in ("none", "to be filled by o.e.m.", "default string", "system product name") \
+                and not re.fullmatch(r"[0-9A-Z]{6,}", v):
+            return v
+    return ""
+
+
+def _slug(txt: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", txt.lower()).strip("-") or "notebook"
+
+
+def perfil_atual() -> dict:
+    return {"sidera_perfil": 1, "modelo": modelo_notebook(), "criado": time.strftime("%Y-%m-%d %H:%M"),
+            "escala": escala_atual(), "tamanho_ui": tamanho_ui_atual(), "paleta": paleta_atual(),
+            "ajustes": {g: ajustes_atuais(g) for g in GRUPOS_PERFIL if g in AJUSTES},
+            "atalhos": {a["acao"]: a["combo"] for a in atalhos_sidera(com_fn=True)}}
+
+
+def perfil_arquivo(modelo: str | None = None) -> Path:
+    return PERFIS / f"{_slug(modelo if modelo is not None else modelo_notebook())}.json"
+
+
+def perfil_salvar(destino: Path | None = None) -> Resultado:
+    destino = destino or perfil_arquivo()
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_text(json.dumps(perfil_atual(), indent=2, ensure_ascii=False) + "\n")
+    return True, f"perfil salvo em {curto(destino)}"
+
+
+def perfil_exportar() -> Resultado:
+    return perfil_salvar(DOCUMENTOS / f"sidera-perfil-{_slug(modelo_notebook())}-{time.strftime('%Y%m%d')}.json")
+
+
+def perfil_aplicar(arq: Path, com_escala: bool = True) -> Resultado:
+    """Aplica um perfil (arquivo único). Cada grupo é validado como no app; um commit no fim."""
+    try:
+        p = json.loads(Path(arq).read_text())
+        assert p.get("sidera_perfil") == 1
+    except (OSError, json.JSONDecodeError, AssertionError):
+        return False, "arquivo não é um perfil do Sidera"
+    antes = os.environ.get("SIDERA_SEM_COMMIT")
+    os.environ["SIDERA_SEM_COMMIT"] = "1"             # um commit só, no fim
+    feitos, erros = [], []
+    try:
+        for g, vals in p.get("ajustes", {}).items():
+            if g not in AJUSTES:
+                continue
+            validos = {k: v for k, v in vals.items() if any(i[0] == k for i in AJUSTES[g]["itens"])}
+            ok, msg = aplicar_ajustes(g, validos)
+            (feitos if ok else erros).append(f"{AJUSTES[g]['titulo']}: {msg}" if not ok else g)
+        ativos = {a["acao"]: a["combo"] for a in atalhos_sidera(com_fn=True)}
+        for acao, combo in p.get("atalhos", {}).items():
+            if acao in ativos and normalizar(ativos[acao]) != normalizar(combo):
+                ok, msg = _alterar_atalho(ativos[acao], combo)
+                if not ok:
+                    erros.append(f"atalho {nome_acao(acao)}: {msg}")
+        if p.get("paleta") and p["paleta"] != paleta_atual():
+            chave = next((k for k, (_, alvo) in PALETAS.items() if " ".join(alvo) == p["paleta"]), None)
+            if chave:
+                aplicar_paleta(chave)
+        if abs(float(p.get("tamanho_ui", 1.0)) - tamanho_ui_atual()) > 0.001:
+            cfg_set("accessibility.ui_scale", round(float(p["tamanho_ui"]), 3))
+        if com_escala and abs(float(p.get("escala", 1.0)) - escala_atual()) > 0.001:
+            v = float(p["escala"])
+            if ESCALA_LIMITES[0] <= v <= ESCALA_LIMITES[1]:
+                txt = _toml_definir(UMBRIEL_SIDERA.read_text(), f"output.{SAIDA}", "scale", str(v), MARCA_TELA)
+                ok, msg = _gravar_umbriel(txt, {"scale"})
+                if not ok:
+                    erros.append(f"escala: {msg}")
+    finally:
+        if antes is None:
+            os.environ.pop("SIDERA_SEM_COMMIT", None)
+        else:
+            os.environ["SIDERA_SEM_COMMIT"] = antes
+    nome = p.get("modelo") or Path(arq).stem
+    msg = commit(f"Perfil aplicado: {nome}")
+    return (not erros), msg + (" — com avisos: " + "; ".join(erros) if erros else "")
+
+
+def perfil_no_login() -> str:
+    """No login: se o SSD mudou de notebook, guarda o perfil do anterior e aplica o deste (se existir)."""
+    modelo = modelo_notebook()
+    try:
+        est = json.loads(_ESTADO_PERFIL.read_text())
+    except (OSError, json.JSONDecodeError):
+        est = {}
+    anterior = est.get("modelo")
+    if anterior is None or anterior == modelo:
+        perfil_salvar()                               # mesmo notebook: atualiza o perfil dele
+        r = "perfil deste notebook atualizado"
+    else:
+        perfil_salvar(perfil_arquivo(anterior))       # o estado ainda é o do notebook anterior
+        arq = perfil_arquivo(modelo)
+        r = perfil_aplicar(arq)[1] if arq.exists() else f"notebook novo ({modelo}): sem perfil, ficou o atual"
+        if not arq.exists():
+            perfil_salvar()
+        avisar("Sidera: outro notebook", f"{anterior} → {modelo}. {r}")
+    _ESTADO_PERFIL.parent.mkdir(parents=True, exist_ok=True)
+    _ESTADO_PERFIL.write_text(json.dumps({"modelo": modelo}) + "\n")
+    return r
+
+
+# ================================================================ checagem após atualizar Noctalia/Umbriel
+_VERSOES_ARQ = CFG / "sidera" / "versoes.json"
+_ULTIMO_OK = CFG / "sidera" / "ultimo-funcionando"
+
+
+def _versoes_chave() -> dict:
+    return {n: v for n, v in versoes()[:4]}
+
+
+def checar_apos_atualizacao() -> tuple[bool, str]:
+    """Valida tudo. Se passou, marca o commit atual como "último funcionando". Avisa se uma
+    atualização (versão nova do Noctalia/Umbriel/rofi/Kitty) quebrou algo."""
+    atuais = _versoes_chave()
+    try:
+        antigas = json.loads(_VERSOES_ARQ.read_text())
+    except (OSError, json.JSONDecodeError):
+        antigas = {}
+    mudou = [f"{n} {antigas.get(n, '?')} → {v}" for n, v in atuais.items() if antigas and antigas.get(n) != v]
+    falhas = [f"{n}: {m}" for n, ok, m in validar_tudo() if not ok]
+    _VERSOES_ARQ.parent.mkdir(parents=True, exist_ok=True)
+    _VERSOES_ARQ.write_text(json.dumps(atuais, indent=2) + "\n")
+    if not falhas:
+        ok, head = run("git", "-C", str(REPO), "rev-parse", "--short", "HEAD")
+        if ok:
+            _ULTIMO_OK.write_text(head.strip() + "\n")
+        return True, ("atualizado e tudo válido: " + "; ".join(mudou)) if mudou else "tudo válido"
+    return False, ("depois de atualizar (" + "; ".join(mudou) + "): " if mudou else "") + "; ".join(falhas)
+
+
+def ultimo_funcionando() -> str:
+    try:
+        return _ULTIMO_OK.read_text().strip()
+    except OSError:
+        return ""
+
+
+def restaurar_ultimo_funcionando() -> Resultado:
+    """Põe de volta as configs do último commit validado (worktree temporário + instalar.sh
+    --so-configs, que faz backup do que substituir)."""
+    alvo = ultimo_funcionando()
+    if not alvo:
+        return False, "ainda não há um \"último funcionando\" marcado"
+    tmp = CACHE / f"restaurar-{alvo}"
+    run("git", "-C", str(REPO), "worktree", "remove", "--force", str(tmp))
+    ok, out = run("git", "-C", str(REPO), "worktree", "add", "--detach", str(tmp), alvo, timeout=60)
+    if not ok:
+        return False, f"git: {out}"
+    inst = CFG / "sidera" / "instalacao.conf"
+    guardado = inst.read_text() if inst.exists() else None
+    try:
+        ok, out = run(str(tmp / "instalar.sh"), "--so-configs", "--sim", timeout=300)
+    finally:
+        if guardado is not None:                      # o instalar.sh gravaria REPO = pasta temporária
+            inst.write_text(guardado)
+        run("git", "-C", str(REPO), "worktree", "remove", "--force", str(tmp))
+    if not ok:
+        return False, f"instalar.sh falhou: {out[-300:]}"
+    return True, commit(f"Restaurado o último funcionando ({alvo})")
+
+
+def checar_no_login() -> None:
+    """Autostart: perfil do notebook + checagem; se algo quebrou, notificação com o botão de restaurar."""
+    try:
+        perfil_no_login()
+    except Exception as e:                            # nunca impede o resto
+        avisar("Sidera: perfil", f"erro ao ver o perfil: {e}")
+    ok, msg = checar_apos_atualizacao()
+    if ok:
+        return
+    ok2, out = run("notify-send", "-u", "critical", "-a", "Sidera", "-A", "restaurar=Restaurar último funcionando",
+                   "-A", "app=Abrir diagnóstico", "-w", "Sidera: algo quebrou", msg, timeout=3600)
+    if out.strip() == "restaurar":
+        ok3, m = restaurar_ultimo_funcionando()
+        avisar("Sidera", m if ok3 else f"não deu para restaurar: {m}")
+    elif out.strip() == "app":
+        abrir(str(HOME / ".local/bin/sidera-app"), "sobre")
+
+
+if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] == "checar-login":
+    checar_no_login()
+
+
+# ================================================================ explicações curtas ("Saiba mais" → Ajuda do app)
+EXPLICA = {
+    "borda": "Linha colorida em volta de cada janela; a da janela em foco usa a cor de destaque da paleta.",
+    "borda_ext": "Contorno fino por fora da borda, para separar janelas de fundo parecido. 0 = sem contorno.",
+    "brilho": "Efeito de luz na borda da janela em foco: fixo ou pulsando devagar (shader do Umbriel).",
+    "brilho_int": "Quanto o brilho aparece. Baixo = discreto.",
+    "cantos": "Raio dos cantos das janelas. 0 = cantos retos.",
+    "espaco": "Distância entre janelas lado a lado e até a borda da tela.",
+    "inativas": "Transparência das janelas fora de foco. 100% = todas opacas.",
+    "sombra": "Sombra atrás das janelas.",
+    "sombra_tam": "Quanto a sombra se espalha.",
+    "desfoque": "Fundo desfocado atrás de janelas e painéis transparentes (efeito vidro). Gasta um pouco de GPU.",
+    "animacoes": "Liga ou desliga todas as animações de janela e de área.",
+    "velocidade": "Rapidez das animações (a mola do Umbriel).",
+    "abrir": "Como a janela aparece ao abrir.",
+    "fechar": "Como a janela some ao fechar.",
+    "trocar_area": "Movimento ao trocar de área de trabalho (vertical, como as áreas).",
+    "comportamento": "O que os widgets fazem quando há janelas: ficar atrás, sumir com janela maximizada, "
+                     "ou só aparecer no Super+D.",
+    "w_sistema": "Gráfico de CPU e memória na área de trabalho.",
+    "estilo_sistema": "Vidro = fundo translúcido e desfocado; Sólido = fundo opaco; Só texto = sem fundo.",
+    "w_musica": "Mostra a música tocando, com capa e controles.",
+    "musica_tamanho": "Compacto (uma linha), médio (com capa) ou grande (capa e visualizador).",
+    "estilo_musica": "Vidro, sólido ou só texto.",
+    "w_frase": "Uma frase e o autor na área de trabalho.",
+    "estilo_frase": "Vidro, sólido ou só texto.",
+    "w_gif": "Um GIF ou imagem fixa na área de trabalho.",
+    "estilo_gif": "Vidro, sólido ou sem fundo.",
+    "b_altura": "Altura da barra do topo, em pixels.",
+    "b_fonte": "Tamanho do texto da barra (1,0 = normal).",
+    "b_capsula": "Transparência das cápsulas que agrupam os itens da barra.",
+    "b_pos": "Barra em cima ou embaixo.",
+    "b_esconder": "A barra some e volta quando o mouse chega na borda.",
+    "n_pos": "Canto da tela onde aparecem as notificações.",
+    "n_tempo": "Segundos até a notificação sumir sozinha (fica no histórico).",
+    "n_largura": "Largura do cartão da notificação.",
+    "n_max": "Limite de notificações na tela ao mesmo tempo.",
+    "n_app": "Mostra o nome do app que mandou a notificação.",
+    "n_acoes": "Mostra os botões que o app oferece (Responder, Abrir…).",
+    "n_som": "Toca um som a cada notificação.",
+    "c_largura": "Largura do painel da Central de controle (600 px é o mínimo).",
+    "c_lateral": "Barra lateral de abas da Central: só ícones, ícones e nomes, ou nenhuma.",
+    "c_sessao": "Botão de desligar/sair no topo da Central.",
+    "c_visual": "Barras animadas do áudio na aba de mídia.",
+    "ff_abrir": "Mostra o fastfetch (logo e dados do sistema) ao abrir uma janela ou aba nova do Kitty.",
+    "ff_ctrl_l": "Ctrl+L limpa o terminal e mostra o fastfetch; desligado, só limpa.",
+    "prompt": "Visual do prompt (starship). O seu EDU BLUE fica guardado; os outros são presets oficiais.",
+    "zonas": "Arrastar uma janela até a borda ou o canto da tela a encaixa ali.",
+    "z_top": "O que acontece ao soltar a janela na borda de cima.",
+    "z_left": "O que acontece ao soltar a janela na borda esquerda.",
+    "z_right": "O que acontece ao soltar a janela na borda direita.",
+    "z_bottom": "O que acontece ao soltar a janela na borda de baixo.",
+    "z_top_left": "O que acontece ao soltar a janela no canto superior esquerdo.",
+    "z_top_right": "O que acontece ao soltar a janela no canto superior direito.",
+    "z_bottom_left": "O que acontece ao soltar a janela no canto inferior esquerdo.",
+    "z_bottom_right": "O que acontece ao soltar a janela no canto inferior direito.",
+    "arrastando": "Transparência da janela enquanto você arrasta.",
+    "atraso": "Tempo segurando uma tecla até ela começar a repetir.",
+    "taxa": "Quantas vezes por segundo a tecla repete.",
+    "numlock": "Liga o Num Lock ao entrar na sessão.",
+    "toque": "Um toque no touchpad vale um clique.",
+    "arrastar": "Toque duplo e segurar arrasta.",
+    "natural_tp": "Rolagem como no celular (o conteúdo segue o dedo).",
+    "digitando": "Ignora o touchpad enquanto você digita.",
+    "vel_tp": "Velocidade do ponteiro no touchpad.",
+    "natural_mouse": "Rolagem invertida também no mouse.",
+    "vel_mouse": "Velocidade do ponteiro do mouse.",
+    "fonte_kitty": "Tamanho do texto no terminal.",
+    "opac_kitty": "Transparência do fundo do terminal.",
+    "familia_kitty": "Fonte do terminal (só fontes monoespaçadas). Vale em janelas novas.",
+    "margem_kitty": "Espaço entre o texto e a borda da janela do terminal.",
+    "cursor_kitty": "Formato do cursor de texto.",
+    "historico_kitty": "Quantas linhas antigas dá para rolar para cima.",
+    "passo_volume": "Quanto o volume muda a cada toque nas teclas de volume.",
+    "passo_brilho": "Quanto o brilho muda a cada toque nas teclas de brilho.",
+    "caps": "O que a tecla Caps Lock faz.",
+    "alttab_area": "Alt+Tab mostra só as janelas da área atual.",
+    "super_area": "Super sozinho mostra só as janelas da área atual.",
+    "super_d": "O que o Super+D faz: área de trabalho, widgets, ou os dois.",
+    "pasta_grav": "Onde as gravações de tela são salvas.",
+    "fps_grav": "Quadros por segundo das gravações.",
+    "qualidade_grav": "Qualidade do vídeo (mais alta = arquivo maior).",
+    "largura": "Largura do launcher (Super sozinho → Ctrl+Espaço), em % da tela.",
+    "fonte_rofi": "Tamanho do texto no launcher.",
+    "quente": "Canto superior esquerdo: encostar o mouse ali abre a visão geral de todas as áreas.",
+    "quente_atraso": "Tempo com o mouse no canto até abrir (evita abrir sem querer).",
+}
+
+
+def explicacao(ident: str) -> str:
+    return EXPLICA.get(ident, "")
+
+
+def grupo_de(ident: str) -> str:
+    return next((g for g, d in AJUSTES.items() if any(i[0] == ident for i in d["itens"])), "")
+
+
+def busca_global(termo: str) -> list[dict]:
+    """Busca em todos os ajustes, explicações e atalhos: [{grupo, ident, rotulo, texto}]."""
+    t = termo.strip().lower()
+    if not t:
+        return []
+    r = []
+    for g, d in AJUSTES.items():
+        for it in d["itens"]:
+            texto = f"{d['titulo']} {it[1]} {EXPLICA.get(it[0], '')}".lower()
+            if all(p in texto for p in t.split()):
+                r.append({"grupo": g, "ident": it[0], "rotulo": f"{d['titulo']} → {it[1]}",
+                          "texto": EXPLICA.get(it[0], "")})
+    for a in atalhos_sidera(com_fn=True):
+        texto = f"atalho {a['nome']} {combo_bonito(a['combo'])}".lower()
+        if all(p in texto for p in t.split()):
+            r.append({"grupo": "atalhos", "ident": a["acao"], "rotulo": f"Atalhos → {a['nome']}",
+                      "texto": combo_bonito(a["combo"])})
+    # palavra inteira no nome primeiro ("som" acha "Tocar som" antes de "Sombra")
+    return sorted(r, key=lambda x: 0 if re.search(r"\b" + re.escape(t) + r"\b", x["rotulo"].lower()) else 1)

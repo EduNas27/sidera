@@ -3,6 +3,11 @@ config_version = 20
 [accessibility]
 ui_scale = 1.0
 
+[bar.default]
+center = [ "clock" ]
+end = [ "sidera_rapido", "tray", "keyboard_layout", "group:status", "notifications", "session" ]
+start = [ "launcher", "workspaces", "media" ]
+
 [control_center]
 hidden_tabs = [ "monitor", "system", "weather", "calendar", "screen-time", "power" ]
 show_shortcut_labels = false
@@ -194,6 +199,13 @@ widget_order = [ "bloqueio_hora", "bloqueio_data", "lockscreen-login-box@@SAIDA@
         show_unlock_hint = false
         show_weather = false
 
+[notification]
+position = "top_right"
+width = 360
+
+    [notification.filter.sidera_8s]
+    play_sound = true
+
 [shell.launcher]
 app_grid = true
 
@@ -213,6 +225,15 @@ path = "@IMAGENS@/Wallpapers/sidera-bloqueio.png"
 
 [wallpaper.monitors.@SAIDA@]
 path = "@IMAGENS@/Wallpapers/sidera-bloqueio.png"
+
+[widget.sidera_rapido]
+glyph = "adjustments-horizontal"
+tooltip = "Sidera: ações rápidas (clique direito: app)"
+type = "custom_button"
+
+    [widget.sidera_rapido.actions]
+    left = "exec sh -c '$HOME/.local/bin/sidera-rapido'"
+    right = "exec sh -c '$HOME/.local/bin/sidera-app'"
 
 [widget.workspaces]
 label_source = "name"

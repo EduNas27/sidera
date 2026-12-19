@@ -1,12 +1,16 @@
 SIDERA — COLINHA DE ATALHOS                     (Super = tecla do Windows)
 Na tela: Super+F1 ou Super+? abre a lista de TODOS os atalhos ativos, com busca
 (gerada na hora a partir da config; o que você trocar no app aparece lá).
-App do tema: Super+I (ou "Sidera" no launcher). Menu no terminal: Super+Shift+Enter.
+App do tema: Super+I (ou "Sidera" no launcher, ou clique direito no ⚙ da barra).
+Menu no terminal: Super+Shift+Enter. No app: Ctrl+F busca qualquer opção; toda mudança
+vale na hora e o aviso embaixo tem "Desfazer". Atalhos e escala voltam sozinhos em 15 s.
 
 ESSENCIAIS
   Ctrl+Espaço ................. launcher (rofi com banner) — também o ✦ da barra
   Super (sozinho) ............. visão geral da área atual (só as janelas dela)
   Super+Espaço ................ visão geral de todas as áreas
+  Mouse no canto sup. esquerdo  visão geral de todas as áreas (200 ms; App → Janelas)
+  Botão ⚙ da barra ............ ações rápidas: papel, paleta, escala, widgets, app
   Super+D ..................... mostrar a área de trabalho (de novo: volta);
                                 no modo "widgets só no Super+D", mostra os widgets junto
   Super+F1 / Super+? .......... ajuda: todos os atalhos, com busca
@@ -50,7 +54,7 @@ APPS
   Ctrl+Alt+F .................. Firefox
   Ctrl+Alt+T .................. Kitty
   Ctrl+Alt+A .................. AyuGram (reservado: avisa enquanto não instalado)
-  Super+I ..................... app Sidera (papel, bloqueio, banner, atalhos, aparência…)
+  Super+I ..................... app Sidera (todas as seções; Ctrl+F busca)
   Super+Shift+Enter ........... menu "sidera" no terminal (mesmas opções)
 
 SISTEMA
@@ -66,6 +70,8 @@ SISTEMA
 TERMINAL (Kitty / zsh + starship)
   Ctrl+L ...................... limpa a tela e mostra o fastfetch
                                 (sem ecoar comando; prompt logo embaixo)
+  Janela/aba nova do Kitty .... mostra o fastfetch (não em ssh, VS Code, zsh
+                                dentro de zsh). Liga/desliga: App → Terminal e shell
   → (seta direita) ............ aceita a sugestão em cinza (zsh-autosuggestions)
   cs .......................... o mesmo que Ctrl+L (alias)
   pd / pdo / cr ............... ir para Downloads / Documentos / pasta pessoal
@@ -86,20 +92,25 @@ LAUNCHER (dentro do rofi)
   Alt+P ou ⏻ .................. menu de energia
   ⎘  Enter copia o item (textos e imagens, histórico do cliphist)
   ♫  tocando agora + Tocar/Pausar, Anterior, Próxima, Abrir player
-     (player escolhido no app Sidera → Área de trabalho, ou no menu sidera)
+     (player escolhido no app Sidera → Widgets, ou no menu sidera)
+  Ordem e modos ligados: App → Launcher
 
 ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
-  Escala da tela .............. App → Sistema → Tela (100/125/150%/personalizado)
-  Tamanho da interface ........ App → Sistema → Tela (barra, painéis, menus)
+  Escala da tela .............. App → Tela e escala (100/125/150%/personalizado)
+  Tamanho da interface ........ App → Tela e escala (barra, painéis, menus)
                                 Testar = aplica na hora; Manter confirma. Sem
                                 resposta em 15 s (ou Esc/Voltar) volta sozinho.
   Repetição do teclado ........ App → Sistema (atraso, velocidade, Num Lock)
   Touchpad e mouse ............ App → Sistema (toque, rolagem natural, velocidade)
-  Janelas ..................... App → Aparência (cantos, borda, espaço, opacidade
-                                sem foco, sombra, desfoque, animações)
-  Terminal / launcher ......... App → Aparência (fonte, opacidade / largura, fonte)
-  Menu "sidera": itens Tela, Janelas, Teclado: repetição, Touchpad e mouse,
-  Terminal, Launcher. O resto: Configurações do Noctalia (Super+,).
+  Janelas ..................... App → Janelas (borda, brilho, cantos, espaço, opacidade
+                                sem foco, sombra, desfoque, animações, canto quente)
+  Barra ....................... App → Barra (altura, texto, itens e ordem)
+  Launcher .................... App → Launcher (largura, fonte, modos e ordem)
+  Notificações / Central ...... App → Notificações e Central
+  Terminal e shell ............ App → Terminal e shell (Kitty, fastfetch, Ctrl+L, prompt)
+  Perfis, versões, validar .... App → Sobre e diagnóstico (perfil por notebook,
+                                exportar/importar, restaurar último funcionando)
+  Menu "sidera": as mesmas telas; "/" busca. O resto: Configurações do Noctalia (Super+,).
 
 BATERIA
   IdeaPad: "conservation mode" LIGADO — para de carregar em ~60%

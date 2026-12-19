@@ -5,8 +5,10 @@ Mesma lógica da TUI `sidera`: tudo vem de sidera_comum.py. Cada mudança aplica
 valida e faz commit automático no repositório do Sidera. As ações rodam numa thread
 para a janela não travar; o resultado aparece num aviso (toast) embaixo.
 
-Uso: sidera-app [papel|bloqueio|banner|atalhos|aparencia|area|sistema]
-(sistema: escala da tela, tamanho da interface, teclado, touchpad, bateria, backup)
+Uso: sidera-app [papel|bloqueio|banner|aparencia|tela|barra|launcher|janelas|widgets|notificacoes|
+                 terminal|atalhos|sistema|sobre|ajuda]
+Cada ajuste vale na hora, com "Desfazer" no aviso; escala e atalhos voltam sozinhos em 15 s
+sem confirmação. Ctrl+F busca qualquer opção em qualquer seção.
 """
 from __future__ import annotations
 
@@ -76,6 +78,7 @@ def css_da_paleta() -> str:
     .simbolos {{ font-size: 18pt; letter-spacing: 6px; }}
     .captura {{ font-size: 20pt; font-weight: 600; }}
     .mono {{ font-family: "JetBrains Mono"; font-size: 9pt; }}
+    .destaque {{ outline: 2px solid {c['sd-primaria']}; outline-offset: 2px; border-radius: 12px; }}
     """
 
 
@@ -123,10 +126,12 @@ class Secao(Gtk.ScrolledWindow):
     TITULO = ""
     DICA = ""
     ICONE = ""
+    GRUPOS: tuple[str, ...] = ()                      # grupos de sc.AJUSTES mostrados aqui (para a busca)
 
     def __init__(self, janela: "Janela"):
         super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         self.janela = janela
+        self.ancoras: dict[str, Gtk.Widget] = {}
         self.corpo = caixa(espaco=14, margin_top=18, margin_bottom=24, margin_start=24, margin_end=24)
         clamp = Adw.Clamp(maximum_size=760, child=self.corpo)
         self.set_child(clamp)
@@ -138,8 +143,26 @@ class Secao(Gtk.ScrolledWindow):
             self.corpo.append(rotulo(self.DICA, "dica", wrap=True))
 
     def limpar(self):
+        self.ancoras = {}
         while (f := self.corpo.get_first_child()) is not None:
             self.corpo.remove(f)
+
+    def rolar_ate(self, chave: str):
+        """Rola até a âncora (grupo ou opção) e pisca o destaque nela."""
+        w = self.ancoras.get(chave)
+        if w is None:
+            return
+
+        def rolar():
+            ok, pt = w.compute_point(self.corpo, Graphene.Point())
+            if ok:
+                self.get_vadjustment().set_value(max(0.0, pt.y - 24))
+            w.add_css_class("destaque")
+            GLib.timeout_add(1800, lambda: w.remove_css_class("destaque") or False)
+            if w.get_focusable():
+                w.grab_focus()
+            return False
+        GLib.timeout_add(120, rolar)
 
     def montar(self):
         self.limpar()
@@ -155,11 +178,17 @@ class Secao(Gtk.ScrolledWindow):
     def executar(self, fn, *args, depois=None, ocupado: str = "Aplicando…"):
         self.aviso(ocupado)
 
+        desfazer = getattr(self.janela, "_desfazer_pendente", None)
+        self.janela._desfazer_pendente = None
+
         def pronto(r):
             ok, msg = (r[0], r[-1]) if isinstance(r, tuple) else (True, str(r))
-            self.aviso(msg if ok else f"⚠ {msg}")
             if depois:
                 depois(ok)
+            if ok and desfazer:
+                self.janela.aviso_desfazer(msg, desfazer)
+            else:
+                self.aviso(msg if ok else f"⚠ {msg}")
         em_thread(fn, *args, pronto=pronto)
 
     def grade_imagens(self, lista: list[Path], atual: Path | None, ao_escolher, w=220, h=124) -> Gtk.FlowBox:
@@ -199,11 +228,12 @@ class Secao(Gtk.ScrolledWindow):
 
 
     def grupo_ajustes(self, chave: str) -> Adw.PreferencesGroup:
-        """Controles de um grupo de sc.AJUSTES + botão Aplicar (aplica tudo de uma vez)."""
+        """Controles de um grupo de sc.AJUSTES. Cada mudança vale na hora (com "Desfazer" no aviso)."""
         g = sc.AJUSTES[chave]
         grupo = Adw.PreferencesGroup(title=g["titulo"], description=g["dica"])
+        grupo.set_header_suffix(self.saiba_mais(chave))
+        self.ancoras[chave] = grupo
         atuais = sc.ajustes_atuais(chave)
-        controles = {}
         for ident, rot, tipo, lo, hi, passo, _ in g["itens"]:
             if tipo == "bool":
                 r = Adw.SwitchRow(title=rot, active=bool(atuais[ident]))
@@ -212,7 +242,7 @@ class Secao(Gtk.ScrolledWindow):
                 r.set_selected(next((i for i, (v, _) in enumerate(lo) if v == atuais[ident]), 0))
                 r.opcoes = lo
             elif tipo == "texto":
-                r = Adw.EntryRow(title=rot)
+                r = Adw.EntryRow(title=rot, show_apply_button=True)
                 r.set_text(atuais[ident])
             else:
                 k = 100 if tipo == "pct" else 1
@@ -220,26 +250,79 @@ class Secao(Gtk.ScrolledWindow):
                 r.set_title(rot + (" (%)" if tipo == "pct" else ""))
                 r.set_digits(0 if tipo in ("int", "pct") else (1 if passo >= 0.1 else 2))
                 r.set_value(atuais[ident] * k)
-            r.tipo = tipo
-            controles[ident] = r
+            r.tipo, r.valor, r.timer, r.carregando = tipo, self.valor_de_tipo(r, tipo), 0, False
+            if tipo != "texto":
+                r.set_subtitle(sc.explicacao(ident))
+                r.set_subtitle_lines(2)
+            else:
+                r.set_tooltip_text(sc.explicacao(ident))
+            sinal = {"bool": "notify::active", "escolha": "notify::selected", "texto": "apply"}.get(tipo, "notify::value")
+            r.connect(sinal, lambda w, *_a, c=chave, i=ident: self.mudou(c, i, w))
+            self.ancoras[ident] = r
             grupo.add(r)
-        aplicar = botao("Aplicar", lambda: self.aplicar_ajustes(chave, controles), "suggested-action")
-        aplicar.set_valign(Gtk.Align.CENTER)
-        grupo.set_header_suffix(aplicar)
         return grupo
 
-    def aplicar_ajustes(self, chave: str, controles: dict):
-        vals = {}
-        for ident, r in controles.items():
-            if r.tipo == "bool":
-                vals[ident] = r.get_active()
-            elif r.tipo == "escolha":
-                vals[ident] = r.opcoes[r.get_selected()][0]
-            elif r.tipo == "texto":
-                vals[ident] = r.get_text()
+    def saiba_mais(self, chave: str) -> Gtk.Button:
+        b = Gtk.Button(icon_name="help-about-symbolic", tooltip_text="Saiba mais (Ajuda)", valign=Gtk.Align.CENTER)
+        b.add_css_class("flat")
+        b.connect("clicked", lambda *_: self.janela.abrir_ajuda(chave))
+        return b
+
+    @staticmethod
+    def valor_de_tipo(r, tipo: str):
+        if tipo == "bool":
+            return r.get_active()
+        if tipo == "escolha":
+            return r.opcoes[r.get_selected()][0]
+        if tipo == "texto":
+            return r.get_text()
+        v = r.get_value() / (100 if tipo == "pct" else 1)
+        return int(round(v)) if tipo == "int" else round(v, 3)
+
+    @staticmethod
+    def por_valor(r, v):
+        r.carregando = True
+        if r.tipo == "bool":
+            r.set_active(bool(v))
+        elif r.tipo == "escolha":
+            r.set_selected(next((i for i, (o, _) in enumerate(r.opcoes) if o == v), 0))
+        elif r.tipo == "texto":
+            r.set_text(str(v))
+        else:
+            r.set_value(v * (100 if r.tipo == "pct" else 1))
+        r.valor = v
+        r.carregando = False
+
+    def mudou(self, chave: str, ident: str, r):
+        if r.carregando:
+            return
+        if r.timer:
+            GLib.source_remove(r.timer)
+        # números: espera parar de clicar/digitar; o resto vale na hora
+        r.timer = GLib.timeout_add(700 if r.tipo in ("int", "float", "pct") else 10,
+                                   lambda: self.aplicar_um(chave, ident, r))
+
+    def aplicar_um(self, chave: str, ident: str, r) -> bool:
+        r.timer = 0
+        novo, antigo = self.valor_de_tipo(r, r.tipo), r.valor
+        if novo == antigo:
+            return False
+        self.aviso("Aplicando…")
+
+        def pronto(res):
+            ok, msg = res
+            if ok:
+                r.valor = novo
+                self.janela.aviso_desfazer(msg, lambda: self.desfazer_um(chave, ident, r, antigo))
             else:
-                vals[ident] = r.get_value() / (100 if r.tipo == "pct" else 1)
-        self.executar(sc.aplicar_ajustes, chave, vals, ocupado="Validando e aplicando…")
+                self.aviso(f"⚠ {msg}")
+                self.por_valor(r, antigo)
+        em_thread(sc.aplicar_ajustes, chave, {ident: novo}, pronto=pronto)
+        return False
+
+    def desfazer_um(self, chave: str, ident: str, r, antigo):
+        self.por_valor(r, antigo)
+        self.executar(sc.aplicar_ajustes, chave, {ident: antigo}, ocupado="Desfazendo…")
 
     def testar_previa(self, tipo: str, valor: float, depois=None):
         """Aplica na hora e pergunta se mantém; sem resposta em 15 s, volta sozinho."""
@@ -496,11 +579,17 @@ class ConfirmarPrevia(Adw.AlertDialog):
     """“Manter?” com contagem regressiva. Esc, Voltar ou o tempo acabar = valor anterior.
     Mesmo se esta janela sumir, o vigia do sidera_comum volta sozinho no prazo."""
 
-    def __init__(self, secao: Secao, tipo: str, valor: float, depois=None):
-        dados = sc.previa_pendente(tipo) or {"antigo": valor, "prazo": 0}
+    def __init__(self, secao: Secao, tipo: str, valor, depois=None):
+        dados = sc.previa_pendente(tipo) or {"antigo": valor, "prazo": 0, "nome": ""}
         self.secao, self.tipo, self.depois, self.antigo = secao, tipo, depois, dados["antigo"]
         self.prazo = dados["prazo"]
-        super().__init__(heading=f"Manter {sc.PREVIA_NOMES[tipo].lower()} em {sc.pct(valor)}?")
+        if tipo == "atalho":
+            self.volta = sc.combo_bonito(self.antigo) if self.antigo else "sem atalho"
+            titulo = f"Manter “{dados.get('nome', 'o atalho')}” em {sc.combo_bonito(valor)}?"
+        else:
+            self.volta = sc.pct(self.antigo)
+            titulo = f"Manter {sc.PREVIA_NOMES[tipo].lower()} em {sc.pct(valor)}?"
+        super().__init__(heading=titulo)
         self.add_response("voltar", "Voltar")
         self.add_response("manter", "Manter")
         self.set_response_appearance("manter", Adw.ResponseAppearance.SUGGESTED)
@@ -516,7 +605,7 @@ class ConfirmarPrevia(Adw.AlertDialog):
 
     def tique(self):
         n = self.restante()
-        self.set_body(f"Sem resposta, volta para {sc.pct(self.antigo)} em {n} s.")
+        self.set_body(f"Experimente agora. Sem resposta, volta para {self.volta} em {n} s.")
         if n <= 0:
             self.timer = 0
             self.close()                              # dispara a resposta "voltar"
@@ -545,6 +634,9 @@ class Papel(Secao):
         self.corpo.append(botao("Importar imagem…", lambda: self.importar("papel", lambda _p: self.montar()), "pill"))
 
     def aplicar(self, p: Path):
+        antes = sc.papel_atual()
+        if antes:
+            self.janela.desfazer_depois(lambda: self.executar(sc.aplicar_papel, antes, depois=lambda ok: self.montar()))
         self.executar(sc.aplicar_papel, p, depois=lambda ok: self.montar())
 
 
@@ -586,6 +678,10 @@ class Bloqueio(Secao):
 
     def usar(self):
         if self.escolhida:
+            antes = sc.bloqueio_atual()
+            if antes:
+                self.janela.desfazer_depois(lambda: self.executar(sc.aplicar_bloqueio, antes,
+                                                                  depois=lambda ok: self.montar()))
             self.executar(sc.aplicar_bloqueio, self.escolhida, depois=lambda ok: self.montar())
 
 
@@ -718,20 +814,26 @@ class CapturaAtalho(Adw.Dialog):
             self.gravar.set_sensitive(True)
 
     def confirmar(self):
+        """Aplica como prévia; pergunta se mantém; sem resposta em 15 s, volta sozinho."""
         combo, antigo = self.combo, self.item["combo"]
         self.close()
-        if self.item.get("acao"):                    # ação do encaixe: cria o atalho se não houver
-            self.secao.executar(sc.definir_atalho_acao, self.item["acao"], combo,
-                                depois=lambda ok: self.secao.montar(), ocupado="Validando com o Umbriel…")
-        else:
-            self.secao.executar(sc.alterar_atalho, antigo, combo, depois=lambda ok: self.secao.montar(),
-                                ocupado="Validando com o Umbriel…")
+        secao = self.secao
+        secao.aviso("Validando com o Umbriel…")
+
+        def pronto(r):
+            ok, msg = r
+            if not ok:
+                return secao.aviso(f"⚠ {msg}")
+            secao.janela.toasts.dismiss_all()
+            ConfirmarPrevia(secao, "atalho", combo, depois=secao.montar).present(secao.janela)
+        em_thread(sc.atalho_testar, antigo, combo, self.item.get("acao", "") if not antigo else "", pronto=pronto)
 
 
 class Atalhos(Secao):
     TITULO, ICONE = "Atalhos", "preferences-desktop-keyboard-shortcuts-symbolic"
     DICA = ("Clique na tecla e aperte a nova combinação. Conflitos são avisados; a mudança é "
-            "validada com o Umbriel e desfeita sozinha se falhar. Super+F1 ou Super+? mostra todos os atalhos, com busca.")
+            "validada com o Umbriel e vale na hora como prévia: sem confirmar em 15 s, volta sozinha. "
+            "Super+F1 ou Super+? mostra todos os atalhos, com busca.")
 
     def construir(self):
         grupo = Adw.PreferencesGroup()
@@ -761,6 +863,7 @@ class Atalhos(Secao):
 
 class Janelas(Secao):
     TITULO, ICONE = "Janelas", "window-new-symbolic"
+    GRUPOS = ("janelas", "encaixe")
     DICA = ("Bordas, brilho, cantos, espaço, transparência, desfoque, animações e encaixe. Tudo é do próprio "
             "Umbriel, vale na hora e é validado antes de ficar. Os apps abrem na área e na tela onde você está.")
 
@@ -805,7 +908,8 @@ class Janelas(Secao):
 
 class Aparencia(Secao):
     TITULO, ICONE = "Aparência", "applications-graphics-symbolic"
-    DICA = "Paleta, estilo das áreas, Kitty e launcher. Bordas do Umbriel, Kitty, launcher e este app acompanham a paleta; GTK/Qt ficam com as cores originais. Janelas têm seção própria."
+    DICA = ("Paleta e estilo das áreas. Bordas do Umbriel, Kitty, launcher e este app acompanham a paleta; "
+            "GTK/Qt ficam com as cores originais.")
 
     def construir(self):
         atual = sc.paleta_atual()
@@ -850,8 +954,6 @@ class Aparencia(Secao):
         self.corpo.append(self.mostra)
         self.corpo.append(botao("Aplicar estilo das áreas", self.aplicar_areas, "suggested-action", "pill"))
         self.previa()
-        for chave in ("terminal", "launcher"):
-            self.corpo.append(self.grupo_ajustes(chave))
 
     def simbolos(self) -> list[str]:
         i = self.combo.get_selected()
@@ -872,11 +974,17 @@ class Aparencia(Secao):
         self.executar(sc.aplicar_areas, self.estilo, self.simbolos(), ocupado="Aplicando nas áreas…")
 
     def paleta(self, chave: str):
+        atual = sc.paleta_atual()
+        antes = next((k for k, (_, alvo) in sc.PALETAS.items() if " ".join(alvo) == atual), None)
+        if antes and antes != chave:
+            self.janela.desfazer_depois(lambda: self.executar(
+                sc.aplicar_paleta, antes, depois=lambda ok: (self.janela.recarregar_css(), self.montar())))
         self.executar(sc.aplicar_paleta, chave, depois=lambda ok: ok and self.janela.recarregar_css())
 
 
 class AreaDeTrabalho(Secao):
-    TITULO, ICONE = "Área de trabalho", "user-desktop-symbolic"
+    TITULO, ICONE = "Widgets", "user-desktop-symbolic"
+    GRUPOS = ("widgets",)
 
     DICA = ("Widgets nativos do Noctalia: Sistema, Música, Frase e GIF. A posição fica guardada em fração da tela, "
             "então os widgets voltam ao mesmo lugar relativo em qualquer notebook.")
@@ -965,9 +1073,9 @@ class AreaDeTrabalho(Secao):
 
 class Sistema(Secao):
     TITULO, ICONE = "Sistema", "emblem-system-symbolic"
+    GRUPOS = ("teclado", "teclas", "ponteiro", "captura")
 
     def construir(self):
-        self.corpo.append(self.grupo_tela())
         g = Adw.PreferencesGroup(title="Teclado", description=f"Ativos: {sc.layouts_ativos()}")
         tem_us = "English" in sc.layouts_ativos()
         primeiro = None
@@ -1033,6 +1141,37 @@ class Sistema(Secao):
         self.log_moldura = Gtk.Frame(child=self.log, visible=False)
         self.corpo.append(self.log_moldura)
 
+    def por_dev(self):
+        if not self.devs:
+            return self.aviso("nenhum teclado encontrado")
+        _, lay, var = sc.LAYOUTS_DISPOSITIVO[self.lay.get_selected()]
+        self.executar(sc.teclado_por_dispositivo, self.devs[self.dev.get_selected()], lay, var)
+
+    def mostrar_log(self, txt: str):
+        self.log.get_buffer().set_text(txt)
+        self.log_moldura.set_visible(True)
+
+    def criar(self):
+        self.aviso("Criando snapshots…")
+
+        def pronto(r):
+            ok, linhas, msg = r if len(r) == 3 else (False, [], r[1])
+            self.mostrar_log("\n".join(linhas))
+            self.aviso(msg if ok else f"⚠ {msg}")
+        em_thread(sc.criar_ponto, self.desc.get_text(), pronto=pronto)
+
+    def listar(self):
+        em_thread(lambda: (True, sc.listar_pontos()), pronto=lambda r: self.mostrar_log(r[1]))
+
+
+class Tela(Secao):
+    TITULO, ICONE = "Tela e escala", "video-display-symbolic"
+    DICA = "Escala da tela e tamanho da interface. Valem na hora como prévia e voltam sozinhos em 15 s sem confirmação."
+
+    def construir(self):
+        self.corpo.append(self.grupo_tela())
+        self.ancoras["escala"] = self.ancoras["interface"] = self.corpo.get_last_child()
+
     def grupo_tela(self) -> Adw.PreferencesGroup:
         g = Adw.PreferencesGroup(
             title="Tela", description=f"Aplica na hora como prévia; sem confirmar em {sc.PREVIA_SEGUNDOS} s, "
@@ -1066,31 +1205,273 @@ class Sistema(Secao):
         valor = opcoes[i][1] if i < len(opcoes) else livre.get_value() / 100
         self.testar_previa(tipo, valor, depois=self.montar)
 
-    def por_dev(self):
-        if not self.devs:
-            return self.aviso("nenhum teclado encontrado")
-        _, lay, var = sc.LAYOUTS_DISPOSITIVO[self.lay.get_selected()]
-        self.executar(sc.teclado_por_dispositivo, self.devs[self.dev.get_selected()], lay, var)
+
+
+class Barra(Secao):
+    TITULO, ICONE = "Barra", "view-continuous-symbolic"
+    GRUPOS = ("barra",)
+    DICA = "Itens, ordem e tamanho da barra do Noctalia. Tudo vale na hora."
+
+    def construir(self):
+        self.corpo.append(self.grupo_ajustes("barra"))
+        lados = sc.barra_widgets()
+        for lado, nome in sc.LADOS_BARRA:
+            g = Adw.PreferencesGroup(title=f"Itens: {nome.lower()}")
+            if lado == "start":
+                g.set_header_suffix(self.saiba_mais("barra"))
+                self.ancoras["itens"] = g
+            for w in lados[lado]:
+                r = Adw.ActionRow(title=sc.barra_nome(w), subtitle=w if sc.barra_nome(w) != w else "")
+                for icone, acao, dica in (("go-up-symbolic", "cima", "Antes"), ("go-down-symbolic", "baixo", "Depois"),
+                                          ("go-previous-symbolic", "esq", "Para o lado esquerdo"),
+                                          ("go-next-symbolic", "dir", "Para o lado direito"),
+                                          ("list-remove-symbolic", "tirar", "Tirar da barra")):
+                    b = Gtk.Button(icon_name=icone, tooltip_text=dica, valign=Gtk.Align.CENTER)
+                    b.add_css_class("flat")
+                    b.connect("clicked", lambda _b, w_=w, a=acao: self.mover(w_, a))
+                    r.add_suffix(b)
+                g.add(r)
+            if not lados[lado]:
+                g.add(Adw.ActionRow(title="(vazio)"))
+            self.corpo.append(g)
+        g = Adw.PreferencesGroup(title="Adicionar item", description="Itens nativos do Noctalia que não estão na barra.")
+        self.disp = sc.barra_disponiveis()
+        self.add_w = Adw.ComboRow(title="Item", model=Gtk.StringList.new([sc.barra_nome(w) for w in self.disp] or ["—"]))
+        self.add_lado = Adw.ComboRow(title="Onde", model=Gtk.StringList.new([n for _, n in sc.LADOS_BARRA]))
+        self.add_lado.set_selected(2)
+        b = botao("Adicionar", self.adicionar, "flat")
+        b.set_valign(Gtk.Align.CENTER)
+        b.set_sensitive(bool(self.disp))
+        self.add_lado.add_suffix(b)
+        g.add(self.add_w)
+        g.add(self.add_lado)
+        tem = any(sc.BOTAO_BARRA in ws for ws in lados.values())
+        bb = botao("Pôr na barra", lambda: self.executar(sc.botao_barra_garantir, depois=lambda ok: self.montar()), "flat")
+        bb.set_sensitive(not tem)
+        g.add(linha_botao("Botão do Sidera", "clique: ações rápidas (papel, paleta, escala, widgets); "
+                                             "clique direito: este app", bb))
+        self.corpo.append(g)
+
+    def mover(self, w: str, acao: str):
+        antes = sc.barra_widgets()
+        self.janela.desfazer_depois(lambda: self.executar(sc.barra_definir, antes, "desfeito",
+                                                          depois=lambda ok: self.montar()))
+        self.executar(sc.barra_mover, w, acao, depois=lambda ok: self.montar())
+
+    def adicionar(self):
+        self.mover(self.disp[self.add_w.get_selected()], sc.LADOS_BARRA[self.add_lado.get_selected()][0])
+
+
+class Launcher(Secao):
+    TITULO, ICONE = "Launcher", "system-search-symbolic"
+    GRUPOS = ("launcher",)
+    DICA = "Ctrl+Espaço ou o botão ✦. Modos e ordem, tamanho e o banner do topo."
+
+    def construir(self):
+        self.corpo.append(self.grupo_ajustes("launcher"))
+        g = Adw.PreferencesGroup(title="Modos e ordem",
+                                 description="← e → trocam de modo no launcher. O primeiro ligado é o que abre.")
+        g.set_header_suffix(self.saiba_mais("launcher"))
+        self.ancoras["modos"] = g
+        self.modos = sc.launcher_modos()
+        for i, (m, lig) in enumerate(self.modos):
+            r = Adw.ActionRow(title=sc.LAUNCHER_MODOS[m], subtitle=m)
+            for icone, d in (("go-up-symbolic", -1), ("go-down-symbolic", 1)):
+                b = Gtk.Button(icon_name=icone, valign=Gtk.Align.CENTER, sensitive=lig)
+                b.add_css_class("flat")
+                b.connect("clicked", lambda _b, i_=i, d_=d: self.mover(i_, d_))
+                r.add_suffix(b)
+            sw = Gtk.Switch(active=lig, valign=Gtk.Align.CENTER)
+            sw.connect("notify::active", lambda s, _p, i_=i: self.ligar(i_, s.get_active()))
+            r.add_suffix(sw)
+            g.add(r)
+        self.corpo.append(g)
+        b = Adw.PreferencesGroup(title="Banner")
+        b.add(linha_botao("Imagem do banner", "recorte, posição e zoom",
+                          botao("Abrir", lambda: self.janela.selecionar("banner"), "flat")))
+        self.corpo.append(b)
+
+    def gravar(self, lista):
+        antes = list(self.modos)
+        self.janela.desfazer_depois(lambda: self.executar(sc.launcher_definir_modos, antes,
+                                                          depois=lambda ok: self.montar()))
+        self.executar(sc.launcher_definir_modos, lista, depois=lambda ok: self.montar())
+
+    def mover(self, i: int, d: int):
+        lista = list(self.modos)
+        j = i + d
+        if 0 <= j < len(lista) and lista[j][1]:
+            lista[i], lista[j] = lista[j], lista[i]
+            self.gravar(lista)
+
+    def ligar(self, i: int, lig: bool):
+        lista = list(self.modos)
+        lista[i] = (lista[i][0], lig)
+        lista = [x for x in lista if x[1]] + [x for x in lista if not x[1]]
+        self.gravar(lista)
+
+
+class Notificacoes(Secao):
+    TITULO, ICONE = "Notificações e Central", "preferences-system-notifications-symbolic"
+    GRUPOS = ("notificacoes", "central")
+    DICA = "Notificações do Noctalia e a Central de controle (Super+A). O resto fica nas Configurações do Noctalia."
+
+    def construir(self):
+        self.corpo.append(self.grupo_ajustes("notificacoes"))
+        g = Adw.PreferencesGroup()
+        g.add(linha_botao("Testar", "manda uma notificação de exemplo",
+                          botao("Enviar", lambda: sc.avisar("Sidera", "Notificação de teste"), "flat")))
+        self.corpo.append(g)
+        self.corpo.append(self.grupo_ajustes("central"))
+
+
+class Terminal(Secao):
+    TITULO, ICONE = "Terminal e shell", "utilities-terminal-symbolic"
+    GRUPOS = ("terminal", "shell")
+    DICA = "Kitty (fonte, tamanho, cursor, transparência) e o zsh (fastfetch, Ctrl+L, prompt)."
+
+    def construir(self):
+        self.corpo.append(self.grupo_ajustes("terminal"))
+        self.corpo.append(self.grupo_ajustes("shell"))
+
+
+class Sobre(Secao):
+    TITULO, ICONE = "Sobre e diagnóstico", "help-about-symbolic"
+    DICA = "Versões, validação, registros, relatório, perfis por notebook e volta ao último estado que funcionou."
+
+    def construir(self):
+        g = Adw.PreferencesGroup(title="Versões")
+        self.ancoras["versoes"] = g
+        for nome, v in sc.versoes():
+            r = Adw.ActionRow(title=nome, subtitle=GLib.markup_escape_text(v))
+            r.set_subtitle_selectable(True)
+            g.add(r)
+        self.corpo.append(g)
+
+        d = Adw.PreferencesGroup(title="Diagnóstico")
+        d.set_header_suffix(self.saiba_mais("sobre"))
+        self.ancoras["diagnostico"] = d
+        d.add(linha_botao("Validar a configuração", "Umbriel, Noctalia, launcher e zsh",
+                          botao("Validar", self.validar, "flat")))
+        d.add(linha_botao("Ver registros", "journal desta sessão (Noctalia, Umbriel, Sidera)",
+                          botao("Ver", self.ver_logs, "flat")))
+        d.add(linha_botao("Exportar relatório", f"um .txt em {sc.curto(sc.DOCUMENTOS)}, sem dados pessoais",
+                          botao("Exportar", lambda: self.executar(sc.exportar_relatorio), "flat")))
+        ult = sc.ultimo_funcionando()
+        rb = botao("Restaurar…", self.restaurar, "destructive-action")
+        rb.set_sensitive(bool(ult))
+        d.add(linha_botao("Restaurar último funcionando",
+                          f"configs do commit {ult} (validado no login)" if ult else
+                          "ainda não marcado: acontece no próximo login com tudo válido", rb))
+        self.corpo.append(d)
+
+        modelo = sc.modelo_notebook() or "desconhecido"
+        pf = Adw.PreferencesGroup(title="Perfis por notebook",
+                                  description=f"Este notebook: {modelo}. No login, se o SSD mudou de notebook, o "
+                                              "perfil deste modelo é aplicado sozinho (e o do anterior fica guardado).")
+        self.ancoras["perfis"] = pf
+        pf.add(linha_botao("Salvar o perfil deste notebook", sc.curto(sc.perfil_arquivo()),
+                           botao("Salvar", lambda: self.executar(sc.perfil_salvar, depois=lambda ok: self.montar()), "flat")))
+        pf.add(linha_botao("Exportar perfil", f"um arquivo .json em {sc.curto(sc.DOCUMENTOS)}",
+                           botao("Exportar", lambda: self.executar(sc.perfil_exportar), "flat")))
+        pf.add(linha_botao("Importar perfil", "aplica um .json exportado (cada parte é validada)",
+                           botao("Importar…", self.importar_perfil, "flat")))
+        for arq in sorted(sc.PERFIS.glob("*.json")) if sc.PERFIS.is_dir() else []:
+            pf.add(linha_botao(arq.stem, "perfil guardado",
+                               botao("Aplicar", lambda a=arq: self.executar(sc.perfil_aplicar, a,
+                                                                            ocupado="Aplicando o perfil…"), "flat")))
+        self.corpo.append(pf)
+        self.log = Gtk.TextView(editable=False, monospace=True, top_margin=8, left_margin=10, wrap_mode=Gtk.WrapMode.WORD_CHAR)
+        self.log_moldura = Gtk.Frame(child=self.log, visible=False)
+        self.corpo.append(self.log_moldura)
 
     def mostrar_log(self, txt: str):
         self.log.get_buffer().set_text(txt)
         self.log_moldura.set_visible(True)
+        self.rolar_fim()
 
-    def criar(self):
-        self.aviso("Criando snapshots…")
+    def rolar_fim(self):
+        GLib.timeout_add(150, lambda: self.get_vadjustment().set_value(self.get_vadjustment().get_upper()) or False)
 
+    def validar(self):
         def pronto(r):
-            ok, linhas, msg = r if len(r) == 3 else (False, [], r[1])
-            self.mostrar_log("\n".join(linhas))
-            self.aviso(msg if ok else f"⚠ {msg}")
-        em_thread(sc.criar_ponto, self.desc.get_text(), pronto=pronto)
+            self.mostrar_log("\n".join(f"{'✓' if ok else '✗'} {n}: {m}" for n, ok, m in r[1]))
+        em_thread(lambda: (True, sc.validar_tudo()), pronto=pronto)
 
-    def listar(self):
-        em_thread(lambda: (True, sc.listar_pontos()), pronto=lambda r: self.mostrar_log(r[1]))
+    def ver_logs(self):
+        em_thread(lambda: (True, sc.logs()), pronto=lambda r: self.mostrar_log(r[1]))
+
+    def restaurar(self):
+        dlg = Adw.AlertDialog(heading="Restaurar o último funcionando?",
+                              body=f"As configs voltam às do commit {sc.ultimo_funcionando()}. O que for substituído "
+                                   "vai para uma pasta de backup em ~/backup-sidera-…")
+        dlg.add_response("nao", "Cancelar")
+        dlg.add_response("sim", "Restaurar")
+        dlg.set_response_appearance("sim", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.connect("response", lambda _d, r: r == "sim" and self.executar(
+            sc.restaurar_ultimo_funcionando, ocupado="Restaurando…"))
+        dlg.present(self.janela)
+
+    def importar_perfil(self):
+        filtro = Gtk.FileFilter(name="Perfil do Sidera (.json)")
+        filtro.add_pattern("*.json")
+        filtros = Gio.ListStore.new(Gtk.FileFilter)
+        filtros.append(filtro)
+        dlg = Gtk.FileDialog(title="Importar perfil", filters=filtros, default_filter=filtro,
+                             initial_folder=Gio.File.new_for_path(str(sc.DOCUMENTOS)))
+
+        def fim(d, res):
+            try:
+                f = d.open_finish(res)
+            except GLib.Error:
+                return
+            if f and f.get_path():
+                self.executar(sc.perfil_aplicar, Path(f.get_path()), ocupado="Aplicando o perfil…")
+        dlg.open(self.janela, None, fim)
 
 
-SECOES = [("papel", Papel), ("bloqueio", Bloqueio), ("banner", Banner), ("atalhos", Atalhos),
-          ("janelas", Janelas), ("aparencia", Aparencia), ("area", AreaDeTrabalho), ("sistema", Sistema)]
+class Ajuda(Secao):
+    TITULO, ICONE = "Ajuda", "help-browser-symbolic"
+    DICA = "Ajuda offline: o que cada opção faz. Ctrl+F busca em tudo; o ícone ⓘ ao lado de cada grupo traz para cá."
+
+    def construir(self):
+        for chave, d in sc.AJUSTES.items():
+            g = Adw.PreferencesGroup(title=d["titulo"], description=d["dica"])
+            sec = self.janela.secao_do_grupo(chave)
+            if sec:
+                ir = botao("Ir para o ajuste", lambda s=sec, c=chave: self.janela.ir_para(s, c), "flat")
+                ir.set_valign(Gtk.Align.CENTER)
+                g.set_header_suffix(ir)
+            for ident, rot, *_ in d["itens"]:
+                r = Adw.ActionRow(title=rot, subtitle=GLib.markup_escape_text(sc.explicacao(ident)))
+                r.set_subtitle_lines(3)
+                g.add(r)
+            self.ancoras[chave] = g
+            self.corpo.append(g)
+        for chave, titulo, texto in AJUDA_EXTRA:
+            g = Adw.PreferencesGroup(title=titulo)
+            g.add(Adw.ActionRow(title=texto, title_lines=6))
+            self.ancoras[chave] = g
+            self.corpo.append(g)
+
+
+AJUDA_EXTRA = [
+    ("sobre", "Diagnóstico e recuperação",
+     "Validar confere Umbriel, Noctalia, launcher e zsh. No login, o Sidera valida tudo: se passou, marca o "
+     "commit como \"último funcionando\"; se uma atualização quebrou algo, avisa com o botão Restaurar."),
+    ("perfis", "Perfis por notebook",
+     "Cada modelo (lido do DMI) tem um perfil em ~/.config/sidera/perfis/. Exportar gera um arquivo único "
+     "para levar a outra máquina; importar aplica parte por parte, com validação."),
+    ("previa", "Desfazer e prévia",
+     "Toda mudança vale na hora e o aviso embaixo tem \"Desfazer\" por alguns segundos. Escala, tamanho da "
+     "interface e atalhos são prévias: sem confirmar em 15 s voltam sozinhos, mesmo com o app fechado."),
+]
+
+SECOES = [("papel", Papel), ("bloqueio", Bloqueio), ("banner", Banner), ("aparencia", Aparencia),
+          ("tela", Tela), ("barra", Barra), ("launcher", Launcher), ("janelas", Janelas),
+          ("widgets", AreaDeTrabalho), ("notificacoes", Notificacoes), ("terminal", Terminal),
+          ("atalhos", Atalhos), ("sistema", Sistema), ("sobre", Sobre), ("ajuda", Ajuda)]
+APELIDOS = {"area": "widgets", "central": "notificacoes", "shell": "terminal", "diagnostico": "sobre"}
 
 
 # ================================================================ janela
@@ -1117,9 +1498,17 @@ class Janela(Adw.ApplicationWindow):
             lista.append(r)
         lista.connect("row-selected", lambda _l, r: r and self.mostrar(r.chave))
 
+        self.busca = Gtk.SearchEntry(placeholder_text="Buscar (Ctrl+F)", margin_start=8, margin_end=8,
+                                     margin_top=6, margin_bottom=4)
+        self.busca.connect("search-changed", lambda e: self.buscar(e.get_text()))
+        self.busca.connect("activate", lambda e: self.ir_primeiro())
+        self.busca.connect("stop-search", lambda e: (e.set_text(""), self.mostrar(self.atual)))
+        lado = caixa(espaco=0)
+        lado.append(self.busca)
+        lado.append(Gtk.ScrolledWindow(child=lista, vexpand=True))
         lateral = Adw.ToolbarView()
         lateral.add_top_bar(Adw.HeaderBar(show_title=True, title_widget=rotulo("✦ Sidera", "heading")))
-        lateral.set_content(Gtk.ScrolledWindow(child=lista, vexpand=True))
+        lateral.set_content(lado)
         self.titulo = Adw.WindowTitle(title="")         # o título já está no corpo da seção
         conteudo = Adw.ToolbarView()
         conteudo.add_top_bar(Adw.HeaderBar(title_widget=self.titulo))
@@ -1132,9 +1521,19 @@ class Janela(Adw.ApplicationWindow):
         self.set_content(self.toasts)
 
         self.lista = lista
+        self.atual = "papel"
+        self.resultados = Adw.PreferencesPage()
+        self.stack.add_named(self.resultados, "_busca")
+        self.res_grupo = None
+        self.res_itens: list = []
+        atalho = Gtk.ShortcutController(scope=Gtk.ShortcutScope.GLOBAL)
+        atalho.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>f"),
+                                         action=Gtk.CallbackAction.new(lambda *_: self.busca.grab_focus() or True)))
+        self.add_controller(atalho)
         self.selecionar(inicial)
 
     def selecionar(self, chave: str):
+        chave = APELIDOS.get(chave, chave)
         alvo = next((i for i, (k, _) in enumerate(SECOES) if k == chave), 0)
         self.lista.select_row(self.lista.get_row_at_index(alvo))
 
@@ -1143,11 +1542,73 @@ class Janela(Adw.ApplicationWindow):
             cls = dict(SECOES)[chave]
             self.secoes[chave] = cls(self)
             self.stack.add_named(self.secoes[chave], chave)
+        self.atual = chave
         self.stack.set_visible_child_name(chave)
 
+    # ---------------------------------------------------------------- busca global (Ctrl+F)
+    @staticmethod
+    def secao_do_grupo(grupo: str) -> str:
+        if grupo == "atalhos":
+            return "atalhos"
+        return next((k for k, cls in SECOES if grupo in cls.GRUPOS), "")
+
+    def buscar(self, termo: str):
+        if self.res_grupo is not None:
+            self.resultados.remove(self.res_grupo)
+        self.res_grupo = Adw.PreferencesGroup()
+        self.resultados.add(self.res_grupo)
+        if not termo.strip():
+            if self.stack.get_child_by_name(self.atual):
+                self.stack.set_visible_child_name(self.atual)
+            return
+        t = termo.lower()
+        itens = [{"secao": k, "ancora": "", "rotulo": cls.TITULO, "texto": cls.DICA}
+                 for k, cls in SECOES if t in f"{cls.TITULO} {cls.DICA}".lower()]
+        for r in sc.busca_global(termo):
+            sec = self.secao_do_grupo(r["grupo"])
+            if sec:
+                itens.append({"secao": sec, "ancora": r["ident"] if r["grupo"] != "atalhos" else "",
+                              "rotulo": r["rotulo"], "texto": r["texto"]})
+        self.res_itens = itens
+        self.res_grupo.set_title(f"{len(itens)} resultado(s) para “{GLib.markup_escape_text(termo)}”"
+                                 if itens else "Nada encontrado")
+        for it in itens[:60]:
+            row = Adw.ActionRow(title=GLib.markup_escape_text(it["rotulo"]),
+                                subtitle=GLib.markup_escape_text(it["texto"]), activatable=True)
+            row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+            row.connect("activated", lambda _r, i=it: self.ir_para(i["secao"], i["ancora"]))
+            self.res_grupo.add(row)
+        self.stack.set_visible_child_name("_busca")
+
+    def ir_primeiro(self):
+        if self.res_itens:
+            self.ir_para(self.res_itens[0]["secao"], self.res_itens[0]["ancora"])
+
+    def ir_para(self, secao: str, ancora: str = ""):
+        self.atual = APELIDOS.get(secao, secao)
+        self.busca.set_text("")
+        self.selecionar(secao)
+        self.mostrar(secao)
+        if ancora:
+            self.secoes[secao].rolar_ate(ancora)
+
+    def abrir_ajuda(self, chave: str):
+        self.ir_para("ajuda", chave)
+
+    # ---------------------------------------------------------------- avisos
     def aviso(self, msg: str):
         self.toasts.dismiss_all()
         self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(msg), timeout=4))
+
+    def aviso_desfazer(self, msg: str, desfazer):
+        self.toasts.dismiss_all()
+        t = Adw.Toast(title=GLib.markup_escape_text(msg), timeout=6, button_label="Desfazer")
+        t.connect("button-clicked", lambda *_: desfazer())
+        self.toasts.add_toast(t)
+
+    def desfazer_depois(self, desfazer):
+        """Para ações com executar(): troca o próximo aviso de sucesso por um com Desfazer."""
+        self._desfazer_pendente = desfazer
 
     def recarregar_css(self):
         self.css.load_from_string(css_da_paleta())

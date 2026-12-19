@@ -7,7 +7,7 @@
 
 [general]
 # Noctalia + histórico da área de transferência para o launcher (modo ⎘, cliphist).
-autostart       = ["noctalia", "wl-paste --type text --watch cliphist store", "wl-paste --type image --watch cliphist store", "sh -c '$HOME/.local/bin/sidera-widgets vigia'"]
+autostart       = ["noctalia", "wl-paste --type text --watch cliphist store", "wl-paste --type image --watch cliphist store", "sh -c '$HOME/.local/bin/sidera-widgets vigia'", "sh -c 'sleep 10; python3 $HOME/.local/bin/sidera_comum.py checar-login'"]
 show_cheatsheet = false
 
 # Apps Qt em modo escuro com cores neutras (qt6ct, paleta "darker"), sem a paleta Sidera.
@@ -120,6 +120,13 @@ workspace_curve = "sidera"
 [overview.spread]
 all_workspaces = false
 all_outputs    = false
+
+# Canto quente (app Sidera → Janelas): mouse no canto superior esquerdo → visão geral vertical
+# de todas as áreas, com a atual no meio. Nativo do Umbriel.
+[hot_corners.top_left]
+enabled  = true
+action   = "overview-open"
+delay_ms = 200
 
 # ------------------------------------------------------------------------------
 # Janelas flutuantes (livres), novas centralizadas. Espaço de 12 px.

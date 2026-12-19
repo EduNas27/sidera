@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""sidera-rapido — ações rápidas do botão ✦ do Sidera na barra (clique esquerdo).
+
+Clique direito no botão abre o app Sidera. Lógica toda em sidera_comum.
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sidera_comum as sc  # noqa: E402
+
+APP = str(Path(__file__).resolve().parent / "sidera-app")
+
+
+def menu(prompt: str, nomes: list[str], linhas: int = 8) -> int | None:
+    tema = sc.CFG / "rofi" / "sidera-ajuda.rasi"
+    cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-format", "i", "-p", prompt,
+           "-theme-str", f"listview {{ lines: {linhas}; }} window {{ width: 30%; }} entry {{ placeholder: \"escolha ou digite\"; }}"]
+    if tema.exists():
+        cmd[1:1] = ["-theme", str(tema)]
+    r = subprocess.run(cmd, input="\n".join(nomes), text=True, capture_output=True)
+    return int(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else None
+
+
+def papel():
+    imgs = sc.imagens()
+    atual = sc.papel_atual()
+    i = menu("Papel de parede", [p.stem + ("  ✓" if p == atual else "") for p in imgs], 10)
+    if i is not None:
+        sc.avisar("Sidera", sc.aplicar_papel(imgs[i])[1])
+
+
+def paleta():
+    chaves = [k for k in sc.PALETAS if sc.paleta_disponivel(k)]
+    i = menu("Paleta", [sc.PALETAS[k][0] for k in chaves], len(chaves))
+    if i is not None:
+        sc.avisar("Sidera", sc.aplicar_paleta(chaves[i])[1])
+
+
+def escala():
+    opcoes = sc.ESCALAS
+    atual = sc.escala_atual()
+    i = menu("Escala (volta em 15 s sem confirmar)",
+             [n + ("  ✓" if abs(v - atual) < 0.001 else "") for n, v in opcoes], len(opcoes))
+    if i is None:
+        return
+    ok, msg = sc.previa_iniciar("escala", opcoes[i][1])
+    if not ok:
+        return sc.avisar("Sidera", msg)
+    j = menu(f"Manter {opcoes[i][0]}?", ["✓  Manter", "↺  Voltar"], 2)
+    sc.avisar("Sidera", (sc.previa_confirmar if j == 0 else sc.previa_desfazer)("escala")[1])
+
+
+ACOES = [
+    ("▣  Papel de parede", papel),
+    ("◐  Paleta de cores", paleta),
+    ("⤢  Escala da tela", escala),
+    ("✥  Editar widgets na tela", lambda: sc.widgets_editar()),
+    ("✓  Concluir edição dos widgets", lambda: sc.avisar("Sidera", sc.widgets_concluir_edicao()[1])),
+    ("✦  Abrir o app Sidera", lambda: sc.abrir(APP)),
+    ("?  Ajuda", lambda: sc.abrir(APP, "ajuda")),
+]
+
+if __name__ == "__main__":
+    i = menu("Sidera", [n for n, _ in ACOES], len(ACOES))
+    if i is not None:
+        ACOES[i][1]()

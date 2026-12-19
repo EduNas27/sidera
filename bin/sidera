@@ -375,7 +375,8 @@ class Atalhos(Sub):
     def compose_corpo(self):
         self.lista = sc.atalhos_sidera(com_fn=True)
         yield Label("Escolha o atalho, digite a nova combinação (ex.: Super+Shift+K, Ctrl+Alt+T, Super+?) e "
-                    "Gravar. Conflito com o Sidera é recusado; com o padrão do Umbriel, avisa.", classes="dica")
+                    "Gravar. Conflito com o Sidera é recusado; com o padrão do Umbriel, avisa. Vale na hora como "
+                    f"prévia: sem confirmar em {sc.PREVIA_SEGUNDOS} s, volta sozinho.", classes="dica")
         yield ListView(*[ListItem(Label(f"{sc.combo_bonito(a['combo']):<22} {a['nome']}", markup=False))
                          for a in self.lista], id="lista")
         with Horizontal(classes="botoes"):
@@ -402,7 +403,10 @@ class Atalhos(Sub):
         combo = sc.combo_de_texto(self.query_one("#combo", Input).value)
         if i is None or not combo:
             return self.status("Escolha um atalho e digite a combinação.")
-        self.status(sc.alterar_atalho(self.lista[i]["combo"], combo))
+        ok, msg = sc.atalho_testar(self.lista[i]["combo"], combo)
+        if not ok:
+            return self.status(msg)
+        self.app.push_screen(ConfirmarPrevia("atalho", combo), callback=self.status)
 
 
 class EncaixeTeclado(Sub):
@@ -451,8 +455,12 @@ class EncaixeTeclado(Sub):
         combo = sc.combo_de_texto(self.query_one("#combo", Input).value)
         if i is None or not combo:
             return self.status("Escolha a ação e digite a combinação.")
-        self.status(sc.definir_atalho_acao(self.lista[i]["acao"], combo))
-        self.recarregar()
+        e = self.lista[i]
+        ok, msg = sc.atalho_testar(e["combo"], combo, "" if e["combo"] else e["acao"])
+        if not ok:
+            return self.status(msg)
+        self.app.push_screen(ConfirmarPrevia("atalho", combo),
+                             callback=lambda r: (self.status(r), self.recarregar()))
 
     @on(Button.Pressed, "#desligar")
     def desligar(self):
@@ -520,14 +528,20 @@ class ConfirmarPrevia(ModalScreen):
     def __init__(self, tipo: str, valor: float):
         super().__init__()
         self.tipo, self.valor = tipo, valor
-        d = sc.previa_pendente(tipo) or {"antigo": valor, "prazo": 0}
+        d = sc.previa_pendente(tipo) or {"antigo": valor, "prazo": 0, "nome": ""}
         self.antigo, self.prazo, self.feito = d["antigo"], d["prazo"], False
+        if tipo == "atalho":
+            self.pergunta = f"Manter “{d.get('nome', 'o atalho')}” em {sc.combo_bonito(valor)}?"
+            self.volta = sc.combo_bonito(self.antigo) if self.antigo else "sem atalho"
+        else:
+            self.pergunta = f"Manter {sc.PREVIA_NOMES[tipo].lower()} em {sc.pct(valor)}?"
+            self.volta = sc.pct(self.antigo)
 
     def compose(self) -> ComposeResult:
         import time
         self._time = time
         with Vertical(id="dialogo"):
-            yield Label(f"Manter {sc.PREVIA_NOMES[self.tipo].lower()} em {sc.pct(self.valor)}?", id="titulo")
+            yield Label(self.pergunta, id="titulo", markup=False)
             yield Label("", id="conta")
             with Horizontal(classes="botoes"):
                 yield Button("Manter", id="manter", variant="primary")
@@ -540,7 +554,7 @@ class ConfirmarPrevia(ModalScreen):
 
     def tique(self):
         n = max(0, int(self.prazo - self._time.time() + 0.999))
-        self.query_one("#conta", Label).update(f"Sem resposta, volta para {sc.pct(self.antigo)} em {n} s.")
+        self.query_one("#conta", Label).update(f"Experimente agora. Sem resposta, volta para {self.volta} em {n} s.")
         if n <= 0:
             self.action_voltar()
 
@@ -601,9 +615,10 @@ class Ajustes(Sub):
         g = sc.AJUSTES[self.GRUPO]
         atuais = sc.ajustes_atuais(self.GRUPO)
         yield Label(g["dica"], classes="dica")
+        self.anteriores = None
         with VerticalScroll(classes="ajustes"):
             for ident, rot, tipo, lo, hi, _, _ in g["itens"]:
-                with Horizontal(classes="linha"):
+                with Horizontal(classes="linha", id=f"linha-{ident}"):
                     if tipo == "bool":
                         yield Label(rot, classes="rot")
                         yield Switch(value=bool(atuais[ident]), id=f"aj-{ident}")
@@ -620,7 +635,11 @@ class Ajustes(Sub):
                         yield Label(f"{rot} [{faixa}]", classes="rot", markup=False)
                         yield Input(f"{atuais[ident] * k:g}", id=f"aj-{ident}",
                                     type="integer" if tipo in ("int", "pct") else "number")
-        yield Button("Aplicar", id="aplicar-ajustes", variant="primary")
+                if sc.explicacao(ident):
+                    yield Label("  " + sc.explicacao(ident), classes="dica explica", markup=False)
+        with Horizontal(classes="botoes"):
+            yield Button("Aplicar", id="aplicar-ajustes", variant="primary")
+            yield Button("Desfazer", id="desfazer-ajustes", disabled=True)
 
     @on(Button.Pressed, "#aplicar-ajustes")
     def aplicar(self):
@@ -634,15 +653,291 @@ class Ajustes(Sub):
                 vals[ident] = float(w.value) / (100 if tipo == "pct" else 1)
             except ValueError:
                 return self.status(f"{rot}: valor inválido")
-        self.status(sc.aplicar_ajustes(self.GRUPO, vals))
+        antes = sc.ajustes_atuais(self.GRUPO)
+        ok, msg = sc.aplicar_ajustes(self.GRUPO, vals)
+        self.status((ok, msg))
+        if ok and msg != "nada mudou":
+            self.anteriores = antes
+            self.query_one("#desfazer-ajustes", Button).disabled = False
+
+    @on(Button.Pressed, "#desfazer-ajustes")
+    def desfazer(self):
+        if not self.anteriores:
+            return
+        ok, msg = sc.aplicar_ajustes(self.GRUPO, self.anteriores)
+        self.status(("desfeito: " if ok else "") + msg)
+        if ok:
+            for ident, rot, tipo, *_ in sc.AJUSTES[self.GRUPO]["itens"]:
+                v, w = self.anteriores[ident], self.query_one(f"#aj-{ident}")
+                w.value = v if tipo in ("bool", "escolha", "texto") else f"{v * (100 if tipo == 'pct' else 1):g}"
+            self.anteriores = None
+            self.query_one("#desfazer-ajustes", Button).disabled = True
 
 
 def tela_ajustes(grupo: str) -> type:
     return type(f"Ajustes_{grupo}", (Ajustes,), {"GRUPO": grupo, "TITULO": sc.AJUSTES[grupo]["titulo"]})
 
 
+_TELAS_GRUPO: dict[str, type] = {}
+
+
+def tela_do_grupo(grupo: str):
+    if grupo == "atalhos":
+        return Atalhos
+    if grupo in sc.AJUSTES and grupo not in _TELAS_GRUPO:
+        _TELAS_GRUPO[grupo] = tela_ajustes(grupo)
+    return _TELAS_GRUPO.get(grupo)
+
+
+class BarraItens(Sub):
+    """Itens da barra: ordem, lado, tirar e adicionar (nativos do Noctalia)."""
+    TITULO = "Barra: itens e ordem"
+    ACOES = [("cima", "← Antes"), ("baixo", "Depois →"), ("esq", "Lado da esquerda"), ("dir", "Lado da direita"),
+             ("tirar", "Tirar")]
+
+    def compose_corpo(self):
+        yield Label("Escolha um item e a ação. Vale na hora; Desfazer volta a barra como estava.", classes="dica")
+        yield ListView(id="lista")
+        with Horizontal(classes="botoes"):
+            for a, n in self.ACOES:
+                yield Button(n, id=f"bm-{a}")
+        with Horizontal(classes="botoes"):
+            yield Select([], id="novo", prompt="adicionar item…")
+            yield Select([(n, l) for l, n in sc.LADOS_BARRA], value="end", allow_blank=False, id="lado")
+            yield Button("Adicionar", id="adicionar")
+            yield Button("Desfazer", id="desfazer", disabled=True)
+            yield Button("Botão do Sidera", id="botao")
+
+    def on_mount(self):
+        self.antes = None
+        self.recarregar()
+
+    def recarregar(self):
+        lados = sc.barra_widgets()
+        self.itens = [(w, lado) for lado, _ in sc.LADOS_BARRA for w in lados[lado]]
+        nomes = dict(sc.LADOS_BARRA)
+        lv = self.query_one("#lista", ListView)
+        i = lv.index or 0
+        lv.clear()
+        for w, lado in self.itens:
+            lv.append(ListItem(Label(f"{nomes[lado]:<10} {sc.barra_nome(w)}", markup=False)))
+        lv.index = min(i, len(self.itens) - 1)
+        self.query_one("#novo", Select).set_options([(sc.barra_nome(w), w) for w in sc.barra_disponiveis()])
+
+    def fazer(self, w, acao):
+        self.antes = sc.barra_widgets()
+        self.status(sc.barra_mover(w, acao))
+        self.query_one("#desfazer", Button).disabled = False
+        self.recarregar()
+
+    @on(Button.Pressed, "#bm-cima, #bm-baixo, #bm-esq, #bm-dir, #bm-tirar")
+    def mover(self, ev: Button.Pressed):
+        i = self.indice()
+        if i is None:
+            return self.status("Escolha um item.")
+        self.fazer(self.itens[i][0], ev.button.id.removeprefix("bm-"))
+
+    @on(Button.Pressed, "#adicionar")
+    def adicionar(self):
+        w = self.query_one("#novo", Select).value
+        if not isinstance(w, str):
+            return self.status("Escolha o item.")
+        self.fazer(w, self.query_one("#lado", Select).value)
+
+    @on(Button.Pressed, "#desfazer")
+    def desfazer(self):
+        if self.antes:
+            self.status(sc.barra_definir(self.antes, "desfeito"))
+            self.antes = None
+            self.query_one("#desfazer", Button).disabled = True
+            self.recarregar()
+
+    @on(Button.Pressed, "#botao")
+    def botao(self):
+        self.status(sc.botao_barra_garantir())
+        self.recarregar()
+
+
+class LauncherModos(Sub):
+    TITULO = "Launcher: modos e ordem"
+
+    def compose_corpo(self):
+        yield Label("O primeiro modo ligado é o que abre; ← e → trocam de modo no launcher.", classes="dica")
+        yield ListView(id="lista")
+        with Horizontal(classes="botoes"):
+            yield Button("Subir", id="subir")
+            yield Button("Descer", id="descer")
+            yield Button("Liga/desliga", id="ligar", variant="primary")
+
+    def on_mount(self):
+        self.recarregar()
+
+    def recarregar(self):
+        self.modos = sc.launcher_modos()
+        lv = self.query_one("#lista", ListView)
+        i = lv.index or 0
+        lv.clear()
+        for m, lig in self.modos:
+            lv.append(ListItem(Label(f"{'●' if lig else '○'} {sc.LAUNCHER_MODOS[m]}", markup=False)))
+        lv.index = min(i, len(self.modos) - 1)
+
+    def gravar(self, lista, novo_indice):
+        self.status(sc.launcher_definir_modos(lista))
+        self.recarregar()
+        self.query_one("#lista", ListView).index = novo_indice
+
+    @on(Button.Pressed, "#subir, #descer")
+    def mover(self, ev: Button.Pressed):
+        i = self.indice()
+        if i is None:
+            return
+        j = i + (-1 if ev.button.id == "subir" else 1)
+        lista = list(self.modos)
+        if 0 <= j < len(lista) and lista[i][1] and lista[j][1]:
+            lista[i], lista[j] = lista[j], lista[i]
+            self.gravar(lista, j)
+
+    @on(Button.Pressed, "#ligar")
+    def ligar(self):
+        i = self.indice()
+        if i is None:
+            return
+        lista = list(self.modos)
+        lista[i] = (lista[i][0], not lista[i][1])
+        lista = [x for x in lista if x[1]] + [x for x in lista if not x[1]]
+        self.gravar(lista, i)
+
+
+class Sobre(Sub):
+    TITULO = "Sobre e diagnóstico"
+
+    def compose_corpo(self):
+        yield Static("\n".join(f"{n:<14} {v}" for n, v in sc.versoes()), markup=False)
+        ult = sc.ultimo_funcionando()
+        yield Label(f"Último funcionando: {ult or 'ainda não marcado (no próximo login com tudo válido)'}",
+                    classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Button("Validar", id="validar", variant="primary")
+            yield Button("Registros", id="logs")
+            yield Button("Exportar relatório", id="relatorio")
+            yield Button("Restaurar último funcionando", id="restaurar", variant="error", disabled=not ult)
+        yield Log(id="log")
+
+    def escrever(self, txt: str):
+        log = self.query_one("#log", Log)
+        log.clear()
+        log.write(txt)
+
+    @on(Button.Pressed, "#validar")
+    def validar(self):
+        self.escrever("\n".join(f"{'✓' if ok else '✗'} {n}: {m}" for n, ok, m in sc.validar_tudo()))
+
+    @on(Button.Pressed, "#logs")
+    def logs(self):
+        self.escrever(sc.logs())
+
+    @on(Button.Pressed, "#relatorio")
+    def relatorio(self):
+        self.status(sc.exportar_relatorio())
+
+    @on(Button.Pressed, "#restaurar")
+    def restaurar(self, ev: Button.Pressed):
+        if ev.button.label.plain.startswith("Confirmar"):
+            self.status("Restaurando…")
+            self.status(sc.restaurar_ultimo_funcionando())
+        else:
+            ev.button.label = "Confirmar: restaurar"
+            self.status("Clique de novo para confirmar (o que for substituído vai para ~/backup-sidera-…).")
+
+
+class Perfis(Sub):
+    TITULO = "Perfis por notebook"
+
+    def compose_corpo(self):
+        yield Label(f"Este notebook: {sc.modelo_notebook() or 'desconhecido'}. No login, se o SSD mudou de notebook, "
+                    "o perfil do modelo é aplicado sozinho.", classes="dica")
+        self.arqs = sorted(sc.PERFIS.glob("*.json")) if sc.PERFIS.is_dir() else []
+        yield ListView(*[ListItem(Label(a.stem, markup=False)) for a in self.arqs], id="lista")
+        with Horizontal(classes="botoes"):
+            yield Button("Salvar o deste notebook", id="salvar", variant="primary")
+            yield Button("Aplicar o escolhido", id="aplicar")
+            yield Button("Exportar", id="exportar")
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="~/Documentos/sidera-perfil-….json", id="arq")
+            yield Button("Importar", id="importar")
+
+    @on(Button.Pressed, "#salvar")
+    def salvar(self):
+        self.status(sc.perfil_salvar())
+
+    @on(Button.Pressed, "#exportar")
+    def exportar(self):
+        self.status(sc.perfil_exportar())
+
+    @on(Button.Pressed, "#aplicar")
+    def aplicar(self):
+        i = self.indice()
+        if i is None or not self.arqs:
+            return self.status("Escolha um perfil.")
+        self.status(sc.perfil_aplicar(self.arqs[i]))
+
+    @on(Button.Pressed, "#importar")
+    def importar(self):
+        arq = caminho(self.query_one("#arq", Input).value)
+        self.status(sc.perfil_aplicar(arq) if arq.is_file() else "arquivo não encontrado")
+
+
+class Busca(Sub):
+    """Busca qualquer opção (e atalho) e abre a tela dela."""
+    TITULO = "Buscar"
+
+    def compose_corpo(self):
+        yield Input(placeholder="o que você procura? (ex.: som, borda, fastfetch, Super+D)", id="termo")
+        yield ListView(id="lista")
+        yield Label("Enter no resultado abre a tela da opção.", classes="dica")
+
+    def on_mount(self):
+        self.res = []
+        self.query_one("#termo", Input).focus()
+
+    @on(Input.Changed, "#termo")
+    def buscar(self, ev: Input.Changed):
+        self.res = [r for r in sc.busca_global(ev.value) if tela_do_grupo(r["grupo"])][:40]
+        lv = self.query_one("#lista", ListView)
+        lv.clear()
+        for r in self.res:
+            lv.append(ListItem(Label(f"{r['rotulo']} — {r['texto']}"[:110], markup=False)))
+        self.status(f"{len(self.res)} resultado(s)" if ev.value.strip() else "")
+
+    @on(Input.Submitted, "#termo")
+    def primeiro(self):
+        if self.res:
+            self.app.push_screen(tela_do_grupo(self.res[0]["grupo"])())
+
+    @on(ListView.Selected, "#lista")
+    def abrir(self, ev: ListView.Selected):
+        i = self.query_one("#lista", ListView).index
+        if i is not None and i < len(self.res):
+            self.app.push_screen(tela_do_grupo(self.res[i]["grupo"])())
+
+
+class Ajuda(Sub):
+    TITULO = "Ajuda: o que cada opção faz"
+
+    def compose_corpo(self):
+        linhas = []
+        for d in sc.AJUSTES.values():
+            linhas.append(f"\n■ {d['titulo']} — {d['dica']}")
+            linhas += [f"  • {rot}: {sc.explicacao(ident)}" for ident, rot, *_ in d["itens"]]
+        with VerticalScroll(id="rolagem"):
+            yield Static("\n".join(linhas).strip(), markup=False)
+
+
+
+
 # ---------------------------------------------------------------- app
 ITENS = [
+    ("busca", "Buscar uma opção…  (/)", Busca),
     ("papel", "Papel de parede", Papel),
     ("banner", "Banner do launcher", Banner),
     ("gif", "GIF da área de trabalho", Gif),
@@ -667,8 +962,17 @@ ITENS = [
     ("teclas", "Teclas especiais: volume/brilho, Caps Lock, Alt+Tab, Super, Super+D", tela_ajustes("teclas")),
     ("captura", "Captura e gravação (Print)", tela_ajustes("captura")),
     ("atalhos", "Atalhos: ver e trocar teclas", Atalhos),
-    ("terminal", "Terminal (Kitty): fonte e opacidade", tela_ajustes("terminal")),
+    ("terminal", "Terminal (Kitty): fonte, tamanho, cursor, opacidade", tela_ajustes("terminal")),
+    ("shell", "Shell: fastfetch, Ctrl+L e prompt", tela_ajustes("shell")),
     ("launcher", "Launcher (rofi): largura e fonte", tela_ajustes("launcher")),
+    ("launcher_modos", "Launcher: modos e ordem", LauncherModos),
+    ("barra", "Barra: altura, texto, posição", tela_ajustes("barra")),
+    ("barra_itens", "Barra: itens e ordem (+ botão do Sidera)", BarraItens),
+    ("notificacoes", "Notificações: posição, tempo, som", tela_ajustes("notificacoes")),
+    ("central", "Central de controle", tela_ajustes("central")),
+    ("perfis", "Perfis por notebook (salvar, exportar, importar)", Perfis),
+    ("sobre", "Sobre e diagnóstico (versões, validar, registros, restaurar)", Sobre),
+    ("ajuda", "Ajuda: o que cada opção faz", Ajuda),
 ]
 
 
@@ -679,7 +983,7 @@ class Sidera(App):
     #caixa, #menu { padding: 1 3; }
     #titulo, #logo { color: $primary; text-style: bold; padding-bottom: 1; }
     #lista, #itens { height: auto; max-height: 14; background: $surface; border: round $panel; }
-    #itens { max-height: 22; }
+    #itens { max-height: 30; }
     ListItem { padding: 0 1; }
     ListItem.-highlight { background: $primary 30%; }
     .botoes { height: auto; margin-top: 1; }
@@ -702,8 +1006,15 @@ class Sidera(App):
     .linha Input { width: 16; }
     .linha Input.texto { width: 40; }
     .linha Select.escolha { width: 44; }
+    .explica { padding: 0 0 0 2; }
+    #lado { width: 20; }
     """
-    BINDINGS = [Binding("q", "quit", "Sair"), Binding("escape", "quit", "Sair", show=False)]
+    BINDINGS = [Binding("q", "quit", "Sair"), Binding("escape", "quit", "Sair", show=False),
+                Binding("slash", "buscar", "Buscar"), Binding("ctrl+f", "buscar", "Buscar", show=False)]
+
+    def action_buscar(self) -> None:
+        if not isinstance(self.screen, Busca):
+            self.push_screen(Busca())
 
     def on_mount(self) -> None:
         self.register_theme(tema_da_paleta())

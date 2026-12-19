@@ -5,8 +5,20 @@
 # Uso: sidera-launcher [drun|filebrowser|clip|musica]
 pkill -x rofi && exit 0
 B="$HOME/.local/bin"
-rofi -show "${1:-drun}" \
-     -modes "drun,filebrowser,clip:$B/sidera-rofi-clip,musica:$B/sidera-rofi-musica" \
+# Ordem e modos ligados: ~/.config/sidera/launcher.conf (app Sidera → Launcher)
+MODOS="drun,filebrowser,clip,musica"
+[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/sidera/launcher.conf" ] && . "${XDG_CONFIG_HOME:-$HOME/.config}/sidera/launcher.conf"
+LISTA=""
+for m in ${MODOS//,/ }; do
+    case "$m" in
+        clip|musica) LISTA="$LISTA,$m:$B/sidera-rofi-$m" ;;
+        drun|filebrowser) LISTA="$LISTA,$m" ;;
+    esac
+done
+LISTA="${LISTA#,}"; [ -n "$LISTA" ] || LISTA="drun"
+PRIMEIRO="${LISTA%%[,:]*}"
+rofi -show "${1:-$PRIMEIRO}" \
+     -modes "$LISTA" \
      -theme "$HOME/.config/rofi/sidera.rasi"
 [ $? = 10 ] && noctalia msg panel-toggle session     # Alt+P / botão ⏻ do banner
 exit 0
