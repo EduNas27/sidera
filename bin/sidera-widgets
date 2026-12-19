@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Sidera — widgets da área de trabalho. A lógica fica em sidera_comum.py.
+  sidera-widgets vigia    (autostart) posições em fração da tela + some com janela maximizada
+  sidera-widgets superd   Super+D no modo "só no Super+D"
+  sidera-widgets editar | concluir | salvar"""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sidera_comum as sc
+
+cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+if cmd == "vigia":
+    sc.widgets_vigia()
+elif cmd == "superd":
+    sc.widgets_superd()
+elif cmd == "editar":
+    print(sc.widgets_editar()[1])
+elif cmd == "concluir":
+    print(sc.widgets_concluir_edicao()[1])
+elif cmd == "salvar":
+    print(sc.widgets_salvar_posicoes())
+else:
+    print(__doc__)
+    sys.exit(1)

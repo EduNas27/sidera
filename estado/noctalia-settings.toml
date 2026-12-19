@@ -12,7 +12,7 @@ width = 600
 
 [desktop_widgets]
 schema_version = 2
-widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif" ]
+widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif", "sidera_sistema" ]
 
     [desktop_widgets.grid]
     cell_size = 16
@@ -21,8 +21,8 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif" 
 
     [desktop_widgets.widget.sidera_autor]
     box_height = 30.0
-    box_width = 160.0
-    cx = 660.61492919921875
+    box_width = 159.99000000000001
+    cx = 660.61000000000001
     cy = 1001.25
     output = "@SAIDA@"
     placement_height = 1080.0
@@ -32,6 +32,7 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif" 
 
         [desktop_widgets.widget.sidera_autor.settings]
         background = false
+        background_opacity = 0.45000000000000001
         color = "secondary"
         font_family = "Sidera Light"
         opacity = 1.0
@@ -40,8 +41,8 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif" 
 
     [desktop_widgets.widget.sidera_citacao]
     box_height = 110.0
-    box_width = 520.0
-    cx = 421.66912841796875
+    box_width = 519.99000000000001
+    cx = 421.67000000000002
     cy = 900.0
     output = "@SAIDA@"
     placement_height = 1080.0
@@ -51,6 +52,7 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif" 
 
         [desktop_widgets.widget.sidera_citacao.settings]
         background = false
+        background_opacity = 0.45000000000000001
         color = "on_surface"
         description = "“Solidão entre as estrelas. Dentro de mim mesmo me perdi e, dentro de mim mesmo, hei de me encontrar.”"
         font_family = "Sidera Light"
@@ -61,8 +63,8 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif" 
     [desktop_widgets.widget.sidera_gif]
     box_height = 120.0
     box_width = 120.0
-    cx = 154.61201477050781
-    cy = 196.875
+    cx = 154.62
+    cy = 196.87
     output = "@SAIDA@"
     placement_height = 1080.0
     placement_width = 1920.0
@@ -77,8 +79,8 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif" 
     [desktop_widgets.widget.sidera_midia]
     box_height = 90.0
     box_width = 320.0
-    cx = 1644.509521484375
-    cy = 154.6875
+    cx = 1644.52
+    cy = 154.69
     output = "@SAIDA@"
     placement_height = 1080.0
     placement_width = 1920.0
@@ -86,9 +88,31 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif" 
     type = "media_player"
 
         [desktop_widgets.widget.sidera_midia.settings]
+        album_art_background = false
+        audio_visualizer = false
         background = true
         background_opacity = 0.45000000000000001
         hide_when_no_media = true
+        layout = "horizontal"
+
+    [desktop_widgets.widget.sidera_sistema]
+    box_height = 120.0
+    box_width = 300.0
+    cx = 1700.01
+    cy = 540.0
+    output = "@SAIDA@"
+    placement_height = 1080.0
+    placement_width = 1920.0
+    rotation = 0.0
+    type = "sysmon"
+
+        [desktop_widgets.widget.sidera_sistema.settings]
+        background = true
+        background_opacity = 0.45000000000000001
+        display = "graph"
+        show_label = true
+        stat = "cpu_usage"
+        stat2 = "ram_pct"
 
 [lockscreen]
 wallpaper = "@IMAGENS@/Wallpapers/sidera.png"

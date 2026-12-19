@@ -878,7 +878,22 @@ class Aparencia(Secao):
 class AreaDeTrabalho(Secao):
     TITULO, ICONE = "Área de trabalho", "user-desktop-symbolic"
 
+    DICA = ("Widgets nativos do Noctalia: Sistema, Música, Frase e GIF. A posição fica guardada em fração da tela, "
+            "então os widgets voltam ao mesmo lugar relativo em qualquer notebook.")
+
     def construir(self):
+        self.corpo.append(self.grupo_ajustes("widgets"))
+        ed = Adw.PreferencesGroup(title="Posição e tamanho",
+                                  description="Abre o editor do Noctalia na tela: arraste e redimensione. Ao concluir, "
+                                              "a posição é guardada em fração da tela.")
+        self.bt_editar = botao("Editar na tela", self.editar, "pill")
+        self.bt_concluir = botao("Concluir e guardar", self.concluir, "suggested-action", "pill")
+        self.bt_concluir.set_sensitive(False)
+        linha = caixa(False, 8)
+        linha.append(self.bt_editar)
+        linha.append(self.bt_concluir)
+        ed.add(linha)
+        self.corpo.append(ed)
         texto, autor = sc.frase_atual()
         self.corpo.append(rotulo("Frase do widget", "heading"))
         self.texto = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=10, bottom_margin=10,
@@ -937,6 +952,15 @@ class AreaDeTrabalho(Secao):
 
     def manual(self):
         self.executar(sc.player_manual, self.cmd.get_text(), self.appid.get_text(), depois=lambda ok: self.montar())
+
+
+    def editar(self):
+        self.executar(sc.widgets_editar, ocupado="Abrindo o editor…")
+        self.bt_concluir.set_sensitive(True)
+
+    def concluir(self):
+        self.bt_concluir.set_sensitive(False)
+        self.executar(sc.widgets_concluir_edicao, ocupado="Guardando…")
 
 
 class Sistema(Secao):

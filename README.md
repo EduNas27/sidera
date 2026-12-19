@@ -134,7 +134,7 @@ sete seções:
 | Atalhos | Clique na tecla e aperte a nova combinação; conflitos são avisados e a mudança é validada antes de valer. Inclui as teclas Fn e de mídia. |
 | Janelas | Borda (espessura, contorno, brilho fixo ou pulsante), cantos, espaço, transparência sem foco, sombra, desfoque, animações (velocidade e tipo ao abrir, fechar e trocar de área) e encaixe: cada borda e canto da tela escolhe o que faz ao arrastar, e cada encaixe pelo teclado (metades, quartos, maximizar, centralizar, voltar) liga e desliga, com a tecla editável. |
 | Aparência | Paleta (Sidera, Yuno ou gerada do papel de parede), estilo das áreas, Kitty e launcher. |
-| Área de trabalho | Frase do widget, GIF e player de música do launcher. |
+| Área de trabalho | Widgets Sistema (CPU e memória), Música, Frase e GIF: cada um liga e desliga, com estilo (vidro com desfoque, fundo sólido ou sem fundo); tamanho da Música (compacto, médio, grande); comportamento com as janelas (atrás, somem com janela maximizada, só no Super+D); editar posição e tamanho na tela. Também a frase, o GIF e o player do launcher. |
 | Sistema | Escala da tela e tamanho da interface (com prévia que volta sozinha em 15 s), teclado (layout, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, captura e gravação, bateria, backup e Btrfs Assistant. |
 
 **Importar imagem…** (em Papel de parede, Tela de bloqueio e Banner) abre o seletor de
@@ -183,6 +183,14 @@ O repositório guarda marcadores (`@HOME@`, `@IMAGENS@`, `@DOCUMENTOS@`, `@SAIDA
 que é de cada máquina. O `instalar.sh` troca pelos valores detectados, e o `sincronizar.sh`
 faz o caminho inverso.
 
+### Widgets: o que é nativo e o que não existe
+
+Os quatro widgets são do próprio Noctalia. A posição fica guardada em fração da tela
+(`~/.config/sidera/widgets.json`), e o `sidera-widgets vigia` (autostart) recoloca os widgets
+quando a resolução muda e os esconde quando há janela maximizada, se essa for a escolha. Não
+existem no Noctalia 5.8: widget de texto estilo fastfetch (o Sistema usa o monitor nativo),
+barra de progresso e fila na Música, e comportamento diferente para cada widget.
+
 ### Encaixe de janelas: o que o Umbriel faz
 
 | Recurso | No Umbriel 1.1 | Onde ajustar |
@@ -203,6 +211,7 @@ Só por data; o detalhe de cada mudança está no `git log`.
 
 | Data | Mudança | Como desfazer |
 |---|---|---|
+| 19/12/2026 | Widgets (etapa C): widget Sistema novo; liga/desliga, estilo e tamanho da Música no app e na TUI; comportamento com as janelas; posição em fração da tela; desfoque no estilo vidro | App → Área de trabalho; ou `git revert` do commit |
 | 19/12/2026 | Janelas (etapa B): seção própria no app e na TUI; brilho da borda, contorno, tamanho da sombra, velocidade e tipo das animações; encaixe por zona ao arrastar e pelo teclado, cada um ligável e com tecla editável | App → Janelas; ou `git revert` do commit |
 | 19/12/2026 | Atalhos da fase 2 (etapa A): launcher em Ctrl+Espaço, Super sozinho = área atual, app em Super+I, Super+D, ajuda com busca (Super+F1 / Super+?), menu do Print com gravação, Alt+Tab só da área atual, teclas Fn editáveis, passo do volume/brilho, Caps Lock | App → Atalhos e Sistema → Teclas especiais; ou `git revert` do commit |
 | 19/12/2026 | Escala da tela e tamanho da interface com prévia; ajustes de janelas, teclado, touchpad, Kitty e launcher no app | App → Sistema / Aparência |

@@ -1353,7 +1353,8 @@ def _vigia(tipo: str, token: str) -> None:
 CAPS_OPCOES = [("", "Normal (maiúsculas)"), ("caps:escape", "Vira Esc"), ("caps:ctrl_modifier", "Vira Ctrl"),
                ("caps:backspace", "Vira Backspace"), ("caps:none", "Desligado")]
 SUPER_D_OPCOES = [("workspace-toggle-show-desktop", "Mostrar a área de trabalho (minimiza as janelas)"),
-                  ("spawn noctalia msg desktop-widgets-toggle", "Mostrar/esconder os widgets")]
+                  ("spawn noctalia msg desktop-widgets-toggle", "Mostrar/esconder os widgets"),
+                  ("spawn sh -c '$HOME/.local/bin/sidera-widgets superd'", "Área de trabalho e widgets juntos")]
 CAPTURA_CONF = CFG / "sidera" / "captura.conf"
 CAPTURA_PADRAO = {"PASTA": "", "FPS": "60", "QUALIDADE": "high"}
 
@@ -1395,6 +1396,12 @@ def _trocar_acao_kb(txt: str, combo: str, acao_nova: str, fn_valor=None) -> tupl
     rx = re.compile(r'^(\s*"' + re.escape(combo) + r'"\s*=\s*(?:\{\s*action\s*=\s*)?)"((?:[^"\\]|\\.)*)"', re.M)
     return rx.subn(lambda m: m.group(1) + json.dumps(acao_nova, ensure_ascii=False), txt, count=1)
 
+COMPORTAMENTO_OPCOES = [("atras", "Atrás das janelas (sempre)"),
+                        ("maximizada", "Somem quando há janela maximizada"),
+                        ("superd", "Só no Super+D (por cima de tudo)")]
+ESTILO_WIDGET_OPCOES = [("vidro", "Vidro com desfoque"), ("solido", "Fundo sólido"), ("texto", "Sem fundo (só o conteúdo)")]
+MUSICA_TAMANHO_OPCOES = [("compacto", "Compacto"), ("medio", "Médio, com a capa de fundo"),
+                         ("grande", "Grande, vertical, com capa e visualizador")]
 ZONAS_OPCOES = [("region", "Encaixar (metade ou quarto)"), ("maximize", "Maximizar"), ("none", "Nada")]
 ABRIR_OPCOES = [("popin", "Surgir"), ("zoom", "Zoom"), ("slide", "Deslizar"), ("fade", "Esmaecer"), ("none", "Sem animação")]
 FECHAR_OPCOES = [("popin", "Encolher"), ("zoom", "Zoom"), ("slide", "Deslizar"), ("fade", "Esmaecer")]
@@ -1425,6 +1432,20 @@ AJUSTES: dict[str, dict] = {
         ("abrir", "Animação ao abrir", "escolha", ABRIR_OPCOES, None, None, ("umbriel", "animation.windows_in.style")),
         ("fechar", "Animação ao fechar", "escolha", FECHAR_OPCOES, None, None, ("umbriel", "animation.windows_out.style")),
         ("trocar_area", "Animação ao trocar de área", "escolha", AREAS_ANIM_OPCOES, None, None, ("umbriel", "animation.workspaces.style")),
+    ]},
+    "widgets": {"titulo": "Widgets", "dica": "Cada widget liga e desliga, com estilo próprio. O comportamento com as "
+                                         "janelas vale para todos.",
+                "itens": [
+        ("comportamento", "Com as janelas", "escolha", COMPORTAMENTO_OPCOES, None, None, ("wid", "comportamento")),
+        ("w_sistema", "Sistema (CPU e memória)", "bool", 0, 1, 1, ("wid", "ligado:sistema")),
+        ("estilo_sistema", "Sistema: estilo", "escolha", ESTILO_WIDGET_OPCOES, None, None, ("wid", "estilo:sistema")),
+        ("w_musica", "Música", "bool", 0, 1, 1, ("wid", "ligado:musica")),
+        ("musica_tamanho", "Música: tamanho", "escolha", MUSICA_TAMANHO_OPCOES, None, None, ("wid", "tamanho:musica")),
+        ("estilo_musica", "Música: estilo", "escolha", ESTILO_WIDGET_OPCOES, None, None, ("wid", "estilo:musica")),
+        ("w_frase", "Frase", "bool", 0, 1, 1, ("wid", "ligado:frase")),
+        ("estilo_frase", "Frase: estilo", "escolha", ESTILO_WIDGET_OPCOES, None, None, ("wid", "estilo:frase")),
+        ("w_gif", "GIF ou imagem", "bool", 0, 1, 1, ("wid", "ligado:gif")),
+        ("estilo_gif", "GIF ou imagem: estilo", "escolha", ESTILO_WIDGET_OPCOES, None, None, ("wid", "estilo:gif")),
     ]},
     "encaixe": {"titulo": "Encaixe ao arrastar",
                 "dica": "Arraste a janela até a borda ou o canto da tela. Cada zona pode encaixar, maximizar ou não fazer nada.",
@@ -1551,11 +1572,21 @@ def _mola_atual() -> str:
         return "520"
 
 
+_WEST: dict = {}
+
+
 def ajustes_atuais(grupo: str) -> dict:
+    _WEST.clear()
     vals = {}
     for ident, _, tipo, lo, hi, _, (origem, alvo) in AJUSTES[grupo]["itens"]:
         if origem == "umbriel":
             v = _umbriel_valor(alvo, lo[0][0] if tipo == "escolha" else lo)
+        elif origem == "wid":
+            if alvo == "comportamento":
+                v = widgets_conf()["comportamento"]
+            else:
+                campo, w = alvo.split(":")
+                v = _WEST.setdefault("e", widgets_estado())[w].get(campo, "")
         elif origem == "brilho":
             v = _brilho_atual()
         elif origem == "mola":
@@ -1634,6 +1665,8 @@ border = ""
 
 def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
     """Aplica os itens que mudaram, todos juntos; valida; desfaz se falhar; um commit."""
+    if grupo == "widgets":
+        return widgets_aplicar(novos)
     g = AJUSTES[grupo]
     atuais = ajustes_atuais(grupo)
     mud = []
@@ -1884,3 +1917,266 @@ GRAVACAO_ALVO = "screen"                               # tela inteira (KMS); "po
 
 def avisar(titulo: str, corpo: str = "") -> None:
     abrir("notify-send", "-a", "Sidera", titulo, corpo)
+
+
+# ================================================================ widgets da área de trabalho (etapa C)
+# Tudo nativo do Noctalia (label, sticker, media_player, sysmon) e do Umbriel (eventos, desfoque).
+# Sob medida, com o aval do usuário: o vigia que esconde os widgets com janela maximizada e guarda a
+# posição em fração da tela (mesmo lugar relativo em qualquer resolução).
+WIDGETS = {                                           # chave: (nome, ids no Noctalia)
+    "sistema": ("Sistema (CPU e memória)", ["sidera_sistema"]),
+    "musica": ("Música", ["sidera_midia"]),
+    "frase": ("Frase", ["sidera_citacao", "sidera_autor"]),
+    "gif": ("GIF ou imagem", ["sidera_gif"]),
+}
+WIDGETS_CONF = CFG / "sidera" / "widgets.json"
+_MUSICA_TAMANHOS = {
+    "compacto": {"layout": "horizontal", "album_art_background": False, "audio_visualizer": False, "_box": (320, 90)},
+    "medio": {"layout": "horizontal", "album_art_background": True, "audio_visualizer": False, "_box": (380, 120)},
+    "grande": {"layout": "vertical", "album_art_background": True, "audio_visualizer": True, "_box": (280, 320)},
+}
+_ESTILOS_WIDGET = {"vidro": {"background": True, "background_opacity": 0.45},
+                   "solido": {"background": True, "background_opacity": 0.92},
+                   "texto": {"background": False, "shadow": True}}
+WIDGET_SUPER_D = "spawn sh -c '$HOME/.local/bin/sidera-widgets superd'"
+_SUPERD_ESTADO = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "sidera-superd"
+
+
+def widgets_conf() -> dict:
+    try:
+        d = json.loads(WIDGETS_CONF.read_text())
+    except (OSError, json.JSONDecodeError):
+        d = {}
+    d.setdefault("comportamento", "atras")
+    d.setdefault("fracoes", {})
+    return d
+
+
+def _gravar_widgets_conf(d: dict) -> None:
+    WIDGETS_CONF.parent.mkdir(parents=True, exist_ok=True)
+    WIDGETS_CONF.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+
+
+def _widgets_tabela() -> dict:
+    ok, out = nmsg("config-get", "desktop_widgets")
+    try:
+        return tomllib.loads(out).get("widget", {}) if ok else {}
+    except tomllib.TOMLDecodeError:
+        return {}
+
+
+def _estilo_de(s: dict) -> str:
+    if not s.get("background", True):
+        return "texto"
+    return "vidro" if float(s.get("background_opacity", 0.8)) < 0.7 else "solido"
+
+
+def _musica_tamanho_de(s: dict) -> str:
+    if s.get("layout") == "vertical":
+        return "grande"
+    return "medio" if s.get("album_art_background") else "compacto"
+
+
+def widgets_estado() -> dict:
+    """{chave: {ligado, estilo, (tamanho)}} lido do Noctalia."""
+    tab = _widgets_tabela()
+    est = {}
+    for chave, (_, ids) in WIDGETS.items():
+        w = tab.get(ids[0], {})
+        s = w.get("settings", {})
+        est[chave] = {"existe": bool(w), "ligado": bool(w.get("enabled", True)) and bool(w),
+                      "estilo": _estilo_de(s)}
+        if chave == "musica":
+            est[chave]["tamanho"] = _musica_tamanho_de(s)
+    return est
+
+
+def _tela_widgets() -> tuple[str, int, int]:
+    ok, out = run("umbriel", "outputs", "--json")
+    try:
+        o = next(x for x in json.loads(out) if x.get("enabled")) if ok else None
+    except (json.JSONDecodeError, StopIteration):
+        o = None
+    if not o:
+        return SAIDA, 1920, 1080
+    return o["name"], int(o["logical_size"]["width"]), int(o["logical_size"]["height"])
+
+
+def widgets_salvar_posicoes() -> str:
+    """Guarda centro e tamanho de cada widget em fração da tela em que foi posto."""
+    d = widgets_conf()
+    for wid, w in _widgets_tabela().items():
+        W = float(w.get("placement_width") or 0) or _tela_widgets()[1]
+        H = float(w.get("placement_height") or 0) or _tela_widgets()[2]
+        d["fracoes"][wid] = [round(w.get("cx", 0) / W, 5), round(w.get("cy", 0) / H, 5),
+                             round(w.get("box_width", 0) / W, 5), round(w.get("box_height", 0) / H, 5)]
+    _gravar_widgets_conf(d)
+    return f"posições guardadas em fração da tela ({len(d['fracoes'])} widgets)"
+
+
+def widgets_reposicionar() -> int:
+    """Se a tela tem outro tamanho que a da última arrumação, recoloca cada widget no mesmo lugar
+    relativo (fração guardada). Só escreve quando precisa. Devolve quantos mudaram."""
+    _, W, H = _tela_widgets()
+    fr = widgets_conf()["fracoes"]
+    n = 0
+    for wid, w in _widgets_tabela().items():
+        if wid not in fr or (int(w.get("placement_width", 0)) == W and int(w.get("placement_height", 0)) == H):
+            continue
+        fx, fy, fw, fh = fr[wid]
+        base = f"desktop_widgets.widget.{wid}"
+        for chave, v in (("cx", fx * W), ("cy", fy * H), ("box_width", fw * W), ("box_height", fh * H),
+                         ("placement_width", float(W)), ("placement_height", float(H))):
+            cfg_set(f"{base}.{chave}", round(float(v), 2))
+        n += 1
+    return n
+
+
+def widgets_editar() -> Resultado:
+    return nmsg("desktop-widgets-edit")
+
+
+def widgets_concluir_edicao() -> Resultado:
+    nmsg("desktop-widgets-exit")
+    time.sleep(0.4)
+    return True, widgets_salvar_posicoes()
+
+
+def _algo_maximizado() -> bool:
+    ok, out = run("umbriel", "outputs", "--json")
+    ok2, jan = run("umbriel", "windows", "--json")
+    try:
+        ativas = {o["name"]: o.get("active_workspace") for o in json.loads(out)} if ok else {}
+        jans = json.loads(jan) if ok2 else []
+    except json.JSONDecodeError:
+        return False
+    return any((j.get("maximized") or j.get("maximized_to_edges") or j.get("fullscreen"))
+               and not j.get("minimized") and j.get("visible", True) and not j.get("scratchpad")
+               and ativas.get(j.get("output")) == j.get("workspace") for j in jans)
+
+
+def widgets_aplicar_comportamento(modo: str | None = None) -> None:
+    """Mostra/esconde agora (só em memória; não muda o que está salvo no Noctalia)."""
+    modo = modo or widgets_conf()["comportamento"]
+    if modo == "atras":
+        nmsg("desktop-widgets-show")
+    elif modo == "superd":
+        nmsg("desktop-widgets-show" if _SUPERD_ESTADO.exists() else "desktop-widgets-hide")
+    else:
+        nmsg("desktop-widgets-hide" if _algo_maximizado() else "desktop-widgets-show")
+
+
+def widgets_superd() -> None:
+    """Super+D no modo "só no Super+D": mostra a área de trabalho e os widgets juntos (e volta)."""
+    run("umbriel", "msg", "workspace-toggle-show-desktop")
+    if _SUPERD_ESTADO.exists():
+        _SUPERD_ESTADO.unlink()
+    else:
+        _SUPERD_ESTADO.touch()
+    widgets_aplicar_comportamento()
+
+
+def widgets_vigia() -> None:
+    """Processo do autostart: arruma as posições, aplica o comportamento e segue os eventos do
+    Umbriel (janelas, áreas, telas e o editor de widgets) até a sessão acabar."""
+    try:
+        widgets_reposicionar()
+        if not widgets_conf()["fracoes"]:
+            widgets_salvar_posicoes()
+    except Exception:
+        pass
+    _SUPERD_ESTADO.unlink(missing_ok=True)
+    widgets_aplicar_comportamento()
+    editor = False
+    p = subprocess.Popen(["umbriel", "subscribe", "windows,workspaces,outputs,layers"],
+                         stdout=subprocess.PIPE, text=True)
+    ultimo = None
+    for linha in p.stdout:
+        try:
+            ev = json.loads(linha)
+        except json.JSONDecodeError:
+            continue
+        tipo = ev.get("event", "")
+        if tipo == "layers":
+            aberto = "noctalia-desktop-widgets-editor" in linha
+            if editor and not aberto:
+                widgets_salvar_posicoes()           # saiu do modo edição pelo próprio Noctalia
+            editor = aberto
+            continue
+        if tipo == "outputs":
+            widgets_reposicionar()
+        modo = widgets_conf()["comportamento"]
+        if modo == "maximizada" and not editor:
+            agora = _algo_maximizado()
+            if agora != ultimo:
+                nmsg("desktop-widgets-hide" if agora else "desktop-widgets-show")
+                ultimo = agora
+
+
+def widgets_aplicar(novos: dict) -> Resultado:
+    """App/TUI: liga/desliga, estilo, tamanho da música e comportamento. Um commit."""
+    est = widgets_estado()
+    feito = []
+    for chave, (nome, ids) in WIDGETS.items():
+        e = est[chave]
+        lig = novos.get(f"w_{chave}")
+        if lig is not None and bool(lig) != e["ligado"]:
+            if not e["existe"]:
+                return False, f"{nome}: o widget não existe nesta instalação (rode o instalar.sh)"
+            for wid in ids:
+                ok, out = cfg_set(f"desktop_widgets.widget.{wid}.enabled", bool(lig))
+                if not ok:
+                    return False, f"erro no Noctalia: {out}"
+            feito.append(f"{nome.split(' (')[0].lower()} {'ligado' if lig else 'desligado'}")
+        est_novo = novos.get(f"estilo_{chave}")
+        if est_novo and est_novo != e["estilo"] and e["existe"]:
+            if est_novo not in _ESTILOS_WIDGET:
+                return False, "estilo desconhecido"
+            for wid in ids[:1]:                     # na Frase, só a caixa da citação (a assinatura fica)
+                for k, v in _ESTILOS_WIDGET[est_novo].items():
+                    cfg_set(f"desktop_widgets.widget.{wid}.settings.{k}", v)
+            feito.append(f"{nome.split(' (')[0].lower()}: {dict(ESTILO_WIDGET_OPCOES)[est_novo].lower()}")
+    tam = novos.get("musica_tamanho")
+    if tam and tam != est["musica"].get("tamanho"):
+        if tam not in _MUSICA_TAMANHOS:
+            return False, "tamanho desconhecido"
+        base = "desktop_widgets.widget.sidera_midia"
+        w = _widgets_tabela().get("sidera_midia", {})
+        topo = max(56.0, float(w.get("cy", 150)) - float(w.get("box_height", 90)) / 2)   # mantém a borda de cima
+        for k, v in _MUSICA_TAMANHOS[tam].items():
+            if k == "_box":
+                cfg_set(f"{base}.box_width", float(v[0]))
+                cfg_set(f"{base}.box_height", float(v[1]))
+                cfg_set(f"{base}.cy", round(topo + v[1] / 2, 2))
+            else:
+                cfg_set(f"{base}.settings.{k}", v)
+        feito.append(f"música {dict(MUSICA_TAMANHO_OPCOES)[tam].split(',')[0].lower()}")
+    modo = novos.get("comportamento")
+    d = widgets_conf()
+    if modo and modo != d["comportamento"]:
+        if modo not in dict(COMPORTAMENTO_OPCOES):
+            return False, "comportamento desconhecido"
+        # Super+D acompanha: no modo "só no Super+D" ele mostra área + widgets
+        combo = _combo_da_acao([o for o, _ in SUPER_D_OPCOES] + [WIDGET_SUPER_D])
+        if combo:
+            alvo = WIDGET_SUPER_D if modo == "superd" else (
+                "workspace-toggle-show-desktop" if _kb_acao(combo) == WIDGET_SUPER_D else None)
+            if alvo:
+                txt, n = _trocar_acao_kb(UMBRIEL_SIDERA.read_text(), combo, alvo)
+                ok, out = _gravar_umbriel(txt, {f'"{combo}"'})
+                if not ok:
+                    return False, out
+        d["comportamento"] = modo
+        _gravar_widgets_conf(d)
+        _SUPERD_ESTADO.unlink(missing_ok=True)
+        widgets_aplicar_comportamento(modo)
+        feito.append(f"comportamento: {dict(COMPORTAMENTO_OPCOES)[modo].lower()}")
+    if not feito:
+        return True, "nada mudou"
+    if tam or not WIDGETS_CONF.exists():
+        widgets_salvar_posicoes()
+    return True, commit("Widgets: " + ", ".join(feito))
+
+
+if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] == "widgets-vigia":
+    widgets_vigia()

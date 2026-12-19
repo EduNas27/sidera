@@ -7,7 +7,7 @@
 
 [general]
 # Noctalia + histórico da área de transferência para o launcher (modo ⎘, cliphist).
-autostart       = ["noctalia", "wl-paste --type text --watch cliphist store", "wl-paste --type image --watch cliphist store"]
+autostart       = ["noctalia", "wl-paste --type text --watch cliphist store", "wl-paste --type image --watch cliphist store", "sh -c '$HOME/.local/bin/sidera-widgets vigia'"]
 show_cheatsheet = false
 
 # Apps Qt em modo escuro com cores neutras (qt6ct, paleta "darker"), sem a paleta Sidera.
@@ -71,6 +71,13 @@ match.layer = "top"
 blur = true
 blur_ignore_alpha = 0.3
 blur_popups = true
+
+# Widgets da área de trabalho: o estilo "vidro" (fundo translúcido) ganha desfoque; sem fundo, nada.
+[[layer_rule]]
+match.namespace = "^noctalia-desktop-widget-"
+match.layer = "bottom"
+blur = true
+blur_ignore_alpha = 0.3
 
 [[layer_rule]]
 match.namespace = ["^noctalia-", "^rofi$"]

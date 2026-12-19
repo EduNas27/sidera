@@ -463,6 +463,26 @@ class EncaixeTeclado(Sub):
         self.recarregar()
 
 
+class WidgetsPosicao(Sub):
+    TITULO = "Widgets: posição e tamanho"
+
+    def compose_corpo(self):
+        yield Label("Editar abre o editor do Noctalia na tela: arraste e redimensione os widgets. Depois, "
+                    "Concluir guarda a posição em fração da tela (mesmo lugar relativo em qualquer notebook).",
+                    classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Button("Editar na tela", id="editar", variant="primary")
+            yield Button("Concluir e guardar", id="concluir")
+
+    @on(Button.Pressed, "#editar")
+    def editar(self):
+        self.status(sc.widgets_editar())
+
+    @on(Button.Pressed, "#concluir")
+    def concluir(self):
+        self.status(sc.widgets_concluir_edicao())
+
+
 class Colinha(Sub):
     TITULO = "Colinha de atalhos"
 
@@ -639,6 +659,8 @@ ITENS = [
     ("tela", "Tela: escala e tamanho da interface (com prévia)", Tela),
     ("janelas", "Janelas: borda, brilho, cantos, espaço, transparência, desfoque, animações", tela_ajustes("janelas")),
     ("encaixe", "Janelas: encaixe ao arrastar (bordas e cantos)", tela_ajustes("encaixe")),
+    ("widgets", "Widgets: ligar, estilo, tamanho da música, comportamento", tela_ajustes("widgets")),
+    ("widgets_pos", "Widgets: editar posição e tamanho na tela", WidgetsPosicao),
     ("encaixe_tecl", "Janelas: encaixe pelo teclado (metades, quartos, maximizar…)", EncaixeTeclado),
     ("repeticao", "Teclado: repetição e Num Lock", tela_ajustes("teclado")),
     ("ponteiro", "Touchpad e mouse", tela_ajustes("ponteiro")),

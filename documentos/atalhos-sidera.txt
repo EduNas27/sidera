@@ -7,7 +7,8 @@ ESSENCIAIS
   Ctrl+Espaço ................. launcher (rofi com banner) — também o ✦ da barra
   Super (sozinho) ............. visão geral da área atual (só as janelas dela)
   Super+Espaço ................ visão geral de todas as áreas
-  Super+D ..................... mostrar a área de trabalho (de novo: volta)
+  Super+D ..................... mostrar a área de trabalho (de novo: volta);
+                                no modo "widgets só no Super+D", mostra os widgets junto
   Super+F1 / Super+? .......... ajuda: todos os atalhos, com busca
   Super+A ..................... Central de controle (ou clique direito na barra):
                                 Início, Mídia, Áudio, Wi-Fi, Bluetooth, Notificações

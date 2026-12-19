@@ -60,7 +60,7 @@ cp_if "$C/qt6ct/qt6ct.conf"                    "$R/config/qt6ct/qt6ct.conf"
 cp_if "$C/xdg-terminals.list"                  "$R/config/xdg-terminals.list"
 cp_if "$C/mimeapps.list"                       "$R/config/mimeapps.list"
 
-for f in sidera sidera_comum.py sidera-app sidera-launcher sidera-rofi-clip sidera-rofi-musica sidera-ayugram umbriel-touchpad-toggle sidera-ajuda sidera-captura; do
+for f in sidera sidera_comum.py sidera-app sidera-launcher sidera-rofi-clip sidera-rofi-musica sidera-ayugram umbriel-touchpad-toggle sidera-ajuda sidera-captura sidera-widgets; do
     cp_if "$HOME/.local/bin/$f" "$R/bin/$f"
 done
 cp_if "$HOME/.local/share/applications/sidera.desktop" "$R/aplicativos/sidera.desktop"
