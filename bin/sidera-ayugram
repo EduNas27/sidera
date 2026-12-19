@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Sidera — Ctrl+Alt+A, reservado para o AyuGram. Abre se estiver instalado
+# (Flatpak ou nativo); se não, só avisa.
+for id in com.ayugram.desktop io.github.ayugram.AyuGram; do
+    flatpak info "$id" >/dev/null 2>&1 && exec flatpak run "$id"
+done
+command -v ayugram-desktop >/dev/null && exec ayugram-desktop
+command -v AyuGram >/dev/null && exec AyuGram
+noctalia msg notification-show "AyuGram" "Ainda não instalado — Ctrl+Alt+A fica reservado para ele."

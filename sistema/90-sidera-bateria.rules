@@ -1,0 +1,7 @@
+# Sidera: limite de carga ligado por padrão e alternável pelo grupo wheel (sem sudo).
+# IdeaPad: conservation mode (para em ~60%; o firmware só tem ~60% ou 100%). "bind": o
+# atributo só existe depois que o driver ideapad_acpi se conecta ao dispositivo.
+ACTION=="add|bind", SUBSYSTEM=="platform", DRIVER=="ideapad_acpi", TEST=="conservation_mode", ATTR{conservation_mode}="1", RUN+="/bin/chgrp wheel /sys%p/conservation_mode", RUN+="/bin/chmod 0664 /sys%p/conservation_mode"
+# ThinkPad (thinkpad_acpi) e outros com limites padrão do kernel: para em 80%, volta a carregar abaixo de 75%.
+ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT[0-9]", TEST=="charge_control_start_threshold", ATTR{charge_control_start_threshold}="75", RUN+="/bin/chgrp wheel /sys%p/charge_control_start_threshold", RUN+="/bin/chmod 0664 /sys%p/charge_control_start_threshold"
+ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT[0-9]", TEST=="charge_control_end_threshold", ATTR{charge_control_end_threshold}="80", RUN+="/bin/chgrp wheel /sys%p/charge_control_end_threshold", RUN+="/bin/chmod 0664 /sys%p/charge_control_end_threshold"

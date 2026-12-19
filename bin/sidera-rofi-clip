@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Sidera — modo "Área de transferência" do launcher (rofi, modo script).
+# Lista o histórico do cliphist (textos e imagens, com miniatura). Enter copia o
+# item escolhido e fecha o launcher. O histórico é gravado pelo autostart do
+# Umbriel: `wl-paste --watch cliphist store` (texto e imagem).
+set -u
+MINI="${XDG_CACHE_HOME:-$HOME/.cache}/sidera/cliphist"
+
+if ! command -v cliphist >/dev/null; then
+    printf '\0no-custom\x1ftrue\n'
+    printf '\0message\x1fcliphist não instalado — rode o instalar.sh\n'
+    printf 'Histórico indisponível\0nonselectable\x1ftrue\x1ficon\x1fdialog-warning-symbolic\n'
+    exit 0
+fi
+
+# Item escolhido: copia e sai sem listar nada (o rofi fecha).
+if [ "${ROFI_RETV:-0}" = 1 ] && [ -n "${ROFI_INFO:-}" ]; then
+    printf '%s\t\n' "$ROFI_INFO" | cliphist decode | setsid -f wl-copy >/dev/null 2>&1
+    exit 0
+fi
+
+printf '\0no-custom\x1ftrue\n'
+mapfile -t itens < <(cliphist list 2>/dev/null)
+if [ "${#itens[@]}" = 0 ]; then
+    printf 'Histórico vazio — copie algo (Ctrl+C) e volte aqui\0nonselectable\x1ftrue\x1ficon\x1fedit-paste-symbolic\n'
+    exit 0
+fi
+printf '\0message\x1f%s itens · Enter copia\n' "${#itens[@]}"
+
+mkdir -p "$MINI"
+for linha in "${itens[@]}"; do
+    id="${linha%%$'\t'*}"; prev="${linha#*$'\t'}"
+    [ -n "$id" ] || continue
+    if [[ $prev =~ ^\[\[\ binary\ data\ (.+)\ (png|jpeg|jpg|webp|gif|bmp)\ ([0-9]+x[0-9]+)\ \]\]$ ]]; then
+        tam="${BASH_REMATCH[1]}"; ext="${BASH_REMATCH[2]}"; dim="${BASH_REMATCH[3]}"
+        arq="$MINI/$id.$ext"
+        [ -s "$arq" ] || printf '%s\t\n' "$id" | cliphist decode > "$arq" 2>/dev/null
+        printf 'Imagem %s · %s · %s\0icon\x1f%s\x1finfo\x1f%s\n' "${ext^^}" "$dim" "$tam" "$arq" "$id"
+    elif [[ $prev == "[[ binary data"* ]]; then
+        printf 'Dados binários\0icon\x1fapplication-x-object\x1finfo\x1f%s\n' "$id"
+    else
+        printf '%s\0icon\x1fedit-paste-symbolic\x1finfo\x1f%s\n' "$prev" "$id"
+    fi
+done
+
+# Miniaturas antigas (itens que já saíram do histórico)
+find "$MINI" -type f -mtime +7 -delete 2>/dev/null
+exit 0

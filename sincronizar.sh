@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Sidera — copia as configurações ATUAIS do sistema para este repositório.
+# Chamado pelo app/menu Sidera antes de cada commit automático. Não apaga nada fora daqui.
+#
+# O repositório guarda marcadores no lugar do que é desta máquina: @HOME@, @IMAGENS@,
+# @DOCUMENTOS@ e @SAIDA@ (o instalar.sh troca pelos valores detectados). Imagens
+# importadas, avatar e player escolhido são pessoais e não vêm para cá.
+set -euo pipefail
+R="$(cd "$(dirname "$0")" && pwd)"
+C="${XDG_CONFIG_HOME:-$HOME/.config}"
+cp_if() { if [ -e "$1" ]; then mkdir -p "$(dirname "$2")"; cp -a "$1" "$2"; fi; }
+
+# Valores desta máquina (gravados pelo instalar.sh; senão, os padrões)
+SAIDA="" IMAGENS="" DOCUMENTOS=""
+# shellcheck disable=SC1091
+[ -r "$C/sidera/instalacao.conf" ] && . "$C/sidera/instalacao.conf"
+SAIDA="${SAIDA:-eDP-1}"
+IMAGENS="${IMAGENS:-$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Imagens")}"
+DOCUMENTOS="${DOCUMENTOS:-$(xdg-user-dir DOCUMENTS 2>/dev/null || echo "$HOME/Documentos")}"
+esc_re() { printf '%s' "$1" | sed -e 's/[]\/$*.^|[]/\\&/g'; }
+
+# marcadores <arquivo…>: caminhos e nome da tela desta máquina → @MARCADORES@
+marcadores() {
+    local f
+    for f in "$@"; do
+        [ -f "$f" ] || continue
+        sed -i \
+            -e "s|$(esc_re "$IMAGENS")|@IMAGENS@|g"     -e "s|~/$(esc_re "${IMAGENS#"$HOME"/}")|@IMAGENS@|g" \
+            -e "s|$(esc_re "$DOCUMENTOS")|@DOCUMENTOS@|g" -e "s|~/$(esc_re "${DOCUMENTOS#"$HOME"/}")|@DOCUMENTOS@|g" \
+            -e "s|$(esc_re "$HOME")|@HOME@|g" \
+            -e "s|\\b$(esc_re "$SAIDA")\\b|@SAIDA@|g" \
+            -e '/# sidera: detectada$/d' \
+            "$f"
+    done
+}
+
+# Noctalia: arquivos (camada base) + camada da interface (o que a UI/IPC grava)
+mkdir -p "$R/config/noctalia"
+cp -a "$C"/noctalia/*.toml "$R/config/noctalia/"
+rsync -a --delete --exclude 'ThinkBlue.json' "$C/noctalia/palettes/"  "$R/config/noctalia/palettes/"
+rsync -a --delete "$C/noctalia/templates/" "$R/config/noctalia/templates/"
+cp_if "$HOME/.local/state/noctalia/settings.toml" "$R/estado/noctalia-settings.toml"
+
+# Umbriel (sidera-colors.toml e noctalia.toml são gerados pelos templates; o layout por
+# teclado, sidera-teclados.toml, é desta máquina)
+for f in config.toml sidera.toml; do cp_if "$C/umbriel/$f" "$R/config/umbriel/$f"; done
+
+cp_if "$C/rofi/sidera.rasi"                    "$R/config/rofi/sidera.rasi"
+cp_if "$C/kitty/kitty.conf"                    "$R/config/kitty/kitty.conf"
+
+# Shell (zsh + starship + fastfetch)
+cp_if "$HOME/.zshrc"                           "$R/config/shell/zshrc"
+cp_if "$HOME/.zprofile"                        "$R/config/shell/zprofile"
+cp_if "$C/starship.toml"                       "$R/config/starship.toml"
+cp_if "$C/fastfetch/config.jsonc"              "$R/config/fastfetch/config.jsonc"
+cp_if "$C/fontconfig/conf.d/60-sidera.conf"    "$R/config/fontconfig/conf.d/60-sidera.conf"
+cp_if "$C/qt5ct/qt5ct.conf"                    "$R/config/qt5ct/qt5ct.conf"
+cp_if "$C/qt6ct/qt6ct.conf"                    "$R/config/qt6ct/qt6ct.conf"
+cp_if "$C/xdg-terminals.list"                  "$R/config/xdg-terminals.list"
+cp_if "$C/mimeapps.list"                       "$R/config/mimeapps.list"
+
+for f in sidera sidera_comum.py sidera-app sidera-launcher sidera-rofi-clip sidera-rofi-musica sidera-ayugram umbriel-touchpad-toggle; do
+    cp_if "$HOME/.local/bin/$f" "$R/bin/$f"
+done
+cp_if "$HOME/.local/share/applications/sidera.desktop" "$R/aplicativos/sidera.desktop"
+cp_if "$DOCUMENTOS/atalhos-sidera.txt"         "$R/documentos/atalhos-sidera.txt"
+
+marcadores "$R"/config/noctalia/*.toml "$R/estado/noctalia-settings.toml" "$R"/config/umbriel/*.toml \
+           "$R/config/rofi/sidera.rasi" "$R/config/kitty/kitty.conf" "$R/documentos/atalhos-sidera.txt"

@@ -1,0 +1,190 @@
+config_version = 20
+
+[control_center]
+hidden_tabs = [ "monitor", "system", "weather", "calendar", "screen-time", "power" ]
+show_shortcut_labels = false
+sidebar = "compact"
+sidebar_section = "compact"
+width = 600
+
+[desktop_widgets]
+schema_version = 2
+widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif" ]
+
+    [desktop_widgets.grid]
+    cell_size = 16
+    major_interval = 4
+    visible = true
+
+    [desktop_widgets.widget.sidera_autor]
+    box_height = 30.0
+    box_width = 160.0
+    cx = 470.0
+    cy = 712.0
+    output = "@SAIDA@"
+    placement_height = 768.0
+    placement_width = 1366.0
+    rotation = 0.0
+    type = "label"
+
+        [desktop_widgets.widget.sidera_autor.settings]
+        background = false
+        color = "secondary"
+        font_family = "Sidera Light"
+        opacity = 1.0
+        shadow = true
+        title = "— EduNasc"
+
+    [desktop_widgets.widget.sidera_citacao]
+    box_height = 110.0
+    box_width = 520.0
+    cx = 300.0
+    cy = 640.0
+    output = "@SAIDA@"
+    placement_height = 768.0
+    placement_width = 1366.0
+    rotation = 0.0
+    type = "label"
+
+        [desktop_widgets.widget.sidera_citacao.settings]
+        background = false
+        color = "on_surface"
+        description = "“Solidão entre as estrelas. Dentro de mim mesmo me perdi e, dentro de mim mesmo, hei de me encontrar.”"
+        font_family = "Sidera Light"
+        opacity = 1.0
+        shadow = true
+        title = ""
+
+    [desktop_widgets.widget.sidera_gif]
+    box_height = 120.0
+    box_width = 120.0
+    cx = 110.0
+    cy = 140.0
+    output = "@SAIDA@"
+    placement_height = 768.0
+    placement_width = 1366.0
+    rotation = 0.0
+    type = "sticker"
+
+        [desktop_widgets.widget.sidera_gif.settings]
+        background = false
+        image_path = "@IMAGENS@/Wallpapers/gifs/estrela.gif"
+        opacity = 0.90000000000000002
+
+    [desktop_widgets.widget.sidera_midia]
+    box_height = 90.0
+    box_width = 320.0
+    cx = 1170.0
+    cy = 110.0
+    output = "@SAIDA@"
+    placement_height = 768.0
+    placement_width = 1366.0
+    rotation = 0.0
+    type = "media_player"
+
+        [desktop_widgets.widget.sidera_midia.settings]
+        background = true
+        background_opacity = 0.45000000000000001
+        hide_when_no_media = true
+
+[lockscreen]
+wallpaper = "@IMAGENS@/Wallpapers/sidera.png"
+
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+widget_order = [ "bloqueio_hora", "bloqueio_data", "lockscreen-login-box@@SAIDA@" ]
+
+    [lockscreen_widgets.grid]
+    cell_size = 16
+    major_interval = 4
+    visible = true
+
+    [lockscreen_widgets.widget.bloqueio_data]
+    box_height = 34.0
+    box_width = 380.0
+    cx = 230.0
+    cy = 222.0
+    output = "@SAIDA@"
+    placement_height = 768.0
+    placement_width = 1366.0
+    rotation = 0.0
+    type = "clock"
+
+        [lockscreen_widgets.widget.bloqueio_data.settings]
+        background = false
+        clock_style = "digital"
+        color = "secondary"
+        font_family = "Sidera Light"
+        format = "{:%A, %d de %B}"
+        shadow = true
+
+    [lockscreen_widgets.widget.bloqueio_hora]
+    box_height = 140.0
+    box_width = 380.0
+    cx = 230.0
+    cy = 130.0
+    output = "@SAIDA@"
+    placement_height = 768.0
+    placement_width = 1366.0
+    rotation = 0.0
+    type = "clock"
+
+        [lockscreen_widgets.widget.bloqueio_hora.settings]
+        background = false
+        clock_style = "digital"
+        color = "on_surface"
+        font_family = "Sidera Thin"
+        format = "{:%H:%M}"
+        shadow = true
+
+    [lockscreen_widgets.widget."lockscreen-login-box@@SAIDA@"]
+    box_height = 70.0
+    box_width = 380.0
+    cx = 683.0
+    cy = 330.0
+    output = "@SAIDA@"
+    placement_height = 768.0
+    placement_width = 1366.0
+    rotation = 0.0
+    type = "login_box"
+
+        [lockscreen_widgets.widget."lockscreen-login-box@@SAIDA@".settings]
+        background_color = "surface_container"
+        background_opacity = 0.45000000000000001
+        background_radius = 22.0
+        center_password_text = true
+        input_opacity = 0.84999999999999998
+        input_radius = 16.0
+        layout = "compact"
+        show_caps_lock = true
+        show_keyboard_layout = false
+        show_login_button = true
+        show_media = false
+        show_media_controls = false
+        show_password_reveal = true
+        show_session_buttons = false
+        show_unlock_hint = false
+        show_weather = false
+
+[shell.launcher]
+app_grid = true
+
+[theme]
+custom_palette = "Sidera"
+source = "custom"
+wallpaper_scheme = "m3-content"
+
+[wallpaper.default]
+path = "@IMAGENS@/Wallpapers/sidera-bloqueio.png"
+
+[wallpaper.last]
+path = "@IMAGENS@/Wallpapers/sidera-bloqueio.png"
+
+[wallpaper.monitors.@SAIDA@]
+path = "@IMAGENS@/Wallpapers/sidera-bloqueio.png"
+
+[widget.workspaces]
+label_source = "name"
+show_labels = false
+style = "focus_hint"

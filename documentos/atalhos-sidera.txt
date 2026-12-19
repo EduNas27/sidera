@@ -1,0 +1,74 @@
+SIDERA — COLINHA DE ATALHOS                     (Super = tecla do Windows)
+Na tela: Super+/ abre a colinha do Umbriel com todos os atalhos ativos.
+App do tema: Super+Shift+, (ou "Sidera" no launcher). Menu no terminal: Super+Shift+Enter → "Colinha".
+
+ESSENCIAIS
+  Super (sozinho) ............. launcher (rofi com banner) — também o ✦ da barra
+  Super+Espaço ................ visão geral das janelas
+  Super+A ..................... Central de controle (ou clique direito na barra):
+                                Início, Mídia, Áudio, Wi-Fi, Bluetooth, Notificações
+  Super+, ..................... Configurações do Noctalia
+  Super+V ..................... histórico da área de transferência do Noctalia
+  Alt+Tab / Alt+Shift+Tab ..... alternar entre janelas
+  Alt+F4 ...................... fechar a janela
+
+JANELAS (flutuantes, novas abrem centralizadas)
+  Super+arrastar (esquerdo) ... mover a janela
+  Bordas da janela ............ redimensionar (Super+botão direito: não
+                                confirmado na documentação do Umbriel 1.1)
+  Super+↑ ..................... maximizar / restaurar
+  Super+↓ ..................... minimizar
+  Super+← / Super+→ ........... metade esquerda / direita
+  Super+Alt+← → ↑ ↓ ........... focar a janela naquela direção (mesma área)
+  Super+H ..................... esconder (minimizar)
+  F11 ......................... tela cheia
+  Arrastar ao topo da tela .... maximiza
+
+ÁREAS DE TRABALHO (7, em pontos na barra)
+  Super+Ctrl+↑ / ↓ ............ área anterior / próxima
+  Super+Ctrl+Shift+↑ / ↓ ...... levar a janela para a área anterior / próxima
+  Touchpad 3 dedos ............ trocar de área     4 dedos: visão geral
+
+APPS
+  Super+E ..................... Arquivos (Luciole)
+  Ctrl+Alt+F .................. Firefox
+  Ctrl+Alt+T .................. Kitty
+  Ctrl+Alt+A .................. AyuGram (reservado: avisa enquanto não instalado)
+  Super+Shift+, ............... app Sidera (papel, bloqueio, banner, atalhos, aparência…)
+  Super+Shift+Enter ........... menu "sidera" no terminal (mesmas opções)
+
+SISTEMA
+  Print ....................... captura de região com anotação (Noctalia)
+  Super+L ..................... bloquear
+  Super+S ..................... suspender
+  Super+Alt+Espaço ............ trocar layout do teclado (ABNT2 ⇄ US Intl)
+  Botão ⏻ da barra ............ Bloquear, Suspender, Reiniciar, Desligar, Sair
+
+TERMINAL (Kitty / zsh + starship)
+  Ctrl+L ...................... limpa a tela e mostra o fastfetch
+                                (sem ecoar comando; prompt logo embaixo)
+  → (seta direita) ............ aceita a sugestão em cinza (zsh-autosuggestions)
+  cs .......................... o mesmo que Ctrl+L (alias)
+  pd / pdo / cr ............... ir para Downloads / Documentos / pasta pessoal
+
+TECLAS Fn
+  Volume, mudo, microfone, brilho, mídia, touchpad liga/desliga, modo avião,
+  calculadora — todas com OSD do Noctalia.
+
+LAUNCHER (dentro do rofi)
+  Modos: ▦ Apps → 🗀 Arquivos → ⎘ Área de transferência → ♫ Música
+         (botões redondos no banner; o ativo fica em destaque — clique troca)
+  ← / → ....................... modo anterior / próximo (também Ctrl+Tab)
+  Ctrl+← / → .................. mover o cursor por palavra no texto
+  Home / End .................. início / fim do texto
+  ↑ / ↓ • Enter • Esc ......... escolher • abrir/usar • fechar
+  Alt+P ou ⏻ .................. menu de energia
+  ⎘  Enter copia o item (textos e imagens, histórico do cliphist)
+  ♫  tocando agora + Tocar/Pausar, Anterior, Próxima, Abrir player
+     (player escolhido no app Sidera → Área de trabalho, ou no menu sidera)
+
+BATERIA
+  IdeaPad: "conservation mode" LIGADO — para de carregar em ~60%
+           (o firmware da Lenovo só tem ligado ~60% ou desligado 100%).
+  ThinkPad: limite configurável — usamos 75–80% (começa em 75, para em 80).
+  Liga/desliga pelo app Sidera → Sistema (ou menu "sidera" → Bateria).

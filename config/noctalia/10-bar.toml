@@ -1,0 +1,46 @@
+# Sidera — barra no topo, flutuante, em cápsulas de vidro separadas.
+# Esquerda: ✦ launcher → áreas → mídia | centro: data/hora | direita: bandeja → Wi-Fi/volume/bateria → notificações → sessão.
+# Clique direito em qualquer ponto livre da barra abre a Central de controle.
+# Ajuste em Configurações → Barra (widgets, layout, cápsulas, efeitos).
+[bar]
+order = ["default"]
+
+[bar.default]
+position             = "top"
+thickness            = 42
+margin_edge          = 8        # distância da borda = barra flutuante
+margin_ends          = 12
+background_opacity   = 0.0      # fundo da barra invisível, só as cápsulas aparecem
+compositor_blur      = true
+shadow               = false
+border_width         = 0.0
+radius               = 0
+padding              = 0
+widget_spacing       = 6
+reserve_space        = true
+layer                = "top"
+font_weight          = 500
+hover_highlight      = true
+show_tooltip         = true
+
+capsule              = true
+capsule_fill         = "surface_container"
+capsule_opacity      = 0.72
+capsule_border       = "outline_variant"
+capsule_border_width = 1.0
+capsule_thickness    = 0.86
+capsule_padding      = 8
+
+start  = ["launcher", "workspaces", "media"]
+center = ["clock"]
+end    = ["tray", "keyboard_layout", "group:status", "notifications", "session"]
+
+[[bar.default.capsule_group]]
+id             = "status"
+members        = ["network", "volume", "battery"]
+fill           = "surface_container"
+border         = "outline_variant"
+border_width   = 1.0
+padding        = 10
+opacity        = 0.72
+widget_spacing = 14

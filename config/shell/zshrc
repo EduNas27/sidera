@@ -1,0 +1,40 @@
+# Portable Zsh setup managed by chezmoi.
+[[ -o interactive ]] || return
+
+autoload -Uz compinit && compinit
+
+for plugin in \
+  /usr/share/{zsh/plugins/,}zsh-autosuggestions/zsh-autosuggestions.zsh \
+  /usr/share/{zsh/plugins/,}zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
+  [[ -r "$plugin" ]] && source "$plugin"
+done
+
+alias cs='clear && fastfetch'
+alias pd='cd ~/Downloads'
+alias pdo='cd ~/Documentos'
+alias cr='cd ~'
+alias vc='veracrypt'
+alias codex='npx @openai/codex'
+
+typeset -gi _CLEAR_FASTFETCH=0
+function clear_fastfetch() {
+  _CLEAR_FASTFETCH=1
+  BUFFER=''
+  zle accept-line
+}
+zle -N clear_fastfetch
+bindkey '^L' clear_fastfetch
+
+function _clear_fastfetch_precmd() {
+  if (( _CLEAR_FASTFETCH )); then
+    _CLEAR_FASTFETCH=0
+    printf '\033[H\033[2J\033[3J'
+    command fastfetch
+  fi
+}
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd _clear_fastfetch_precmd
+
+if command -v starship >/dev/null 2>&1; then
+  eval "$(starship init zsh)"
+fi

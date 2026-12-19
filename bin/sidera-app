@@ -1,0 +1,956 @@
+#!/usr/bin/env python3
+"""sidera-app — ajustes do tema Sidera numa janela (GTK4 + libadwaita).
+
+Mesma lógica da TUI `sidera`: tudo vem de sidera_comum.py. Cada mudança aplica,
+valida e faz commit automático no repositório do Sidera. As ações rodam numa thread
+para a janela não travar; o resultado aparece num aviso (toast) embaixo.
+
+Uso: sidera-app [papel|bloqueio|banner|atalhos|aparencia|area|sistema]
+"""
+from __future__ import annotations
+
+import math
+import sys
+import threading
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("Graphene", "1.0")
+import cairo  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
+
+import sidera_comum as sc  # noqa: E402
+
+APP_ID = "local.sidera.Ajustes"
+MIMES_IMAGEM = ["image/png", "image/jpeg", "image/webp", "image/avif", "image/bmp", "image/jxl"]
+
+
+# ================================================================ utilidades
+def em_thread(fn, *args, pronto=None):
+    """Roda fn(*args) fora da interface; `pronto(resultado)` volta na thread da interface."""
+    def corpo():
+        try:
+            r = fn(*args)
+        except Exception as e:  # noqa: BLE001 — mostra qualquer erro no aviso
+            r = (False, f"erro: {e}")
+        if pronto:
+            GLib.idle_add(lambda: (pronto(r), False)[1])
+    threading.Thread(target=corpo, daemon=True).start()
+
+
+def css_da_paleta() -> str:
+    c = sc.cores()
+    return f"""
+    @define-color accent_bg_color {c['sd-primaria']};
+    @define-color accent_color {c['sd-secundaria']};
+    @define-color accent_fg_color {c['sd-on-primaria']};
+    @define-color window_bg_color {c['sd-fundo']};
+    @define-color window_fg_color {c['sd-texto']};
+    @define-color view_bg_color {c['sd-superficie']};
+    @define-color view_fg_color {c['sd-texto']};
+    @define-color headerbar_bg_color {c['sd-fundo']};
+    @define-color sidebar_bg_color {c['sd-superficie']};
+    @define-color card_bg_color {c['sd-variante']};
+    @define-color dialog_bg_color {c['sd-superficie']};
+    @define-color popover_bg_color {c['sd-superficie']};
+    :root {{
+      --accent-bg-color: {c['sd-primaria']}; --accent-color: {c['sd-secundaria']};
+      --accent-fg-color: {c['sd-on-primaria']}; --window-bg-color: {c['sd-fundo']};
+      --window-fg-color: {c['sd-texto']}; --view-bg-color: {c['sd-superficie']};
+      --headerbar-bg-color: {c['sd-fundo']}; --sidebar-bg-color: {c['sd-superficie']};
+      --card-bg-color: {c['sd-variante']}; --dialog-bg-color: {c['sd-superficie']};
+      --popover-bg-color: {c['sd-superficie']};
+    }}
+    window, label, button, entry, text {{ font-family: "Outfit"; }}
+    .titulo-secao {{ font-size: 18pt; font-weight: 600; }}
+    .dica {{ color: {c['sd-texto2']}; }}
+    .miniatura {{ border-radius: 10px; border: 2px solid transparent; }}
+    .miniatura.atual {{ border-color: {c['sd-primaria']}; }}
+    .previa {{ border-radius: 12px; }}
+    .relogio-previa {{ font-size: 40pt; font-weight: 200; color: white; }}
+    .tecla {{ font-family: "JetBrains Mono"; font-size: 10pt; }}
+    .simbolos {{ font-size: 18pt; letter-spacing: 6px; }}
+    .captura {{ font-size: 20pt; font-weight: 600; }}
+    .mono {{ font-family: "JetBrains Mono"; font-size: 9pt; }}
+    """
+
+
+def rotulo(texto: str, *classes: str, wrap: bool = False, xalign: float = 0.0) -> Gtk.Label:
+    lb = Gtk.Label(label=texto, xalign=xalign, wrap=wrap)
+    if wrap:
+        lb.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+    for c in classes:
+        lb.add_css_class(c)
+    return lb
+
+
+def botao(texto: str, ao_clicar, *classes: str) -> Gtk.Button:
+    b = Gtk.Button(label=texto)
+    for c in classes:
+        b.add_css_class(c)
+    b.connect("clicked", lambda *_: ao_clicar())
+    return b
+
+
+def picture(caminho: Path | str | None, w: int, h: int, *classes: str) -> Gtk.Picture:
+    p = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True)
+    p.set_size_request(w, h)
+    if caminho:
+        p.set_filename(str(caminho))
+    for c in classes:
+        p.add_css_class(c)
+    return p
+
+
+def caixa(vertical: bool = True, espaco: int = 12, **kw) -> Gtk.Box:
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,
+                   spacing=espaco, **kw)
+
+
+def linha_botao(titulo: str, subtitulo: str, widget: Gtk.Widget) -> Adw.ActionRow:
+    r = Adw.ActionRow(title=titulo, subtitle=subtitulo)
+    widget.set_valign(Gtk.Align.CENTER)
+    r.add_suffix(widget)
+    return r
+
+
+# ================================================================ base das seções
+class Secao(Gtk.ScrolledWindow):
+    TITULO = ""
+    DICA = ""
+    ICONE = ""
+
+    def __init__(self, janela: "Janela"):
+        super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        self.janela = janela
+        self.corpo = caixa(espaco=14, margin_top=18, margin_bottom=24, margin_start=24, margin_end=24)
+        clamp = Adw.Clamp(maximum_size=760, child=self.corpo)
+        self.set_child(clamp)
+        self.montar()
+
+    def cabecalho(self):
+        self.corpo.append(rotulo(self.TITULO, "titulo-secao"))
+        if self.DICA:
+            self.corpo.append(rotulo(self.DICA, "dica", wrap=True))
+
+    def limpar(self):
+        while (f := self.corpo.get_first_child()) is not None:
+            self.corpo.remove(f)
+
+    def montar(self):
+        self.limpar()
+        self.cabecalho()
+        self.construir()
+
+    def construir(self):
+        pass
+
+    def aviso(self, msg: str):
+        self.janela.aviso(msg)
+
+    def executar(self, fn, *args, depois=None, ocupado: str = "Aplicando…"):
+        self.aviso(ocupado)
+
+        def pronto(r):
+            ok, msg = (r[0], r[-1]) if isinstance(r, tuple) else (True, str(r))
+            self.aviso(msg if ok else f"⚠ {msg}")
+            if depois:
+                depois(ok)
+        em_thread(fn, *args, pronto=pronto)
+
+    def grade_imagens(self, lista: list[Path], atual: Path | None, ao_escolher, w=220, h=124) -> Gtk.FlowBox:
+        fb = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, activate_on_single_click=True,
+                         max_children_per_line=3, min_children_per_line=2, row_spacing=12,
+                         column_spacing=12, homogeneous=True)
+        for p in lista:
+            item = caixa(espaco=6)
+            pic = picture(sc.miniatura(p, w * 2, h * 2), w, h, "miniatura")
+            if atual and p.resolve() == atual.resolve():
+                pic.add_css_class("atual")
+            item.append(pic)
+            item.append(rotulo(p.name, "dica", xalign=0.5))
+            item.caminho = p
+            fb.append(item)
+        fb.connect("child-activated", lambda _fb, ch: ao_escolher(ch.get_child().caminho))
+        return fb
+
+    def escolher_arquivo(self, titulo: str, mimes: list[str], ao_escolher):
+        filtro = Gtk.FileFilter(name="Imagens")
+        for m in mimes:
+            filtro.add_mime_type(m)
+        filtros = Gio.ListStore.new(Gtk.FileFilter)
+        filtros.append(filtro)
+        inicio = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) or str(Path.home())
+        dlg = Gtk.FileDialog(title=titulo, filters=filtros, default_filter=filtro,
+                             initial_folder=Gio.File.new_for_path(inicio))
+
+        def fim(d, res):
+            try:
+                f = d.open_finish(res)
+            except GLib.Error:
+                return
+            if f and f.get_path():
+                ao_escolher(Path(f.get_path()))
+        dlg.open(self.janela, None, fim)
+
+
+    def importar(self, destino: str, ao_importar):
+        """Seletor do sistema (portal) → diálogo de ajuste se a proporção não bater → cópia nova."""
+        def escolhida(p: Path):
+            try:
+                precisa = sc.precisa_ajuste(p, destino)
+            except OSError:
+                return self.aviso("⚠ não consegui abrir essa imagem")
+            if precisa:
+                ImportarImagem(self, p, destino, ao_importar).present(self.janela)
+            else:
+                self.importar_agora(p, destino, "original", None, ao_importar)
+        self.escolher_arquivo("Importar imagem", MIMES_IMAGEM, escolhida)
+
+    def importar_agora(self, src: Path, destino: str, modo: str, caixa_, ao_importar):
+        self.aviso("Importando…")
+
+        def pronto(r):
+            ok, novo, msg = r if len(r) == 3 else (False, None, r[-1])
+            self.aviso(msg if ok else f"⚠ {msg}")
+            if ok and novo:
+                ao_importar(novo)
+        em_thread(sc.importar_imagem, src, destino, modo, caixa_, pronto=pronto)
+
+
+# ================================================================ importar imagem
+class AreaRecorte(Gtk.Widget):
+    """A imagem com um retângulo de recorte: arrastar move, os cantos redimensionam.
+    A proporção fica travada na do destino. Coordenadas guardadas em pixels da textura."""
+    ALCA = 14
+    CURSORES = {"move": "move", "nw": "nwse-resize", "se": "nwse-resize",
+                "ne": "nesw-resize", "sw": "nesw-resize"}
+
+    def __init__(self, textura: Gdk.Texture, prop: float, ao_mudar):
+        super().__init__(hexpand=True, vexpand=True)
+        self.tex, self.prop, self.ao_mudar = textura, prop, ao_mudar
+        self.W, self.H = textura.get_width(), textura.get_height()
+        x, y, w, h = sc.caixa_central(self.W, self.H, prop)
+        self.ret = [x + w * 0.05, y + h * 0.05, w * 0.9, h * 0.9]   # começa em 90%, centrado
+        self.modo, self.ini, self.p0 = None, None, (0, 0)
+        self.set_size_request(460, 300)
+        arr = Gtk.GestureDrag()
+        arr.connect("drag-begin", self.comeca)
+        arr.connect("drag-update", self.arrasta)
+        arr.connect("drag-end", lambda *_: self.ao_mudar())
+        self.add_controller(arr)
+        mov = Gtk.EventControllerMotion()
+        mov.connect("motion", lambda _c, x, y: self.set_cursor_from_name(self.CURSORES.get(self.alvo(x, y))))
+        self.add_controller(mov)
+        c = sc.cores()["sd-primaria"].lstrip("#")
+        self.cor = tuple(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+    def escala(self):
+        s = min(self.get_width() / self.W, self.get_height() / self.H)
+        return s, (self.get_width() - self.W * s) / 2, (self.get_height() - self.H * s) / 2
+
+    def para_tela(self, x, y):
+        s, ox, oy = self.escala()
+        return ox + x * s, oy + y * s
+
+    def para_imagem(self, x, y):
+        s, ox, oy = self.escala()
+        return (x - ox) / s, (y - oy) / s
+
+    def alvo(self, px, py):
+        x, y, w, h = self.ret
+        for nome, (cx, cy) in {"nw": (x, y), "ne": (x + w, y), "sw": (x, y + h), "se": (x + w, y + h)}.items():
+            tx, ty = self.para_tela(cx, cy)
+            if abs(px - tx) <= self.ALCA and abs(py - ty) <= self.ALCA:
+                return nome
+        ix, iy = self.para_imagem(px, py)
+        return "move" if x <= ix <= x + w and y <= iy <= y + h else None
+
+    def comeca(self, _g, px, py):
+        self.modo, self.ini, self.p0 = self.alvo(px, py), list(self.ret), self.para_imagem(px, py)
+
+    def arrasta(self, _g, dx, dy):
+        if not self.modo:
+            return
+        s = self.escala()[0]
+        x, y, w, h = self.ini
+        if self.modo == "move":
+            self.ret = [min(max(x + dx / s, 0), self.W - w), min(max(y + dy / s, 0), self.H - h), w, h]
+        else:                                     # o canto oposto fica parado
+            esq, cima = "w" in self.modo, "n" in self.modo
+            ax, ay = (x + w if esq else x), (y + h if cima else y)
+            px, py = self.p0[0] + dx / s, self.p0[1] + dy / s
+            nw = max(abs(px - ax), abs(py - ay) * self.prop)
+            limite_w = ax if esq else self.W - ax
+            limite_h = ay if cima else self.H - ay
+            nw = max(min(nw, limite_w, limite_h * self.prop), min(self.W * 0.08, limite_w))
+            nh = nw / self.prop
+            self.ret = [ax - nw if esq else ax, ay - nh if cima else ay, nw, nh]
+        self.queue_draw()
+        self.ao_mudar(ao_vivo=True)
+
+    def caixa_real(self, largura_real: int) -> tuple[int, int, int, int]:
+        k = largura_real / self.W
+        return tuple(round(v * k) for v in self.ret)
+
+    def do_snapshot(self, sn):
+        s, ox, oy = self.escala()
+        sn.append_texture(self.tex, Graphene.Rect().init(ox, oy, self.W * s, self.H * s))
+        cr = sn.append_cairo(Graphene.Rect().init(0, 0, self.get_width(), self.get_height()))
+        X, Y = self.para_tela(*self.ret[:2])
+        w, h = self.ret[2] * s, self.ret[3] * s
+        cr.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)       # escurece fora do recorte
+        cr.rectangle(ox, oy, self.W * s, self.H * s)
+        cr.rectangle(X, Y, w, h)
+        cr.set_source_rgba(0.02, 0.03, 0.08, 0.62)
+        cr.fill()
+        cr.set_source_rgba(1, 1, 1, 0.3)                 # regra dos terços
+        cr.set_line_width(1)
+        for i in (1, 2):
+            cr.move_to(X + w * i / 3, Y)
+            cr.line_to(X + w * i / 3, Y + h)
+            cr.move_to(X, Y + h * i / 3)
+            cr.line_to(X + w, Y + h * i / 3)
+        cr.stroke()
+        cr.set_source_rgb(*self.cor)
+        cr.set_line_width(2)
+        cr.rectangle(X, Y, w, h)
+        cr.stroke()
+        for cx, cy in ((X, Y), (X + w, Y), (X, Y + h), (X + w, Y + h)):
+            cr.arc(cx, cy, 6, 0, 2 * math.pi)
+            cr.fill()
+
+
+class PreviaRecorte(Gtk.Widget):
+    """Mostra só o pedaço escolhido na AreaRecorte, já no formato do destino."""
+    def __init__(self, area: AreaRecorte, largura: int = 240):
+        super().__init__(halign=Gtk.Align.START)
+        self.area = area
+        self.set_size_request(largura, round(largura / area.prop))
+        self.set_overflow(Gtk.Overflow.HIDDEN)
+        self.add_css_class("previa")
+
+    def do_snapshot(self, sn):
+        x, y, w, _ = self.area.ret
+        k = self.get_width() / w
+        sn.append_texture(self.area.tex, Graphene.Rect().init(-x * k, -y * k, self.area.W * k, self.area.H * k))
+
+
+class ImportarImagem(Adw.Dialog):
+    """A imagem não tem a proporção do destino: recortar, redimensionar ou usar como está."""
+
+    def __init__(self, secao: Secao, src: Path, destino: str, ao_importar):
+        super().__init__(title="Importar imagem", content_width=820, content_height=560)
+        self.secao, self.src, self.destino, self.ao_importar = secao, src, destino, ao_importar
+        exib, (self.OW, self.OH) = sc.copia_exibicao(src)
+        prop = sc.proporcao_destino(destino)
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+        corpo = caixa(espaco=12, margin_top=6, margin_bottom=18, margin_start=18, margin_end=18)
+        corpo.append(rotulo(f"{src.name}: {self.OW}×{self.OH} ({self.OW / self.OH:.2f}:1). "
+                            f"O destino é {sc.descricao_destino(destino)} ({prop:.2f}:1).", "dica", wrap=True))
+        self.modo = Adw.ToggleGroup(halign=Gtk.Align.CENTER)
+        for nome, texto in (("recortar", "Recortar"), ("redimensionar", "Redimensionar"), ("original", "Usar como está")):
+            self.modo.add(Adw.Toggle(name=nome, label=texto))
+        self.modo.set_active_name("recortar")
+        self.modo.connect("notify::active-name", lambda *_: self.trocar())
+        corpo.append(self.modo)
+
+        self.pilha = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vexpand=True)
+        tex = Gdk.Texture.new_from_filename(str(exib))
+        self.area = AreaRecorte(tex, prop, self.mudou)
+        self.mini = PreviaRecorte(self.area)
+        lado = caixa(espaco=8, valign=Gtk.Align.CENTER)
+        lado.append(rotulo("Prévia", "heading"))
+        lado.append(self.mini)
+        self.tam = rotulo("", "dica")
+        lado.append(self.tam)
+        lado.append(rotulo("Arraste para mover e puxe os cantos para redimensionar; a proporção fica travada.",
+                           "dica", wrap=True))
+        lado.set_size_request(240, -1)
+        rec = caixa(False, espaco=18)
+        rec.append(self.area)
+        rec.append(lado)
+        self.pilha.add_named(rec, "recortar")
+
+        red = caixa(espaco=10)
+        self.forma = Adw.ToggleGroup(halign=Gtk.Align.CENTER)
+        self.forma.add(Adw.Toggle(name="preencher", label="Preencher"))
+        self.forma.add(Adw.Toggle(name="ajustar", label="Ajustar"))
+        self.forma.set_active_name("preencher")
+        self.forma.connect("notify::active-name", lambda *_: self.previa_redimensionar())
+        red.append(self.forma)
+        self.explica = rotulo("", "dica", xalign=0.5, wrap=True)
+        red.append(self.explica)
+        self.prev_red = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, vexpand=True)
+        self.prev_red.add_css_class("previa")
+        red.append(self.prev_red)
+        self.pilha.add_named(red, "redimensionar")
+
+        orig = caixa(espaco=10)
+        orig.append(rotulo("Copia a imagem inteira, sem mudanças. Na tela ela é ajustada pelo próprio "
+                           "Noctalia (pode sobrar ou cortar um pedaço).", "dica", xalign=0.5, wrap=True))
+        p = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, vexpand=True)
+        p.set_filename(str(exib))
+        orig.append(p)
+        self.pilha.add_named(orig, "original")
+        corpo.append(self.pilha)
+
+        bts = caixa(False, halign=Gtk.Align.END)
+        bts.append(botao("Cancelar", self.close, "pill"))
+        bts.append(botao("Importar", self.importar, "suggested-action", "pill"))
+        corpo.append(bts)
+        tv.set_content(corpo)
+        self.set_child(tv)
+        self.mudou()
+
+    def modo_escolhido(self) -> str:
+        m = self.modo.get_active_name()
+        return self.forma.get_active_name() if m == "redimensionar" else m
+
+    def trocar(self):
+        self.pilha.set_visible_child_name(self.modo.get_active_name())
+        if self.modo.get_active_name() == "redimensionar":
+            self.previa_redimensionar()
+
+    def mudou(self, ao_vivo: bool = False):
+        self.mini.queue_draw()
+        _, _, w, h = self.area.caixa_real(self.OW)
+        self.tam.set_label(f"Recorte: {w}×{h} px")
+
+    def previa_redimensionar(self):
+        modo = self.forma.get_active_name()
+        self.explica.set_label("Preencher: amplia até cobrir e corta o excesso pelo centro." if modo == "preencher"
+                               else "Ajustar: a imagem inteira, com bordas desfocadas da própria imagem.")
+        em_thread(sc.previa_ajuste, self.src, self.destino, modo, None, 640,
+                  pronto=lambda p: isinstance(p, Path) and self.prev_red.set_filename(str(p)))
+
+    def importar(self):
+        modo = self.modo_escolhido()
+        caixa_ = self.area.caixa_real(self.OW) if modo == "recortar" else None
+        self.close()
+        self.secao.importar_agora(self.src, self.destino, modo, caixa_, self.ao_importar)
+
+
+# ================================================================ seções
+class Papel(Secao):
+    TITULO, ICONE = "Papel de parede", "preferences-desktop-wallpaper-symbolic"
+    DICA = f"Clique numa imagem para aplicar (transição em fade). Pasta: {sc.curto(sc.WALLS)}"
+
+    def construir(self):
+        self.corpo.append(self.grade_imagens(sc.imagens(), sc.papel_atual(), self.aplicar))
+        self.corpo.append(botao("Importar imagem…", lambda: self.importar("papel", lambda _p: self.montar()), "pill"))
+
+    def aplicar(self, p: Path):
+        self.executar(sc.aplicar_papel, p, depois=lambda ok: self.montar())
+
+
+class Bloqueio(Secao):
+    TITULO, ICONE = "Tela de bloqueio", "system-lock-screen-symbolic"
+    DICA = "Escolha o fundo e veja a prévia; \"Usar esta\" aplica."
+
+    def construir(self):
+        self.escolhida = sc.bloqueio_atual() or sc.papel_atual()
+        ov = Gtk.Overlay()
+        self.previa = picture(self.escolhida, 560, 315, "previa")
+        ov.set_child(self.previa)
+        relogio = rotulo(GLib.DateTime.new_now_local().format("%H:%M"), "relogio-previa")
+        relogio.set_halign(Gtk.Align.START)
+        relogio.set_valign(Gtk.Align.END)
+        relogio.set_margin_start(24)
+        relogio.set_margin_bottom(16)
+        ov.add_overlay(relogio)
+        ov.set_halign(Gtk.Align.CENTER)
+        self.corpo.append(ov)
+        self.nome = rotulo(f"Prévia: {self.escolhida.name if self.escolhida else '—'}", "dica", xalign=0.5)
+        self.corpo.append(self.nome)
+        self.corpo.append(self.grade_imagens(sc.imagens(), sc.bloqueio_atual(), self.ver, w=160, h=90))
+        bts = caixa(False, halign=Gtk.Align.CENTER)
+        bts.append(botao("Usar esta", self.usar, "suggested-action", "pill"))
+        bts.append(botao("Importar imagem…", lambda: self.importar("bloqueio", self.importada), "pill"))
+        bts.append(botao("Abrir editor do bloqueio", lambda: (sc.editor_bloqueio(),
+                                                              self.aviso("Editor aberto — Pronto para sair.")), "pill"))
+        self.corpo.append(bts)
+
+    def ver(self, p: Path):
+        self.escolhida = p
+        self.previa.set_filename(str(p))
+        self.nome.set_label(f"Prévia: {p.name}")
+
+    def importada(self, p: Path):
+        self.montar()
+        self.ver(p)
+
+    def usar(self):
+        if self.escolhida:
+            self.executar(sc.aplicar_bloqueio, self.escolhida, depois=lambda ok: self.montar())
+
+
+class Banner(Secao):
+    TITULO, ICONE = "Banner do launcher", "view-wrapped-symbolic"
+    DICA = "A prévia já mostra o recorte no formato do banner (2,4:1)."
+    POS_H = [("Esquerda", 0.0), ("Centro", 0.5), ("Direita", 1.0)]
+    POS_V = [("Topo", 0.0), ("Meio", 0.5), ("Base", 1.0)]
+    ZOOM = [("Largura 60%", 0.6), ("Largura 80%", 0.8), ("Largura 100%", 1.0)]
+
+    def construir(self):
+        lista = sc.imagens_banner()
+        self.src = lista[0] if lista else None
+        self.previa = picture(sc.BANNER if sc.BANNER.exists() else None, 600, 250, "previa")
+        self.previa.set_halign(Gtk.Align.CENTER)
+        self.corpo.append(self.previa)
+        opcoes = caixa(False, halign=Gtk.Align.CENTER)
+        self.dd = []
+        for itens, ini in ((self.POS_H, 2), (self.POS_V, 2), (self.ZOOM, 0)):
+            d = Gtk.DropDown.new_from_strings([n for n, _ in itens])
+            d.set_selected(ini)
+            d.connect("notify::selected", lambda *_: self.atualizar())
+            d.itens = itens
+            self.dd.append(d)
+            opcoes.append(d)
+        self.corpo.append(opcoes)
+        self.corpo.append(self.grade_imagens(lista, None, self.ver, w=160, h=90))
+        bts = caixa(False, halign=Gtk.Align.CENTER)
+        bts.append(botao("Recortar e aplicar", self.aplicar, "suggested-action", "pill"))
+        bts.append(botao("Importar imagem…", lambda: self.importar("banner", self.importada), "pill"))
+        self.corpo.append(bts)
+        self.atualizar()
+
+    def importada(self, p: Path):
+        self.montar()
+        if not sc.precisa_ajuste(p, "banner"):          # já está em 2,4:1: usa a imagem inteira
+            self.dd[2].set_selected(len(self.ZOOM) - 1)
+        self.ver(p)
+
+    def valores(self):
+        return [d.itens[d.get_selected()][1] for d in self.dd]
+
+    def ver(self, p: Path):
+        self.src = p
+        self.atualizar()
+
+    def atualizar(self):
+        if self.src:
+            self.previa.set_filename(str(sc.previa_banner(self.src, *self.valores())))
+
+    def aplicar(self):
+        if self.src:
+            self.executar(sc.aplicar_banner, self.src, *self.valores())
+
+
+class CapturaAtalho(Adw.Dialog):
+    """Pede a nova combinação. Os atalhos do sistema ficam suspensos enquanto está aberto."""
+    MODIFICADORES = {"Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Super_L",
+                     "Super_R", "Meta_L", "Meta_R", "ISO_Level3_Shift", "Hyper_L", "Hyper_R"}
+    MASCARAS = [(Gdk.ModifierType.SUPER_MASK, "Mod"), (Gdk.ModifierType.CONTROL_MASK, "Ctrl"),
+                (Gdk.ModifierType.ALT_MASK, "Alt"), (Gdk.ModifierType.SHIFT_MASK, "Shift")]
+    MOD_DA_TECLA = {"Super": "Mod", "Meta": "Mod", "Control": "Ctrl", "Alt": "Alt", "Shift": "Shift"}
+
+    def __init__(self, secao: "Atalhos", item: dict):
+        super().__init__(title="Novo atalho", content_width=440)
+        self.secao, self.item, self.combo = secao, item, None
+        self.so_mods: set[str] = set()
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+        b = caixa(espaco=12, margin_top=12, margin_bottom=18, margin_start=18, margin_end=18)
+        b.append(rotulo(f"{item['nome']}", "heading", xalign=0.5))
+        b.append(rotulo(f"Atual: {sc.combo_bonito(item['combo'])}", "dica", xalign=0.5))
+        self.mostra = rotulo("Aperte a nova combinação…", "captura", xalign=0.5)
+        b.append(self.mostra)
+        self.info = rotulo("Esc cancela. Os atalhos do sistema ficam pausados aqui.", "dica", wrap=True, xalign=0.5)
+        b.append(self.info)
+        self.gravar = botao("Gravar", self.confirmar, "suggested-action", "pill")
+        self.gravar.set_sensitive(False)
+        self.gravar.set_halign(Gtk.Align.CENTER)
+        b.append(self.gravar)
+        tv.set_content(b)
+        self.set_child(tv)
+        ctl = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        ctl.connect("key-pressed", self.tecla)
+        ctl.connect("key-released", self.solta)
+        self.add_controller(ctl)
+        self.connect("closed", lambda *_: self.secao.janela.liberar_atalhos())
+
+    def mods(self, estado) -> set[str]:
+        return {nome for m, nome in self.MASCARAS if estado & m}
+
+    def tecla(self, ctl, keyval, keycode, estado):
+        nome = Gdk.keyval_name(keyval) or ""
+        if nome in self.MODIFICADORES:
+            self.so_mods = self.mods(estado) | {self.MOD_DA_TECLA.get(nome.split("_")[0], "")} - {""}
+            return True
+        mods = self.mods(estado)
+        if nome == "Escape" and not mods:
+            self.close()
+            return True
+        self.so_mods = set()
+        # tecla sem o efeito do Shift (Shift+, vira "Comma", não "less")
+        ok, kv, *_ = ctl.get_widget().get_display().translate_key(keycode, 0, ctl.get_group())
+        base = Gdk.keyval_name(kv) if ok and kv else nome
+        self.definir(sc.combo_texto(mods, base))
+        return True
+
+    def solta(self, ctl, keyval, keycode, estado):
+        nome = Gdk.keyval_name(keyval) or ""
+        if nome in self.MODIFICADORES and self.so_mods and self.combo is None:
+            self.definir("+".join(m for m in sc.ORDEM_MODS if m in self.so_mods))   # ex.: só "Mod"
+        self.so_mods = set()
+
+    def definir(self, combo: str):
+        self.combo = combo
+        self.mostra.set_label(sc.combo_bonito(combo))
+        cs = sc.conflitos(combo, ignorar=self.item["combo"])
+        sidera = [c for c in cs if c[2]]
+        if sidera:
+            self.info.set_label(f"⚠ Já é \"{sc.nome_acao(sidera[0][1])}\" no Sidera. Escolha outra.")
+            self.gravar.set_sensitive(False)
+        elif cs:
+            self.info.set_label(f"⚠ Substitui o padrão do Umbriel: \"{sc.nome_acao(cs[0][1])}\".")
+            self.gravar.set_label("Gravar mesmo assim")
+            self.gravar.set_sensitive(True)
+        else:
+            self.info.set_label("Livre. Vai validar com o Umbriel antes de aplicar.")
+            self.gravar.set_label("Gravar")
+            self.gravar.set_sensitive(True)
+
+    def confirmar(self):
+        combo, antigo = self.combo, self.item["combo"]
+        self.close()
+        self.secao.executar(sc.alterar_atalho, antigo, combo, depois=lambda ok: self.secao.montar(),
+                            ocupado="Validando com o Umbriel…")
+
+
+class Atalhos(Secao):
+    TITULO, ICONE = "Atalhos", "preferences-desktop-keyboard-shortcuts-symbolic"
+    DICA = ("Clique na tecla e aperte a nova combinação. Conflitos são avisados; a mudança é "
+            "validada com o Umbriel e desfeita sozinha se falhar. Super+/ mostra todos os atalhos.")
+
+    def construir(self):
+        grupo = Adw.PreferencesGroup()
+        for item in sc.atalhos_sidera():
+            b = Gtk.Button(label=sc.combo_bonito(item["combo"]))
+            b.add_css_class("tecla")
+            b.connect("clicked", lambda _b, it=item: self.capturar(it))
+            sub = item["acao"] if item["nome"] != item["acao"] else ""
+            r = linha_botao(item["nome"], GLib.markup_escape_text(sub[:70]), b)
+            grupo.add(r)
+        self.corpo.append(grupo)
+
+    def capturar(self, item: dict):
+        self.janela.pausar_atalhos()
+        CapturaAtalho(self, item).present(self.janela)
+
+
+class Aparencia(Secao):
+    TITULO, ICONE = "Aparência", "applications-graphics-symbolic"
+    DICA = "Bordas do Umbriel, Kitty, launcher e este app acompanham a paleta. GTK/Qt ficam com as cores originais."
+
+    def construir(self):
+        atual = sc.paleta_atual()
+        g = Adw.PreferencesGroup(title="Paleta")
+        primeiro = None
+        for chave, (nome, alvo) in sc.PALETAS.items():
+            ck = Gtk.CheckButton(group=primeiro, sensitive=sc.paleta_disponivel(chave))
+            primeiro = primeiro or ck
+            ck.set_active(atual == " ".join(alvo) or (chave == "wall" and atual.startswith("wallpaper")))
+            ck.connect("toggled", lambda c, k=chave: c.get_active() and self.paleta(k))
+            r = Adw.ActionRow(title=nome, activatable_widget=ck)
+            r.add_prefix(ck)
+            g.add(r)
+        self.corpo.append(g)
+
+        a = sc.areas_atual()
+        g2 = Adw.PreferencesGroup(title="Áreas de trabalho",
+                                  description="Os símbolos viram os nomes das 7 áreas; as janelas ficam onde estão.")
+        self.estilo = a["estilo"]
+        primeiro = None
+        for chave, nome in sc.ESTILOS_AREAS.items():
+            ck = Gtk.CheckButton(group=primeiro, active=chave == a["estilo"])
+            primeiro = primeiro or ck
+            ck.connect("toggled", lambda c, k=chave: c.get_active() and self.mudar_estilo(k))
+            r = Adw.ActionRow(title=nome, activatable_widget=ck)
+            r.add_prefix(ck)
+            g2.add(r)
+        self.conjuntos = list(sc.CONJUNTOS_SIMBOLOS.items())
+        nomes = [" ".join(v) for _, v in self.conjuntos] + ["Personalizado…"]
+        self.combo = Adw.ComboRow(title="Quais símbolos", model=Gtk.StringList.new(nomes))
+        ini = next((i for i, (_, v) in enumerate(self.conjuntos) if v == a["simbolos"]),
+                   len(self.conjuntos) if a["simbolos"] else 0)
+        self.combo.set_selected(ini)
+        self.combo.connect("notify::selected", lambda *_: self.previa())
+        g2.add(self.combo)
+        self.livre = Adw.EntryRow(title="Personalizado: 7 símbolos separados por espaço")
+        self.livre.set_text(" ".join(a["simbolos"]) if ini == len(self.conjuntos) else "")
+        self.livre.connect("changed", lambda *_: self.previa())
+        g2.add(self.livre)
+        self.mostra = rotulo("", "simbolos", xalign=0.5)
+        self.corpo.append(g2)
+        self.corpo.append(self.mostra)
+        self.corpo.append(botao("Aplicar estilo das áreas", self.aplicar_areas, "suggested-action", "pill"))
+        self.previa()
+
+    def simbolos(self) -> list[str]:
+        i = self.combo.get_selected()
+        return self.conjuntos[i][1] if i < len(self.conjuntos) else self.livre.get_text().split()
+
+    def previa(self):
+        simb = self.simbolos()
+        self.livre.set_visible(self.combo.get_selected() == len(self.conjuntos))
+        self.combo.set_sensitive(self.estilo == "simbolos")
+        self.mostra.set_label({"pontos": "●  ●  ●  ●  ●  ●  ●", "numeros": "1  2  3  4  5  6  7"}.get(
+            self.estilo, "  ".join(simb)))
+
+    def mudar_estilo(self, k: str):
+        self.estilo = k
+        self.previa()
+
+    def aplicar_areas(self):
+        self.executar(sc.aplicar_areas, self.estilo, self.simbolos(), ocupado="Aplicando nas áreas…")
+
+    def paleta(self, chave: str):
+        self.executar(sc.aplicar_paleta, chave, depois=lambda ok: ok and self.janela.recarregar_css())
+
+
+class AreaDeTrabalho(Secao):
+    TITULO, ICONE = "Área de trabalho", "user-desktop-symbolic"
+
+    def construir(self):
+        texto, autor = sc.frase_atual()
+        self.corpo.append(rotulo("Frase do widget", "heading"))
+        self.texto = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=10, bottom_margin=10,
+                                  left_margin=12, right_margin=12)
+        self.texto.get_buffer().set_text(texto)
+        moldura = Gtk.Frame(child=self.texto)
+        moldura.add_css_class("card")
+        moldura.set_size_request(-1, 90)
+        self.corpo.append(moldura)
+        g = Adw.PreferencesGroup()
+        self.autor = Adw.EntryRow(title="Autor")
+        self.autor.set_text(autor)
+        g.add(self.autor)
+        self.corpo.append(g)
+        self.corpo.append(botao("Salvar frase", self.salvar, "suggested-action", "pill"))
+
+        g2 = Adw.PreferencesGroup(title="GIF", description="Clique para usar.")
+        g2.add(self.grade_imagens(sc.gifs(), sc.gif_atual(), self.gif, w=140, h=140))
+        self.corpo.append(g2)
+        self.corpo.append(botao("Adicionar GIF…", self.add_gif, "pill"))
+
+        atual = sc.player_atual()
+        self.players = sc.players_instalados()
+        g3 = Adw.PreferencesGroup(title="Player de música",
+                                  description=f"Launcher → Música → Abrir player. Atual: {atual['NOME'] or 'nenhum'}")
+        self.combo = Adw.ComboRow(title="Instalados", model=Gtk.StringList.new(
+            [f"{d['nome']} — {d['origem']}" for d in self.players] or ["nenhum encontrado"]))
+        self.combo.set_selected(next((i for i, d in enumerate(self.players) if d["cmd"] == atual["CMD"]), 0))
+        usar = botao("Usar", self.usar_player, "flat")
+        usar.set_valign(Gtk.Align.CENTER)
+        usar.set_sensitive(bool(self.players))
+        self.combo.add_suffix(usar)
+        g3.add(self.combo)
+        self.cmd = Adw.EntryRow(title="Outro app: comando")
+        self.appid = Adw.EntryRow(title="app_id da janela (opcional)")
+        g3.add(self.cmd)
+        g3.add(self.appid)
+        self.corpo.append(g3)
+        self.corpo.append(botao("Usar comando", self.manual, "pill"))
+
+    def salvar(self):
+        buf = self.texto.get_buffer()
+        t = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)
+        self.executar(sc.salvar_frase, t, self.autor.get_text())
+
+    def gif(self, p: Path):
+        self.executar(sc.aplicar_gif, p, depois=lambda ok: self.montar())
+
+    def add_gif(self):
+        self.escolher_arquivo("Adicionar GIF", ["image/gif", "image/png", "image/webp"],
+                              lambda p: self.executar(sc.adicionar_gif, p, depois=lambda ok: self.montar()))
+
+    def usar_player(self):
+        d = self.players[self.combo.get_selected()]
+        self.executar(sc.gravar_player, d["nome"], d["cmd"], d["appid"], depois=lambda ok: self.montar())
+
+    def manual(self):
+        self.executar(sc.player_manual, self.cmd.get_text(), self.appid.get_text(), depois=lambda ok: self.montar())
+
+
+class Sistema(Secao):
+    TITULO, ICONE = "Sistema", "emblem-system-symbolic"
+
+    def construir(self):
+        g = Adw.PreferencesGroup(title="Teclado", description=f"Ativos: {sc.layouts_ativos()}")
+        tem_us = "English" in sc.layouts_ativos()
+        primeiro = None
+        for chave, (_, _, nome) in sc.TECLADO_GLOBAL.items():
+            ck = Gtk.CheckButton(group=primeiro, active=(chave == "brus") == tem_us)
+            primeiro = primeiro or ck
+            ck.connect("toggled", lambda c, k=chave: c.get_active() and self.executar(sc.teclado_global, k))
+            r = Adw.ActionRow(title=nome[0].upper() + nome[1:], activatable_widget=ck,
+                              subtitle="Super+Alt+Espaço alterna" if chave == "brus" else "")
+            r.add_prefix(ck)
+            g.add(r)
+        self.devs = sc.teclados_fisicos()
+        self.dev = Adw.ComboRow(title="Layout por teclado", model=Gtk.StringList.new(self.devs or ["—"]))
+        self.lay = Adw.ComboRow(title="Layout", model=Gtk.StringList.new([n for n, _, _ in sc.LAYOUTS_DISPOSITIVO]))
+        aplicar = botao("Aplicar", self.por_dev, "flat")
+        aplicar.set_valign(Gtk.Align.CENTER)
+        self.lay.add_suffix(aplicar)
+        g.add(self.dev)
+        g.add(self.lay)
+        g.add(linha_botao("Remover layouts por teclado", "", botao("Remover", lambda: self.executar(sc.limpar_teclados), "flat")))
+        self.corpo.append(g)
+
+        info = sc.bateria_info()
+        g2 = Adw.PreferencesGroup(title="Bateria", description=sc.bateria_descricao(info))
+        for chave, nome in sc.bateria_opcoes(info):
+            b = botao("Aplicar", lambda k=chave: self.executar(sc.bateria_aplicar, k, depois=lambda ok: self.montar()), "flat")
+            b.set_sensitive(bool(info.get("gravavel")))
+            g2.add(linha_botao(nome, "", b))
+        if info["tipo"] and not info.get("gravavel"):
+            g2.add(Adw.ActionRow(title="Sem permissão", subtitle="falta a regra udev do Sidera (rode o instalar.sh)"))
+        self.corpo.append(g2)
+
+        g3 = Adw.PreferencesGroup(title="Backup e restauração",
+                                  description=f"Snapshot do snapper (root e home) + commit em {sc.curto(sc.REPO)}.")
+        self.desc = Adw.EntryRow(title="Descrição do ponto (opcional)")
+        criar = botao("Criar", self.criar, "suggested-action")
+        criar.set_valign(Gtk.Align.CENTER)
+        criar.set_sensitive(sc.tem_snapper())
+        self.desc.add_suffix(criar)
+        g3.add(self.desc)
+        g3.add(linha_botao("Pontos existentes", "os 15 mais recentes de cada configuração",
+                           botao("Listar", self.listar, "flat")))
+        ba = botao("Abrir", lambda: self.aviso(sc.abrir_btrfs_assistant()[1]), "flat")
+        ba.set_sensitive(sc.tem_btrfs_assistant())
+        g3.add(linha_botao("Btrfs Assistant", "restaurar, comparar e apagar snapshots", ba))
+        self.corpo.append(g3)
+        self.log = Gtk.TextView(editable=False, monospace=True, top_margin=8, left_margin=10)
+        self.log.add_css_class("mono")
+        self.log_moldura = Gtk.Frame(child=self.log, visible=False)
+        self.corpo.append(self.log_moldura)
+
+    def por_dev(self):
+        if not self.devs:
+            return self.aviso("nenhum teclado encontrado")
+        _, lay, var = sc.LAYOUTS_DISPOSITIVO[self.lay.get_selected()]
+        self.executar(sc.teclado_por_dispositivo, self.devs[self.dev.get_selected()], lay, var)
+
+    def mostrar_log(self, txt: str):
+        self.log.get_buffer().set_text(txt)
+        self.log_moldura.set_visible(True)
+
+    def criar(self):
+        self.aviso("Criando snapshots…")
+
+        def pronto(r):
+            ok, linhas, msg = r if len(r) == 3 else (False, [], r[1])
+            self.mostrar_log("\n".join(linhas))
+            self.aviso(msg if ok else f"⚠ {msg}")
+        em_thread(sc.criar_ponto, self.desc.get_text(), pronto=pronto)
+
+    def listar(self):
+        em_thread(lambda: (True, sc.listar_pontos()), pronto=lambda r: self.mostrar_log(r[1]))
+
+
+SECOES = [("papel", Papel), ("bloqueio", Bloqueio), ("banner", Banner), ("atalhos", Atalhos),
+          ("aparencia", Aparencia), ("area", AreaDeTrabalho), ("sistema", Sistema)]
+
+
+# ================================================================ janela
+class Janela(Adw.ApplicationWindow):
+    def __init__(self, app: Adw.Application, inicial: str):
+        super().__init__(application=app, title="Sidera", default_width=960, default_height=620)
+        self.css = Gtk.CssProvider()
+        self.recarregar_css()
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.css,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.toasts = Adw.ToastOverlay()
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self.secoes: dict[str, Secao] = {}
+
+        lista = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        lista.add_css_class("navigation-sidebar")
+        for chave, cls in SECOES:
+            r = Gtk.ListBoxRow()
+            b = caixa(False, espaco=12, margin_top=8, margin_bottom=8, margin_start=6)
+            b.append(Gtk.Image.new_from_icon_name(cls.ICONE))
+            b.append(rotulo(cls.TITULO))
+            r.set_child(b)
+            r.chave = chave
+            lista.append(r)
+        lista.connect("row-selected", lambda _l, r: r and self.mostrar(r.chave))
+
+        lateral = Adw.ToolbarView()
+        lateral.add_top_bar(Adw.HeaderBar(show_title=True, title_widget=rotulo("✦ Sidera", "heading")))
+        lateral.set_content(Gtk.ScrolledWindow(child=lista, vexpand=True))
+        self.titulo = Adw.WindowTitle(title="")         # o título já está no corpo da seção
+        conteudo = Adw.ToolbarView()
+        conteudo.add_top_bar(Adw.HeaderBar(title_widget=self.titulo))
+        conteudo.set_content(self.stack)
+        split = Adw.NavigationSplitView(
+            sidebar=Adw.NavigationPage(child=lateral, title="Sidera"),
+            content=Adw.NavigationPage(child=conteudo, title="Ajustes"),
+            min_sidebar_width=190, max_sidebar_width=210)
+        self.toasts.set_child(split)
+        self.set_content(self.toasts)
+
+        self.lista = lista
+        self.selecionar(inicial)
+
+    def selecionar(self, chave: str):
+        alvo = next((i for i, (k, _) in enumerate(SECOES) if k == chave), 0)
+        self.lista.select_row(self.lista.get_row_at_index(alvo))
+
+    def mostrar(self, chave: str):
+        if chave not in self.secoes:
+            cls = dict(SECOES)[chave]
+            self.secoes[chave] = cls(self)
+            self.stack.add_named(self.secoes[chave], chave)
+        self.stack.set_visible_child_name(chave)
+
+    def aviso(self, msg: str):
+        self.toasts.dismiss_all()
+        self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(msg), timeout=4))
+
+    def recarregar_css(self):
+        self.css.load_from_string(css_da_paleta())
+
+    def pausar_atalhos(self):
+        s = self.get_surface()
+        if isinstance(s, Gdk.Toplevel):
+            s.inhibit_system_shortcuts(None)
+
+    def liberar_atalhos(self):
+        s = self.get_surface()
+        if isinstance(s, Gdk.Toplevel):
+            s.restore_system_shortcuts()
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self.inicial = "papel"
+
+    def do_command_line(self, cmd):
+        args = cmd.get_arguments()[1:]
+        self.inicial = args[0] if args else self.inicial
+        self.activate()
+        return 0
+
+    def do_activate(self):
+        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        Gtk.Settings.get_default().set_property("gtk-font-name", "Outfit 11")
+        win = self.props.active_window
+        if win:
+            win.selecionar(self.inicial)
+            win.present()
+            return
+        Janela(self, self.inicial).present()
+
+
+if __name__ == "__main__":
+    sys.exit(App().run(sys.argv))

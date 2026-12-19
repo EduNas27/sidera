@@ -1,0 +1,13 @@
+/* Gerado pelo Noctalia (template de usuário rofi_sidera). Não edite: muda com a paleta. */
+* {
+    sd-fundo:        #{{colors.surface.default.hex_stripped}}cc;
+    sd-superficie:   #{{colors.surface_container.default.hex_stripped}}e6;
+    sd-variante:     #{{colors.hover.default.hex_stripped}};
+    sd-primaria:     #{{colors.primary.default.hex_stripped}};
+    sd-on-primaria:  #{{colors.on_primary.default.hex_stripped}};
+    sd-secundaria:   #{{colors.secondary.default.hex_stripped}};
+    sd-texto:        #{{colors.on_surface.default.hex_stripped}};
+    sd-texto2:       #{{colors.on_surface_variant.default.hex_stripped}};
+    sd-contorno:     #{{colors.outline_variant.default.hex_stripped}};
+    sd-erro:         #{{colors.error.default.hex_stripped}};
+}

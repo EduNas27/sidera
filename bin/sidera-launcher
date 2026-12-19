@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Sidera — abre o launcher rofi (Super sozinho / botão ✦ da barra). Se já estiver
+# aberto, fecha. Modos, nesta ordem: Apps → Arquivos → Área de transferência → Música
+# (← / → trocam de modo; os botões redondos do banner mostram o ativo).
+# Uso: sidera-launcher [drun|filebrowser|clip|musica]
+pkill -x rofi && exit 0
+B="$HOME/.local/bin"
+rofi -show "${1:-drun}" \
+     -modes "drun,filebrowser,clip:$B/sidera-rofi-clip,musica:$B/sidera-rofi-musica" \
+     -theme "$HOME/.config/rofi/sidera.rasi"
+[ $? = 10 ] && noctalia msg panel-toggle session     # Alt+P / botão ⏻ do banner
+exit 0

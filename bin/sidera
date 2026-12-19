@@ -1,0 +1,490 @@
+#!/usr/bin/env python3
+"""sidera — menu do tema Sidera no terminal (Noctalia + Umbriel).
+
+Toda a lógica fica em sidera_comum.py (a mesma do app gráfico `sidera-app`): aqui
+só há telas. Cada mudança usa primeiro a IPC do Noctalia e faz um commit automático
+no repositório do Sidera. Itens indisponíveis aparecem desativados, com o motivo.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from textual import on
+from textual.app import App, ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.screen import Screen
+from textual.theme import Theme
+from textual.widgets import (Button, Footer, Input, Label, ListItem, ListView,
+                             Log, Select, Static, TextArea)
+
+import sidera_comum as sc
+
+
+def em_kitty() -> bool:
+    return bool(os.environ.get("KITTY_WINDOW_ID")) and shutil.which("kitty") is not None
+
+
+def tema_da_paleta() -> Theme:
+    c = sc.cores()
+    return Theme(
+        name="sidera", dark=True,
+        primary=c["sd-primaria"], secondary=c["sd-secundaria"], accent=c["sd-secundaria"],
+        error=c["sd-erro"], background=c["sd-fundo"], surface=c["sd-superficie"],
+        panel=c["sd-variante"], foreground=c["sd-texto"], boost=c["sd-variante"],
+    )
+
+
+def caminho(txt: str) -> Path:
+    return Path(os.path.expanduser(txt.strip()))
+
+
+# ---------------------------------------------------------------- telas base
+class Sub(Screen):
+    BINDINGS = [Binding("escape", "app.pop_screen", "Voltar")]
+    TITULO = ""
+
+    def status(self, msg) -> None:
+        if isinstance(msg, tuple):
+            msg = msg[-1]
+        self.query_one("#status", Static).update(msg)
+
+    # importar imagem (papel, bloqueio, banner): a mesma lógica do app, em opções simples
+    DESTINO = ""
+
+    def compose_importar(self) -> ComposeResult:
+        yield Label(f"Importar imagem (caminho). Destino: {sc.descricao_destino(self.DESTINO)}; "
+                    "se a proporção for outra:", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="~/Downloads/foto.jpg", id="caminho-imp")
+            yield Select([("Recorte central", "preencher"), ("Ajustar (bordas desfocadas)", "ajustar"),
+                          ("Usar como está", "original")], value="preencher", allow_blank=False, id="modo-imp")
+            yield Button("Importar", id="importar")
+
+    @on(Button.Pressed, "#importar")
+    def importar(self):
+        src = caminho(self.query_one("#caminho-imp", Input).value)
+        modo = self.query_one("#modo-imp", Select).value
+        try:
+            if src.is_file() and modo != "original" and not sc.precisa_ajuste(src, self.DESTINO):
+                modo = "original"                     # já tem a proporção certa
+        except OSError:
+            return self.status("não consegui abrir essa imagem")
+        ok, novo, msg = sc.importar_imagem(src, self.DESTINO, modo)
+        self.status(msg + (" — reabra esta tela para vê-la." if ok else ""))
+
+    def compose_corpo(self) -> ComposeResult:
+        yield from ()
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="caixa"):
+            yield Label(f"✦ {self.TITULO}", id="titulo")
+            yield from self.compose_corpo()
+            yield Static("", id="status")
+        yield Footer()
+
+    def indice(self) -> int | None:
+        return self.query_one("#lista", ListView).index
+
+
+class Papel(Sub):
+    TITULO = "Papel de parede"
+    DESTINO = "papel"
+
+    def compose_corpo(self):
+        self.lista = sc.imagens()
+        atual = sc.papel_atual()
+        yield Label(f"Pasta: {sc.WALLS}   •   atual: {atual.name if atual else '?'}", classes="dica")
+        yield ListView(*[ListItem(Label(p.name)) for p in self.lista], id="lista")
+        with Horizontal(classes="botoes"):
+            yield Button("Aplicar (fade)", id="aplicar", variant="primary")
+            yield Button("Miniaturas", id="minis", disabled=not em_kitty(),
+                         tooltip=None if em_kitty() else "precisa rodar dentro do kitty")
+        if not em_kitty():
+            yield Label("Miniaturas desativadas: abra o menu pelo kitty (protocolo de imagens).", classes="aviso")
+        yield from self.compose_importar()
+
+    @on(Button.Pressed, "#aplicar")
+    def aplicar(self):
+        i = self.indice()
+        self.status(sc.aplicar_papel(self.lista[i]) if i is not None else "Escolha uma imagem.")
+
+    @on(Button.Pressed, "#minis")
+    def minis(self):
+        with self.app.suspend():
+            os.system("clear")
+            for p in self.lista:
+                print(f"\n  {p.name}")
+                subprocess.run(["kitty", "+kitten", "icat", "--align", "left", str(p)])
+            input("\n  Enter para voltar ao menu… ")
+
+
+class Banner(Sub):
+    TITULO = "Banner do launcher (recorte)"
+    DESTINO = "banner"
+
+    def compose_corpo(self):
+        self.lista = sc.imagens_banner()
+        yield Label("Recorta a imagem em 2,4:1 e salva em launcher-banner.png.", classes="dica")
+        yield ListView(*[ListItem(Label(p.name)) for p in self.lista], id="lista")
+        with Horizontal(classes="botoes"):
+            yield Select([("Esquerda", 0.0), ("Centro", 0.5), ("Direita", 1.0)], value=1.0,
+                         allow_blank=False, id="hx")
+            yield Select([("Topo", 0.0), ("Meio", 0.5), ("Base", 1.0)], value=1.0,
+                         allow_blank=False, id="vy")
+            yield Select([("Largura 60%", 0.6), ("Largura 80%", 0.8), ("Largura 100%", 1.0)],
+                         value=0.6, allow_blank=False, id="zoom")
+        yield Button("Recortar e aplicar", id="ok", variant="primary")
+        yield from self.compose_importar()
+
+    @on(Button.Pressed, "#ok")
+    def ok(self):
+        i = self.indice()
+        if i is None:
+            return self.status("Escolha uma imagem.")
+        self.status(sc.aplicar_banner(self.lista[i], self.query_one("#hx", Select).value,
+                                      self.query_one("#vy", Select).value,
+                                      self.query_one("#zoom", Select).value))
+
+
+class Gif(Sub):
+    TITULO = "GIF da área de trabalho"
+
+    def compose_corpo(self):
+        self.lista = sc.gifs()
+        atual = sc.gif_atual()
+        yield Label(f"Atual: {atual.name if atual else '—'}   •   pasta {sc.GIFS}", classes="dica")
+        yield ListView(*[ListItem(Label(p.name)) for p in self.lista], id="lista")
+        yield Button("Usar este", id="usar", variant="primary")
+        yield Label("Adicionar GIF (caminho):")
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="~/Downloads/gatinho.gif", id="caminho")
+            yield Button("Adicionar e usar", id="add")
+
+    @on(Button.Pressed, "#usar")
+    def usar(self):
+        i = self.indice()
+        self.status(sc.aplicar_gif(self.lista[i]) if i is not None else "Escolha um GIF.")
+
+    @on(Button.Pressed, "#add")
+    def add(self):
+        self.status(sc.adicionar_gif(caminho(self.query_one("#caminho", Input).value)))
+
+
+class Paleta(Sub):
+    TITULO = "Paleta de cores"
+
+    def compose_corpo(self):
+        yield Label(f"Atual: {sc.paleta_atual()}", classes="dica")
+        with Vertical(classes="opcoes"):
+            for chave, (nome, _) in sc.PALETAS.items():
+                yield Button(nome, id=chave, variant="primary" if chave == "sidera" else "default",
+                             disabled=not sc.paleta_disponivel(chave))
+        yield Label("Bordas do Umbriel, Kitty e launcher acompanham. GTK/Qt ficam com as cores originais.", classes="dica")
+
+    @on(Button.Pressed)
+    def escolher(self, ev: Button.Pressed):
+        r = sc.aplicar_paleta(ev.button.id)
+        if r[0]:
+            self.app.register_theme(tema_da_paleta())
+        self.status(r)
+
+
+class Citacao(Sub):
+    TITULO = "Texto da citação"
+
+    def compose_corpo(self):
+        texto, autor = sc.frase_atual()
+        yield Label("Citação:")
+        yield TextArea(texto, id="texto", soft_wrap=True)
+        yield Label("Autor:")
+        yield Input(autor, id="autor")
+        yield Button("Salvar", id="salvar", variant="primary")
+
+    @on(Button.Pressed, "#salvar")
+    def salvar(self):
+        self.status(sc.salvar_frase(self.query_one("#texto", TextArea).text,
+                                    self.query_one("#autor", Input).value))
+
+
+class Areas(Sub):
+    TITULO = "Estilo das áreas de trabalho"
+
+    def compose_corpo(self):
+        a = sc.areas_atual()
+        extra = f": {' '.join(a['simbolos'])}" if a["simbolos"] else ""
+        yield Label(f"Atual: {sc.ESTILOS_AREAS[a['estilo']]}{extra}", classes="dica")
+        with Vertical(classes="opcoes"):
+            yield Button(sc.ESTILOS_AREAS["pontos"], id="pontos", variant="primary")
+            yield Button(sc.ESTILOS_AREAS["numeros"], id="numeros")
+        yield Label("Símbolos (as 7 áreas ganham esses nomes):")
+        with Horizontal(classes="botoes"):
+            yield Select([(" ".join(v), k) for k, v in sc.CONJUNTOS_SIMBOLOS.items()],
+                         value="formas", allow_blank=False, id="conjunto")
+            yield Button("Usar símbolos", id="simbolos")
+
+    @on(Button.Pressed)
+    def escolher(self, ev: Button.Pressed):
+        if ev.button.id == "simbolos":
+            simb = sc.CONJUNTOS_SIMBOLOS[self.query_one("#conjunto", Select).value]
+            self.status(sc.aplicar_areas("simbolos", simb))
+        else:
+            self.status(sc.aplicar_areas(ev.button.id))
+
+
+class Teclado(Sub):
+    TITULO = "Layouts de teclado"
+
+    def compose_corpo(self):
+        yield Label(f"Ativos: {sc.layouts_ativos()}", classes="dica")
+        with Vertical(classes="opcoes"):
+            yield Button("Só ABNT2 (br)", id="br")
+            yield Button("ABNT2 + US Internacional (Super+Alt+Espaço alterna)", id="brus", variant="primary")
+        yield Label("Layout por teclado (ex.: teclado USB americano):")
+        with Horizontal(classes="botoes"):
+            yield Select([(d, d) for d in sc.teclados_fisicos()], id="dev", prompt="Teclado")
+            yield Select([(n, i) for i, (n, _, _) in enumerate(sc.LAYOUTS_DISPOSITIVO)], id="lay", prompt="Layout")
+            yield Button("Aplicar", id="pordev")
+        yield Button("Remover layouts por teclado", id="limpar")
+
+    @on(Button.Pressed, "#br")
+    def so_br(self):
+        self.status(sc.teclado_global("br"))
+
+    @on(Button.Pressed, "#brus")
+    def br_us(self):
+        self.status(sc.teclado_global("brus"))
+
+    @on(Button.Pressed, "#pordev")
+    def por_dev(self):
+        d, l = self.query_one("#dev", Select).value, self.query_one("#lay", Select).value
+        if d is Select.BLANK or l is Select.BLANK:
+            return self.status("Escolha o teclado e o layout.")
+        _, lay, var = sc.LAYOUTS_DISPOSITIVO[l]
+        self.status(sc.teclado_por_dispositivo(d, lay, var))
+
+    @on(Button.Pressed, "#limpar")
+    def limpar(self):
+        self.status(sc.limpar_teclados())
+
+
+class Bloqueio(Sub):
+    TITULO = "Fundo da tela de bloqueio"
+    DESTINO = "bloqueio"
+
+    def compose_corpo(self):
+        self.lista = sc.imagens()
+        atual = sc.bloqueio_atual()
+        yield Label(f"Atual: {atual.name if atual else 'o do desktop'}", classes="dica")
+        yield ListView(*[ListItem(Label(p.name)) for p in self.lista], id="lista")
+        with Horizontal(classes="botoes"):
+            yield Button("Usar esta", id="usar", variant="primary")
+            yield Button("Prévia (editor)", id="previa")
+        yield from self.compose_importar()
+
+    @on(Button.Pressed, "#usar")
+    def usar(self):
+        i = self.indice()
+        self.status(sc.aplicar_bloqueio(self.lista[i]) if i is not None else "Escolha uma imagem.")
+
+    @on(Button.Pressed, "#previa")
+    def previa(self):
+        sc.editor_bloqueio()
+        self.status("Editor aberto — clique em Pronto para sair.")
+
+
+class Backup(Sub):
+    TITULO = "Backup e restauração"
+
+    def compose_corpo(self):
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="descrição (opcional)", id="desc")
+            yield Button("Criar ponto + commit", id="criar", variant="primary", disabled=not sc.tem_snapper())
+        with Horizontal(classes="botoes"):
+            yield Button("Listar pontos", id="listar", disabled=not sc.tem_snapper())
+            yield Button("Abrir Btrfs Assistant", id="ba", disabled=not sc.tem_btrfs_assistant())
+        if not sc.tem_snapper():
+            yield Label("snapper não instalado.", classes="aviso")
+        if not sc.tem_btrfs_assistant():
+            yield Label("Btrfs Assistant não instalado.", classes="aviso")
+        yield Log(id="log")
+
+    @on(Button.Pressed, "#criar")
+    def criar(self):
+        _, linhas, msg = sc.criar_ponto(self.query_one("#desc", Input).value)
+        self.query_one("#log", Log).write_lines(linhas)
+        self.status(msg)
+
+    @on(Button.Pressed, "#listar")
+    def listar(self):
+        log = self.query_one("#log", Log)
+        log.clear()
+        log.write_lines(sc.listar_pontos().splitlines())
+
+    @on(Button.Pressed, "#ba")
+    def ba(self):
+        self.status(sc.abrir_btrfs_assistant())
+
+
+class Player(Sub):
+    TITULO = "Player de música"
+
+    def compose_corpo(self):
+        atual = sc.player_atual()
+        self.lista = sc.players_instalados()
+        yield Label(f"Atual: {atual['NOME'] or 'nenhum'}"
+                    + (f"   ({atual['CMD']})" if atual["CMD"] else ""), classes="dica")
+        yield Label("Launcher → Música → \"Abrir player\": foca a janela ou abre.", classes="dica")
+        if self.lista:
+            yield ListView(*[ListItem(Label(f"{d['nome']}  —  {d['origem']}")) for d in self.lista],
+                           id="lista")
+            with Horizontal(classes="botoes"):
+                yield Button("Usar este", id="usar", variant="primary")
+        else:
+            yield Label("Nenhum app de música encontrado (dnf, Flatpak ou AppImage em "
+                        "~/Applications e ~/.local/bin).", classes="aviso")
+        yield Label("Outro app: comando + app_id (opcional; ver `umbriel windows`).", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="comando (ex.: spotify)", id="cmd")
+            yield Input(placeholder="app_id (opcional)", id="appid")
+            yield Button("Usar comando", id="manual")
+
+    @on(Button.Pressed, "#usar")
+    def usar(self):
+        i = self.indice()
+        if i is None:
+            return self.status("escolha um app na lista")
+        d = self.lista[i]
+        self.status(sc.gravar_player(d["nome"], d["cmd"], d["appid"]))
+
+    @on(Button.Pressed, "#manual")
+    def manual(self):
+        self.status(sc.player_manual(self.query_one("#cmd", Input).value,
+                                     self.query_one("#appid", Input).value))
+
+
+class Colinha(Sub):
+    TITULO = "Colinha de atalhos"
+
+    def compose_corpo(self):
+        txt = sc.COLINHA.read_text() if sc.COLINHA.exists() else "Colinha não encontrada."
+        with VerticalScroll(id="rolagem"):
+            yield Static(txt, markup=False)
+
+
+class Bateria(Sub):
+    TITULO = "Limite de carga da bateria"
+
+    def compose_corpo(self):
+        info = sc.bateria_info()
+        yield Label(sc.bateria_descricao(info), classes="dica" if info["tipo"] else "aviso")
+        if info["tipo"] == "ideapad":
+            yield Label("O firmware da Lenovo só tem duas opções: ~60% ou 100%.", classes="dica")
+        with Vertical(classes="opcoes"):
+            for i, (chave, rotulo) in enumerate(sc.bateria_opcoes(info)):
+                yield Button(rotulo, id=chave, variant="primary" if i == 0 else "default",
+                             disabled=not info.get("gravavel"))
+        if info["tipo"] and not info.get("gravavel"):
+            yield Label("Sem permissão: falta a regra udev do Sidera (rode o instalar.sh).", classes="aviso")
+
+    @on(Button.Pressed)
+    def escolher(self, ev: Button.Pressed):
+        self.status(sc.bateria_aplicar(ev.button.id))
+
+
+# ---------------------------------------------------------------- app
+ITENS = [
+    ("papel", "Papel de parede", Papel),
+    ("banner", "Banner do launcher", Banner),
+    ("gif", "GIF da área de trabalho", Gif),
+    ("paleta", "Paleta: Sidera / Yuno / do papel de parede", Paleta),
+    ("citacao", "Texto da citação", Citacao),
+    ("areas", "Estilo das áreas (pontos / números / símbolos)", Areas),
+    ("teclado", "Layouts de teclado", Teclado),
+    ("bloqueio", "Fundo da tela de bloqueio", Bloqueio),
+    ("backup", "Backup / restauração", Backup),
+    ("claude", "Pedir ao Claude", None),
+    ("player", "Player de música (launcher → Música)", Player),
+    ("colinha", "Colinha de atalhos", Colinha),
+    ("bateria", "Bateria: limite de carga", Bateria),
+]
+
+
+class Sidera(App):
+    TITLE = "sidera"
+    CSS = """
+    Screen { background: $background; }
+    #caixa, #menu { padding: 1 3; }
+    #titulo, #logo { color: $primary; text-style: bold; padding-bottom: 1; }
+    #lista, #itens { height: auto; max-height: 14; background: $surface; border: round $panel; }
+    ListItem { padding: 0 1; }
+    ListItem.-highlight { background: $primary 30%; }
+    .botoes { height: auto; margin-top: 1; }
+    .botoes > * { margin-right: 1; }
+    .botoes Input { width: 1fr; }
+    .opcoes { height: auto; }
+    .opcoes Button { width: 100%; margin-bottom: 1; }
+    .dica { color: $text-muted; }
+    .aviso { color: $warning; }
+    #status { color: $secondary; margin-top: 1; }
+    #texto { height: 6; }
+    #log { height: 1fr; min-height: 8; border: round $panel; }
+    #rolagem { border: round $panel; }
+    .off { color: $text-disabled; }
+    """
+    BINDINGS = [Binding("q", "quit", "Sair"), Binding("escape", "quit", "Sair", show=False)]
+
+    def on_mount(self) -> None:
+        self.register_theme(tema_da_paleta())
+        self.theme = "sidera"
+        # `sidera <item>` abre direto naquela tela (ex.: `sidera player`)
+        if len(sys.argv) > 1:
+            for k, _, tela in ITENS:
+                if k == sys.argv[1] and tela:
+                    self.push_screen(tela())
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="menu"):
+            yield Label("✦ Sidera — ajustes do tema", id="logo")
+            itens = []
+            for chave, nome, _ in ITENS:
+                motivo = self.motivo_off(chave)
+                txt = f"{nome}" + (f"   (indisponível: {motivo})" if motivo else "")
+                it = ListItem(Label(txt, classes="off" if motivo else ""), id=chave)
+                it.disabled = bool(motivo)
+                itens.append(it)
+            yield ListView(*itens, id="itens")
+            yield Label(f"Enter abre • Esc volta • q sai   —   tudo vira commit em {sc.curto(sc.REPO)}",
+                        classes="dica")
+        yield Footer()
+
+    @staticmethod
+    def motivo_off(chave: str) -> str:
+        if shutil.which("noctalia") is None and chave in {"papel", "gif", "paleta", "citacao", "areas", "bloqueio"}:
+            return "Noctalia não encontrado"
+        if chave == "claude" and shutil.which("claude") is None:
+            return "Claude Code não instalado"
+        if chave == "claude" and not sc.REPO.exists():
+            return f"{sc.curto(sc.REPO)} não existe"
+        if chave == "bateria" and sc.bateria_info()["tipo"] is None:
+            return "notebook sem limite de carga"
+        return ""
+
+    @on(ListView.Selected, "#itens")
+    def abrir(self, ev: ListView.Selected) -> None:
+        chave = ev.item.id
+        for k, _, tela in ITENS:
+            if k == chave:
+                if k == "claude":
+                    sc.abrir("kitty", "--directory", str(sc.REPO), "claude")
+                    self.notify(f"Claude Code aberto em {sc.curto(sc.REPO)}")
+                elif tela:
+                    self.push_screen(tela())
+
+
+if __name__ == "__main__":
+    Sidera().run()

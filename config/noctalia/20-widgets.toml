@@ -1,0 +1,29 @@
+# Sidera — widgets da barra (Configurações → Barra → clique no widget).
+[widget.launcher]
+glyph = "sparkles"                 # ✦ (o ícone de 4 pontas mais próximo do Tabler)
+[widget.launcher.actions]
+left = "exec sh -c '$HOME/.local/bin/sidera-launcher'"   # abre o launcher rofi com banner
+
+[widget.workspaces]
+style                     = "focus_hint"   # pontos; a área ativa ganha destaque
+show_labels               = false
+focused_color             = "primary"
+occupied_color            = "secondary"
+empty_color               = "outline_variant"
+
+[widget.media]
+art_size           = 22
+circular_album_art = true
+min_length         = 100
+max_length         = 200
+title_scroll       = "while_playing"
+hide_when_no_media = true
+
+[widget.clock]
+format = "{:%a %d %b • %H:%M}"    # sáb 19 dez • 01:36
+
+[widget.keyboard_layout]
+hide_when_single_layout = true      # só aparece se houver mais de um layout
+
+[widget.network]
+show_label = false

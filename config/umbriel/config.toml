@@ -1,0 +1,12 @@
+# Sidera — config do Umbriel.
+# Herda o arquivo do pacote (atualiza junto com o Umbriel) e aplica os ajustes por cima.
+[include]
+files = [
+  "/usr/share/umbriel/config.toml",
+  "~/.config/umbriel/sidera.toml",
+]
+
+# Cores geradas pelo Noctalia a partir da paleta ativa:
+# sidera-colors.toml (template "umbriel_sidera") e noctalia.toml (template "umbriel", sempre por último).
+[include.optional]
+files = ["sidera-colors.toml", "sidera-teclados.toml", "noctalia.toml"]

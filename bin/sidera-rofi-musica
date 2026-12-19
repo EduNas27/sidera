@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Sidera — modo "Música" do launcher (rofi, modo script).
+# Mostra o que está tocando (playerctl/MPRIS) com Tocar/Pausar, Anterior, Próxima
+# e "Abrir player". O player é escolhido no menu `sidera` → "Player de música"
+# e fica em ~/.config/sidera/player.conf (NOME, CMD, APPID).
+set -u
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/sidera/player.conf"
+NOME="" CMD="" APPID=""
+# shellcheck source=/dev/null
+[ -r "$CONF" ] && . "$CONF"
+
+abrir_player() {
+    # Foca a janela do player se já estiver aberta; senão abre.
+    if [ -n "$APPID" ] && command -v umbriel >/dev/null; then
+        id=$(umbriel windows --json 2>/dev/null | python3 -c '
+import json, sys
+alvo = sys.argv[1].lower()
+for w in json.load(sys.stdin):
+    if w.get("app_id", "").lower() == alvo:
+        print(w["id"]); break' "$APPID")
+        if [ -n "$id" ]; then umbriel msg window-focus "$id" >/dev/null; return; fi
+    fi
+    if [ -n "$CMD" ]; then
+        setsid -f sh -c "$CMD" >/dev/null 2>&1
+    else
+        setsid -f kitty --class sidera-tui --title Sidera sh -c "$HOME/.local/bin/sidera player" >/dev/null 2>&1
+    fi
+}
+
+# Player ativo: o primeiro tocando; senão o primeiro pausado; senão o primeiro da lista.
+escolher() {
+    command -v playerctl >/dev/null || return
+    local p pausado="" primeiro=""
+    while read -r p; do
+        [ -n "$p" ] || continue
+        [ -n "$primeiro" ] || primeiro="$p"
+        case "$(playerctl -p "$p" status 2>/dev/null)" in
+            Playing) echo "$p"; return ;;
+            Paused)  [ -n "$pausado" ] || pausado="$p" ;;
+        esac
+    done < <(playerctl -l 2>/dev/null)
+    echo "${pausado:-$primeiro}"
+}
+
+P=$(escolher)
+
+if [ "${ROFI_RETV:-0}" = 1 ]; then
+    case "${ROFI_INFO:-}" in
+        abrir) abrir_player; exit 0 ;;                       # sem saída: o rofi fecha
+        play-pause|previous|next) [ -n "$P" ] && playerctl -p "$P" "$ROFI_INFO" >/dev/null 2>&1; sleep 0.3 ;;
+    esac
+fi
+
+printf '\0no-custom\x1ftrue\n\0keep-selection\x1ftrue\n\0markup-rows\x1ffalse\n'
+rotulo="Abrir player${NOME:+ ($NOME)}"
+[ -n "$CMD$APPID" ] || rotulo="Escolher player de música (menu sidera)"
+
+if ! command -v playerctl >/dev/null; then
+    printf '\0message\x1fNada tocando  ·  playerctl não instalado (rode o instalar.sh)\n'
+    printf '%s\0icon\x1fmultimedia-player\x1finfo\x1fabrir\n' "$rotulo"
+    exit 0
+fi
+
+st=$( [ -n "$P" ] && playerctl -p "$P" status 2>/dev/null )
+if [ -z "$P" ] || [ -z "$st" ] || [ "$st" = Stopped ]; then
+    printf '\0message\x1f<b>Nada tocando</b>\n'
+    printf '%s\0icon\x1fmultimedia-player\x1finfo\x1fabrir\n' "$rotulo"
+    exit 0
+fi
+
+titulo=$(playerctl -p "$P" metadata title 2>/dev/null)
+artista=$(playerctl -p "$P" metadata artist 2>/dev/null)
+esc() { local t=${1//&/&amp;}; t=${t//</&lt;}; printf '%s' "${t//>/&gt;}"; }
+estado=$([ "$st" = Playing ] && echo "tocando" || echo "pausado")
+nomep="${P%%.instance*}"; nomep="${nomep##*.}"            # org.gnome.Decibels → Decibels
+# Linha de cima: ♫ Título — Artista · player, estado
+printf '\0message\x1f♫  <b>%s</b>%s   ·   %s, %s\n' "$(esc "${titulo:-Sem título}")" \
+    "${artista:+ — $(esc "$artista")}" "$(esc "$nomep")" "$estado"
+if [ "$st" = Playing ]; then
+    printf 'Pausar\0icon\x1fmedia-playback-pause\x1finfo\x1fplay-pause\n'
+else
+    printf 'Tocar\0icon\x1fmedia-playback-start\x1finfo\x1fplay-pause\n'
+fi
+printf 'Anterior\0icon\x1fmedia-skip-backward\x1finfo\x1fprevious\n'
+printf 'Próxima\0icon\x1fmedia-skip-forward\x1finfo\x1fnext\n'
+printf '%s\0icon\x1fmultimedia-player\x1finfo\x1fabrir\n' "$rotulo"

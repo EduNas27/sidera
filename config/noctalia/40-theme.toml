@@ -1,0 +1,11 @@
+# Sidera — tema. Troque a paleta em Configurações → Aparência → Tema
+# (fonte "Personalizada": Sidera ou Sidera Yuno). O que você mudar lá vale por cima deste arquivo.
+[theme]
+mode              = "dark"
+shell_mode        = "follow"
+source            = "custom"
+custom_palette    = "Sidera"
+pure_black_dark   = false
+terminal_colors   = "palette"
+# Deixa o Noctalia avisar GTK/Qt/portal que o modo é escuro.
+sync_color_scheme = true

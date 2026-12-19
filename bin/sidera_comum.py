@@ -1,0 +1,988 @@
+"""sidera_comum — lógica do tema Sidera, usada pela TUI (`sidera`) e pelo app (`sidera-app`).
+
+Regra: as telas só chamam funções daqui. Cada função que muda algo aplica a mudança
+(IPC do Noctalia primeiro, depois arquivos), valida, e faz o commit automático em
+o repositório do Sidera (REPO). Devolve (ok, mensagem) para a tela mostrar.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import threading
+import time
+import tomllib
+from pathlib import Path
+
+HOME = Path.home()
+CFG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "sidera"
+
+
+def _instalacao() -> dict[str, str]:
+    """Valores detectados pelo instalar.sh (~/.config/sidera/instalacao.conf: CHAVE="valor")."""
+    vals: dict[str, str] = {}
+    try:
+        for linha in (CFG / "sidera" / "instalacao.conf").read_text().splitlines():
+            if "=" in linha and not linha.lstrip().startswith("#"):
+                k, v = linha.split("=", 1)
+                vals[k.strip()] = os.path.expanduser(v.strip().strip('"'))
+    except OSError:
+        pass
+    return vals
+
+
+def _pasta_xdg(nome: str, padrao: str) -> Path:
+    """Pasta do usuário (Imagens, Documentos…) pelo user-dirs.dirs; senão o padrão."""
+    try:
+        for linha in (CFG / "user-dirs.dirs").read_text().splitlines():
+            if linha.startswith(f"XDG_{nome}_DIR="):
+                return Path(linha.split("=", 1)[1].strip().strip('"').replace("$HOME", str(HOME)))
+    except OSError:
+        pass
+    return HOME / padrao
+
+
+def curto(p: Path) -> str:
+    """Caminho para mostrar ao usuário: ~/… quando está na pasta pessoal."""
+    try:
+        return "~/" + str(Path(p).relative_to(HOME))
+    except ValueError:
+        return str(p)
+
+
+_INST = _instalacao()
+REPO = Path(_INST["REPO"]) if _INST.get("REPO") else next(
+    (p for p in (HOME / "sidera", HOME / "sidera-dotfiles") if (p / ".git").exists()), HOME / "sidera")
+IMAGENS = Path(_INST.get("IMAGENS") or _pasta_xdg("PICTURES", "Imagens"))
+DOCUMENTOS = Path(_INST.get("DOCUMENTOS") or _pasta_xdg("DOCUMENTS", "Documentos"))
+SAIDA = _INST.get("SAIDA") or "eDP-1"             # tela principal, detectada pelo instalar.sh
+WALLS = IMAGENS / "Wallpapers"
+GIFS = WALLS / "gifs"
+BANNER = WALLS / "launcher-banner.png"
+BANNERS = WALLS / "banners"                       # imagens importadas para o banner
+COLINHA = DOCUMENTOS / "atalhos-sidera.txt"
+UMBRIEL_SIDERA = CFG / "umbriel" / "sidera.toml"
+UMBRIEL_PACOTE = Path("/usr/share/umbriel/config.toml")
+TECLADOS = CFG / "umbriel" / "sidera-teclados.toml"
+PLAYER_CONF = CFG / "sidera" / "player.conf"     # lido pelo modo Música do launcher
+IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".avif", ".jxl", ".bmp"}
+
+W_CITACAO = 'desktop_widgets.widget.sidera_citacao.settings'
+W_AUTOR = 'desktop_widgets.widget.sidera_autor.settings'
+W_GIF = 'desktop_widgets.widget.sidera_gif.settings'
+
+Resultado = tuple[bool, str]
+
+
+# ================================================================ utilidades
+def run(*cmd: str, timeout: int = 20) -> Resultado:
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode == 0, (p.stdout + p.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, str(e)
+
+
+def nmsg(*args: str) -> Resultado:
+    return run("noctalia", "msg", *args)
+
+
+def abrir(*cmd: str) -> None:
+    """Abre um programa solto (sem esperar)."""
+    subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def cfg_get(path: str) -> str:
+    ok, out = nmsg("config-get", path)
+    if not ok:
+        return ""
+    out = out.strip()
+    if len(out) >= 2 and out[0] == out[-1] and out[0] in "'\"":
+        out = out[1:-1]
+    return out
+
+
+def literal_toml(value) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    return json.dumps(str(value), ensure_ascii=False)
+
+
+def cfg_set(path: str, value) -> Resultado:
+    """value em Python; vira literal TOML (strings via JSON, compatível)."""
+    return nmsg("config-set", path, literal_toml(value))
+
+
+_commit_lock = threading.Lock()
+
+
+def commit(msg: str) -> str:
+    """Sincroniza as configs para o repo e faz um commit em português."""
+    if os.environ.get("SIDERA_SEM_COMMIT"):          # testes: aplica, mas não grava no git
+        return f"(teste, sem commit) {msg}"
+    if not (REPO / ".git").exists():
+        return f"repositório {curto(REPO)} não encontrado (sem commit)"
+    with _commit_lock:
+        run(str(REPO / "sincronizar.sh"), timeout=120)
+        run("git", "-C", str(REPO), "add", "-A")
+        ok, out = run("git", "-C", str(REPO), "commit", "-q", "-m", msg)
+    if ok:
+        return f"commit: {msg}"
+    return "nada mudou no repositório" if "nothing to commit" in out or "nada a submeter" in out else out
+
+
+def feito(ok: bool, msg_commit: str, erro: str = "") -> Resultado:
+    return (True, commit(msg_commit)) if ok else (False, f"erro: {erro}" if erro else "erro")
+
+
+def imagens(pasta: Path = WALLS) -> list[Path]:
+    if not pasta.is_dir():
+        return []
+    return sorted(p for p in pasta.iterdir()
+                  if p.suffix.lower() in IMG_EXT and p.name != BANNER.name)
+
+
+def miniatura(p: Path, largura: int = 320, altura: int = 180) -> Path:
+    """Miniatura em cache (PNG), recortada no formato pedido."""
+    from PIL import Image, ImageOps
+    st = p.stat()
+    chave = hashlib.sha1(f"{p}:{st.st_mtime_ns}:{largura}x{altura}".encode()).hexdigest()[:16]
+    dst = CACHE / "miniaturas" / f"{chave}.png"
+    if not dst.exists():
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with Image.open(p) as im:
+            im.seek(0)
+            ImageOps.fit(im.convert("RGBA"), (largura, altura)).save(dst)
+    return dst
+
+
+def copiar_para(src: Path, pasta: Path) -> Path:
+    pasta.mkdir(parents=True, exist_ok=True)
+    dst = pasta / src.name
+    if src.resolve() != dst.resolve():
+        shutil.copy2(src, dst)
+    return dst
+
+
+# ================================================================ cores da paleta
+CORES_PADRAO = {
+    "sd-primaria": "#4F8CFF", "sd-secundaria": "#8FB8FF", "sd-erro": "#FF5C7A",
+    "sd-fundo": "#0A0E1A", "sd-superficie": "#121829", "sd-variante": "#1A2238",
+    "sd-texto": "#DCE6FF", "sd-texto2": "#8A96B8", "sd-contorno": "#2A3554",
+    "sd-on-primaria": "#06101F",
+}
+
+
+def cores() -> dict[str, str]:
+    """Cores da paleta ativa (geradas pelo Noctalia no template do rofi)."""
+    c = dict(CORES_PADRAO)
+    arq = CFG / "rofi" / "sidera-colors.rasi"
+    if arq.exists():
+        c.update(dict(re.findall(r"(sd-[\w-]+):\s*(#[0-9a-fA-F]{6})", arq.read_text())))
+    return c
+
+
+# ================================================================ papel de parede
+def papel_atual() -> Path | None:
+    ok, p = nmsg("wallpaper-get", SAIDA)
+    if not ok or not p.strip():
+        ok, p = nmsg("wallpaper-get")
+    return Path(p.strip()) if ok and p.strip() else None
+
+
+def aplicar_papel(p: Path) -> Resultado:
+    ok, out = nmsg("wallpaper-set", str(p))        # transição: fade (wallpaper.transition)
+    return feito(ok, f"Papel de parede: {p.name}", out)
+
+
+# ================================================================ tela de bloqueio
+def bloqueio_atual() -> Path | None:
+    p = cfg_get("lockscreen.wallpaper")
+    return Path(p) if p else None
+
+
+def aplicar_bloqueio(p: Path) -> Resultado:
+    ok, out = cfg_set("lockscreen.wallpaper", str(p))
+    return feito(ok, f"Tela de bloqueio: {p.name}", out)
+
+
+def editor_bloqueio() -> Resultado:
+    return nmsg("lockscreen-widgets-edit")
+
+
+# ================================================================ banner do launcher
+BANNER_TAM = (1440, 600)       # 2,4:1, o formato do banner do rofi
+
+
+def recorte_banner(src: Path, hx: float = 1.0, vy: float = 1.0, z: float = 0.6):
+    """Recorte 2,4:1 de `src`: hx/vy = posição (0 início, 1 fim), z = fração da largura."""
+    from PIL import Image
+    with Image.open(src) as im:
+        im = im.convert("RGB")
+        W, H = im.size
+        cw = int(W * z)
+        ch = int(cw / 2.4)
+        if ch > H:
+            ch, cw = H, int(H * 2.4)
+        x = int((W - cw) * hx)
+        y = int((H - ch) * vy)
+        return im.crop((x, y, x + cw, y + ch)).resize(BANNER_TAM)
+
+
+def previa_banner(src: Path, hx: float, vy: float, z: float) -> Path:
+    dst = CACHE / "previa-banner.png"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    recorte_banner(src, hx, vy, z).resize((720, 300)).save(dst)
+    return dst
+
+
+def aplicar_banner(src: Path, hx: float, vy: float, z: float) -> Resultado:
+    try:
+        recorte_banner(src, hx, vy, z).save(BANNER)
+    except (OSError, ImportError) as e:
+        return False, f"erro: {e}"
+    return True, commit(f"Banner do launcher: recorte de {src.name}")
+
+
+def imagens_banner() -> list[Path]:
+    """Fontes do banner: as importadas para ele primeiro, depois os papéis de parede."""
+    return imagens(BANNERS) + imagens(WALLS)
+
+
+# ================================================================ importar imagem
+# Papel de parede e bloqueio seguem a proporção da tela atual; o banner, 2,4:1.
+# O original nunca é alterado: o resultado é sempre uma cópia nova (nome-recortada.png).
+DESTINOS = {"papel": "Papel de parede", "bloqueio": "Tela de bloqueio", "banner": "Banner do launcher"}
+MODOS_IMPORTAR = {"recortar": "recortada", "preencher": "recortada", "ajustar": "ajustada", "original": ""}
+TOLERANCIA = 0.01                                  # 1% de diferença de proporção é ignorado
+
+
+def pasta_destino(destino: str) -> Path:
+    return BANNERS if destino == "banner" else WALLS
+
+
+def resolucao_tela() -> tuple[int, int]:
+    """Resolução em pixels da tela em foco, lida agora (gira se a tela estiver em pé)."""
+    ok, out = run("umbriel", "outputs", "--json")
+    try:
+        saidas = [o for o in json.loads(out) if o.get("enabled")] if ok else []
+    except json.JSONDecodeError:
+        saidas = []
+    for o in sorted(saidas, key=lambda o: not o.get("focused")):
+        modo = next((m for m in o.get("modes", []) if m.get("current")), None)
+        if modo:
+            w, h = modo["width"], modo["height"]
+            return (h, w) if o.get("transform", "normal").replace("flipped-", "") in ("90", "270") else (w, h)
+    return 1920, 1080
+
+
+def proporcao_destino(destino: str) -> float:
+    if destino == "banner":
+        return BANNER_TAM[0] / BANNER_TAM[1]
+    w, h = resolucao_tela()
+    return w / h
+
+
+def descricao_destino(destino: str) -> str:
+    if destino == "banner":
+        return "banner 2,4:1"
+    w, h = resolucao_tela()
+    return f"tela {w}×{h}"
+
+
+def tamanho_imagem(p: Path) -> tuple[int, int]:
+    """Tamanho como a imagem aparece (fotos de celular giradas pelo EXIF contam em pé)."""
+    from PIL import Image
+    with Image.open(p) as im:
+        w, h = im.size
+        return (h, w) if im.getexif().get(0x0112) in (5, 6, 7, 8) else (w, h)
+
+
+def precisa_ajuste(p: Path, destino: str) -> bool:
+    w, h = tamanho_imagem(p)
+    return abs((w / h) / proporcao_destino(destino) - 1) > TOLERANCIA
+
+
+def caixa_central(w: int, h: int, prop: float) -> tuple[int, int, int, int]:
+    """Maior caixa (x, y, largura, altura) com a proporção `prop`, centrada numa imagem w×h."""
+    if w / h > prop:
+        cw, ch = round(h * prop), h
+    else:
+        cw, ch = w, round(w / prop)
+    return (w - cw) // 2, (h - ch) // 2, cw, ch
+
+
+def _abrir_rgb(src: Path):
+    from PIL import Image, ImageOps
+    with Image.open(src) as im:
+        im.seek(0)
+        return ImageOps.exif_transpose(im).convert("RGB")
+
+
+def _ajustada(im, prop: float):
+    """Imagem inteira sobre um fundo feito dela mesma, ampliado e desfocado."""
+    from PIL import ImageEnhance, ImageFilter, ImageOps
+    w, h = im.size
+    tam = (w, round(w / prop)) if w / h > prop else (round(h * prop), h)
+    fundo = ImageOps.fit(im, tam).filter(ImageFilter.GaussianBlur(max(tam) / 30))
+    fundo = ImageEnhance.Brightness(fundo).enhance(0.7)
+    fundo.paste(im, ((tam[0] - w) // 2, (tam[1] - h) // 2))
+    return fundo
+
+
+def ajustar_imagem(src: Path, destino: str, modo: str, caixa: tuple | None = None):
+    """Devolve a imagem PIL pronta: recortar (caixa), preencher (centro) ou ajustar (bordas)."""
+    im = _abrir_rgb(src)
+    prop = proporcao_destino(destino)
+    if modo == "recortar":
+        x, y, cw, ch = caixa or caixa_central(*im.size, prop)
+        return im.crop((x, y, x + cw, y + ch))
+    if modo == "preencher":
+        x, y, cw, ch = caixa_central(*im.size, prop)
+        return im.crop((x, y, x + cw, y + ch))
+    if modo == "ajustar":
+        return _ajustada(im, prop)
+    return im
+
+
+def copia_exibicao(src: Path, lado: int = 1400) -> tuple[Path, tuple[int, int]]:
+    """Cópia reduzida (PNG) para mostrar na tela de recorte + o tamanho real da imagem."""
+    im = _abrir_rgb(src)
+    tam = im.size
+    im.thumbnail((lado, lado))
+    dst = CACHE / "importar-exibicao.png"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    im.save(dst)
+    return dst, tam
+
+
+def previa_ajuste(src: Path, destino: str, modo: str, caixa: tuple | None = None,
+                  largura: int = 480) -> Path:
+    im = ajustar_imagem(src, destino, modo, caixa)
+    im.thumbnail((largura, largura))
+    dst = CACHE / f"previa-importar-{modo}.png"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    im.save(dst)
+    return dst
+
+
+def _nome_livre(pasta: Path, base: str, ext: str) -> Path:
+    dst, n = pasta / f"{base}{ext}", 2
+    while dst.exists():
+        dst, n = pasta / f"{base}-{n}{ext}", n + 1
+    return dst
+
+
+def importar_imagem(src: Path, destino: str, modo: str = "original",
+                    caixa: tuple | None = None) -> tuple[bool, Path | None, str]:
+    """Copia `src` para a pasta do destino (ajustada conforme `modo`). Devolve (ok, novo, msg)."""
+    if not src.is_file() or src.suffix.lower() not in IMG_EXT:
+        return False, None, "arquivo de imagem não encontrado"
+    pasta = pasta_destino(destino)
+    pasta.mkdir(parents=True, exist_ok=True)
+    try:
+        if modo == "original":
+            if src.resolve().parent == pasta.resolve():
+                return True, src, f"{src.name} já está em {pasta.name}"
+            dst = _nome_livre(pasta, src.stem, src.suffix.lower())
+            shutil.copy2(src, dst)
+        else:
+            dst = _nome_livre(pasta, f"{src.stem}-{MODOS_IMPORTAR[modo]}", ".png")
+            ajustar_imagem(src, destino, modo, caixa).save(dst)
+    except (OSError, ValueError) as e:
+        return False, None, f"erro: {e}"
+    return True, dst, commit(f"{DESTINOS[destino]}: imagem importada ({dst.name})")
+
+
+# ================================================================ área de trabalho
+def gifs() -> list[Path]:
+    GIFS.mkdir(parents=True, exist_ok=True)
+    return sorted(p for p in GIFS.iterdir() if p.suffix.lower() in {".gif", ".png", ".webp"})
+
+
+def gif_atual() -> Path | None:
+    p = cfg_get(W_GIF + ".image_path")
+    return Path(os.path.expanduser(p)) if p else None
+
+
+def aplicar_gif(p: Path) -> Resultado:
+    caminho = str(p)
+    if p.is_relative_to(HOME):                       # "~/…": vale em qualquer máquina
+        caminho = "~/" + str(p.relative_to(HOME))
+    ok, out = cfg_set(W_GIF + ".image_path", caminho)
+    return feito(ok, f"GIF da área de trabalho: {p.name}", out)
+
+
+def adicionar_gif(src: Path) -> Resultado:
+    if not src.is_file():
+        return False, "arquivo não encontrado"
+    return aplicar_gif(copiar_para(src, GIFS))
+
+
+def frase_atual() -> tuple[str, str]:
+    return cfg_get(W_CITACAO + ".description"), cfg_get(W_AUTOR + ".title").removeprefix("— ")
+
+
+def salvar_frase(texto: str, autor: str) -> Resultado:
+    ok1, o1 = cfg_set(W_CITACAO + ".description", texto.strip())
+    ok2, o2 = cfg_set(W_AUTOR + ".title", f"— {autor.strip()}" if autor.strip() else "")
+    return feito(ok1 and ok2, "Citação da área de trabalho atualizada", o1 or o2)
+
+
+# ================================================================ paleta
+PALETAS = {
+    "sidera": ("Sidera (azul-noite)", ("custom", "Sidera")),
+    "yuno": ("Sidera Yuno (alternativa)", ("custom", "Sidera Yuno")),
+    "wall": ("Gerada do papel de parede", ("wallpaper", "m3-content")),
+}
+
+
+def paleta_disponivel(chave: str) -> bool:
+    return chave != "yuno" or (CFG / "noctalia/palettes/Sidera Yuno.json").exists()
+
+
+def paleta_atual() -> str:
+    ok, out = nmsg("color-scheme-get")
+    return out if ok else "?"
+
+
+def aplicar_paleta(chave: str) -> Resultado:
+    nome, alvo = PALETAS[chave]
+    ok, out = nmsg("color-scheme-set", *alvo)
+    if ok:
+        nmsg("templates-apply")
+    return feito(ok, f"Paleta: {nome}", out)
+
+
+# ================================================================ áreas de trabalho
+N_AREAS = 7
+ESTILOS_AREAS = {
+    "pontos": "Pontos (a ativa em destaque)",
+    "numeros": "Números",
+    "simbolos": "Símbolos",
+}
+CONJUNTOS_SIMBOLOS = {
+    "formas": ["●", "◆", "▲", "■", "★", "♥", "♪"],
+    "astros": ["☉", "☽", "☿", "♀", "♂", "♃", "♄"],
+    "romanos": ["I", "II", "III", "IV", "V", "VI", "VII"],
+    "gregas": ["α", "β", "γ", "δ", "ε", "ζ", "η"],
+    "kanji": ["一", "二", "三", "四", "五", "六", "七"],
+}
+
+
+def _linha_areas(txt: str) -> re.Match | None:
+    return re.search(r'(\[output\.' + re.escape(SAIDA) + r'\][^\[]*?)^workspaces[ \t]*=[ \t]*([^\n]+)$', txt, re.M | re.S)
+
+
+def areas_atual() -> dict:
+    """{'estilo': pontos|numeros|simbolos, 'simbolos': [..] ou []}."""
+    simbolos: list[str] = []
+    m = _linha_areas(UMBRIEL_SIDERA.read_text()) if UMBRIEL_SIDERA.exists() else None
+    if m:
+        nomes = _nomes_declarados(m.group(2))
+        if nomes != [str(i) for i in range(1, len(nomes) + 1)]:
+            simbolos = nomes
+    if simbolos:
+        estilo = "simbolos"
+    elif cfg_get("widget.workspaces.show_labels") == "true":
+        estilo = "numeros"
+    else:
+        estilo = "pontos"
+    return {"estilo": estilo, "simbolos": simbolos}
+
+
+def _umbriel_ok() -> Resultado:
+    return run("umbriel", "config", "validate")
+
+
+def _areas_json() -> list[dict]:
+    ok, out = run("umbriel", "workspaces", "--json")
+    try:
+        return [w for w in json.loads(out) if w.get("output") == SAIDA] if ok else []
+    except json.JSONDecodeError:
+        return []
+
+
+def _janelas() -> list[dict]:
+    ok, out = run("umbriel", "windows", "--json")
+    try:
+        return json.loads(out) if ok else []
+    except json.JSONDecodeError:
+        return []
+
+
+def _nomes_declarados(valor: str) -> list[str]:
+    """Nomes das áreas a partir do valor de `workspaces` (lista ou número)."""
+    try:
+        v = tomllib.loads("x = " + valor.split("#")[0])["x"]
+    except tomllib.TOMLDecodeError:
+        return []
+    return [str(i) for i in range(1, v + 1)] if isinstance(v, int) else [str(x) for x in v]
+
+
+def _gravar_areas(nomes: list[str]) -> Resultado:
+    """Grava `workspaces = [nomes]` em [output.<SAIDA>] e devolve cada janela à sua posição.
+
+    Ao mudar os nomes, o Umbriel cria as áreas novas e mantém as ocupadas como extras;
+    as janelas vão, pelo NOME, para a área nova da mesma posição, e as extras somem.
+    """
+    txt = UMBRIEL_SIDERA.read_text()
+    m = _linha_areas(txt)
+    if not m:
+        return False, f"não achei [output.{SAIDA}] workspaces em sidera.toml"
+    antigos = _nomes_declarados(m.group(2))
+    padrao = nomes == [str(i) for i in range(1, len(nomes) + 1)]   # 1..N: grava só o número
+    valor = str(len(nomes)) if padrao else json.dumps(nomes, ensure_ascii=False)
+    novo = txt[:m.start(2)] + valor + txt[m.end(2):]
+    if novo == txt:
+        return True, ""
+    # trava: só a linha `workspaces` pode mudar (um TOML truncado ainda passaria na validação)
+    dif = [(a, b) for a, b in zip(txt.splitlines(), novo.splitlines()) if a != b]
+    if len(txt.splitlines()) != len(novo.splitlines()) or len(dif) != 1 or not dif[0][1].startswith("workspaces"):
+        return False, "edição inesperada em sidera.toml; nada foi alterado"
+
+    def posicao(nome: str) -> int:
+        if nome in antigos:
+            return antigos.index(nome) + 1
+        return int(nome) if nome.isdigit() and 1 <= int(nome) <= len(nomes) else 1
+
+    areas = _areas_json()
+    nome_da = {a["id"]: a["name"] for a in areas}
+    ativa = posicao(next((a["name"] for a in areas if a.get("active")), antigos[0] if antigos else "1"))
+    janelas = [(j["id"], posicao(nome_da.get(j.get("workspace"), "")), j.get("focused"))
+               for j in _janelas() if j.get("output") == SAIDA and not j.get("scratchpad")]
+    UMBRIEL_SIDERA.write_text(novo)
+    ok, out = _umbriel_ok()
+    if not ok:
+        UMBRIEL_SIDERA.write_text(txt)
+        return False, f"validação falhou, desfeito: {out}"
+    for _ in range(30):                              # o Umbriel recarrega sozinho
+        if set(nomes) <= {a["name"] for a in _areas_json()}:
+            break
+        time.sleep(0.1)
+    # posição atual de cada nome (áreas sem nome só aceitam --index; as extras ficam no fim)
+    indice: dict[str, int] = {}
+    for a in _areas_json():
+        indice.setdefault(a["name"], a["index"])
+    destino = lambda pos: str(indice.get(nomes[pos - 1], pos))
+    for jid, pos, _ in janelas:
+        run("umbriel", "msg", "window-focus", jid)
+        run("umbriel", "msg", "window-move-to-workspace-silent", "--index", destino(pos))
+    run("umbriel", "msg", "workspace-switch", "--index", destino(ativa))
+    foco = next((jid for jid, _, f in janelas if f), None)
+    if foco:
+        run("umbriel", "msg", "window-focus", foco)
+    return True, ""
+
+
+def aplicar_areas(estilo: str, simbolos: list[str] | None = None) -> Resultado:
+    if estilo == "simbolos":
+        simbolos = [s.strip() for s in (simbolos or []) if s.strip()]
+        if len(simbolos) != N_AREAS or len(set(simbolos)) != N_AREAS:
+            return False, f"são {N_AREAS} símbolos diferentes"
+        ok, out = _gravar_areas(simbolos)
+        r = [cfg_set("widget.workspaces.style", "regular"), cfg_set("widget.workspaces.show_labels", True),
+             cfg_set("widget.workspaces.label_source", "name")]
+        rotulo = "símbolos " + " ".join(simbolos)
+    else:
+        ok, out = _gravar_areas([str(i) for i in range(1, N_AREAS + 1)])
+        if estilo == "pontos":
+            r = [cfg_set("widget.workspaces.style", "focus_hint"), cfg_set("widget.workspaces.show_labels", False)]
+        else:
+            r = [cfg_set("widget.workspaces.style", "regular"), cfg_set("widget.workspaces.show_labels", True),
+                 cfg_set("widget.workspaces.label_source", "name")]
+        rotulo = ESTILOS_AREAS[estilo].lower()
+    if not ok:
+        return False, out
+    ok2 = all(x[0] for x in r)
+    return feito(ok2, f"Áreas de trabalho: {rotulo}", "; ".join(x[1] for x in r if not x[0]))
+
+
+# ================================================================ teclado
+def layouts_ativos() -> str:
+    ok, out = run("umbriel", "keyboard-layouts")
+    return out.replace("\n", " | ") if ok else "?"
+
+
+def teclados_fisicos() -> list[str]:
+    nomes = []
+    try:
+        for bloco in Path("/proc/bus/input/devices").read_text().split("\n\n"):
+            n = re.search(r'N: Name="([^"]+)"', bloco)
+            h = re.search(r"H: Handlers=(.*)", bloco)
+            ev = re.search(r"B: EV=(\w+)", bloco)
+            if n and h and "kbd" in h.group(1) and ev and ev.group(1) == "120013":
+                nomes.append(n.group(1))
+    except OSError:
+        pass
+    return nomes
+
+
+TECLADO_GLOBAL = {
+    "br": ("br", "", "só ABNT2"),
+    "brus": ("br,us", ",intl", "ABNT2 + US Internacional"),
+}
+LAYOUTS_DISPOSITIVO = [("ABNT2", "br", ""), ("US Internacional", "us", "intl"), ("US", "us", "")]
+
+
+def teclado_global(chave: str) -> Resultado:
+    layout, variant, rotulo = TECLADO_GLOBAL[chave]
+    txt = UMBRIEL_SIDERA.read_text()
+    # troca só os valores entre aspas, mantendo o alinhamento do arquivo
+    novo, n = re.subn(r'(\[input\.keyboard\][^\[]*?layout\s*=\s*)"[^"]*"(\s*\n\s*variant\s*=\s*)"[^"]*"',
+                      lambda m: f'{m.group(1)}"{layout}"{m.group(2)}"{variant}"', txt, count=1, flags=re.S)
+    if n != 1:
+        return False, "não consegui editar [input.keyboard] em sidera.toml"
+    UMBRIEL_SIDERA.write_text(novo)
+    ok, out = _umbriel_ok()
+    if not ok:
+        UMBRIEL_SIDERA.write_text(txt)
+        return False, f"validação falhou, desfeito: {out}"
+    return True, commit(f"Teclado: {rotulo}")
+
+
+def teclado_por_dispositivo(dispositivo: str, layout: str, variant: str) -> Resultado:
+    antigo = TECLADOS.read_text() if TECLADOS.exists() else None
+    blocos = antigo or "# Sidera — layout por teclado (gerado pelo menu `sidera`).\n"
+    blocos = re.sub(r'\n\[\[input\.device\]\]\nname\s*=\s*"' + re.escape(dispositivo) + r'"[^\[]*', "\n", blocos)
+    blocos += f'\n[[input.device]]\nname    = {json.dumps(dispositivo)}\nlayout  = "{layout}"\nvariant = "{variant}"\n'
+    TECLADOS.write_text(blocos)
+    ok, out = _umbriel_ok()
+    if not ok:
+        TECLADOS.write_text(antigo) if antigo is not None else TECLADOS.unlink(missing_ok=True)
+        return False, f"validação falhou, desfeito: {out}"
+    return True, commit(f"Teclado: {dispositivo} em {layout}{(' ' + variant) if variant else ''}")
+
+
+def limpar_teclados() -> Resultado:
+    TECLADOS.unlink(missing_ok=True)
+    return True, commit("Teclado: layouts por dispositivo removidos")
+
+
+# ================================================================ bateria
+def bateria_info() -> dict:
+    ide = list(Path("/sys/bus/platform/drivers/ideapad_acpi").glob("*/conservation_mode"))
+    if ide:
+        f = ide[0]
+        return {"tipo": "ideapad", "arq": f, "gravavel": os.access(f, os.W_OK),
+                "ligado": f.read_text().strip() == "1"}
+    for bat in sorted(Path("/sys/class/power_supply").glob("BAT*")):
+        s, e = bat / "charge_control_start_threshold", bat / "charge_control_end_threshold"
+        if e.exists():
+            return {"tipo": "limiar", "start": s, "end": e,
+                    "gravavel": os.access(e, os.W_OK) and (not s.exists() or os.access(s, os.W_OK)),
+                    "valor": (s.read_text().strip() if s.exists() else "?", e.read_text().strip())}
+    return {"tipo": None}
+
+
+def bateria_descricao(i: dict | None = None) -> str:
+    i = i or bateria_info()
+    if i["tipo"] == "ideapad":
+        return ("IdeaPad — conservation mode: "
+                + ("LIGADO (para em ~60%)" if i["ligado"] else "desligado (carrega até 100%)"))
+    if i["tipo"] == "limiar":
+        return f"Limite atual: começa a carregar em {i['valor'][0]}%, para em {i['valor'][1]}%"
+    return "Este notebook não expõe limite de carga ao sistema."
+
+
+def bateria_opcoes(i: dict | None = None) -> list[tuple[str, str]]:
+    """[(chave, rótulo)] conforme o notebook."""
+    i = i or bateria_info()
+    if i["tipo"] == "ideapad":
+        return [("ide1", "Ligar (~60%)"), ("ide0", "Desligar (100%)")]
+    if i["tipo"] == "limiar":
+        return [("lim", "ThinkPad: 75–80% (recomendado)"), ("cheio", "Carregar até 100%")]
+    return []
+
+
+def bateria_aplicar(chave: str) -> Resultado:
+    i = bateria_info()
+    if not i.get("gravavel"):
+        return False, "sem permissão: falta a regra udev do Sidera (rode o instalar.sh)"
+    pares, msg = {
+        "ide1": ([(i.get("arq"), "1")], "Conservation mode ligado (~60%)"),
+        "ide0": ([(i.get("arq"), "0")], "Conservation mode desligado (100%)"),
+        "lim": ([(i.get("end"), "80"), (i.get("start"), "75")], "Limite 75–80%"),
+        "cheio": ([(i.get("end"), "100"), (i.get("start"), "95")], "Carga até 100%"),
+    }[chave]
+    try:
+        for f, v in pares:
+            if f and f.exists():
+                f.write_text(v)
+    except OSError as e:
+        return False, f"erro: {e}"
+    return True, f"{msg} — feito (no boot a regra udev religa o limite)"
+
+
+# ================================================================ backup
+def tem_snapper() -> bool:
+    return shutil.which("snapper") is not None
+
+
+def tem_btrfs_assistant() -> bool:
+    return shutil.which("btrfs-assistant-launcher") is not None
+
+
+def criar_ponto(descricao: str) -> tuple[bool, list[str], str]:
+    d = descricao.strip() or "ponto manual"
+    linhas, tudo_ok = [], True
+    for c in ("root", "home"):
+        ok, out = run("snapper", "-c", c, "create", "--print-number", "-d", f"sidera: {d}")
+        tudo_ok &= ok
+        linhas.append(f"{c}: {'snapshot nº ' + out if ok else 'erro: ' + out}")
+    return tudo_ok, linhas, commit(f"Ponto de restauração: {d}")
+
+
+def listar_pontos(n: int = 15) -> str:
+    partes = []
+    for c in ("root", "home"):
+        ok, out = run("snapper", "-c", c, "list")
+        partes.append(f"── {c} ──\n" + "\n".join((out if ok else f"erro: {out}").splitlines()[-n:]))
+    return "\n".join(partes)
+
+
+def abrir_btrfs_assistant() -> Resultado:
+    if not tem_btrfs_assistant():
+        return False, "Btrfs Assistant não instalado"
+    abrir("btrfs-assistant-launcher")
+    return True, "Btrfs Assistant aberto (vai pedir a senha)"
+
+
+# ================================================================ player de música
+APP_DIRS = [
+    (Path("/usr/share/applications"), "dnf"),
+    (Path("/usr/local/share/applications"), "local"),
+    (HOME / ".local/share/applications", "local"),
+    (Path("/var/lib/flatpak/exports/share/applications"), "Flatpak"),
+    (HOME / ".local/share/flatpak/exports/share/applications", "Flatpak (usuário)"),
+]
+
+
+def _exec_limpo(exec_: str) -> str:
+    """Tira os códigos %U/%f… e os marcadores @@ do Exec do .desktop."""
+    partes = [t for t in exec_.split() if not re.fullmatch(r"%[a-zA-Z]|@@[a-z]?", t)]
+    return " ".join(partes)
+
+
+def players_instalados() -> list[dict]:
+    """Apps de música de qualquer origem: .desktop (dnf, Flatpak, local) e AppImages."""
+    import configparser
+    achados: dict[str, dict] = {}
+    lang = (os.environ.get("LANG") or "pt_BR").split(".")[0]
+    for pasta, origem in APP_DIRS:
+        if not pasta.is_dir():
+            continue
+        for f in sorted(pasta.glob("*.desktop")):
+            cp = configparser.ConfigParser(interpolation=None, strict=False)
+            cp.optionxform = str
+            try:
+                cp.read(f, encoding="utf-8")
+                e = cp["Desktop Entry"]
+            except (configparser.Error, KeyError, UnicodeDecodeError):
+                continue
+            if e.get("NoDisplay", "").lower() == "true" or e.get("Hidden", "").lower() == "true":
+                continue
+            cats = set(e.get("Categories", "").split(";"))
+            audio = any(m.startswith("audio/") for m in e.get("MimeType", "").split(";"))
+            if not ("Music" in cats or {"Audio", "Player"} <= cats or (audio and "Player" in cats)):
+                continue
+            cmd = _exec_limpo(e.get("Exec", ""))
+            if not cmd:
+                continue
+            nome = e.get(f"Name[{lang}]") or e.get(f"Name[{lang[:2]}]") or e.get("Name", f.stem)
+            orig = origem
+            if origem == "dnf":
+                ok, pkg = run("rpm", "-qf", "--qf", "%{NAME}", str(f))
+                orig = f"dnf ({pkg})" if ok else "sistema"
+            elif ".appimage" in cmd.lower():
+                orig = "AppImage"
+            achados.setdefault(f.stem, {"nome": nome, "cmd": cmd, "origem": orig,
+                                        "appid": e.get("StartupWMClass") or f.stem})
+    for pasta in (HOME / "Applications", HOME / ".local/bin"):
+        if pasta.is_dir():
+            for f in sorted(pasta.iterdir()):
+                if f.suffix.lower() == ".appimage" and f.is_file():
+                    nome = f.stem
+                    while (novo := re.sub(r"[-_ ](x86_64|amd64|aarch64|linux|v?\d[\w.]*)$", "", nome, flags=re.I)) != nome:
+                        nome = novo
+                    nome = nome.replace("-", " ") or f.stem
+                    achados.setdefault(str(f), {"nome": nome, "cmd": shlex.quote(str(f)),
+                                                "origem": "AppImage", "appid": ""})
+    return sorted(achados.values(), key=lambda d: d["nome"].lower())
+
+
+def player_atual() -> dict:
+    d = {"NOME": "", "CMD": "", "APPID": ""}
+    if PLAYER_CONF.exists():
+        for linha in PLAYER_CONF.read_text().splitlines():
+            k, _, v = linha.partition("=")
+            if k in d:
+                try:
+                    d[k] = " ".join(shlex.split(v))
+                except ValueError:
+                    d[k] = v
+    return d
+
+
+def gravar_player(nome: str, cmd: str, appid: str) -> Resultado:
+    PLAYER_CONF.parent.mkdir(parents=True, exist_ok=True)
+    PLAYER_CONF.write_text(
+        "# Sidera — player de música do launcher (modo Música → \"Abrir player\").\n"
+        "# Escolha pelo menu `sidera` → Player de música. APPID = app_id da janela (para focar).\n"
+        f"NOME={shlex.quote(nome)}\nCMD={shlex.quote(cmd)}\nAPPID={shlex.quote(appid)}\n")
+    return True, commit(f"Player de música: {nome}")
+
+
+def player_manual(cmd: str, appid: str = "") -> Resultado:
+    cmd = cmd.strip()
+    if not cmd:
+        return False, "digite o comando do player"
+    prog = os.path.expanduser(shlex.split(cmd)[0])
+    if shutil.which(prog) is None and not Path(prog).exists():
+        return False, f"comando não encontrado: {prog}"
+    return gravar_player(Path(prog).name, cmd, appid.strip())
+
+
+# ================================================================ atalhos (Umbriel)
+MODS = {"mod": "Mod", "super": "Mod", "ctrl": "Ctrl", "control": "Ctrl", "alt": "Alt", "shift": "Shift"}
+ORDEM_MODS = ["Mod", "Ctrl", "Alt", "Shift"]
+NOMES_TECLAS = {"comma": ",", "period": ".", "slash": "/", "space": "Espaço", "return": "Enter",
+                "tab": "Tab", "escape": "Esc", "left": "←", "right": "→", "up": "↑", "down": "↓",
+                "print": "Print", "backspace": "Backspace", "delete": "Delete", "minus": "-",
+                "equal": "=", "semicolon": ";", "apostrophe": "'"}
+
+# Nomes amigáveis para as ações do Sidera (o resto mostra a ação crua).
+ACOES = [
+    (r"sidera-launcher", "Launcher (rofi)"),
+    (r"sidera-app", "App Sidera (ajustes do tema)"),
+    (r"kitty --class sidera-tui", "Menu sidera no terminal"),
+    (r"^overview-toggle", "Visão geral das janelas"),
+    (r"panel-toggle control-center", "Central de controle"),
+    (r"settings-toggle", "Configurações do Noctalia"),
+    (r"^cheatsheet-toggle", "Colinha do Umbriel"),
+    (r"^window-close", "Fechar janela"),
+    (r"^window-toggle-maximize", "Maximizar / restaurar"),
+    (r"^window-minimize", "Minimizar"),
+    (r"window-set-region left", "Metade esquerda"),
+    (r"window-set-region right", "Metade direita"),
+    (r"^window-toggle-fullscreen", "Tela cheia"),
+    (r"^window-focus-left", "Focar janela à esquerda"),
+    (r"^window-focus-right", "Focar janela à direita"),
+    (r"^window-focus-up", "Focar janela acima"),
+    (r"^window-focus-down", "Focar janela abaixo"),
+    (r"^workspace-previous", "Área anterior"),
+    (r"^workspace-next", "Próxima área"),
+    (r"^window-move-to-workspace-previous", "Levar janela p/ área anterior"),
+    (r"^window-move-to-workspace-next", "Levar janela p/ próxima área"),
+    (r"panel-toggle clipboard", "Área de transferência (Noctalia)"),
+    (r"spawn luciole", "Arquivos (Luciole)"),
+    (r"spawn firefox", "Firefox"),
+    (r"spawn kitty$", "Kitty"),
+    (r"sidera-ayugram", "AyuGram"),
+    (r"screenshot-region", "Captura de região"),
+    (r"session lock$", "Bloquear"),
+    (r"session suspend", "Suspender"),
+    (r"^keyboard-layout-next", "Trocar layout do teclado"),
+    (r"window-switcher hold reverse", "Janela anterior (Alt+Tab)"),
+    (r"window-switcher hold", "Alternar janelas"),
+]
+
+
+def _acao_texto(v) -> str:
+    return v.get("action", "") if isinstance(v, dict) else str(v)
+
+
+def nome_acao(acao: str) -> str:
+    for padrao, nome in ACOES:
+        if re.search(padrao, acao):
+            return nome
+    return acao
+
+
+def normalizar(combo: str) -> tuple[frozenset, str]:
+    partes = combo.split("+")
+    mods = frozenset(MODS.get(p.lower(), p) for p in partes[:-1])
+    return mods, partes[-1].lower()
+
+
+def combo_texto(mods: set | frozenset, tecla: str) -> str:
+    """Forma do arquivo: 'Mod+Shift+Comma'."""
+    t = tecla if len(tecla) > 1 else tecla.upper()
+    t = t[0].upper() + t[1:] if not t.startswith("XF86") else t
+    return "+".join([m for m in ORDEM_MODS if m in mods] + [t])
+
+
+def combo_bonito(combo: str) -> str:
+    """Forma para mostrar: 'Super+Shift+,'."""
+    mods, tecla = normalizar(combo)
+    if tecla in MODS:                                  # tecla sozinha: "Mod" = Super
+        return "+".join([{"Mod": "Super"}.get(m, m) for m in ORDEM_MODS if m in mods]
+                        + [{"Mod": "Super"}.get(MODS[tecla], MODS[tecla])]) + (" (sozinha)" if not mods else "")
+    t = NOMES_TECLAS.get(tecla, tecla.upper() if len(tecla) == 1 else combo.split("+")[-1])
+    return "+".join([{"Mod": "Super"}.get(m, m) for m in ORDEM_MODS if m in mods] + [t])
+
+
+def atalhos_ativos() -> dict[str, str]:
+    """Todos os atalhos em vigor (pacote + Sidera), {combo: ação}."""
+    ok, out = run("umbriel", "config", "get", "keybinds")
+    try:
+        return {k: _acao_texto(v) for k, v in json.loads(out).items()} if ok else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def atalhos_sidera(com_fn: bool = False) -> list[dict]:
+    """Atalhos definidos em sidera.toml, na ordem do arquivo: [{combo, acao, nome}]."""
+    try:
+        kb = tomllib.loads(UMBRIEL_SIDERA.read_text()).get("keybinds", {})
+    except (OSError, tomllib.TOMLDecodeError):
+        return []
+    lista = []
+    for combo, v in kb.items():
+        if not com_fn and combo.startswith("XF86"):
+            continue
+        acao = _acao_texto(v)
+        lista.append({"combo": combo, "acao": acao, "nome": nome_acao(acao)})
+    return lista
+
+
+def conflitos(combo_novo: str, ignorar: str = "") -> list[tuple[str, str, bool]]:
+    """[(combo, ação, é_do_sidera)] que já usam a mesma combinação."""
+    alvo = normalizar(combo_novo)
+    sidera = {normalizar(a["combo"]) for a in atalhos_sidera(com_fn=True)}
+    ign = normalizar(ignorar) if ignorar else None
+    return [(c, a, normalizar(c) in sidera) for c, a in atalhos_ativos().items()
+            if normalizar(c) == alvo and normalizar(c) != ign]
+
+
+def alterar_atalho(combo_antigo: str, combo_novo: str) -> Resultado:
+    """Troca a tecla de um atalho do sidera.toml. Valida; se falhar, desfaz sozinho."""
+    if normalizar(combo_antigo) == normalizar(combo_novo):
+        return True, "a combinação é a mesma"
+    if any(do_sidera for _, _, do_sidera in conflitos(combo_novo, ignorar=combo_antigo)):
+        c = conflitos(combo_novo, ignorar=combo_antigo)[0]
+        return False, f"{combo_bonito(combo_novo)} já é \"{nome_acao(c[1])}\" no Sidera"
+    txt = UMBRIEL_SIDERA.read_text()
+    padrao = re.compile(r'^(\s*)"' + re.escape(combo_antigo) + r'"(\s*=)', re.M)
+    if len(padrao.findall(txt)) != 1:
+        return False, f"não achei \"{combo_antigo}\" em sidera.toml"
+    novo = padrao.sub(lambda m: f'{m.group(1)}"{combo_novo}"{m.group(2)}', txt)
+    UMBRIEL_SIDERA.write_text(novo)
+    ok, out = _umbriel_ok()
+    if ok:
+        time.sleep(0.6)
+        ok = normalizar(combo_novo) in {normalizar(c) for c in atalhos_ativos()}
+        out = out if ok else "o Umbriel não carregou o atalho novo"
+    if not ok:
+        UMBRIEL_SIDERA.write_text(txt)
+        return False, f"validação falhou, desfeito: {out}"
+    acao = next((a["nome"] for a in atalhos_sidera(True) if a["combo"] == combo_novo), combo_novo)
+    return True, commit(f"Atalho: {acao} → {combo_bonito(combo_novo)}")
+

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Liga/desliga o touchpad (tecla Fn do touchpad) e mostra um aviso no Noctalia.
+if [ "$(umbriel config get input.touchpad.enabled)" = "false" ]; then
+  umbriel config set input.touchpad.enabled true
+  noctalia msg osd-show touchpad "Touchpad ligado"
+else
+  umbriel config set input.touchpad.enabled false
+  noctalia msg osd-show touchpad-off "Touchpad desligado"
+fi

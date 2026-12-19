@@ -1,0 +1,10 @@
+*.bak*
+*.tmp
+__pycache__/
+
+# Pessoal / desta máquina: fica só no disco, nunca vai para o GitHub
+CLAUDE.md
+sidera-config.md
+documentos/trocar-de-notebook.txt
+config/sidera/
+config/umbriel/sidera-teclados.toml

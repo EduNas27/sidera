@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Sidera
+GenericName=Ajustes do tema
+Comment=Papel de parede, bloqueio, banner, atalhos, paleta, áreas, teclado, bateria e backup do tema Sidera
+Exec=sh -c "\\$HOME/.local/bin/sidera-app"
+Icon=preferences-desktop-theme
+Terminal=false
+StartupWMClass=local.sidera.Ajustes
+Categories=Settings;DesktopSettings;
+Keywords=tema;papel de parede;wallpaper;paleta;atalhos;bateria;backup;sidera;
+Actions=terminal;
+
+[Desktop Action terminal]
+Name=Sidera no terminal
+Exec=kitty --class sidera-tui --title Sidera sh -c "\\$HOME/.local/bin/sidera"

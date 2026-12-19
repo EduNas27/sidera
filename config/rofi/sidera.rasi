@@ -1,0 +1,181 @@
+/* Sidera — launcher estilo rofi com banner.
+ * Cores: sidera-colors.rasi (gerado pelo Noctalia a cada troca de paleta).
+ * Banner:  @IMAGENS@/Wallpapers/launcher-banner.png  (troque pelo menu `sidera`)
+ * Avatar:  ~/.face
+ * Modos (definidos no script sidera-launcher): Apps → Arquivos → Área de transferência
+ * → Música. ← / → trocam de modo; Ctrl+← / → e Home / End mexem no texto.
+ * Os botões redondos do banner são o seletor de modos (o ativo fica destacado).
+ * O botão ⏻ sai com kb-custom-1 e o script abre o menu de energia do Noctalia. */
+@import "sidera-colors.rasi"
+
+configuration {
+    show-icons:         true;
+    icon-theme:         "Papirus-Dark";
+    font:               "Outfit 11";
+    drun-display-format: "{name}";
+    display-drun:        "▦";     /* Apps */
+    display-filebrowser: "🗀";     /* Arquivos */
+    display-clip:        "⎘";     /* Área de transferência */
+    display-musica:      "♫";     /* Música */
+    hover-select:       true;
+    me-select-entry:    "MouseSecondary";
+    me-accept-entry:    "MousePrimary";
+    kb-custom-1:        "Alt+p";       /* energia */
+    /* ← / → trocam de modo; o cursor do texto anda com Ctrl+← / → (palavra),
+     * Ctrl+B / Ctrl+F (letra) e Home / End (início / fim). */
+    kb-mode-next:          "Right,Shift+Right,Control+Tab";
+    kb-mode-previous:      "Left,Shift+Left,Control+ISO_Left_Tab";
+    kb-move-char-back:     "Control+b";
+    kb-move-char-forward:  "Control+f";
+    kb-move-front:         "Home,Control+a";
+    kb-move-end:           "End,Control+e";
+    kb-row-first:          "Control+Home,KP_Home";
+    kb-row-last:           "Control+End,KP_End";
+}
+
+* {
+    background-color: transparent;
+    text-color:       @sd-texto;
+    font:             "Outfit 11";
+}
+
+window {
+    location:         center;
+    anchor:           center;
+    width:            46%;
+    border:           1px;
+    border-color:     @sd-contorno;
+    border-radius:    16px;
+    background-color: @sd-fundo;
+    padding:          12px;
+}
+
+mainbox {
+    spacing:  12px;
+    children: [ "banner", "inputbar", "message", "listview" ];
+}
+
+/* ---------- banner ---------- */
+banner {
+    orientation:      horizontal;
+    expand:           false;
+    height:           200px;
+    border-radius:    10px;
+    background-image: url("@IMAGENS@/Wallpapers/launcher-banner.png", width);
+    padding:          14px;
+    children:         [ "banner-esq", "banner-meio", "banner-dir" ];
+}
+banner-esq {
+    orientation: vertical;
+    expand:      false;
+    children:    [ "banner-vazio1", "icon-avatar" ];
+}
+banner-vazio1, banner-meio, banner-vazio2, banner-vazio3 { expand: true; }
+banner-vazio1 { padding: 120px 0 0 0; }   /* 14 + 120 + 52 + 14 = banner de ~200 px */
+icon-avatar {
+    expand:   false;
+    filename: "~/.face";
+    size:     52px;
+}
+banner-dir {
+    orientation: vertical;
+    expand:      false;
+    children:    [ "linha-energia", "banner-vazio2", "mode-switcher" ];
+}
+linha-energia {
+    orientation: horizontal;
+    expand:      false;
+    children:    [ "banner-vazio3", "icon-energia" ];
+}
+icon-energia {
+    expand:           false;
+    filename:         "system-shutdown-symbolic";
+    size:             18px;
+    padding:          9px;
+    border-radius:    50%;
+    background-color: @sd-fundo;
+    tint:             @sd-texto;
+    action:           "kb-custom-1";
+}
+/* Seletor de modos: botões redondos com o símbolo de cada modo. */
+mode-switcher {
+    orientation:      horizontal;
+    expand:           false;
+    width:            176px;      /* 4 botões de ~38 px; sem isso o rofi corta um em "…" */
+    spacing:          4px;
+    padding:          4px;
+    border-radius:    999px;
+    background-color: @sd-fundo;
+}
+button {
+    /* Symbola tem os 4 símbolos: sem fonte reserva (que cortava o símbolo) */
+    font:             "Symbola 13";
+    padding:          5px 9px;
+    border-radius:    999px;
+    horizontal-align: 0.5;
+    vertical-align:   0.5;
+    text-color:       @sd-texto2;
+    cursor:           pointer;
+}
+button selected {
+    background-color: @sd-primaria;
+    text-color:       @sd-on-primaria;
+}
+
+/* ---------- busca ---------- */
+inputbar {
+    spacing:          10px;
+    padding:          10px 16px;
+    border-radius:    999px;
+    background-color: @sd-superficie;
+    border:           1px;
+    border-color:     @sd-contorno;
+    children:         [ "icon-busca", "entry" ];
+}
+icon-busca {
+    expand:   false;
+    filename: "system-search-symbolic";
+    size:     18px;
+    tint:     @sd-texto2;
+    action:   "kb-accept-entry";
+}
+entry {
+    placeholder:       "Buscar…";
+    placeholder-color: @sd-texto2;
+    cursor:            text;
+    vertical-align:    0.5;
+}
+
+/* ---------- mensagem do modo (Área de transferência / Música) ---------- */
+message {
+    padding:          0 16px;
+}
+textbox {
+    text-color:       @sd-texto2;
+    font:             "Outfit 10";
+}
+
+/* ---------- lista ---------- */
+listview {
+    lines:            6;
+    columns:          1;
+    fixed-height:     true;
+    scrollbar:        false;
+    spacing:          4px;
+    padding:          6px;
+    border-radius:    12px;
+    background-color: @sd-superficie;
+}
+element {
+    padding:       8px 12px;
+    spacing:       12px;
+    border-radius: 10px;
+    cursor:        pointer;
+}
+element normal.normal, element alternate.normal { background-color: transparent; }
+element selected.normal {
+    background-image: linear-gradient(to right, #4F8CFF, #8FB8FF);
+    text-color:       @sd-on-primaria;
+}
+element-icon { size: 26px; cursor: inherit; }
+element-text { vertical-align: 0.5; text-color: inherit; cursor: inherit; }

@@ -1,0 +1,16 @@
+# Sidera — templates (Configurações → Templates).
+# Só Umbriel (bordas) e Kitty seguem a paleta. GTK/Qt ficam em modo escuro com as
+# cores originais dos apps (templates de GTK/Qt desligados, de propósito).
+[theme.templates]
+enable_builtin_templates = true
+builtin_ids = ["umbriel", "kitty"]
+
+# Borda discreta (contorno da paleta) nas janelas sem foco e brilho azulado na sombra.
+[theme.templates.user.umbriel_sidera]
+input_path  = "$XDG_CONFIG_HOME/noctalia/templates/umbriel-sidera.toml"
+output_path = "$XDG_CONFIG_HOME/umbriel/sidera-colors.toml"
+
+# Cores do launcher rofi, para acompanhar a troca de paleta.
+[theme.templates.user.rofi_sidera]
+input_path  = "$XDG_CONFIG_HOME/noctalia/templates/rofi-sidera-colors.rasi"
+output_path = "$XDG_CONFIG_HOME/rofi/sidera-colors.rasi"

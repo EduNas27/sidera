@@ -1,0 +1,89 @@
+# Sidera — shell. Quase tudo aqui aparece em Configurações (o que você mudar lá vale por cima).
+[shell]
+font_family         = "Outfit"         # Aparência → Interface
+corner_radius_scale = 1.0
+button_borders      = false
+popup_shadows       = true
+polkit_agent        = true             # janela de senha de administrador (Bazaar, Btrfs Assistant…)
+avatar_path         = "~/.face"              # avatar (troque a imagem em @IMAGENS@/avatar.png)
+clipboard_enabled   = true             # histórico (inclui imagens) no Super+V
+umbriel_overview_type_to_launch_enabled  = false
+umbriel_overview_close_on_launch_enabled = true
+
+[shell.panel]
+transparency_mode = "glass"            # painéis em vidro (blur do Umbriel)
+
+[shell.animation]
+enabled = true
+speed   = 1.3
+
+[shell.shadow]
+direction = "down"
+alpha     = 0.4
+
+# Botão de sessão: Bloquear, Suspender, Reiniciar, Desligar, Sair.
+[[shell.session.actions]]
+action = "lock"
+[[shell.session.actions]]
+action = "suspend"
+[[shell.session.actions]]
+action = "reboot"
+[[shell.session.actions]]
+action = "shutdown"
+[[shell.session.actions]]
+action = "logout"
+
+[dock]
+enabled = false
+
+# Central de controle enxuta: Início, Mídia, Áudio, Wi-Fi, Bluetooth e Notificações.
+# Barra lateral só com ícones, sempre (Super+A e aberta direto numa aba, como pelo sino).
+# 600 px é a largura mínima real do Noctalia 5.8 (menos que isso = 600).
+# A altura segue o conteúdo de cada aba: não há chave para ela.
+[control_center]
+sidebar              = "compact"
+sidebar_section      = "compact"
+width                = 600
+show_shortcut_labels = false
+hidden_tabs = ["monitor", "system", "weather", "calendar", "screen-time", "power"]
+
+[[control_center.shortcuts]]
+type = "wifi"
+[[control_center.shortcuts]]
+type = "bluetooth"
+[[control_center.shortcuts]]
+type = "notification"        # Não perturbe
+[[control_center.shortcuts]]
+type = "power_profile"       # economia / equilíbrio / desempenho
+[[control_center.shortcuts]]
+type = "nightlight"          # luz noturna só pelo botão
+
+# Notificações em vidro, canto superior direito, ~8 s na tela.
+[notification]
+position           = "top_right"
+background_opacity = 0.72
+border             = true
+border_color       = "outline_variant"
+filter_order       = ["sidera_8s"]
+
+[notification.filter.sidera_8s]
+match             = ".*"
+override_duration = 8000
+
+# Luz noturna: sem agendamento, só pelo botão da Central de controle.
+[nightlight]
+enabled = false
+
+[wallpaper]
+enabled             = true
+directory           = "@IMAGENS@/Wallpapers"
+fill_mode           = "crop"
+fill_color          = "surface"
+transition          = ["fade"]
+transition_duration = 900
+
+[wallpaper.automation]
+enabled = false
+
+[wallpaper.default]
+path = "@IMAGENS@/Wallpapers/sidera.png"

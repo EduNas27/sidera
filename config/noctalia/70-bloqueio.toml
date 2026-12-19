@@ -1,0 +1,70 @@
+# Sidera — tela de bloqueio "Constelação".
+# Fundo: por enquanto o mesmo papel de parede do desktop (troque pelo menu `sidera`).
+# Relógio fino grande no canto superior esquerdo, data abaixo; senha discreta no
+# centro, um pouco acima do meio. Sem transição. Ajuste ao vivo:
+#   noctalia msg lockscreen-widgets-edit   (ou Configurações → Tela de bloqueio)
+[lockscreen]
+wallpaper       = "@IMAGENS@/Wallpapers/sidera.png"
+blurred_desktop = false
+tint_intensity  = 0.0
+transition      = []
+
+[lockscreen_widgets]
+enabled        = true
+schema_version = 2
+widget_order   = ["bloqueio_hora", "bloqueio_data", "lockscreen-login-box@@SAIDA@"]
+
+[lockscreen_widgets.widget.bloqueio_hora]
+type       = "clock"
+cx         = 230.0
+cy         = 130.0
+box_width  = 380.0
+box_height = 140.0
+[lockscreen_widgets.widget.bloqueio_hora.settings]
+clock_style = "digital"
+format      = "{:%H:%M}"
+font_family = "Sidera Thin"
+color       = "on_surface"
+background  = false
+shadow      = true
+
+[lockscreen_widgets.widget.bloqueio_data]
+type       = "clock"
+cx         = 230.0
+cy         = 222.0
+box_width  = 380.0
+box_height = 34.0
+[lockscreen_widgets.widget.bloqueio_data.settings]
+clock_style = "digital"
+format      = "{:%A, %d de %B}"
+font_family = "Sidera Light"
+color       = "secondary"
+background  = false
+shadow      = true
+
+# O Noctalia mantém uma caixa de login por monitor, com este id fixo
+# (@SAIDA@ é a tela interna, também no ThinkPad).
+[lockscreen_widgets.widget."lockscreen-login-box@@SAIDA@"]
+type       = "login_box"
+output     = "@SAIDA@"
+cx         = 683.0
+cy         = 330.0
+box_width  = 380.0
+box_height = 100.0
+[lockscreen_widgets.widget."lockscreen-login-box@@SAIDA@".settings]
+layout               = "compact"
+background_color     = "surface_container"
+background_opacity   = 0.45
+background_radius    = 22.0
+input_opacity        = 0.85
+input_radius         = 16.0
+center_password_text = true
+show_caps_lock       = true
+show_password_reveal = true
+show_login_button    = true
+show_session_buttons = false
+show_keyboard_layout = false
+show_media           = false
+show_media_controls  = false
+show_weather         = false
+show_unlock_hint     = false

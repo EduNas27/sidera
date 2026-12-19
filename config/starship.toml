@@ -1,0 +1,114 @@
+# ==========================================================
+#  EDU BLUE - preset Starship, só azul, pontas pontiagudas
+#  Requer Nerd Font (powerline glyphs: E0B0 / E0B2)
+# ==========================================================
+# Paleta:
+#   #1a2b4c  azul-noite   (os)
+#   #3d59a1  azul-médio   (diretório)
+#   #7aa2f7  azul-claro   (git)
+#   #2a3a63  azul-escuro  (linguagens)
+#   #151c33  azul-fundo   (hora, direita)
+
+add_newline = true
+
+format = """
+[\uE0B2](fg:#1a2b4c)\
+$os\
+[\uE0B0](fg:#1a2b4c bg:#3d59a1)\
+$directory\
+[\uE0B0](fg:#3d59a1)\
+$git_branch\
+$git_status\
+$nodejs$rust$golang$java$php\
+$line_break\
+$character"""
+
+right_format = """
+$cmd_duration\
+$time"""
+
+palette = "edu_blue"
+
+[palettes.edu_blue]
+night  = "#1a2b4c"
+mid    = "#3d59a1"
+light  = "#7aa2f7"
+dark   = "#2a3a63"
+deep   = "#151c33"
+text   = "#c0caf5"
+ink    = "#0b1020"
+
+# ---------- OS ----------
+[os]
+disabled = false
+style = "bg:night fg:light"
+format = "[ $symbol ]($style)"
+
+[os.symbols]
+Fedora = "\uF30A"
+Ubuntu = "\uF31B"
+Debian = "\uF306"
+Arch = "\uF303"
+Linux = "\uF17C"
+Macos = "\uF179"
+Windows = "\uF17A"
+
+# ---------- Diretório ----------
+[directory]
+style = "bg:mid fg:ink bold"
+format = "[ $path ]($style)"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[directory.substitutions]
+"Documentos" = "\uF15C"
+"Downloads" = "\uF019"
+"Música" = "\uF001"
+"Imagens" = "\uF03E"
+
+# ---------- Git ----------
+[git_branch]
+symbol = "\uE0A0"
+format = " [\uE0B2](fg:#7aa2f7)[ $symbol $branch ](bg:#7aa2f7 fg:#0b1020)[\uE0B0](fg:#7aa2f7)"
+
+[git_status]
+format = " [\uE0B2](fg:#2a3a63)[ $all_status$ahead_behind ](bg:#2a3a63 fg:#7aa2f7)[\uE0B0](fg:#2a3a63)"
+
+# ---------- Linguagens ----------
+[nodejs]
+symbol = "\uE718"
+format = " [\uE0B2](fg:#2a3a63)[ $symbol ($version) ](bg:#2a3a63 fg:#7aa2f7)[\uE0B0](fg:#2a3a63)"
+
+[python]
+disabled = true
+
+[rust]
+symbol = "\uE7A8"
+format = " [\uE0B2](fg:#2a3a63)[ $symbol ($version) ](bg:#2a3a63 fg:#7aa2f7)[\uE0B0](fg:#2a3a63)"
+
+[golang]
+symbol = "\uE627"
+format = " [\uE0B2](fg:#2a3a63)[ $symbol ($version) ](bg:#2a3a63 fg:#7aa2f7)[\uE0B0](fg:#2a3a63)"
+
+[java]
+symbol = "\uE738"
+format = " [\uE0B2](fg:#2a3a63)[ $symbol ($version) ](bg:#2a3a63 fg:#7aa2f7)[\uE0B0](fg:#2a3a63)"
+
+[php]
+symbol = "\uE73D"
+format = " [\uE0B2](fg:#2a3a63)[ $symbol ($version) ](bg:#2a3a63 fg:#7aa2f7)[\uE0B0](fg:#2a3a63)"
+
+# ---------- Direita ----------
+[cmd_duration]
+min_time = 3000
+format = " [\uE0B2](fg:#2a3a63)[ \uF252 $duration ](bg:#2a3a63 fg:#7aa2f7)[\uE0B0](fg:#2a3a63)"
+
+[time]
+disabled = false
+time_format = "%R"
+format = " [\uE0B2](fg:#151c33)[ \uF017 $time ](bg:#151c33 fg:#7aa2f7)[\uE0B0](fg:#151c33)"
+
+# ---------- Caractere ----------
+[character]
+success_symbol = "[❯](bold fg:light)"
+error_symbol = "[❯](bold fg:#f7768e)"

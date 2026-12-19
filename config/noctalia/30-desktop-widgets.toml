@@ -1,0 +1,56 @@
+# Sidera — área de trabalho: citação, mídia discreta e um GIF. Sem relógio grande.
+# Mover/redimensionar: Configurações → Desktop → editar (ou pelo menu `sidera`).
+# Sem "output" fixo: os widgets não dependem de um monitor específico.
+[desktop_widgets]
+enabled        = true
+schema_version = 2
+widget_order   = ["sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif"]
+
+[desktop_widgets.widget.sidera_citacao]
+type       = "label"
+cx         = 300.0
+cy         = 640.0
+box_width  = 520.0
+box_height = 110.0
+[desktop_widgets.widget.sidera_citacao.settings]
+description = "“Solidão entre as estrelas. Dentro de mim mesmo me perdi e, dentro de mim mesmo, hei de me encontrar.”"
+title       = ""
+font_family = "Sidera Light"
+color       = "on_surface"
+background  = false
+shadow      = true
+
+[desktop_widgets.widget.sidera_autor]
+type       = "label"
+cx         = 470.0
+cy         = 712.0
+box_width  = 160.0
+box_height = 30.0
+[desktop_widgets.widget.sidera_autor.settings]
+title       = "— EduNasc"
+font_family = "Sidera Light"
+color       = "secondary"
+background  = false
+shadow      = true
+
+[desktop_widgets.widget.sidera_midia]
+type       = "media_player"
+cx         = 1170.0
+cy         = 110.0
+box_width  = 320.0
+box_height = 90.0
+[desktop_widgets.widget.sidera_midia.settings]
+background         = true
+background_opacity = 0.45
+hide_when_no_media = true          # só aparece quando algo toca
+
+[desktop_widgets.widget.sidera_gif]
+type       = "sticker"
+cx         = 110.0
+cy         = 140.0
+box_width  = 120.0
+box_height = 120.0
+[desktop_widgets.widget.sidera_gif.settings]
+image_path = "@IMAGENS@/Wallpapers/gifs/estrela.gif"
+opacity    = 0.9
+background = false
