@@ -45,11 +45,11 @@ sumir da barra: App → Barra → Botão do Sidera → Pôr na barra.
 | Launcher | Largura e fonte; modos ligados e a ordem (o primeiro é o que abre); banner. |
 | Janelas | Borda, brilho, cantos, espaço, transparência sem foco, sombra, desfoque, animações, canto quente; encaixe ao arrastar (cada borda e canto) e pelo teclado. |
 | Widgets | Sistema, Música, Frase e GIF: ligar, estilo, tamanho, comportamento com as janelas, posição na tela; texto da frase, GIF e player do launcher. |
-| Notificações e Central | Posição, tempo, largura, limite, nome do app, botões, som; Central: largura, barra lateral, botão de sessão, visualizador. |
+| Notificações e Central | Posição, tempo, largura, limite, nome do app, botões, som; Central: largura, barra lateral, botão de sessão, visualizador, quais abas aparecem (o brilho da tela fica na aba Monitor) e os até seis atalhos rápidos da aba Início. |
 | Terminal e shell | Kitty (fonte, tamanho, opacidade, espaço interno, cursor, histórico) e zsh (fastfetch ao abrir, Ctrl+L, prompt). |
 | Captura | Foto (pasta, formato PNG/JPG, copiar, salvar, avisar com miniatura, cursor, menu antigo) e vídeo (pasta, áudio padrão, quadros por segundo, qualidade); atalhos do Print. |
 | Atalhos | Trocar a tecla de cada atalho, inclusive Fn e mídia; conflitos são avisados. |
-| Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais, touchpad e mouse, bateria, backup. |
+| Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais (passo e aviso na tela do brilho), touchpad e mouse, bateria, miniaturas de arquivos do Luciole (ligar/desligar, limite, limpar cache, corrigir vídeos), backup. |
 | Sobre e diagnóstico | Versões, validar tudo, registros, relatório sem dados pessoais, restaurar o último funcionando, perfis. |
 | Ajuda | Este guia, o guia rápido, a referência técnica e o que cada opção faz. |
 
@@ -101,6 +101,8 @@ perfil deste notebook, exportar (um arquivo `.json` em Documentos) e importar.
 | Escala ou atalho deixou a tela ruim | Não confirme: volta sozinho em 15 s. |
 | Atualizei o sistema e algo quebrou | Notificação do login → Restaurar último funcionando, ou App → Sobre e diagnóstico. |
 | Quero voltar o sistema inteiro | App → Sistema → Backup: pontos do snapper e Btrfs Assistant. |
+| Brilho sumiu da Central | App → Notificações e Central → Central: abas → ligue a aba Monitor (o slider de brilho só existe nela). As teclas Fn de brilho funcionam sempre. |
+| Vídeos sem miniatura no Luciole | App → Sistema → Miniaturas: se aparecer "Vídeo H.264: NÃO", clique em Corrigir (troca o ffmpeg-free pelo ffmpeg do RPM Fusion, pede a senha); depois Limpar cache e reabra a pasta. |
 | Gravação aparece como indisponível | Falta o driver de vídeo do RPM Fusion: veja [Instalação](referencia-tecnica.md#instalação). |
 | Microfone chiando ou estourado na gravação | Baixe o volume de entrada no painel de áudio do Noctalia (uns 35%). |
 | A sessão não abre | Entre em outra sessão ou no console (`Ctrl+Alt+F3`) e rode `instalar.sh --so-configs` (e `instalar.sh --ferramentas`, se faltar algum programa do Sidera) na pasta do repositório (`~/sidera` se instalou pelo README; o caminho está na linha `REPO` de `~/.config/sidera/instalacao.conf`). |

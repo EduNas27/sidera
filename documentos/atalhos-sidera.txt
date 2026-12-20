@@ -16,7 +16,8 @@ ESSENCIAIS
                                 no modo "widgets só no Super+D", mostra os widgets junto
   Super+F1 / Super+? .......... ajuda: todos os atalhos, com busca
   Super+A ..................... Central de controle (ou clique direito na barra):
-                                Início, Mídia, Áudio, Wi-Fi, Bluetooth, Notificações
+                                Início, Mídia, Áudio, Monitor (BRILHO), Wi-Fi,
+                                Bluetooth, Notificações
   Super+, ..................... Configurações do Noctalia
   Super+V ..................... histórico da área de transferência do Noctalia
   Alt+Tab / Alt+Shift+Tab ..... alternar entre as janelas da área atual
@@ -118,7 +119,10 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
                                 sem foco, sombra, desfoque, animações, canto quente)
   Barra ....................... App → Barra (altura, texto, itens e ordem)
   Launcher .................... App → Launcher (largura, fonte, modos e ordem)
-  Notificações / Central ...... App → Notificações e Central
+  Notificações / Central ...... App → Notificações e Central (abas da Central,
+                                atalhos rápidos da Início; brilho = aba Monitor)
+  Miniaturas (Luciole) ........ App → Sistema → Miniaturas (ligar/desligar,
+                                limpar cache, corrigir vídeos H.264/HEVC)
   Terminal e shell ............ App → Terminal e shell (Kitty, fastfetch, Ctrl+L, prompt)
   Perfis, versões, validar .... App → Sobre e diagnóstico (perfil por notebook,
                                 exportar/importar, restaurar último funcionando)

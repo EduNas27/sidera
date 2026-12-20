@@ -706,7 +706,40 @@ def tela_ajustes(grupo: str) -> type:
     return type(f"Ajustes_{grupo}", (Ajustes,), {"GRUPO": grupo, "TITULO": sc.AJUSTES[grupo]["titulo"]})
 
 
-_TELAS_GRUPO: dict[str, type] = {}
+class Miniaturas(Ajustes):
+    """Miniaturas do Luciole: os ajustes do grupo + diagnóstico, limpar o cache e trocar o ffmpeg."""
+    GRUPO, TITULO = "miniaturas", sc.AJUSTES["miniaturas"]["titulo"]
+
+    def compose_corpo(self):
+        yield from super().compose_corpo()
+        s = sc.miniaturas_status()
+        yield Static(sc.miniaturas_resumo(s), classes="dica", markup=False)
+        with Horizontal(classes="botoes"):
+            yield Button("Limpar cache de miniaturas", id="limpar-miniaturas")
+            if not (s["h264"] and s["hevc"]):
+                yield Button("Corrigir vídeos (ffmpeg do RPM Fusion)", id="corrigir-video")
+
+    def _fundo(self, fn, msg: str):
+        self.status(msg)
+
+        def fazer():
+            r = fn()
+            def mostrar():
+                self.refresh(recompose=True)
+                self.call_after_refresh(self.status, r)
+            self.app.call_from_thread(mostrar)
+        self.run_worker(fazer, thread=True)
+
+    @on(Button.Pressed, "#limpar-miniaturas")
+    def limpar(self):
+        self._fundo(sc.miniaturas_limpar_cache, "Limpando…")
+
+    @on(Button.Pressed, "#corrigir-video")
+    def corrigir(self):
+        self._fundo(sc.miniaturas_corrigir_video, "Instalando o ffmpeg do RPM Fusion (pede a senha numa janela)…")
+
+
+_TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas}
 
 
 def tela_do_grupo(grupo: str):
@@ -1195,6 +1228,9 @@ ITENS = [
     ("barra_itens", "Barra: itens e ordem (+ botão do Sidera)", BarraItens),
     ("notificacoes", "Notificações: posição, tempo, som", tela_ajustes("notificacoes")),
     ("central", "Central de controle", tela_ajustes("central")),
+    ("central_abas", "Central: abas (o brilho fica na aba Monitor)", tela_ajustes("central_abas")),
+    ("central_atalhos", "Central: atalhos rápidos da aba Início", tela_ajustes("central_atalhos")),
+    ("miniaturas", "Miniaturas de arquivos (Luciole): ligar, limite, limpar cache", Miniaturas),
     ("perfis", "Perfis por notebook (salvar, exportar, importar)", Perfis),
     ("sobre", "Sobre e diagnóstico (versões, validar, registros, restaurar)", Sobre),
     ("ajuda", "Ajuda: o que cada opção faz", Ajuda),

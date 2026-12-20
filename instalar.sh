@@ -532,6 +532,7 @@ instala_configs() {
     coloca config/qt6ct/qt6ct.conf              "$C/qt6ct/qt6ct.conf"
     coloca config/xdg-terminals.list            "$C/xdg-terminals.list"
     coloca config/mimeapps.list                 "$C/mimeapps.list"
+    coloca config/luciole/settings.toml         "$C/luciole/settings.toml"
     coloca documentos/atalhos-sidera.txt        "$DOCUMENTOS/atalhos-sidera.txt"
 
     # Imagens do Sidera: só as que ainda não existem (nada é sobrescrito)

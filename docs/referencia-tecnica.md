@@ -69,6 +69,19 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 - **Busca:** `busca_global()` procura em títulos, explicações e atalhos; cada seção declara seus
   grupos e âncoras.
 - **Botão da barra:** `custom_button` nativo do Noctalia (`widget.sidera_rapido`).
+- **Central (abas e atalhos):** `control_center.hidden_tabs` e `control_center.shortcuts` pelo
+  `config-set` (camada da interface). Abas do Noctalia 5.8: media, audio, monitor, network, bluetooth,
+  notifications, power, system, weather, calendar, screen-time (a Início não some). O slider de brilho
+  existe só na aba Monitor; a Início não tem slider e não há atalho rápido de brilho. Atalhos: até seis,
+  tipos fixos. O `config-set` aceita id errado sem erro: o app só oferece a lista conhecida.
+- **Brilho:** as teclas Fn chamam `noctalia msg brightness-up/down <passo>`, que mostra o aviso na tela
+  (`osd.kinds.brightness`) e grava no backlight (`amdgpu_bl1` no L14 AMD) pelo logind, sem root.
+- **Miniaturas (Luciole):** `~/.config/luciole/settings.toml` → `[browser] thumbnail_policy`
+  (`never`/`local`/`all`) e `thumbnail_max_file_mib` (1–1024; vídeo e áudio não têm limite), validado
+  com `luciole config validate`. Vídeo = FFmpeg do sistema: o `ffmpeg-free` do Fedora não decodifica
+  H.264/HEVC (e o `noopenh264` é vazio), então `sc.miniaturas_corrigir_video()` faz
+  `pkexec dnf swap ffmpeg-free ffmpeg --allowerasing` (RPM Fusion free). Cache = `~/.cache/thumbnails`
+  (normal, large, x-large, xx-large, fail); "Limpar" apaga tudo.
 
 ### Teclado e tela
 

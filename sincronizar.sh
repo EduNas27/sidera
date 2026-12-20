@@ -64,8 +64,10 @@ cp_if "$C/qt5ct/qt5ct.conf"                    "$R/config/qt5ct/qt5ct.conf"
 cp_if "$C/qt6ct/qt6ct.conf"                    "$R/config/qt6ct/qt6ct.conf"
 cp_if "$C/xdg-terminals.list"                  "$R/config/xdg-terminals.list"
 cp_if "$C/mimeapps.list"                       "$R/config/mimeapps.list"
+cp_if "$C/luciole/settings.toml"               "$R/config/luciole/settings.toml"   # miniaturas etc. (app → Sistema)
 
 cp_if "$DOCUMENTOS/atalhos-sidera.txt"         "$R/documentos/atalhos-sidera.txt"
 
 marcadores "$R"/config/noctalia/*.toml "$R/estado/noctalia-settings.toml" "$R"/config/umbriel/*.toml \
-           "$R/config/rofi/sidera.rasi" "$R/config/kitty/kitty.conf" "$R/documentos/atalhos-sidera.txt"
+           "$R/config/rofi/sidera.rasi" "$R/config/kitty/kitty.conf" "$R/documentos/atalhos-sidera.txt" \
+           "$R/config/luciole/settings.toml"

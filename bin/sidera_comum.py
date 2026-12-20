@@ -15,6 +15,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import tomllib
@@ -1697,6 +1698,23 @@ NOTIF_POS_OPCOES = [("top_right", "Em cima, à direita"), ("top_center", "Em cim
                     ("bottom_center", "Embaixo, no centro"), ("bottom_left", "Embaixo, à esquerda")]
 BARRA_POS_OPCOES = [("top", "Em cima"), ("bottom", "Embaixo")]
 CENTRAL_LATERAL_OPCOES = [("compact", "Só ícones"), ("full", "Ícones e nomes"), ("none", "Sem barra lateral")]
+# Abas da Central (ids do Noctalia 5.8, control_center.hidden_tabs). A Início não some.
+# O slider de brilho só existe na aba Monitor: a Início não tem e não há atalho rápido de brilho.
+CENTRAL_ABAS = [("media", "Mídia"), ("audio", "Áudio"), ("monitor", "Monitor (brilho da tela)"),
+                ("network", "Rede"), ("bluetooth", "Bluetooth"), ("notifications", "Notificações"),
+                ("power", "Energia e bateria"), ("system", "Sistema (CPU e memória)"),
+                ("weather", "Clima"), ("calendar", "Calendário"), ("screen-time", "Tempo de tela")]
+# Atalhos rápidos da aba Início (até seis; tipos fixos do Noctalia 5.8, não há de brilho)
+CENTRAL_ATALHOS_MAX = 6
+CENTRAL_ATALHOS_OPCOES = [("", "Nenhum"), ("wifi", "Wi-Fi"), ("bluetooth", "Bluetooth"), ("audio", "Áudio"),
+                          ("mic_mute", "Microfone (mudo)"), ("media", "Mídia"), ("notification", "Não perturbe"),
+                          ("power_profile", "Perfil de energia"), ("nightlight", "Luz noturna"),
+                          ("caffeine", "Cafeína (não deixa dormir)"), ("dark_mode", "Modo escuro/claro"),
+                          ("keyboard_layout", "Layout do teclado"), ("clipboard", "Área de transferência"),
+                          ("wallpaper", "Papel de parede"), ("screen_time", "Tempo de tela"), ("system", "Sistema"),
+                          ("weather", "Clima"), ("session", "Sessão (desligar, sair)")]
+MINIATURAS_OPCOES = [("all", "Ligadas (inclui pastas de rede)"),
+                     ("local", "Só neste computador"), ("never", "Desligadas")]
 CURSOR_OPCOES = [("block", "Bloco"), ("beam", "Barra fina"), ("underline", "Sublinhado")]
 PROMPT_OPCOES = [("sidera", "EDU BLUE (o seu, padrão do Sidera)"), ("pure-preset", "Pure (mínimo)"),
                  ("plain-text-symbols", "Só texto"), ("nerd-font-symbols", "Ícones Nerd Font"),
@@ -1785,6 +1803,20 @@ AJUSTES: dict[str, dict] = {
         ("c_sessao", "Botão de sessão (desligar, sair)", "bool", 0, 1, 1, ("noctalia", "control_center.show_session_button")),
         ("c_visual", "Visualizador na aba Mídia", "bool", 0, 1, 1, ("noctalia", "control_center.media.show_visualizer")),
     ]},
+    "central_abas": {"titulo": "Central: abas", "dica": "Quais abas aparecem na barra lateral da Central. "
+                                                  "O brilho da tela fica na aba Monitor.",
+                     "itens": [(f"c_aba_{i.replace('-', '_')}", f"Aba {r}", "bool", 0, 1, 1, ("aba_cc", i))
+                               for i, r in CENTRAL_ABAS]},
+    "central_atalhos": {"titulo": "Central: atalhos rápidos", "dica": "Os botões redondos da aba Início, na "
+                                                                    "ordem (até seis). Nenhum = vaga vazia.",
+                        "itens": [(f"c_atalho_{n + 1}", f"Atalho {n + 1}", "escolha", CENTRAL_ATALHOS_OPCOES,
+                                   None, None, ("atalho_cc", str(n))) for n in range(CENTRAL_ATALHOS_MAX)]},
+    "miniaturas": {"titulo": "Miniaturas de arquivos (Luciole)",
+                   "dica": "Prévias de fotos, vídeos e PDFs no gerenciador de arquivos. Vale ao reabrir a pasta.",
+                   "itens": [
+        ("m_politica", "Miniaturas", "escolha", MINIATURAS_OPCOES, None, None, ("luciole", "browser.thumbnail_policy")),
+        ("m_limite", "Tamanho máximo de foto ou PDF (MiB)", "int", 1, 1024, 1, ("luciole", "browser.thumbnail_max_file_mib")),
+    ]},
     "shell": {"titulo": "Shell (zsh)", "dica": "Vale no próximo terminal aberto. Só no Kitty interativo: nada muda em "
                                              "ssh, scripts, terminal do VS Code ou zsh dentro de zsh.", "itens": [
         ("ff_abrir", "Fastfetch ao abrir janela ou aba", "bool", 0, 1, 1, ("shellconf", "SIDERA_FF_ABRIR")),
@@ -1836,6 +1868,7 @@ AJUSTES: dict[str, dict] = {
                "itens": [
         ("passo_volume", "Passo do volume (%)", "int", 1, 25, 1, ("passo", "XF86AudioRaiseVolume XF86AudioLowerVolume")),
         ("passo_brilho", "Passo do brilho (%)", "int", 1, 25, 1, ("passo", "XF86MonBrightnessUp XF86MonBrightnessDown")),
+        ("osd_brilho", "Aviso na tela ao mudar o brilho", "bool", 0, 1, 1, ("noctalia", "osd.kinds.brightness")),
         ("caps", "Caps Lock", "escolha", CAPS_OPCOES, None, None, ("caps", "")),
         ("alttab_area", "Alt+Tab: só janelas da área atual", "bool", 0, 1, 1,
          ("noctalia", "shell.window_switcher.current_workspace_only")),
@@ -1974,6 +2007,12 @@ def ajustes_atuais(grupo: str) -> dict:
             v = round(float(cfg_get(alvo) or 8000) / 1000)
         elif origem == "central_lateral":
             v = cfg_get("control_center.sidebar_section") or "compact"
+        elif origem == "aba_cc":
+            v = alvo not in _WEST.setdefault("abas", central_abas_ocultas())
+        elif origem == "atalho_cc":
+            v = (_WEST.setdefault("atalhos", central_atalhos()) + [""] * CENTRAL_ATALHOS_MAX)[int(alvo)]
+        elif origem == "luciole":
+            v = luciole_conf().get(alvo.split(".")[-1], LUCIOLE_PADROES[alvo.split(".")[-1]])
         elif origem == "shellconf":
             v = shell_conf().get(alvo, "1") == "1"
         elif origem == "prompt":
@@ -2155,6 +2194,24 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
     for _, _, _, v, _ in por_origem.get("central_lateral", []):
         cfg_set("control_center.sidebar_section", v)
         cfg_set("control_center.sidebar", v)
+    if por_origem.get("aba_cc"):
+        ocultas = central_abas_ocultas()
+        for _, _, _, v, (_, aba) in por_origem["aba_cc"]:
+            ocultas = [a for a in ocultas if a != aba] + ([] if v else [aba])
+        ok, out = central_definir_abas(ocultas)
+        if not ok:
+            return False, out
+    if por_origem.get("atalho_cc"):
+        vagas = (central_atalhos() + [""] * CENTRAL_ATALHOS_MAX)[:CENTRAL_ATALHOS_MAX]
+        for _, _, _, v, (_, n) in por_origem["atalho_cc"]:
+            vagas[int(n)] = v
+        ok, out = central_definir_atalhos([v for v in vagas if v])
+        if not ok:
+            return False, out
+    if por_origem.get("luciole"):
+        ok, out = luciole_definir({alvo.split(".")[-1]: v for _, _, _, v, (_, alvo) in por_origem["luciole"]})
+        if not ok:
+            return False, out
     if por_origem.get("shellconf"):
         d = shell_conf()
         for _, _, _, v, (_, chave) in por_origem["shellconf"]:
@@ -2852,11 +2909,174 @@ def exportar_relatorio() -> Resultado:
     return True, f"relatório salvo em {curto(destino)}"
 
 
+# ================================================================ Central de controle: abas e atalhos
+def _lista_toml(s: str) -> list[str]:
+    """Strings de uma lista TOML devolvida pelo `config-get` ([ 'a', "b" ])."""
+    return [a or b for a, b in re.findall(r"'([^']*)'|\"([^\"]*)\"", s or "")]
+
+
+def central_abas_ocultas() -> list[str]:
+    ok, out = nmsg("config-get", "control_center.hidden_tabs")
+    return _lista_toml(out) if ok else []
+
+
+def central_definir_abas(ocultas: list[str]) -> Resultado:
+    conhecidas = dict(CENTRAL_ABAS)
+    if any(a not in conhecidas for a in ocultas):
+        return False, "aba desconhecida"
+    if len(ocultas) >= len(CENTRAL_ABAS):
+        return False, "deixe pelo menos uma aba além da Início"
+    lit = "[" + ", ".join(json.dumps(a) for a in ocultas) + "]"
+    ok, out = cfg_set_literal("control_center.hidden_tabs", lit)
+    return (ok, out if not ok else "ok")
+
+
+def central_atalhos() -> list[str]:
+    ok, out = nmsg("config-get", "control_center.shortcuts")
+    return re.findall(r"type\s*=\s*['\"]([^'\"]+)", out) if ok else []
+
+
+def central_definir_atalhos(tipos: list[str]) -> Resultado:
+    conhecidos = {v for v, _ in CENTRAL_ATALHOS_OPCOES if v}
+    if any(x not in conhecidos for x in tipos):
+        return False, "atalho desconhecido"
+    if len(tipos) > CENTRAL_ATALHOS_MAX:
+        return False, f"no máximo {CENTRAL_ATALHOS_MAX} atalhos"
+    lit = "[" + ", ".join(f"{{ type = {json.dumps(x)} }}" for x in tipos) + "]"
+    ok, out = cfg_set_literal("control_center.shortcuts", lit)
+    return (ok, out if not ok else "ok")
+
+
+# ================================================================ miniaturas (Luciole)
+# Luciole: ~/.config/luciole/settings.toml é a camada da janela de Configurações dele (vence o
+# config.toml). Miniaturas: geradores próprios (FFmpeg para vídeo, Poppler para PDF, Glycin
+# para imagens) e, se falharem, os .thumbnailer instalados (bubblewrap). Cache = padrão
+# freedesktop em ~/.cache/thumbnails (normal, large, x-large, xx-large e fail).
+LUCIOLE_CONF = CFG / "luciole" / "settings.toml"
+LUCIOLE_PADROES = {"thumbnail_policy": "local", "thumbnail_max_file_mib": 64}
+CACHE_MINIATURAS = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "thumbnails"
+PASTAS_THUMBNAILERS = [Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "thumbnailers",
+                       Path("/usr/local/share/thumbnailers"), Path("/usr/share/thumbnailers")]
+
+
+def luciole_conf() -> dict:
+    try:
+        return tomllib.loads(LUCIOLE_CONF.read_text()).get("browser", {})
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+
+
+def luciole_definir(valores: dict) -> Resultado:
+    """Grava chaves de [browser] no settings.toml do Luciole (linha a linha) e valida."""
+    try:
+        txt = LUCIOLE_CONF.read_text()
+    except OSError:
+        txt = "schema_version = 1\n\n[browser]\n"
+    novo = txt
+    for chave, v in valores.items():
+        novo = _toml_definir(novo, "browser", chave, literal_toml(int(v) if isinstance(v, float) else v))
+    if shutil.which("luciole"):
+        tmp = Path(tempfile.mkstemp(suffix=".toml")[1])
+        try:
+            tmp.write_text("\n".join(l for l in novo.splitlines() if not l.startswith("schema_version")) + "\n")
+            ok, out = run("luciole", "config", "validate", str(tmp))
+        finally:
+            tmp.unlink(missing_ok=True)
+        if not ok:
+            return False, f"o Luciole recusou: {out.strip()[:200]}"
+    LUCIOLE_CONF.parent.mkdir(parents=True, exist_ok=True)
+    LUCIOLE_CONF.write_text(novo if novo.endswith("\n") else novo + "\n")
+    return True, "ok"
+
+
+def miniaturas_geradores() -> list[dict]:
+    """Os .thumbnailer instalados: nome, programa, se o programa existe e quantos tipos cobre."""
+    vistos, lista = set(), []
+    for pasta in PASTAS_THUMBNAILERS:
+        for f in sorted(pasta.glob("*.thumbnailer")) if pasta.is_dir() else []:
+            if f.name in vistos:
+                continue
+            vistos.add(f.name)
+            campos = dict(re.findall(r"^(\w+)=(.*)$", f.read_text(errors="replace"), re.M))
+            prog = (campos.get("TryExec") or campos.get("Exec", "").split(" ")[0]).strip()
+            tipos = [m for m in campos.get("MimeType", "").split(";") if m]
+            lista.append({"nome": f.stem, "programa": prog, "existe": bool(prog and shutil.which(prog)),
+                          "tipos": tipos})
+    return lista
+
+
+def _decodifica(codec: str) -> bool:
+    ok, out = run("ffmpeg", "-hide_banner", "-decoders", timeout=10)
+    return ok and re.search(rf"^\s*V\S*\s+{codec}\s", out, re.M) is not None
+
+
+def miniaturas_status() -> dict:
+    """Diagnóstico: política, geradores, decodificadores de vídeo, cache e falhas."""
+    ok, out = run("rpm", "-q", "ffmpeg", "ffmpeg-free", timeout=10)
+    pacote = next((l.rsplit("-", 2)[0] for l in out.splitlines() if "não" not in l and "not" not in l), "")
+    cache = {}
+    for sub in ("normal", "large", "x-large", "xx-large", "fail"):
+        d = CACHE_MINIATURAS / sub
+        cache[sub] = sum(1 for x in d.rglob("*") if x.is_file()) if d.is_dir() else 0
+    return {"politica": luciole_conf().get("thumbnail_policy", LUCIOLE_PADROES["thumbnail_policy"]),
+            "geradores": miniaturas_geradores(), "ffmpeg": pacote,
+            "h264": _decodifica("h264"), "hevc": _decodifica("hevc"),
+            "pdf": bool(shutil.which("papers-thumbnailer") or shutil.which("evince-thumbnailer")
+                        or shutil.which("pdftoppm")),
+            "cache": cache}
+
+
+def miniaturas_resumo(s: dict | None = None) -> str:
+    s = s or miniaturas_status()
+    sim = lambda b: "sim" if b else "NÃO"
+    rotulo = dict(MINIATURAS_OPCOES).get(s["politica"], s["politica"])
+    geradores = ", ".join(g["nome"] + ("" if g["existe"] else " (sem programa)") for g in s["geradores"]) or "nenhum"
+    falhas = s["cache"]["fail"]
+    return (f"Miniaturas: {rotulo.lower()}.\n"
+            f"Vídeo H.264: {sim(s['h264'])} · HEVC (H.265): {sim(s['hevc'])} · PDF: {sim(s['pdf'])} "
+            f"(ffmpeg instalado: {s['ffmpeg'] or 'nenhum'}).\n"
+            f"Geradores instalados: {geradores}.\n"
+            f"Cache: {sum(v for k, v in s['cache'].items() if k != 'fail')} miniaturas, {falhas} falhas guardadas.")
+
+
+def miniaturas_limpar_cache() -> Resultado:
+    """Apaga ~/.cache/thumbnails (todos os tamanhos e as falhas): tudo é gerado de novo ao abrir as pastas."""
+    n = 0
+    for sub in ("normal", "large", "x-large", "xx-large", "fail"):
+        d = CACHE_MINIATURAS / sub
+        if not d.is_dir():
+            continue
+        for f in d.rglob("*"):
+            if f.is_file():
+                f.unlink(missing_ok=True)
+                n += 1
+    return True, f"cache de miniaturas limpo ({n} arquivos); reabra a pasta no Luciole"
+
+
+def miniaturas_corrigir_video() -> Resultado:
+    """Troca o ffmpeg-free (sem H.264/HEVC) pelo ffmpeg do RPM Fusion. Pede a senha numa janela (pkexec)."""
+    if _decodifica("h264") and _decodifica("hevc"):
+        return True, "o ffmpeg já decodifica H.264 e HEVC"
+    if not shutil.which("dnf"):
+        return False, "só no Fedora: instale o ffmpeg completo pelo gerenciador de pacotes da sua distro"
+    ok, out = run("dnf", "repolist", "--enabled", timeout=60)
+    if not re.search(r"^rpmfusion-free\s", out, re.M):
+        return False, "habilite o RPM Fusion free antes (veja rpmfusion.org)"
+    if not shutil.which("pkexec"):
+        return False, "falta o pkexec (pacote polkit)"
+    ok, out = run("pkexec", "dnf", "swap", "-y", "--allowerasing", "ffmpeg-free", "ffmpeg", timeout=900)
+    if not ok:
+        return False, "não deu para trocar o ffmpeg: " + (out.strip().splitlines() or ["cancelado"])[-1][:200]
+    miniaturas_limpar_cache()
+    return True, "ffmpeg do RPM Fusion instalado (H.264 e HEVC); cache de miniaturas limpo"
+
+
 # ================================================================ perfis por notebook + exportar/importar
 PERFIS = CFG / "sidera" / "perfis"
 _ESTADO_PERFIL = CFG / "sidera" / "perfil-estado.json"
 GRUPOS_PERFIL = ["janelas", "encaixe", "teclado", "teclas", "ponteiro", "terminal", "launcher", "barra",
-                 "notificacoes", "central", "shell", "captura", "gravacao", "widgets"]
+                 "notificacoes", "central", "central_abas", "central_atalhos", "miniaturas", "shell", "captura",
+                 "gravacao", "widgets"]
 
 
 def modelo_notebook() -> str:
@@ -3139,6 +3359,26 @@ EXPLICA = {
     "c_lateral": "Barra lateral de abas da Central: só ícones, ícones e nomes, ou nenhuma.",
     "c_sessao": "Botão de desligar/sair no topo da Central.",
     "c_visual": "Barras animadas do áudio na aba de mídia.",
+    "c_aba_media": "Música e vídeo tocando, com controles.",
+    "c_aba_audio": "Volume e saída/entrada de som por app.",
+    "c_aba_monitor": "Slider do brilho da tela (e resolução). É o único lugar da Central com o brilho.",
+    "c_aba_network": "Wi-Fi, redes salvas e VPN.",
+    "c_aba_bluetooth": "Aparelhos Bluetooth.",
+    "c_aba_notifications": "Histórico de notificações.",
+    "c_aba_power": "Bateria, saúde da bateria e perfil de energia.",
+    "c_aba_system": "Uso de CPU, memória e temperatura.",
+    "c_aba_weather": "Previsão do tempo (precisa da localização nas Configurações do Noctalia).",
+    "c_aba_calendar": "Calendário do mês e eventos.",
+    "c_aba_screen_time": "Tempo de uso por app (só aparece com o Tempo de tela ligado nas Configurações do Noctalia).",
+    "c_atalho_1": "Botão 1 da aba Início.",
+    "c_atalho_2": "Botão 2 da aba Início.",
+    "c_atalho_3": "Botão 3 da aba Início.",
+    "c_atalho_4": "Botão 4 da aba Início.",
+    "c_atalho_5": "Botão 5 da aba Início.",
+    "c_atalho_6": "Botão 6 da aba Início.",
+    "m_politica": "Prévia de fotos, vídeos e PDFs no Luciole. Desligadas = só ícones (mais leve).",
+    "m_limite": "Fotos e PDFs maiores que isto ficam sem miniatura. Vídeo e áudio não têm limite.",
+    "osd_brilho": "Mostra a barrinha de brilho no topo da tela ao usar as teclas Fn de brilho.",
     "ff_abrir": "Mostra o fastfetch (logo e dados do sistema) ao abrir uma janela ou aba nova do Kitty.",
     "ff_ctrl_l": "Ctrl+L limpa o terminal e mostra o fastfetch; desligado, só limpa.",
     "prompt": "Visual do prompt (starship). O seu EDU BLUE fica guardado; os outros são presets oficiais.",

@@ -9,7 +9,7 @@ end = [ "sidera_rapido", "tray", "keyboard_layout", "group:status", "notificatio
 start = [ "launcher", "workspaces", "media" ]
 
 [control_center]
-hidden_tabs = [ "monitor", "system", "weather", "calendar", "screen-time", "power" ]
+hidden_tabs = [ "system", "weather", "calendar", "screen-time", "power" ]
 show_shortcut_labels = false
 sidebar = "compact"
 sidebar_section = "compact"

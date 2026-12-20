@@ -40,12 +40,13 @@ enabled = false
 # Barra lateral só com ícones, sempre (Super+A e aberta direto numa aba, como pelo sino).
 # 600 px é a largura mínima real do Noctalia 5.8 (menos que isso = 600).
 # A altura segue o conteúdo de cada aba: não há chave para ela.
+# Abas e atalhos rápidos: app Sidera → Notificações e Central.
 [control_center]
 sidebar              = "compact"
 sidebar_section      = "compact"
 width                = 600
 show_shortcut_labels = false
-hidden_tabs = ["monitor", "system", "weather", "calendar", "screen-time", "power"]
+hidden_tabs = ["system", "weather", "calendar", "screen-time", "power"]   # Monitor visível: é onde fica o brilho
 
 [[control_center.shortcuts]]
 type = "wifi"

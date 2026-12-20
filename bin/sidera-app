@@ -1079,7 +1079,7 @@ class AreaDeTrabalho(Secao):
 
 class Sistema(Secao):
     TITULO, ICONE = "Sistema", "emblem-system-symbolic"
-    GRUPOS = ("teclado", "teclas", "ponteiro", "layouts", "teclados")
+    GRUPOS = ("teclado", "teclas", "ponteiro", "layouts", "teclados", "miniaturas")
 
     def construir(self):
         g = Adw.PreferencesGroup(title="Teclado", description=f"Ativos: {sc.layouts_ativos()}")
@@ -1109,6 +1109,8 @@ class Sistema(Secao):
         if info["tipo"] and not info.get("gravavel"):
             g2.add(Adw.ActionRow(title="Sem permissão", subtitle="falta a regra udev do Sidera (rode o instalar.sh)"))
         self.corpo.append(g2)
+        self.corpo.append(self.grupo_ajustes("miniaturas"))
+        self.corpo.append(self.grupo_miniaturas())
 
         g3 = Adw.PreferencesGroup(title="Backup e restauração",
                                   description=f"Snapshot do snapper (root e home) + commit em {sc.curto(sc.REPO)}.")
@@ -1128,6 +1130,21 @@ class Sistema(Secao):
         self.log.add_css_class("mono")
         self.log_moldura = Gtk.Frame(child=self.log, visible=False)
         self.corpo.append(self.log_moldura)
+
+    def grupo_miniaturas(self) -> Adw.PreferencesGroup:
+        """Diagnóstico das miniaturas, limpar o cache e trocar o ffmpeg (vídeo H.264/HEVC)."""
+        s = sc.miniaturas_status()
+        g = Adw.PreferencesGroup(description=sc.miniaturas_resumo(s))
+        g.add(linha_botao("Limpar cache de miniaturas", "apaga as prévias e as falhas guardadas; tudo é gerado de novo",
+                          botao("Limpar", lambda: self.executar(sc.miniaturas_limpar_cache,
+                                                                depois=lambda ok: self.montar()), "flat")))
+        if not (s["h264"] and s["hevc"]):
+            g.add(linha_botao("Vídeos sem miniatura (H.264/HEVC)",
+                              "troca o ffmpeg-free pelo ffmpeg do RPM Fusion; pede a senha",
+                              botao("Corrigir", lambda: self.executar(
+                                  sc.miniaturas_corrigir_video, depois=lambda ok: self.montar(),
+                                  ocupado="Instalando o ffmpeg do RPM Fusion (pode pedir a senha)…"), "flat")))
+        return g
 
     def grupo_teclados(self) -> Adw.PreferencesGroup:
         """Teclados conhecidos: layout de cada um (lembrado pelo nome), esquecer e a pergunta automática."""
@@ -1862,8 +1879,9 @@ class Digital(Secao):
 
 class Notificacoes(Secao):
     TITULO, ICONE = "Notificações e Central", "preferences-system-notifications-symbolic"
-    GRUPOS = ("notificacoes", "central")
-    DICA = "Notificações do Noctalia e a Central de controle (Super+A). O resto fica nas Configurações do Noctalia."
+    GRUPOS = ("notificacoes", "central", "central_abas", "central_atalhos")
+    DICA = ("Notificações do Noctalia e a Central de controle (Super+A): abas e atalhos rápidos. "
+            "O resto fica nas Configurações do Noctalia.")
 
     def construir(self):
         self.corpo.append(self.grupo_ajustes("notificacoes"))
@@ -1872,6 +1890,12 @@ class Notificacoes(Secao):
                           botao("Enviar", lambda: sc.avisar("Sidera", "Notificação de teste"), "flat")))
         self.corpo.append(g)
         self.corpo.append(self.grupo_ajustes("central"))
+        self.corpo.append(self.grupo_ajustes("central_abas"))
+        g2 = Adw.PreferencesGroup()
+        g2.add(linha_botao("Abrir a Central na aba Monitor", "onde fica o slider de brilho da tela",
+                           botao("Abrir", lambda: sc.nmsg("panel-open", "control-center", "monitor"), "flat")))
+        self.corpo.append(g2)
+        self.corpo.append(self.grupo_ajustes("central_atalhos"))
 
 
 class Terminal(Secao):

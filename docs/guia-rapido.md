@@ -44,7 +44,8 @@ Uma página: os atalhos que mais se usa e as 10 tarefas mais comuns pela interfa
 6. **Mexer nos widgets:** App → Widgets: ligar, estilo, tamanho; "Editar na tela" para arrastar e
    "Concluir e guardar".
 7. **Capturar ou gravar a tela:** `Print` congela a tela; arraste a área (ou escolha Tela ou Janela na barra de baixo), Foto ou Vídeo, e `Enter`. A foto vai para a área de transferência e para `~/Imagens/Capturas`, com um aviso (Abrir, Pasta, Editar). Gravando, o tempo aparece ao lado do relógio: `Print` de novo ou o ■ para.
-8. **Notificações:** App → Notificações e Central: posição, tempo na tela, som.
+8. **Notificações e Central:** App → Notificações e Central: posição, tempo na tela, som; abas da
+   Central (o **brilho** fica na aba Monitor) e atalhos rápidos da Início.
 9. **Terminal:** App → Terminal e shell: fonte, tamanho, cursor, fastfetch, prompt.
 10. **Achar qualquer ajuste:** `Super+I` e `Ctrl+F` (no menu de terminal, `/`).
 
