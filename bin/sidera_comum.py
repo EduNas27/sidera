@@ -3071,6 +3071,124 @@ def miniaturas_corrigir_video() -> Resultado:
     return True, "ffmpeg do RPM Fusion instalado (H.264 e HEVC); cache de miniaturas limpo"
 
 
+# ================================================================ enviar para o celular (KDE Connect no Luciole)
+# O Luciole não aceita extensões no menu: o lugar nativo é o submenu Scripts, que lista os
+# executáveis de ~/.local/share/luciole/scripts/ e passa os arquivos selecionados como argumentos.
+# O Sidera escreve um script por aparelho pareado ("Enviar para <nome>"), marcado com KDC_MARCA;
+# só mexe nos marcados. Ligado = existe ao menos um. Mudou o pareamento → "Atualizar aparelhos".
+LUCIOLE_SCRIPTS = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "luciole" / "scripts"
+KDC_MARCA = "# sidera: kdeconnect"
+_KDC_MODELO = """#!/bin/sh
+{marca} — criado pelo Sidera (App → Sistema → Enviar para o celular). Não edite: é refeito ao atualizar.
+ID={id}
+NOME={nome}
+if ! kdeconnect-cli -a --id-only 2>/dev/null | grep -qx "$ID"; then
+    notify-send -a "KDE Connect" -i kdeconnect "$NOME não está conectado" \\
+        "Abra o KDE Connect no celular e confira se os dois estão na mesma rede."
+    exit 1
+fi
+n=0; pastas=0; erros=0
+for f in "$@"; do
+    if [ -f "$f" ]; then
+        if kdeconnect-cli -d "$ID" --share "$(realpath -- "$f")" >/dev/null 2>&1; then n=$((n+1)); else erros=$((erros+1)); fi
+    else
+        pastas=$((pastas+1))
+    fi
+done
+msg=""
+[ "$pastas" -gt 0 ] && msg="$pastas pasta(s) ignorada(s): o KDE Connect só envia arquivos. "
+[ "$erros" -gt 0 ] && msg="$msg$erros arquivo(s) falharam."
+if [ "$n" -eq 1 ]; then titulo="Enviando 1 arquivo para $NOME"; else titulo="Enviando $n arquivos para $NOME"; fi
+[ "$n" -eq 0 ] && titulo="Nada enviado para $NOME"
+notify-send -a "KDE Connect" -i kdeconnect "$titulo" "$msg"
+"""
+
+
+def kdeconnect_pareados() -> dict[str, str]:
+    """Aparelhos pareados (id → nome), conectados ou não, pelo D-Bus do kdeconnectd."""
+    ok, out = run("gdbus", "call", "--session", "-d", "org.kde.kdeconnect", "-o", "/modules/kdeconnect",
+                  "-m", "org.kde.kdeconnect.daemon.deviceNames", "false", "true", timeout=10)
+    if not ok:
+        return {}
+    m = re.search(r"\{.*\}", out, re.S)
+    try:
+        import ast
+        return {str(k): str(v) for k, v in ast.literal_eval(m.group(0)).items()} if m else {}
+    except (ValueError, SyntaxError):
+        return {}
+
+
+def kdeconnect_conectados() -> set[str]:
+    ok, out = run("kdeconnect-cli", "-a", "--id-only", timeout=10)
+    return set(out.split()) if ok else set()
+
+
+def _kdc_scripts() -> list[Path]:
+    if not LUCIOLE_SCRIPTS.is_dir():
+        return []
+    achados = []
+    for f in LUCIOLE_SCRIPTS.iterdir():
+        try:
+            if f.is_file() and KDC_MARCA in f.read_text(errors="replace")[:300]:
+                achados.append(f)
+        except OSError:
+            pass
+    return sorted(achados)
+
+
+def kdeconnect_status() -> dict:
+    """Instalado, ligado, aparelhos pareados (e quais estão conectados) e os scripts atuais."""
+    instalado = bool(shutil.which("kdeconnect-cli"))
+    pareados = kdeconnect_pareados() if instalado else {}
+    scripts = _kdc_scripts()
+    esperados = {_kdc_nome_script(n) for n in pareados.values()}
+    return {"instalado": instalado, "pareados": pareados,
+            "conectados": kdeconnect_conectados() if instalado else set(),
+            "scripts": scripts, "ligado": bool(scripts),
+            "desatualizado": bool(scripts) and {p.name for p in scripts} != esperados}
+
+
+def _kdc_nome_script(nome: str) -> str:
+    limpo = re.sub(r"[/\x00-\x1f]", " ", nome).strip().lstrip(".") or "celular"
+    return f"Enviar para {limpo}"
+
+
+def kdeconnect_resumo(s: dict | None = None) -> str:
+    s = s or kdeconnect_status()
+    if not s["instalado"]:
+        return "O KDE Connect não está instalado (pacote kdeconnectd)."
+    if not s["pareados"]:
+        return "Nenhum aparelho pareado. Pareie o celular pelo app KDE Connect e toque em Atualizar."
+    aparelhos = ", ".join(f"{n} ({'conectado' if i in s['conectados'] else 'desconectado'})"
+                          for i, n in s["pareados"].items())
+    estado = ("No Luciole: clique com o botão direito no arquivo → Scripts → Enviar para …"
+              if s["ligado"] else "Desligado: o menu Scripts do Luciole não mostra os aparelhos.")
+    extra = "\nA lista de aparelhos mudou: toque em Atualizar aparelhos." if s["desatualizado"] else ""
+    return f"Pareados: {aparelhos}.\n{estado}{extra}"
+
+
+def kdeconnect_aplicar(ligar: bool) -> Resultado:
+    """Liga (ou refaz) um script por aparelho pareado no menu Scripts do Luciole, ou apaga os do Sidera."""
+    for f in _kdc_scripts():
+        f.unlink(missing_ok=True)
+    if not ligar:
+        return True, "envio pelo KDE Connect tirado do menu Scripts do Luciole"
+    if not shutil.which("kdeconnect-cli"):
+        return False, "o KDE Connect não está instalado (pacote kdeconnectd)"
+    pareados = kdeconnect_pareados()
+    if not pareados:
+        return False, "nenhum aparelho pareado: pareie o celular pelo app KDE Connect primeiro"
+    LUCIOLE_SCRIPTS.mkdir(parents=True, exist_ok=True)
+    for ident, nome in pareados.items():
+        destino = LUCIOLE_SCRIPTS / _kdc_nome_script(nome)
+        if destino.exists():                          # script do usuário com o mesmo nome: não sobrescreve
+            destino = LUCIOLE_SCRIPTS / f"{destino.name} (KDE Connect)"
+        destino.write_text(_KDC_MODELO.format(marca=KDC_MARCA, id=shlex.quote(ident), nome=shlex.quote(nome)))
+        destino.chmod(0o755)
+    nomes = ", ".join(pareados.values())
+    return True, f"no Luciole: botão direito → Scripts → Enviar para … ({nomes})"
+
+
 # ================================================================ perfis por notebook + exportar/importar
 PERFIS = CFG / "sidera" / "perfis"
 _ESTADO_PERFIL = CFG / "sidera" / "perfil-estado.json"
@@ -3891,6 +4009,9 @@ def digital_linha(linha: str) -> tuple[str, str, bool]:
 
 
 EXTRAS_BUSCA = [
+    ("celular", "celular", "Sistema → Enviar para o celular (KDE Connect)",
+     "kde connect kdeconnect celular telefone android enviar compartilhar arquivo luciole botão direito scripts",
+     "Botão direito no arquivo no Luciole → Scripts → Enviar para <aparelho>, um item por aparelho pareado."),
     ("escala", "escala", "Tela e escala → Escala da tela",
      "escala tela zoom tamanho grande pequeno dpi 100% 125% 150% personalizado umbriel",
      "Tudo maior ou menor (janelas, barra, apps). Prévia: volta sozinho em 15 s sem confirmar."),

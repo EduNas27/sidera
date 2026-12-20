@@ -739,7 +739,29 @@ class Miniaturas(Ajustes):
         self._fundo(sc.miniaturas_corrigir_video, "Instalando o ffmpeg do RPM Fusion (pede a senha numa janela)…")
 
 
-_TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas}
+class Celular(Sub):
+    """KDE Connect no menu Scripts do Luciole (um item por aparelho pareado)."""
+    TITULO = "Enviar para o celular (KDE Connect)"
+
+    def compose_corpo(self):
+        s = sc.kdeconnect_status()
+        yield Static(sc.kdeconnect_resumo(s), classes="dica", markup=False)
+        with Horizontal(classes="botoes"):
+            if s["ligado"]:
+                yield Button("Atualizar aparelhos", id="kdc-atualizar", variant="primary")
+                yield Button("Desligar", id="kdc-desligar")
+            else:
+                yield Button("Ligar", id="kdc-ligar", variant="primary",
+                             disabled=not (s["instalado"] and s["pareados"]))
+
+    @on(Button.Pressed)
+    def apertar(self, ev: Button.Pressed):
+        r = sc.kdeconnect_aplicar(ev.button.id != "kdc-desligar")
+        self.refresh(recompose=True)
+        self.call_after_refresh(self.status, r)
+
+
+_TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular}
 
 
 def tela_do_grupo(grupo: str):
@@ -1247,6 +1269,7 @@ ITENS = [
     ("central_abas", "Central: abas (o brilho fica na aba Monitor)", tela_ajustes("central_abas")),
     ("central_atalhos", "Central: atalhos rápidos da aba Início", tela_ajustes("central_atalhos")),
     ("miniaturas", "Miniaturas de arquivos (Luciole): ligar, limite, limpar cache", Miniaturas),
+    ("celular", "Enviar para o celular (KDE Connect no botão direito do Luciole)", Celular),
     ("perfis", "Perfis por notebook (salvar, exportar, importar)", Perfis),
     ("sobre", "Sobre e diagnóstico (versões, validar, registros, restaurar)", Sobre),
     ("ajuda", "Ajuda: o que cada opção faz", Ajuda),

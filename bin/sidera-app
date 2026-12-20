@@ -1079,7 +1079,7 @@ class AreaDeTrabalho(Secao):
 
 class Sistema(Secao):
     TITULO, ICONE = "Sistema", "emblem-system-symbolic"
-    GRUPOS = ("teclado", "teclas", "ponteiro", "layouts", "teclados", "miniaturas")
+    GRUPOS = ("teclado", "teclas", "ponteiro", "layouts", "teclados", "miniaturas", "celular")
 
     def construir(self):
         g = Adw.PreferencesGroup(title="Teclado", description=f"Ativos: {sc.layouts_ativos()}")
@@ -1111,6 +1111,7 @@ class Sistema(Secao):
         self.corpo.append(g2)
         self.corpo.append(self.grupo_ajustes("miniaturas"))
         self.corpo.append(self.grupo_miniaturas())
+        self.corpo.append(self.grupo_celular())
 
         g3 = Adw.PreferencesGroup(title="Backup e restauração",
                                   description=f"Snapshot do snapper (root e home) + commit em {sc.curto(sc.REPO)}.")
@@ -1144,6 +1145,23 @@ class Sistema(Secao):
                               botao("Corrigir", lambda: self.executar(
                                   sc.miniaturas_corrigir_video, depois=lambda ok: self.montar(),
                                   ocupado="Instalando o ffmpeg do RPM Fusion (pode pedir a senha)…"), "flat")))
+        return g
+
+    def grupo_celular(self) -> Adw.PreferencesGroup:
+        """KDE Connect no menu Scripts do Luciole: um item "Enviar para <aparelho>" por aparelho pareado."""
+        s = sc.kdeconnect_status()
+        g = Adw.PreferencesGroup(title="Enviar para o celular (KDE Connect)", description=GLib.markup_escape_text(sc.kdeconnect_resumo(s)))
+        self.ancoras["celular"] = g
+        r = Adw.SwitchRow(title="Aparelhos no botão direito do Luciole",
+                          subtitle="Scripts → Enviar para (nome do aparelho); só arquivos, pastas não",
+                          active=s["ligado"])
+        r.set_sensitive(s["instalado"] and (bool(s["pareados"]) or s["ligado"]))
+        r.connect("notify::active", lambda row, _p: self.executar(
+            sc.kdeconnect_aplicar, row.get_active(), depois=lambda ok: self.montar()))
+        g.add(r)
+        b = botao("Atualizar", lambda: self.executar(sc.kdeconnect_aplicar, True, depois=lambda ok: self.montar()), "flat")
+        b.set_sensitive(s["ligado"])
+        g.add(linha_botao("Atualizar aparelhos", "refaz a lista depois de parear ou renomear um aparelho", b))
         return g
 
     def grupo_teclados(self) -> Adw.PreferencesGroup:
