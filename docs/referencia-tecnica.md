@@ -223,6 +223,10 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   `backdrop-filter` só volta com **Vidro fosco** (`body.fosco`). Mexer num controle aplica no próximo
   quadro (`aplicar()` junta vários movimentos) e grava 300 ms depois (e no `pagehide`); atalhos só são
   redesenhados quando mudam. Estilo: `cfg.estilo` = `elegante`|`minimalista` (`body.minimalista`).
+- **Controle deslizante próprio:** o `<input type="range">` dentro do painel (envolto em `<label>`) não
+  arrastava no Firefox do usuário (no teste automatizado arrastava). `deslizar()` agora monta um
+  `div role="slider"` que segue o ponteiro (`setPointerCapture`), aceita clique na trilha, setas,
+  PageUp/PageDown e Home/End, e anuncia o valor (`aria-valuenow`).
 - **Armazenamento:** na abertura a página testa o `localStorage` (gravar e ler); recusado (dados de
   sites bloqueados, janela privativa) → aviso laranja no painel e nada é gravado.
 - **Teste com mouse e teclado de verdade:** WebDriver BiDi (`firefox --headless --remote-debugging-port

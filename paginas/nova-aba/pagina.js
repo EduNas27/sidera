@@ -626,11 +626,47 @@ function chave(t, valor, fn, sub) {
   return el("label", { class: "linha" }, rotulo(t, sub),
     el("input", { type: "checkbox", class: "chave", checked: valor, onchange: (e) => mudou(fn)(e.target.checked) }));
 }
+// Controle deslizante próprio (o <input type="range"> dentro do painel não arrastava em alguns Firefox):
+// segue o ponteiro com setPointerCapture, aceita clique na trilha, setas, PageUp/PageDown, Home/End.
 function deslizar(t, valor, min, max, passo, sufixo, fn) {
   const out = el("output", {}, valor + sufixo);
-  return el("label", { class: "linha" }, rotulo(t),
-    el("input", { type: "range", min, max, step: passo, value: valor,
-      oninput: (e) => { out.value = e.target.value + sufixo; mudou(fn)(Number(e.target.value)); } }), out);
+  const cheia = el("span", { class: "cheia" }), bolinha = el("span", { class: "bolinha" });
+  const s = el("div", { class: "deslizador", role: "slider", tabindex: 0, "aria-label": t,
+    "aria-valuemin": min, "aria-valuemax": max }, el("span", { class: "trilho" }, cheia), bolinha);
+  let v = valor;
+  const mostrar = () => {
+    const f = (v - min) / (max - min) * 100;
+    cheia.style.width = f + "%"; bolinha.style.left = f + "%";
+    s.setAttribute("aria-valuenow", v); s.setAttribute("aria-valuetext", v + sufixo); out.value = v + sufixo;
+  };
+  const definir = (n) => {
+    n = Math.min(max, Math.max(min, min + Math.round((n - min) / passo) * passo));
+    n = Number(n.toFixed(3));
+    if (n === v) return;
+    v = n; mostrar(); mudou(fn)(v);
+  };
+  const peloX = (x) => { const r = s.getBoundingClientRect(); definir(min + (x - r.left) / r.width * (max - min)); };
+  s.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); s.focus();
+    try { s.setPointerCapture(e.pointerId); } catch {}
+    s.classList.add("ativo"); peloX(e.clientX);
+  });
+  s.addEventListener("pointermove", (e) => { if (s.classList.contains("ativo")) peloX(e.clientX); });
+  const soltar = () => s.classList.remove("ativo");
+  s.addEventListener("pointerup", soltar);
+  s.addEventListener("pointercancel", soltar);
+  s.addEventListener("lostpointercapture", soltar);
+  s.addEventListener("keydown", (e) => {
+    const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
+    if (d) definir(v + d * passo);
+    else if (e.key === "Home") definir(min);
+    else if (e.key === "End") definir(max);
+    else return;
+    e.preventDefault();
+  });
+  mostrar();
+  return el("div", { class: "linha" }, rotulo(t), s, out);
 }
 function escolha(t, valor, opcoes, fn, sub, partes) {
   const s = el("select", { onchange: (e) => mudou(fn, partes)(e.target.value) },

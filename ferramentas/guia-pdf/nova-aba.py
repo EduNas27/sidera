@@ -404,6 +404,7 @@ secao("10", "PARTE II · 10 · IMPLANTAÇÃO", "Instalação, desinstalação e 
 | Página: 14 testes de lógica | 14 ✓, sem erro de JavaScript |
 | v1.1: mouse e teclado reais (WebDriver BiDi): arrastar, chaves, digitar, estilos | tudo aplica e grava |
 | v1.1: tempo por quadro ao mexer num controle | 248 → 43 ms |
+| v1.1: 11 controles deslizantes (próprios) arrastados, clique e setas | todos mudam e gravam |
 | Fundos claro, escuro e colorido | texto legível nos três |
 | TUI (Textual pilot) e app (GTK, foto da janela) | telas e ações OK |
 | `shellcheck` dos dois scripts | sem avisos |
@@ -488,7 +489,7 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 ### Histórico de revisões
 | Versão | Data | Descrição |
 |---|---|---|
-| 1.1 | 20/12/2026 | Estilos Elegante e Minimalista; fundo em canvas e vidro sem desfoque por padrão (controles voltaram a responder); textos valem ao digitar; aviso quando o Firefox não guarda dados |
+| 1.1 | 20/12/2026 | Estilos Elegante e Minimalista; fundo em canvas e vidro sem desfoque por padrão (controles voltaram a responder); controle deslizante próprio; textos valem ao digitar; aviso quando o Firefox não guarda dados |
 | 1.0 | 20/12/2026 | Primeira versão: página inicial (nova aba + janela nova), seção Navegador do app e da TUI, autoconfig, `desinstalar.sh` (commits `af759a7`, `0e40461`) |
 
 ### Público-alvo
