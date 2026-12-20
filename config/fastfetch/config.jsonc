@@ -1,31 +1,87 @@
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
-  "logo": {
-    "type": "auto",
-    "source": "auto",
-    "padding": { "top": 1, "left": 1, "right": 2 }
-  },
+
+  // ─── Logo ────────────────────────────────────────────────────────────────
+  // Só a ALTURA é fixada (em linhas de texto). O fastfetch calcula a largura
+  // sozinho, mantendo a proporção da imagem e usando o tamanho real da célula
+  // do kitty, então a imagem nunca sai esticada.
+  // 14 = título + 11 módulos + 1 conexão + status. Com 2+ conexões ativas o
+  // bloco cresce; o `yuno-fastfetch` (opcional) reajusta essa altura sozinho.
+ "logo": {
+  "type": "kitty-direct",
+  "source": "auto",
+  "width": 30,
+  "height": 14,
+  "padding": {
+    "top": 0,
+    "left": 1,
+    "right": 3
+  }
+},
   "display": {
     "separator": "  ",
     "color": {
       "keys": "38;2;56;139;253",
       "title": "38;2;56;139;253",
-      "output": "38;2;190;205;225"
+      "output": "38;2;190;205;225",
+      "separator": "38;2;40;80;140"
+    },
+    "size": { "ndigits": 1 },
+    "percent": {
+      "type": 1,
+      "color": { "green": "38;2;0;200;255", "yellow": "38;2;255;200;60", "red": "38;2;255;85;85" }
     }
   },
+
   "modules": [
-    "title",
-    "host",
-    "cpu",
-    "gpu",
-    "memory",
-    "disk",
-    "os",
-    "kernel",
-    "packages",
-    "shell",
-    "terminal",
-    "uptime",
-    "localip"
+    {
+      "type": "title",
+      "format": "{user-name}@{host-name}",
+      "color": { "user": "38;2;56;139;253", "at": "38;2;40;80;140", "host": "38;2;0;200;255" }
+    },
+
+    // ─── hardware ──────────────────────────────────────────────────────────
+    {
+      "type": "host", "key": "╭─ \uf109 host  ", "keyColor": "38;2;56;139;253",
+      "format": "{?version}{version}{?}{/version}{name}{/}"
+    },
+    { "type": "cpu", "key": "├─ \uf2db cpu   ", "keyColor": "38;2;56;139;253",
+      "format": "{name} ({cores-logical}) @ {freq-max}" },
+    { "type": "gpu", "key": "├─ \uf108 gpu   ", "keyColor": "38;2;56;139;253",
+      "format": "{name}" },
+    { "type": "memory", "key": "├─ \uf080 mem   ", "keyColor": "38;2;56;139;253" },
+    { "type": "disk", "key": "├─ \uf0a0 disk  ", "keyColor": "38;2;56;139;253",
+      "format": "{size-used} / {size-total} ({size-percentage})" },
+
+    // ─── sistema ───────────────────────────────────────────────────────────
+    { "type": "os", "key": "├─ \uf17c os    ", "keyColor": "38;2;0;200;255",
+      "format": "{name} {version-id}" },
+    { "type": "kernel", "key": "├─ \uf013 kernel", "keyColor": "38;2;0;200;255",
+      "format": "{release}" },
+    { "type": "packages", "key": "├─ \uf1b2 pkgs  ", "keyColor": "38;2;0;200;255" },
+    { "type": "shell", "key": "├─ \uf120 shell ", "keyColor": "38;2;0;200;255" },
+    { "type": "terminal", "key": "├─ \uf2d0 term  ", "keyColor": "38;2;0;200;255" },
+    { "type": "uptime", "key": "├─ \uf017 uptime", "keyColor": "38;2;0;200;255",
+      "format": "{?days}{days}d {?}{hours}h {minutes}m" },
+
+    // ─── rede ──────────────────────────────────────────────────────────────
+    // Uma linha por conexão ativa: IP/prefixo · interface · velocidade do link
+    // (quando o driver informa) · ★ na conexão que carrega a rota padrão.
+    // Com uma única conexão continua sendo uma linha só.
+    {
+      "type": "localip",
+      "compact": false,
+      "key": "├─ \uf1eb net   ",
+      "keyColor": "38;2;120;170;255",
+      "format": "{ipv4}{#38;2;90;120;170} · {ifname}{?speed} · {speed}{?}{?is-default-route} {#38;2;255;200;60}★{?}{#}"
+    },
+
+    // ─── fecha a árvore ────────────────────────────────────────────────────
+    {
+      "type": "custom",
+      "key": "╰─ \uf132 state ",
+      "keyColor": "38;2;120;170;255",
+      "format": "{#38;2;40;80;140}▰▰▰▰▰▱▱ {#38;2;120;150;190}secure // encrypted // online"
+    }
   ]
 }
