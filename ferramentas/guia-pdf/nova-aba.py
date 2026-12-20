@@ -490,7 +490,7 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 | Versão | Data | Descrição |
 |---|---|---|
 | 1.1 | 20/12/2026 | Estilos Elegante e Minimalista; fundo em canvas e vidro sem desfoque por padrão (controles voltaram a responder); controle deslizante próprio; textos valem ao digitar; aviso quando o Firefox não guarda dados |
-| 1.0 | 20/12/2026 | Primeira versão: página inicial (nova aba + janela nova), seção Navegador do app e da TUI, autoconfig, `desinstalar.sh` (commits `af759a7`, `0e40461`) |
+| 1.0 | 20/12/2026 | Primeira versão: página inicial (nova aba + janela nova), seção Navegador do app e da TUI, autoconfig, `desinstalar.sh` (commits `25f8a67`, `cbc11df`) |
 
 ### Público-alvo
 | Perfil | Leitura recomendada |
