@@ -4609,17 +4609,6 @@ def _tamanho_disco(b: int) -> str:
     return f"~{gb / 1000:.0f} TB" if gb >= 900 else f"~{gb:.0f} GB"
 
 
-def sobre_logo(*nomes: str) -> Path | None:
-    """Logo do usuário em ~/.config/sidera/logos/<nome>.png|svg (nome em minúsculas, sem espaços)."""
-    for n in nomes:
-        s = _slug(n or "")
-        for ext in (".svg", ".png"):
-            f = SOBRE_LOGOS / f"{s}{ext}"
-            if s and f.is_file():
-                return f
-    return None
-
-
 def sobre_logo_fedora() -> Path | None:
     """O logo da distribuição, pelo LOGO= do /etc/os-release (o arquivo que o sistema já tem)."""
     nome = next((l.split("=", 1)[1].strip('"') for l in _ler("/etc/os-release").splitlines()
@@ -4653,7 +4642,7 @@ def _cpu() -> dict:
         (limpo.split()[1] if len(limpo.split()) > 1 else "CPU")[:5]
     det = "PRO" if " PRO " in f" {limpo} " else (re.findall(r"\b(\d{4,5}[A-Z]{0,2})\b", limpo) or [""])[-1]
     modelo = re.sub(r"^(AMD|Intel)\s+", "", limpo)
-    return {"nome": modelo or nome or "?", "fabricante": fab,
+    return {"nome": modelo or nome or "?", "fabricante": fab, "vaga": "cpu", "completo": limpo or nome,
             "nucleos": f"{len(nucleos) or threads} núcleos · {threads} threads",
             "freq": f"até {int(mhz) / 1e6:.1f} GHz".replace(".", ",") if mhz.isdigit() else "?",
             "selo": (fab, familia.upper() if familia.startswith("r") else familia, det or "CPU")}
@@ -4668,15 +4657,68 @@ def _meminfo() -> dict[str, int]:
     return d
 
 
+# Fabricante pelo código JEDEC que o SPD grava (o BIOS às vezes diz só "Unknown") e linha pelo começo
+# do part number. Só marcas comuns; o resto aparece como veio.
+_JEDEC = {(1, 0xCE): "Samsung", (1, 0xAD): "SK hynix", (1, 0x2C): "Micron", (2, 0x98): "Kingston",
+          (2, 0x94): "Smart Modular", (3, 0x9E): "Corsair", (5, 0xCD): "G.Skill", (5, 0xCB): "ADATA",
+          (6, 0x9B): "Crucial"}
+_RAM_LINHAS = (("KF", "Kingston", "FURY"), ("HX", "Kingston", "HyperX"), ("KVR", "Kingston", "ValueRAM"),
+               ("CMK", "Corsair", "Vengeance"), ("CMW", "Corsair", "Vengeance"), ("CMSX", "Corsair", "Vengeance"),
+               ("F4-", "G.Skill", ""), ("F5-", "G.Skill", ""), ("CT", "Crucial", ""), ("BL", "Crucial", "Ballistix"),
+               ("M471", "Samsung", ""), ("M425", "Samsung", ""), ("HMA", "SK hynix", ""), ("HMC", "SK hynix", ""),
+               ("MTA", "Micron", ""), ("SMS4", "Smart Modular", ""), ("SH5", "Smart Modular", ""))
+
+
+def _ram_fabricante(fab: str, jedec: str, peca: str) -> tuple[str, str]:
+    """(fabricante, linha) de um módulo: o que o BIOS diz, senão o código JEDEC, senão o part number."""
+    if fab.lower() in ("unknown", "not specified", "undefined") or re.fullmatch(r"[0-9A-Fa-f]{4,}", fab):
+        fab = ""
+    m = re.search(r"Bank (\d+), Hex 0x([0-9A-Fa-f]{2})", jedec)
+    if not fab and m:
+        fab = _JEDEC.get((int(m.group(1)), int(m.group(2), 16)), "")
+    linha = ""
+    for pre, f, l in _RAM_LINHAS:
+        if peca.upper().startswith(pre) and (not fab or fab.lower() == f.lower()):
+            fab, linha = fab or f, l
+            break
+    return fab, linha
+
+
+def _ram_udev() -> list[dict] | None:
+    """Módulos de RAM pelo udev (o systemd já lê a tabela DMI no boot; não precisa de root). Sem nº de série."""
+    ok, out = run("udevadm", "info", "-q", "property", "/sys/devices/virtual/dmi/id")
+    if not ok or "MEMORY_DEVICE_" not in out:
+        return None
+    p = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+    mods = []
+    for i in sorted({int(k.split("_")[2]) for k in p if re.match(r"MEMORY_DEVICE_\d+_", k)}):
+        g = lambda c: p.get(f"MEMORY_DEVICE_{i}_{c}", "").strip()   # noqa: E731
+        tam = g("SIZE")
+        if not tam.isdigit() or not int(tam):
+            continue                                    # slot vazio
+        peca = g("PART_NUMBER").replace("Unknown", "").strip()
+        fab, linha = _ram_fabricante(g("MANUFACTURER"), g("MODULE_MANUFACTURER_ID"), peca)
+        vel = g("CONFIGURED_SPEED_MTS") or g("SPEED_MTS")
+        mods.append({"mb": int(tam) // 1024 ** 2, "tipo": g("TYPE").replace("Unknown", ""), "fabricante": fab,
+                     "linha": linha, "velocidade": f"{vel} MT/s" if vel.isdigit() else vel, "peca": peca,
+                     "local": " ".join(x for x in (g("BANK_LOCATOR"), g("LOCATOR")) if x),
+                     "formato": g("FORM_FACTOR")})
+    return mods
+
+
 def sobre_memoria_detectar() -> Resultado:
-    """Lê os módulos de RAM pelo dmidecode (ajudante root, pede a senha) e guarda em cache, sem nº de série."""
-    ok, out = _ajudante("dmi-memoria")
-    if not ok:
-        return ok, out
-    try:
-        mods = json.loads(out)
-    except json.JSONDecodeError:
-        return False, "resposta estranha do ajudante (atualize o ajudante na seção Digital)"
+    """Relê os módulos de RAM: pelo udev (sem senha); se o udev não tiver, pelo dmidecode (ajudante root)."""
+    mods = _ram_udev()
+    if mods is None:
+        ok, out = _ajudante("dmi-memoria")
+        if not ok:
+            return ok, out
+        try:
+            mods = json.loads(out)
+        except json.JSONDecodeError:
+            return False, "resposta estranha do ajudante (atualize o ajudante na seção Digital)"
+        for m in mods:
+            m["fabricante"], m["linha"] = _ram_fabricante(m.get("fabricante", ""), "", m.get("peca", ""))
     SOBRE_RAM.parent.mkdir(parents=True, exist_ok=True)
     SOBRE_RAM.write_text(json.dumps(mods, ensure_ascii=False))
     return True, f"Memória: {len(mods)} módulo(s) detectado(s)."
@@ -4688,23 +4730,34 @@ def _memoria() -> dict:
     swaps = [l.split() for l in _ler("/proc/swaps").splitlines()[1:] if l.strip()]
     swap = sum(int(s[2]) * 1024 for s in swaps if len(s) > 2 and s[2].isdigit())
     zram = any("zram" in s[0] for s in swaps)
-    try:
-        mods = json.loads(SOBRE_RAM.read_text())
-    except (OSError, json.JSONDecodeError):
-        mods = None
-    tipo = fab = ""
-    if mods:
-        tipo = next((m.get("tipo", "") for m in mods if m.get("tipo")), "")
-        fab = next((m.get("fabricante", "") for m in mods if m.get("fabricante")), "")
+    mods = _ram_udev()
+    if not mods:
+        try:
+            mods = json.loads(SOBRE_RAM.read_text()) or None
+        except (OSError, json.JSONDecodeError):
+            mods = None
+    tipo = next((m.get("tipo", "") for m in mods or [] if m.get("tipo")), "")
     # total "de venda": o kernel reserva um pouco (15,3 GB visíveis = 16 GB instalados)
     inst = sum(m.get("mb", 0) for m in mods or []) * 1024 ** 2 or 0
     total_txt = _gb(inst) if inst else f"{_gb(total, 1)} utilizáveis"
-    return {"total": total_txt, "tipo": tipo or ("?" if mods is not None else "toque em Detectar"),
+    modulos = []
+    for i, m in enumerate(mods or []):
+        fab = m.get("fabricante", "")
+        fab = fab.title() if fab.isupper() and len(fab) > 4 else fab
+        nome = " ".join(x for x in (fab, m.get("linha", "")) if x) or f"Módulo {i + 1}"
+        gb = _gb(m.get("mb", 0) * 1024 ** 2)
+        vel = m.get("velocidade", "")
+        modulos.append({"vaga": f"ram-{i + 1}", "fabricante": fab, "linha": m.get("linha", ""), "peca": m.get("peca", ""),
+                        "nome": f"{nome} · {gb}", "detalhe": " · ".join(x for x in (m.get("tipo"), vel) if x),
+                        "selo": ((fab or "RAM").upper()[:9], gb.replace(" ", ""), m.get("tipo") or "RAM")})
+    fabs = list(dict.fromkeys(m["fabricante"] for m in modulos if m["fabricante"]))
+    return {"total": total_txt + (f" ({' + '.join(_gb(m.get('mb', 0) * 1024 ** 2) for m in mods)})" if len(mods or []) > 1 else ""),
+            "tipo": tipo or ("?" if mods else "toque em Detectar"),
             "swap": (_gb(swap) + (" (zram)" if zram else "")) if swap else "sem swap",
-            "detectado": mods is not None, "modulos": len(mods or []),
-            "nome": " · ".join(x for x in (fab.title() if fab.isupper() else fab, total_txt.split(" utiliz")[0]) if x),
-            "fabricante": fab,
-            "selo": ((fab or "RAM").upper()[:9], (_gb(inst) if inst else _gb(total)).replace(" ", ""), tipo or "RAM")}
+            "detectado": bool(mods), "modulos": modulos,
+            "nome": " · ".join(x for x in (" + ".join(fabs), total_txt.split(" utiliz")[0]) if x),
+            "fabricante": fabs[0] if fabs else "", "vaga": "ram-1",
+            "selo": ((fabs[0] if fabs else "RAM").upper()[:9], (_gb(inst) if inst else _gb(total)).replace(" ", ""), tipo or "RAM")}
 
 
 def _video() -> dict:
@@ -4735,7 +4788,7 @@ def _video() -> dict:
         except (OSError, IndexError):
             pass
     return {"nome": nome or "?", "placa": f"{nome or '?'}" + (" (integrada)" if integrada else ""),
-            "tela": tela or "?", "escala": f"{round(escala_atual() * 100)}%", "fabricante": fab,
+            "tela": tela or "?", "escala": f"{round(escala_atual() * 100)}%", "fabricante": fab, "vaga": "video",
             "selo": (fab, (chave or (nome.split() or ['GPU'])[-1]).upper()[:6], "iGPU" if integrada else "GPU")}
 
 
@@ -4763,7 +4816,7 @@ def _armazenamento() -> dict:
     snaps = run("snapper", "list-configs")[0] if tem_snapper() else False
     return {"nome": modelo or "?", "disco": f"{tipo} {_tamanho_disco(int(disco.get('size') or 0))}" if disco else "?",
             "sistema": ("Btrfs" if fs == "btrfs" else fs or "?") + (" + snapshots" if snaps else ""),
-            "luks": "LUKS" if disco and tem_tipo(disco, "crypto_LUKS") else "nenhuma", "fabricante": fab,
+            "luks": "LUKS" if disco and tem_tipo(disco, "crypto_LUKS") else "nenhuma", "fabricante": fab, "vaga": "disco",
             "selo": (fab.upper()[:9] if fab != "?" else "DISCO", tipo, tran or tipo)}
 
 
@@ -4833,8 +4886,8 @@ def sobre_dados() -> dict:
     return {
         "marca": marca, "linha": linha, "nome": modelo_notebook() or _ler(dmi / "product_name") or "Computador",
         "produto": _ler(dmi / "product_name"), "host": socket.gethostname(),
-        "os": _os_nome().split(" (")[0], "logo_os": sobre_logo_fedora(),
-        "logo_marca": sobre_logo(marca), "logo_linha": sobre_logo(linha),
+        "os": _os_nome().split(" (")[0], "logo_os": sobre_logo_os(),
+        "logo_marca": sobre_logo_de("marca"), "logo_linha": sobre_logo_de("linha"),
         "foto": SOBRE_FOTO if SOBRE_FOTO.is_file() else None,
         "cpu": _cpu(), "mem": _memoria(), "video": _video(), "disco": _armazenamento(),
         "sistema": {"Kernel": "Linux " + platform.release().split("-")[0],
@@ -4893,28 +4946,182 @@ def sobre_foto_tratar(src: Path) -> Resultado:
     return True, f"Foto tratada e guardada em {curto(SOBRE_FOTO)}."
 
 
-# Logos dos selos: escolhidos pelo usuário (arquivo) ou buscados na internet, com variações para escolher.
-# Fontes: Simple Icons (SVG da marca: cor da marca, branco ou azul Sidera) e Wikimedia Commons (logos
-# reais, em PNG renderizado). Só o nome da marca vai na busca; o escolhido fica em ~/.config/sidera/logos.
+# Logos dos selos: UMA vaga por componente (processador e vídeo integrado têm logos separados, cada módulo
+# de RAM tem o seu). Cada vaga: arquivo ~/.config/sidera/logos/<vaga>.png|svg, liga/desliga e o termo da busca
+# (guardados em ~/.config/sidera/sobre-logos.json). Buscados na internet (Simple Icons + Wikimedia Commons) ou
+# escolhidos à mão. Só o termo da busca sai do computador.
 LOGOS_BUSCA = CACHE / "logos-busca"
+LOGOS_CONF = CFG / "sidera" / "sobre-logos.json"
 _UA = {"User-Agent": "Sidera/1.0 (desktop)"}
 
 
+def _logos_conf() -> dict:
+    try:
+        c = json.loads(LOGOS_CONF.read_text())
+        return c if isinstance(c, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _logos_conf_gravar(c: dict) -> None:
+    LOGOS_CONF.parent.mkdir(parents=True, exist_ok=True)
+    LOGOS_CONF.write_text(json.dumps(c, ensure_ascii=False, indent=1))
+
+
+def _logo_arquivo(vaga: str) -> Path | None:
+    for ext in (".svg", ".png"):
+        f = SOBRE_LOGOS / f"{vaga}{ext}"
+        if f.is_file():
+            return f
+    return None
+
+
+def sobre_logo_ligado(vaga: str) -> bool:
+    return _logos_conf().get(vaga, {}).get("ligado", True)
+
+
+def sobre_logo_de(vaga: str) -> Path | None:
+    """O logo que aparece na vaga: o arquivo dela, se a vaga estiver ligada."""
+    return _logo_arquivo(vaga) if vaga and sobre_logo_ligado(vaga) else None
+
+
+def sobre_logo_os() -> Path | None:
+    """Logo do sistema: o escolhido; sem escolha, o do próprio Fedora (/etc/os-release); desligado = nenhum."""
+    if not sobre_logo_ligado("os"):
+        return None
+    return _logo_arquivo("os") or sobre_logo_fedora()
+
+
+def sobre_logo(*nomes: str) -> Path | None:
+    """Compatibilidade: logo por vaga (nomes antigos de fabricante não valem mais, ver _logos_migrar)."""
+    return next((f for n in nomes if (f := sobre_logo_de(_slug(n or "")))), None)
+
+
+def _sugestoes(*termos: str) -> list[str]:
+    vistos, r = set(), []
+    for t in termos:
+        t = re.sub(r"\s+", " ", (t or "").strip())
+        if t and t not in ("?", "CPU", "GPU", "RAM", "DISCO") and t.lower() not in vistos:
+            vistos.add(t.lower())
+            r.append(t)
+    return r
+
+
+def _prefixos(txt: str) -> list[str]:
+    """"AMD Ryzen 5 PRO 4650U" → do mais específico ao mais genérico."""
+    p = txt.split()
+    return [" ".join(p[:n]) for n in range(len(p), 0, -1)]
+
+
+def _nome_fab(fab: str) -> str:
+    return fab.title() if fab.isupper() and len(fab) > 4 else fab
+
+
+def _wifi_placa() -> tuple[str, str, str]:
+    """(fabricante, modelo, geração) da placa de rede sem fio (lspci)."""
+    ok, out = run("lspci", "-mm")
+    for l in out.splitlines() if ok else []:
+        c = re.findall(r'"([^"]*)"', l)
+        if len(c) >= 3 and c[0] == "Network controller":
+            fab = re.sub(r"\s*(Semiconductor|Corporation|Co\.,? Ltd\.?|Inc\.?|Technology|Communications)\b.*$", "", c[1]).strip()
+            mod = (re.search(r"\b([A-Z]{2,}\d{3,}[A-Z]*|AX\d{3}|AC \d{4})\b", c[2]) or re.search(r"(.+)", c[2])).group(1)
+            ger = "Wi-Fi 7" if "be" in c[2].lower() and "802.11be" in c[2] else "Wi-Fi 6" if "802.11ax" in c[2] or "AX" in c[2] \
+                else "Wi-Fi 5" if "802.11ac" in c[2] else "Wi-Fi"
+            return fab, mod, ger
+    return "", "", ""
+
+
 def sobre_logo_vagas(d: dict | None = None) -> list[dict]:
-    """Onde cabe um logo: [{slug, rotulo, busca, atual}] (marca, linha, CPU, vídeo, memória, disco, kernel)."""
+    """Todas as vagas de logo: [{slug, grupo, rotulo, sugestoes, busca, ligado, arquivo, atual, antigos}]."""
     d = d or sobre_dados()
-    vagas, vistos = [], set()
-    for rot, nome in (("Marca", d["marca"]), ("Linha", d["linha"]), ("Processador", d["cpu"]["fabricante"]),
-                      ("Vídeo", d["video"]["fabricante"]), ("Memória", d["mem"].get("fabricante", "")),
-                      ("Armazenamento", d["disco"]["fabricante"]), ("Kernel", "Linux")):
-        s = _slug(nome or "")
-        if not nome or nome in ("?", "RAM", "GPU", "DISCO") or s in vistos:
-            continue
-        vistos.add(s)
-        slug = "kernel" if rot == "Kernel" else s
-        vagas.append({"slug": slug, "rotulo": f"{rot}: {nome.title() if nome.isupper() and len(nome) > 4 else nome}",
-                      "busca": nome, "atual": sobre_logo(slug)})
+    c, v, a = d["cpu"], d["video"], d["disco"]
+    marca, linha = d["marca"], d["linha"]
+    wfab, wmod, wger = _wifi_placa()
+    bat = next(iter(sorted(Path("/sys/class/power_supply").glob("BAT*"))), None)
+    bfab = _ler(bat / "manufacturer") if bat else ""
+    vfab = _nome_fab(v["fabricante"])
+    ssd = re.search(r"\bS?(NV\d|A\d{3}|KC\d{3,4}|FURY)\w*", a["nome"]) if a["fabricante"].upper() == "KINGSTON" else None
+    lista = [
+        ("marca", "Notebook", f"Marca: {marca}", [marca, _empresa(marca)], [marca]),
+        ("linha", "Notebook", f"Linha: {linha}", [linha, f"{marca} {linha}", marca], [linha]),
+        ("os", "Notebook", f"Sistema: {d['os']}", [re.sub(r"\s+[\d.]+$", "", d["os"]).split()[0],
+                                                    re.sub(r"\s+[\d.]+$", "", d["os"]), d["os"]], []),
+        ("cpu", "Processador", f"Processador: {c['nome']}",
+         _prefixos(c["completo"]) + _prefixos(c["nome"]) + [c["fabricante"]], [c["fabricante"]]),
+        ("video", "Vídeo", f"Vídeo: {v['placa']}",
+         [f"{vfab} {v['nome']}"] + _prefixos(v["nome"]) + [f"{vfab} Radeon" if vfab == "AMD" else "", vfab], [v["fabricante"]]),
+    ]
+    for m in d["mem"]["modulos"]:
+        lista.append((m["vaga"], "Memória", f"Memória {m['vaga'][4:]}: {m['nome']}",
+                      [f"{m['fabricante']} {m['linha']}" if m["linha"] else "", _empresa(m["fabricante"]),
+                       m["fabricante"], m["linha"], m["peca"]], [m["fabricante"]]))
+    lista += [
+        ("disco", "Armazenamento", f"Armazenamento: {a['nome']}",
+         [f"{_nome_fab(a['fabricante'])} {ssd.group(1)}" if ssd else "", _empresa(a["fabricante"]),
+          _nome_fab(a["fabricante"]), a["nome"], "NVMe"],
+         [a["fabricante"]]),
+        ("rede", "Rede", f"Rede sem fio: {wfab} {wmod}".strip(),
+         [_empresa(wfab) or wfab, wfab, f"{wfab} {wmod}", wger, "Wi-Fi"], [wfab]),
+    ]
+    if bat:
+        lista.append(("bateria", "Bateria", f"Bateria: {bfab or '?'}", [bfab, marca], []))
+    lista += [("kernel", "Sistema", "Kernel: Linux", ["Linux", "Tux", "Linux kernel"], ["kernel"]),
+              ("umbriel", "Sistema", "Compositor: Umbriel", ["Umbriel", "Wayland"], ["umbriel"]),
+              ("noctalia", "Sistema", "Shell: Noctalia", ["Noctalia", "Quickshell"], ["noctalia"]),
+              ("sidera", "Sistema", "Sidera", ["Sidera"], ["sidera"])]
+    cfg = _logos_conf()
+    vagas = []
+    for slug, grupo, rot, sug, antigos in lista:
+        sug = _sugestoes(*sug)
+        cv = cfg.get(slug, {})
+        arq = _logo_arquivo(slug)
+        ligado = cv.get("ligado", True)
+        vagas.append({"slug": slug, "grupo": grupo, "rotulo": rot, "sugestoes": sug,
+                      "busca": cv.get("busca") or next((x for x in sug if not re.search(r"\d{4}", x)),
+                                                       sug[0] if sug else rot.split(": ")[-1]), "ligado": ligado,
+                      "arquivo": arq, "atual": arq if ligado else None,
+                      "antigos": [_slug(x) for x in antigos if x and x not in ("?", "GPU", "DISCO")]})
+    _logos_migrar(vagas, cfg)
     return vagas
+
+
+def _logos_migrar(vagas: list[dict], cfg: dict) -> None:
+    """Uma vez: logos antigos com nome de fabricante (amd.svg…) passam para a PRIMEIRA vaga que os usava
+    (amd.svg → cpu; o vídeo integrado fica sem logo até o usuário escolher o dele)."""
+    if cfg.get("_migrado"):
+        return
+    usados = set()
+    for v in vagas:
+        for n in v["antigos"]:
+            f = _logo_arquivo(n)
+            if f and n not in usados and n != v["slug"] and not v["arquivo"]:
+                usados.add(n)
+                destino = SOBRE_LOGOS / f"{v['slug']}{f.suffix}"
+                f.rename(destino)
+                v["arquivo"] = destino
+                v["atual"] = destino if v["ligado"] else None
+                break
+    cfg["_migrado"] = True
+    _logos_conf_gravar(cfg)
+
+
+def sobre_logo_ligar(vaga: str, ligado: bool) -> Resultado:
+    c = _logos_conf()
+    c.setdefault(vaga, {})["ligado"] = bool(ligado)
+    _logos_conf_gravar(c)
+    return True, f"Logo de {vaga} {'ligado' if ligado else 'desligado (selo de texto)'}."
+
+
+def sobre_logo_busca_definir(vaga: str, termo: str) -> Resultado:
+    """Guarda o termo da busca da vaga (vazio = volta à sugestão do hardware)."""
+    c = _logos_conf()
+    termo = re.sub(r"\s+", " ", termo or "").strip()[:80]
+    if termo:
+        c.setdefault(vaga, {})["busca"] = termo
+    else:
+        c.get(vaga, {}).pop("busca", None)
+    _logos_conf_gravar(c)
+    return True, f"Busca de {vaga}: {termo or 'sugestão do hardware'}."
 
 
 def _baixar(url: str, destino: Path, limite: int = 2_000_000) -> bool:
@@ -4930,75 +5137,157 @@ def _baixar(url: str, destino: Path, limite: int = 2_000_000) -> bool:
         return False
 
 
-def sobre_logo_buscar(busca: str) -> tuple[bool, list[dict], str]:
-    """Baixa variações do logo para uma pasta de cache: [{caminho, nome, fonte}]."""
-    import urllib.parse
+_LIMITADO = {"ate": 0.0}                                # a Wikimedia pediu para esperar (HTTP 429)
+
+
+def _api_json(url: str) -> dict:
+    import urllib.error
     import urllib.request
+    if time.time() < _LIMITADO["ate"]:
+        return {}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=_UA), timeout=15) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            _LIMITADO["ate"] = time.time() + 120
+        return {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _commons(consulta: str, limite: int = 20) -> list[dict]:
+    import urllib.parse
+    q = urllib.parse.urlencode({"action": "query", "format": "json", "generator": "search", "gsrnamespace": 6,
+                                "gsrlimit": limite, "gsrsearch": consulta, "prop": "imageinfo",
+                                "iiprop": "url|mime", "iiurlwidth": 250})   # 250 = tamanho padrão de miniatura
+    paginas = _api_json(f"https://commons.wikimedia.org/w/api.php?{q}").get("query", {}).get("pages", {})
+    return sorted(paginas.values(), key=lambda p: p.get("index", 99))
+
+
+# Nome da empresa como está na Wikipédia (o nome curto é ambíguo: "Kingston" é cidade e time de hóquei)
+_EMPRESAS = {"kingston": "Kingston Technology", "smart modular": "SMART Modular Technologies",
+             "samsung": "Samsung Electronics", "sk hynix": "SK Hynix", "micron": "Micron Technology",
+             "crucial": "Crucial (brand)", "corsair": "Corsair Gaming", "adata": "ADATA", "g.skill": "G.Skill",
+             "realtek": "Realtek", "intel": "Intel", "amd": "AMD", "nvidia": "Nvidia", "lenovo": "Lenovo",
+             "western digital": "Western Digital", "wdc": "Western Digital", "seagate": "Seagate Technology",
+             "sandisk": "SanDisk", "mediatek": "MediaTek", "qualcomm": "Qualcomm", "broadcom": "Broadcom"}
+
+
+def _empresa(nome: str) -> str:
+    return _EMPRESAS.get((nome or "").lower(), "")
+
+
+def _wikipedia_imagens(busca: str) -> list[tuple[str, str]]:
+    """Imagem principal (logo do infobox) do artigo da Wikipédia com esse título e dos que a busca acha:
+    [(nome, url)]. Uma consulta só."""
+    import urllib.parse
+    q = urllib.parse.urlencode({"action": "query", "format": "json", "generator": "search", "gsrsearch": busca,
+                                "gsrlimit": 6, "prop": "pageimages", "piprop": "thumbnail|name",
+                                "pithumbsize": 250})
+    paginas = _api_json(f"https://en.wikipedia.org/w/api.php?{q}").get("query", {}).get("pages", {})
+    paginas = sorted(paginas.values(), key=lambda p: (p.get("title", "").lower() != busca.lower(), p.get("index", 99)))
+    return [(f"{p['title']} (Wikipédia)", p["thumbnail"]["source"]) for p in paginas
+            if p.get("thumbnail") and p.get("pageimage", "").lower().endswith((".svg", ".png"))]
+
+
+def sobre_logo_buscar(busca: str, maximo: int = 18) -> tuple[bool, list[dict], str]:
+    """Baixa variações do logo para uma pasta de cache: [{caminho, nome, fonte}]. Aceita qualquer termo
+    ("AMD Ryzen 5 PRO", "Radeon Vega", "Kingston FURY"…); com poucos resultados, tenta o termo mais curto."""
+    busca = re.sub(r"\s+", " ", busca or "").strip()
+    if not busca:
+        return False, [], "Digite o que buscar."
     pasta = LOGOS_BUSCA / _slug(busca)
+    indice = pasta / "resultado.json"
+    try:                                                # a mesma busca de novo (até 1 dia) não sai do PC
+        if time.time() - indice.stat().st_mtime < 86400:
+            achados = [dict(a, caminho=pasta / a["caminho"]) for a in json.loads(indice.read_text())]
+            if all(a["caminho"].is_file() for a in achados) and achados:
+                return True, achados, f"{len(achados)} variação(ões) para “{busca}” (busca de hoje): escolha uma."
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
     shutil.rmtree(pasta, ignore_errors=True)
     pasta.mkdir(parents=True, exist_ok=True)
-    achados = []
-    si = re.sub(r"[^a-z0-9]", "", busca.lower())
-    for cor, nome in (("", "cor da marca"), ("/ffffff", "branco"), ("/8FB8FF", "azul Sidera")):
-        f = pasta / f"si-{len(achados)}.svg"
-        if _baixar(f"https://cdn.simpleicons.org/{si}{cor}", f):
-            achados.append({"caminho": f, "nome": f"Símbolo · {nome}", "fonte": "Simple Icons (CC0)"})
-        elif not cor:
-            break                                       # a marca não está no Simple Icons
-    q = urllib.parse.urlencode({"action": "query", "format": "json", "generator": "search", "gsrnamespace": 6,
-                                "gsrlimit": 20, "gsrsearch": f"intitle:{busca} logo", "prop": "imageinfo",
-                                "iiprop": "url|mime", "iiurlwidth": 256})
-    try:
-        with urllib.request.urlopen(urllib.request.Request(f"https://commons.wikimedia.org/w/api.php?{q}",
-                                                           headers=_UA), timeout=15) as r:
-            paginas = json.load(r).get("query", {}).get("pages", {}).values()
-    except (OSError, ValueError):
-        paginas = []
-    for p in sorted(paginas, key=lambda p: p.get("index", 99)):
-        info = (p.get("imageinfo") or [{}])[0]
-        if info.get("mime") not in ("image/svg+xml", "image/png") or not info.get("thumburl"):
-            continue                                    # fotos (jpg) ficam de fora
-        f = pasta / f"wc-{len(achados)}.png"
-        if _baixar(info["thumburl"], f):
-            achados.append({"caminho": f, "nome": p["title"].removeprefix("File:").rsplit(".", 1)[0][:48],
-                            "fonte": "Wikimedia Commons"})
-        if len(achados) >= 12:
+    achados, urls = [], set()
+
+    def pegar(url: str, nome: str, fonte: str, ext: str = ".png") -> None:
+        if url in urls or len(achados) >= maximo:
+            return
+        urls.add(url)
+        f = pasta / f"{len(achados):02d}{ext}"
+        time.sleep(0.15)                                # sem rajada: a Wikimedia limita quem pede demais
+        if _baixar(url, f):
+            achados.append({"caminho": f, "nome": nome, "fonte": fonte})
+
+    # Simple Icons: o slug é o nome sem espaços (termo inteiro e a 1ª palavra, que costuma ser a marca)
+    empresa = _empresa(busca.split()[0]) if _empresa(busca.split()[0]).lower() != busca.lower() else ""
+    for si in dict.fromkeys(re.sub(r"[^a-z0-9]", "", x.lower()) for x in (busca, empresa, busca.split()[0]) if x):
+        for cor, nome in (("", "cor da marca"), ("/ffffff", "branco"), ("/8FB8FF", "azul Sidera")):
+            antes = len(achados)
+            pegar(f"https://cdn.simpleicons.org/{si}{cor}", f"{si} · {nome}", "Simple Icons (CC0)", ".svg")
+            if len(achados) == antes and not cor:
+                break                                   # esse nome não está no Simple Icons
+    # Wikipédia (logo do infobox) e Commons; com menos de 6 achados tenta o termo mais curto (até 3 termos,
+    # para não sobrecarregar a API: ela devolve 429 se o mesmo PC pergunta demais)
+    # o nome curto da marca é ambíguo ("Kingston"): no lugar dele vai o nome da empresa ("Kingston Technology")
+    termos = [t for t in _prefixos(busca)[:3] if not (empresa and t.lower() == busca.split()[0].lower())]
+    for termo in dict.fromkeys(termos + ([empresa] if empresa else [])):
+        palavras = [w.lower() for w in termo.split()]
+        for nome, url in _wikipedia_imagens(termo):
+            if all(w in nome.lower() for w in palavras):   # "Kingston University" não é a Kingston Technology
+                pegar(url, nome, "Wikipédia")
+        for p in _commons(f"{termo} logo"):
+            info = (p.get("imageinfo") or [{}])[0]
+            titulo = p.get("title", "").removeprefix("File:").rsplit(".", 1)[0]
+            if info.get("mime") not in ("image/svg+xml", "image/png") or not info.get("thumburl") \
+                    or not all(w in titulo.lower() for w in palavras):
+                continue                                # fotos e imagens que não são do termo ficam de fora
+            pegar(info["thumburl"], titulo[:48], "Wikimedia Commons")
+        if len(achados) >= 6:
             break
     if not achados:
-        return False, [], f"Nada encontrado na internet para “{busca}” (ou sem conexão)."
+        if time.time() < _LIMITADO["ate"]:
+            return False, [], "A Wikimedia pediu para esperar (muitas buscas seguidas): tente em 2 minutos."
+        return False, [], f"Nada encontrado para “{busca}” (tente outro termo, ou sem conexão)."
+    if time.time() < _LIMITADO["ate"]:                 # parcial: não guarda, para a próxima busca trazer tudo
+        return True, achados, f"{len(achados)} variação(ões) para “{busca}” (a Wikimedia limitou: busque de novo " \
+                              "em 2 minutos para ver mais)."
+    indice.write_text(json.dumps([dict(a, caminho=a["caminho"].name) for a in achados], ensure_ascii=False))
     return True, achados, f"{len(achados)} variação(ões) para “{busca}”: escolha uma."
 
 
 def sobre_logo_definir(slug: str, src: Path) -> Resultado:
-    """Usa uma imagem (da busca ou escolhida à mão) como logo da vaga `slug`."""
+    """Usa uma imagem (da busca ou escolhida à mão) como logo da vaga `slug` (e liga a vaga)."""
     src = Path(src)
     ext = src.suffix.lower()
     if not src.is_file() or ext not in (".svg", ".png", ".jpg", ".jpeg", ".webp"):
         return False, "Arquivo não encontrado (use .svg, .png, .jpg ou .webp)."
     SOBRE_LOGOS.mkdir(parents=True, exist_ok=True)
-    sobre_logo_remover(slug)
+    for e in (".svg", ".png"):
+        (SOBRE_LOGOS / f"{slug}{e}").unlink(missing_ok=True)
     if ext in (".svg", ".png"):
         shutil.copyfile(src, SOBRE_LOGOS / f"{slug}{ext}")
     else:
         from PIL import Image
         Image.open(src).convert("RGBA").save(SOBRE_LOGOS / f"{slug}.png")
-    return True, f"Logo de {slug} trocado (visual Com selos)."
+    sobre_logo_ligar(slug, True)
+    return True, f"Logo de {slug} trocado."
 
 
 def sobre_logo_remover(slug: str) -> Resultado:
     for ext in (".svg", ".png"):
         (SOBRE_LOGOS / f"{slug}{ext}").unlink(missing_ok=True)
-    return True, f"Logo de {slug} tirado: volta o selo de texto."
+    return True, f"Logo de {slug} apagado: volta o selo de texto."
 
 
 def sobre_abrir_logos() -> Resultado:
     SOBRE_LOGOS.mkdir(parents=True, exist_ok=True)
     leia = SOBRE_LOGOS / "LEIA-ME.txt"
-    if not leia.exists():
-        leia.write_text("Logos do Sobre o sistema (visual Com selos). O Sidera não traz logos de marcas.\n"
-                        "Nome do arquivo = fabricante ou linha em minúsculas, .png ou .svg. Exemplos:\n"
-                        "  lenovo.svg  thinkpad.png  amd.svg  intel.png  kingston.png  samsung.svg\n"
-                        "Selos de sistema: kernel, umbriel, noctalia, sidera (.png/.svg).\n")
+    leia.write_text("Logos do Sobre o sistema (visual Com selos). O Sidera não traz logos de marcas.\n"
+                    "Um arquivo por vaga (.png ou .svg), com o nome da vaga:\n"
+                    "  marca  linha  os  cpu  video  ram-1  ram-2 …  disco  rede  bateria\n"
+                    "  kernel  umbriel  noctalia  sidera\n"
+                    "Ligar/desligar cada um e buscar na internet: app Sidera → Sobre o sistema → Logos…\n")
     abrir("xdg-open", str(SOBRE_LOGOS))
     return True, f"Pasta de logos: {curto(SOBRE_LOGOS)}"
 

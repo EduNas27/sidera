@@ -111,6 +111,7 @@ def css_da_paleta() -> str:
     .sobre-selo-fraco {{ font-family: "JetBrains Mono"; font-size: 6pt; letter-spacing: 1px; color: #8FB8FF; }}
     .sobre-selo-forte {{ font-family: "JetBrains Mono"; font-size: 11pt; font-weight: 600; color: #DCE6FF; }}
     .sobre-selo-nome {{ font-weight: 600; }}
+    .sobre-sugestao {{ padding: 2px 12px; min-height: 24px; font-size: 9.5pt; }}
     .sobre-mini {{ background: #0A0E1A; border: 1px solid #4F8CFF; border-radius: 6px; color: #8FB8FF;
                   box-shadow: 0 0 8px alpha(#4F8CFF, 0.4); }}
     .avatar {{ border-radius: 999px; }}
@@ -2355,7 +2356,8 @@ class SobreSistema(Secao):
               "Sistema": "emblem-system-symbolic", "Bateria": "battery-full-symbolic",
               "Uso agora": "document-open-recent-symbolic", "Rede": "network-wireless-symbolic"}
     MINI = {"Kernel": ("kernel", "utilities-terminal-symbolic"), "Compositor": ("umbriel", "view-grid-symbolic"),
-            "Shell": ("noctalia", "view-app-grid-symbolic"), "Sidera": ("sidera", "starred-symbolic")}
+            "Shell": ("noctalia", "view-app-grid-symbolic"), "Sidera": ("sidera", "starred-symbolic"),
+            "Wi-Fi": ("rede", "network-wireless-symbolic"), "Carga": ("bateria", "battery-full-symbolic")}
 
     def cabecalho(self):
         pass                                           # o título fica na linha dos controles
@@ -2391,7 +2393,8 @@ class SobreSistema(Secao):
         self.quadro.append(self.heroi(d, selos))
 
         grade = Gtk.Grid(column_homogeneous=True, column_spacing=14, row_spacing=14)
-        de_cima = [("Processador", self.linhas_cpu(d), d["cpu"]), ("Memória", self.linhas_mem(d), d["mem"]),
+        de_cima = [("Processador", self.linhas_cpu(d), d["cpu"]),
+                   ("Memória", self.linhas_mem(d), d["mem"]["modulos"] or d["mem"]),
                    ("Vídeo e tela", [("Placa", d["video"]["placa"]), ("Tela", d["video"]["tela"]),
                                      ("Escala", d["video"]["escala"])], d["video"]),
                    ("Armazenamento", [("Disco", d["disco"]["disco"]), ("Sistema", d["disco"]["sistema"]),
@@ -2411,7 +2414,7 @@ class SobreSistema(Secao):
                          + ([("VPN", r["vpn"])] if r.get("vpn") else []), None))
         larg = 12 // len(de_baixo)                       # sem "Uso agora" os outros esticam
         for i, (titulo, linhas, _) in enumerate(de_baixo):
-            grade.attach(self.cartao(titulo, linhas, None, mini=selos and titulo == "Sistema"), i * larg, 1, larg, 1)
+            grade.attach(self.cartao(titulo, linhas, None, mini=selos), i * larg, 1, larg, 1)
         self.quadro.append(grade)
 
         bt = caixa(False, espaco=10, halign=Gtk.Align.END)
@@ -2503,7 +2506,7 @@ class SobreSistema(Secao):
     def selo(self, info: dict) -> Gtk.Widget:
         faixa = caixa(False, espaco=12)
         faixa.add_css_class("sobre-selo-faixa")
-        logo = sc.sobre_logo(info.get("fabricante", ""), info["selo"][0])
+        logo = sc.sobre_logo_de(info.get("vaga", ""))
         if logo:
             tile = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN)
             tile.set_filename(str(logo))
@@ -2520,12 +2523,14 @@ class SobreSistema(Secao):
         txt = caixa(espaco=2, valign=Gtk.Align.CENTER)
         nome = rotulo(info.get("nome") or "?", "sobre-selo-nome", wrap=True)
         txt.append(nome)
+        if info.get("detalhe"):
+            txt.append(rotulo(info["detalhe"], "dica", wrap=True))
         faixa.append(txt)
         return faixa
 
     def mini_selo(self, chave: str) -> Gtk.Widget:
         nome, icone = self.MINI[chave]
-        arq = sc.sobre_logo(nome)
+        arq = sc.sobre_logo_de(nome)
         if arq:
             w = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN)
             w.set_filename(str(arq))
@@ -2545,8 +2550,8 @@ class SobreSistema(Secao):
         t.append(ic)
         t.append(rotulo(titulo, "sobre-cartao-titulo"))
         c.append(t)
-        if info:
-            c.append(self.selo(info))
+        for i in ([info] if isinstance(info, dict) else info or []):
+            c.append(self.selo(i))
         for k, v in linhas:
             l = caixa(False, espaco=12)
             esq = caixa(False, espaco=8, hexpand=True)
@@ -2557,7 +2562,7 @@ class SobreSistema(Secao):
             if titulo == "Memória" and k == "Tipo" and not self.dados["mem"]["detectado"]:
                 b = botao("Detectar", lambda: self.executar(sc.sobre_memoria_detectar, depois=lambda ok: ok and self.montar(),
                                                             ocupado="Lendo os módulos de RAM (pede a senha)…"), "flat")
-                b.set_tooltip_text("Lê tipo e fabricante da RAM pelo dmidecode (ajudante root; pede a senha uma vez)")
+                b.set_tooltip_text("Relê os módulos de RAM (pelo udev; se não der, pelo dmidecode, que pede a senha)")
                 l.append(b)
             else:
                 val = rotulo(str(v), xalign=1, wrap=True)
@@ -2621,60 +2626,123 @@ def _gdk_rgba(hexa: str) -> Gdk.RGBA:
 
 
 class LogosDialog(Adw.Dialog):
-    """Logos dos selos: por vaga (marca, linha, CPU…), buscar na internet e escolher a variação, ou um arquivo."""
+    """Logos dos selos, uma vaga por componente: liga/desliga, busca com termo livre (sugestões tiradas do
+    hardware), escolha da variação ou de um arquivo."""
 
     def __init__(self, secao: "SobreSistema"):
-        super().__init__(title="Logos dos selos", content_width=760, content_height=640)
+        super().__init__(title="Logos dos selos", content_width=860, content_height=720)
         self.secao = secao
+        self.abertos: set[str] = set()
         vista = Adw.ToolbarView()
         vista.add_top_bar(Adw.HeaderBar())
         self.pagina = Adw.PreferencesPage()
         vista.set_content(self.pagina)
         self.set_child(vista)
+        self.grupos: list[Adw.PreferencesGroup] = []
         self.montar()
 
     def montar(self):
-        if getattr(self, "grupo", None):
-            self.pagina.remove(self.grupo)
-        self.grupo = Adw.PreferencesGroup(
-            description="Busca no Simple Icons e no Wikimedia Commons (só o nome da marca vai na busca) ou "
-                        "escolha um arquivo seu. O escolhido fica em ~/.config/sidera/logos.")
-        pasta = botao("Abrir pasta", lambda: self.secao.executar(sc.sobre_abrir_logos), "flat")
-        self.grupo.set_header_suffix(pasta)
-        for v in sc.sobre_logo_vagas(self.secao.dados):
-            exp = Adw.ExpanderRow(title=GLib.markup_escape_text(v["rotulo"]),
-                                  subtitle="logo escolhido" if v["atual"] else "selo de texto (sem logo)")
-            mini = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN)
-            mini.set_size_request(48, 32)
-            if v["atual"]:
-                mini.set_filename(str(v["atual"]))
-            exp.add_prefix(mini)
-            caixa_b = caixa(False, espaco=6, valign=Gtk.Align.CENTER)
-            caixa_b.append(botao("Buscar", lambda v=v, e=exp: self.buscar(v, e), "flat"))
-            caixa_b.append(botao("Arquivo…", lambda v=v: self.arquivo(v), "flat"))
-            if v["atual"]:
-                caixa_b.append(botao("Tirar", lambda v=v: self.usar(sc.sobre_logo_remover, v["slug"]), "flat"))
-            exp.add_suffix(caixa_b)
-            self.grupo.add(exp)
-        self.pagina.add(self.grupo)
+        for g in self.grupos:
+            self.pagina.remove(g)
+        self.grupos = []
+        topo = Adw.PreferencesGroup(
+            description="Cada componente tem o seu logo (processador e vídeo integrado são separados; cada módulo de "
+                        "RAM tem o seu). A chave liga ou desliga só aquele logo. Digite o que buscar (ex.: “AMD Ryzen "
+                        "5 PRO”, “Radeon Vega”) ou toque numa sugestão. Fontes: Simple Icons, Wikipédia e Wikimedia "
+                        "Commons; só o termo sai do computador.")
+        lig = caixa(False, espaco=6, halign=Gtk.Align.END)
+        lig.append(botao("Ligar todos", lambda: self.todos(True), "flat"))
+        lig.append(botao("Desligar todos", lambda: self.todos(False), "flat"))
+        lig.append(botao("Abrir pasta", lambda: self.secao.executar(sc.sobre_abrir_logos), "flat"))
+        topo.add(lig)
+        self.pagina.add(topo)
+        self.grupos.append(topo)
+        self.vagas = sc.sobre_logo_vagas(self.secao.dados)
+        grupo, g = None, None
+        for v in self.vagas:
+            if v["grupo"] != grupo:
+                grupo = v["grupo"]
+                g = Adw.PreferencesGroup(title=grupo)
+                self.pagina.add(g)
+                self.grupos.append(g)
+            g.add(self.linha(v))
 
-    def buscar(self, v: dict, exp: Adw.ExpanderRow):
-        exp.set_subtitle("buscando na internet…")
+    def linha(self, v: dict) -> Adw.ExpanderRow:
+        padrao = sc.sobre_logo_fedora() if v["slug"] == "os" else None    # o do próprio sistema, sem escolha
+        estado = ("logo escolhido" if v["ligado"] else "logo desligado: mostra o selo de texto") if v["arquivo"] \
+            else ("logo do próprio sistema" if padrao else "sem logo: selo de texto") if v["ligado"] else "desligado"
+        exp = Adw.ExpanderRow(title=GLib.markup_escape_text(v["rotulo"]), subtitle=estado)
+        mini = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN)
+        mini.set_size_request(56, 34)
+        if v["arquivo"] or padrao:
+            mini.set_filename(str(v["arquivo"] or padrao))
+            mini.set_opacity(1 if v["ligado"] else 0.3)
+        exp.add_prefix(mini)
+        suf = caixa(False, espaco=6, valign=Gtk.Align.CENTER)
+        suf.append(botao("Arquivo…", lambda v=v: self.arquivo(v), "flat"))
+        if v["arquivo"]:
+            suf.append(botao("Apagar", lambda v=v: self.usar(sc.sobre_logo_remover, v["slug"]), "flat"))
+        chave = Gtk.Switch(active=v["ligado"], valign=Gtk.Align.CENTER,
+                           tooltip_text="Mostrar este logo (desligado = selo de texto)")
+        chave.connect("notify::active", lambda s, _p, v=v: s.get_active() != v["ligado"]
+                      and self.usar(sc.sobre_logo_ligar, v["slug"], s.get_active()))
+        suf.append(chave)
+        exp.add_suffix(suf)
+
+        corpo = caixa(espaco=8, margin_top=8, margin_bottom=8, margin_start=10, margin_end=10)
+        busca = caixa(False, espaco=6)
+        entrada = Gtk.SearchEntry(text=v["busca"], hexpand=True, placeholder_text="o que buscar")
+        busca.append(entrada)
+        res = caixa(espaco=6)
+        bt = botao("Buscar", lambda: self.buscar(v, entrada, exp, res), "suggested-action")
+        entrada.connect("activate", lambda *_: self.buscar(v, entrada, exp, res))
+        busca.append(bt)
+        corpo.append(busca)
+        if v["sugestoes"]:
+            fb = Adw.WrapBox(child_spacing=6, line_spacing=6, hexpand=True)
+            for t in v["sugestoes"]:
+                b = Gtk.Button(label=t, tooltip_text=f"Buscar “{t}”")
+                b.add_css_class("pill")
+                b.add_css_class("sobre-sugestao")
+                b.connect("clicked", lambda _b, t=t: (entrada.set_text(t), self.buscar(v, entrada, exp, res)))
+                fb.append(b)
+            linha_s = caixa(False, espaco=8)
+            dica_s = rotulo("Sugestões:", "dica")
+            dica_s.set_valign(Gtk.Align.START)
+            dica_s.set_margin_top(4)
+            linha_s.append(dica_s)
+            linha_s.append(fb)
+            corpo.append(linha_s)
+        corpo.append(res)
+        exp.add_row(corpo)
+        exp.connect("notify::expanded", lambda e, _p, s=v["slug"]:
+                    self.abertos.add(s) if e.get_expanded() else self.abertos.discard(s))
+        exp.set_expanded(v["slug"] in self.abertos)
+        return exp
+
+    def buscar(self, v: dict, entrada: Gtk.Entry, exp: Adw.ExpanderRow, res: Gtk.Box):
+        termo = entrada.get_text().strip()
+        if termo != v["busca"]:
+            sc.sobre_logo_busca_definir(v["slug"], termo)
+            v["busca"] = termo
+        while (f := res.get_first_child()):
+            res.remove(f)
+        exp.set_subtitle(f"buscando “{termo}” na internet…")
 
         def pronto(r):
             ok, achados, msg = r if len(r) == 3 else (False, [], r[1])
             exp.set_subtitle(msg)
             if not ok:
+                res.append(rotulo(msg, "dica", xalign=0))
                 return
-            fb = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4,
-                             min_children_per_line=3, row_spacing=8, column_spacing=8, homogeneous=True,
-                             margin_top=8, margin_bottom=8, margin_start=8, margin_end=8)
+            fb = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5,
+                             min_children_per_line=3, row_spacing=8, column_spacing=8, homogeneous=True)
             for a in achados:
                 b = Gtk.Button(tooltip_text=f"{a['nome']} — {a['fonte']}")
                 c = caixa(espaco=4)
                 p = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN)
                 p.set_filename(str(a["caminho"]))
-                p.set_size_request(140, 64)
+                p.set_size_request(130, 60)
                 c.append(p)
                 lb = rotulo(a["nome"], "dica", xalign=0.5)
                 lb.set_ellipsize(Pango.EllipsizeMode.END)
@@ -2682,9 +2750,14 @@ class LogosDialog(Adw.Dialog):
                 b.set_child(c)
                 b.connect("clicked", lambda _b, a=a: self.usar(sc.sobre_logo_definir, v["slug"], a["caminho"]))
                 fb.append(b)
-            exp.add_row(fb)
+            res.append(fb)
             exp.set_expanded(True)
-        em_thread(sc.sobre_logo_buscar, v["busca"], pronto=pronto)
+        em_thread(sc.sobre_logo_buscar, termo, pronto=pronto)
+
+    def todos(self, ligado: bool):
+        for v in self.vagas:
+            sc.sobre_logo_ligar(v["slug"], ligado)
+        self.usar(lambda: (True, f"Todos os logos {'ligados' if ligado else 'desligados'}."))
 
     def arquivo(self, v: dict):
         self.secao.escolher_arquivo(f"Logo — {v['rotulo']}", MIMES_IMAGEM + ["image/svg+xml"],

@@ -837,7 +837,7 @@ class SobreSistema(Sub):
         txt = (f"{d['marca']} {d['nome']}  ·  modelo {d['produto']}  ·  nome do PC {d['host']}\n"
                f"{d['os']}  ·  [✦] sidera_" + (f"  ·  foto: {sc.curto(d['foto'])}" if selos and d['foto'] else "") + "\n\n"
                f"Processador\n{selo(d['cpu'])}  {d['cpu']['nucleos']} · {d['cpu']['freq']}\n"
-               f"Memória\n{selo(m)}  total {m['total']} · tipo {m['tipo']} · swap {m['swap']}\n"
+               f"Memória\n{''.join(selo(x) for x in m['modulos']) or selo(m)}  total {m['total']} · tipo {m['tipo']} · swap {m['swap']}\n"
                f"Vídeo e tela\n{selo(d['video'])}  {d['video']['placa']} · tela {d['video']['tela']} · escala {d['video']['escala']}\n"
                f"Armazenamento\n{selo(d['disco'])}  {d['disco']['disco']} · {d['disco']['sistema']} · criptografia {d['disco']['luks']}\n"
                "Sistema\n  " + " · ".join(f"{k} {v}" for k, v in d["sistema"].items()) + "\n")
@@ -906,48 +906,113 @@ class SobreSistema(Sub):
 
 
 class SobreLogos(Sub):
-    """Logos dos selos: buscar variações na internet (lista numerada) ou usar um arquivo."""
+    """Logos dos selos, um por componente: liga/desliga, busca com termo livre (sugestões do hardware),
+    variação pelo nº da lista ou arquivo."""
     TITULO = "Sobre o sistema: logos dos selos"
 
     def compose_corpo(self):
         self.vagas = sc.sobre_logo_vagas()
         self.achados = []
-        yield Label("Busca no Simple Icons e no Wikimedia Commons (só o nome da marca vai na busca). "
-                    "Para ver as imagens antes, use o app (Sobre o sistema → Logos…).", classes="dica")
+        yield Label("Cada componente tem o seu logo (processador e vídeo separados, um por módulo de RAM). "
+                    "Digite o termo (ex.: AMD Ryzen 5 PRO) ou use uma sugestão. Para ver as imagens, use o app "
+                    "(Sobre o sistema → Logos…).", classes="dica")
         with Horizontal(classes="botoes"):
-            yield Select([(f"{v['rotulo']}" + (" ✓" if v["atual"] else ""), i) for i, v in enumerate(self.vagas)],
-                         value=0, allow_blank=False, id="lg-vaga")
+            yield Select(self.opcoes(), value=0, allow_blank=False, id="lg-vaga")
+            yield Switch(value=self.vagas[0]["ligado"] if self.vagas else True, id="lg-ligado")
+            yield Button("Apagar logo", id="lg-tirar")
+            yield Button("Ligar todos", id="lg-todos-sim")
+            yield Button("Desligar todos", id="lg-todos-nao")
+        with Horizontal(classes="botoes"):
+            yield Input(value=self.vagas[0]["busca"] if self.vagas else "", placeholder="o que buscar", id="lg-termo")
             yield Button("Buscar", id="lg-buscar", variant="primary")
-            yield Button("Tirar logo", id="lg-tirar")
         with Horizontal(classes="botoes"):
-            yield Input(placeholder="nº da variação", id="lg-num")
+            yield Input(placeholder="nº da variação ou da sugestão (s2)", id="lg-num")
             yield Button("Usar nº", id="lg-usar")
             yield Input(placeholder="ou arquivo: ~/Imagens/logo.svg", id="lg-arq")
             yield Button("Usar arquivo", id="lg-arquivo")
         yield Log(id="log")
+
+    def opcoes(self):
+        return [(f"{v['rotulo']}" + (" ✓" if v["arquivo"] else ""), i) for i, v in enumerate(self.vagas)]
+
+    def on_mount(self):
+        self.mostrar_sugestoes()
+
+    def vaga(self) -> dict:
+        return self.vagas[self.query_one("#lg-vaga", Select).value]
+
+    def mostrar_sugestoes(self):
+        if not self.vagas:
+            return
+        log = self.query_one("#log", Log)
+        log.clear()
+        v = self.vaga()
+        log.write("Sugestões (digite s1, s2… em “nº” para buscar):\n" +
+                  "\n".join(f"  s{i + 1}. {t}" for i, t in enumerate(v["sugestoes"])))
+
+    def recarregar(self, r=None):
+        i = self.query_one("#lg-vaga", Select).value
+        self.vagas = sc.sobre_logo_vagas()
+        sel = self.query_one("#lg-vaga", Select)
+        sel.set_options(self.opcoes())
+        sel.value = i
+        if r:
+            self.status(r)
+
+    @on(Select.Changed, "#lg-vaga")
+    def trocar(self, ev: Select.Changed):
+        if not self.vagas or ev.value is Select.BLANK:
+            return
+        v = self.vagas[ev.value]
+        self.query_one("#lg-termo", Input).value = v["busca"]
+        self.query_one("#lg-ligado", Switch).value = v["ligado"]
+        self.achados = []
+        self.mostrar_sugestoes()
+
+    @on(Switch.Changed, "#lg-ligado")
+    def ligar(self, ev: Switch.Changed):
+        v = self.vaga() if self.vagas else None
+        if v and ev.value != v["ligado"]:
+            v["ligado"] = ev.value                      # sem recarregar a lista: a troca de opções mexeria na chave
+            self.status(sc.sobre_logo_ligar(v["slug"], ev.value))
+
+    def buscar(self, termo: str):
+        v = self.vaga()
+        sc.sobre_logo_busca_definir(v["slug"], termo)
+        self.status("Buscando…")
+        ok, self.achados, msg = sc.sobre_logo_buscar(termo)
+        log = self.query_one("#log", Log)
+        log.clear()
+        log.write("\n".join(f"{i + 1:>2}. {a['nome']}  ({a['fonte']})" for i, a in enumerate(self.achados)) or msg)
+        self.status(msg)
 
     @on(Button.Pressed)
     def apertar(self, ev: Button.Pressed):
         b = ev.button.id or ""
         if not b.startswith("lg-") or not self.vagas:
             return
-        v = self.vagas[self.query_one("#lg-vaga", Select).value]
-        log = self.query_one("#log", Log)
+        v = self.vaga()
         if b == "lg-buscar":
-            self.status("Buscando…")
-            ok, self.achados, msg = sc.sobre_logo_buscar(v["busca"])
-            log.clear()
-            log.write("\n".join(f"{i + 1:>2}. {a['nome']}  ({a['fonte']})" for i, a in enumerate(self.achados)))
-            self.status(msg)
+            self.buscar(self.query_one("#lg-termo", Input).value)
         elif b == "lg-usar":
-            n = self.query_one("#lg-num", Input).value.strip()
+            n = self.query_one("#lg-num", Input).value.strip().lower()
+            if n.startswith("s") and n[1:].isdigit() and 1 <= int(n[1:]) <= len(v["sugestoes"]):
+                termo = v["sugestoes"][int(n[1:]) - 1]
+                self.query_one("#lg-termo", Input).value = termo
+                return self.buscar(termo)
             if not n.isdigit() or not 1 <= int(n) <= len(self.achados):
-                return self.status("Busque primeiro e digite um nº da lista.")
-            self.status(sc.sobre_logo_definir(v["slug"], self.achados[int(n) - 1]["caminho"]))
+                return self.status("Busque primeiro e digite um nº da lista (ou s1, s2… para uma sugestão).")
+            self.recarregar(sc.sobre_logo_definir(v["slug"], self.achados[int(n) - 1]["caminho"]))
         elif b == "lg-arquivo":
-            self.status(sc.sobre_logo_definir(v["slug"], caminho(self.query_one("#lg-arq", Input).value)))
+            self.recarregar(sc.sobre_logo_definir(v["slug"], caminho(self.query_one("#lg-arq", Input).value)))
         elif b == "lg-tirar":
-            self.status(sc.sobre_logo_remover(v["slug"]))
+            self.recarregar(sc.sobre_logo_remover(v["slug"]))
+        elif b in ("lg-todos-sim", "lg-todos-nao"):
+            for x in self.vagas:
+                sc.sobre_logo_ligar(x["slug"], b == "lg-todos-sim")
+                x["ligado"] = b == "lg-todos-sim"
+            self.query_one("#lg-ligado", Switch).value = b == "lg-todos-sim"
+            self.status("Todos os logos " + ("ligados." if b == "lg-todos-sim" else "desligados."))
 
 
 class FotoPerfil(Sub):
