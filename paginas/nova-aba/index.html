@@ -10,7 +10,7 @@
 <script src="dados/config.js"></script>
 </head>
 <body>
-<div id="fundo" aria-hidden="true"></div>
+<canvas id="fundo" aria-hidden="true"></canvas>
 <div id="escurecer" aria-hidden="true"></div>
 <canvas id="estrelas" aria-hidden="true"></canvas>
 
@@ -73,6 +73,11 @@
 <aside id="config" class="vidro" aria-hidden="true" aria-label="Configurações da página">
   <header>
     <h2>Configurações</h2>
+    <div id="estilo" role="group" aria-label="Estilo">
+      <button data-estilo="elegante" aria-pressed="true"><b>Elegante</b><small>vidro, cartões e widgets</small></button>
+      <button data-estilo="minimalista" aria-pressed="false"><b>Minimalista</b><small>só relógio, busca e atalhos</small></button>
+    </div>
+    <p id="sem-armazenamento" class="alerta" hidden>Este Firefox não deixa a página guardar dados (dados de sites bloqueados ou janela privativa): as mudanças valem só até fechar a aba. Fundo e avatar pelo app Sidera continuam valendo.</p>
     <nav role="tablist">
       <button role="tab" data-aba="fundo" aria-selected="true">Fundo e cores</button>
       <button role="tab" data-aba="layout">Layout e widgets</button>

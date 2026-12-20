@@ -30,9 +30,10 @@ const FONTES = {
 };
 
 const PADRAO = {
+  estilo: "elegante",                                   // elegante | minimalista
   fundo: { ajuste: "preencher", desfoque: 6, escurecer: 45, estrelas: true },
   cor: { modo: "azul", personalizada: "#7aa7ff", indiceImagem: 0 },
-  vidro: { opacidade: 42, raio: 18 },
+  vidro: { opacidade: 42, raio: 18, fosco: false },
   itens: {
     ordem: ["saudacao", "relogio", "busca", "atalhos", "tarefas", "notas", "frase"],
     visiveis: { saudacao: true, relogio: true, busca: true, atalhos: true, tarefas: true, notas: true, frase: true },
@@ -70,7 +71,14 @@ const ler = (k, padrao) => {
   try { const v = localStorage.getItem(CHAVE + k); return v === null ? padrao : JSON.parse(v); }
   catch { return padrao; }
 };
+// O Firefox pode recusar o armazenamento da página (dados de sites bloqueados, janela privativa…):
+// aí tudo continua funcionando, mas só até fechar a aba, e o painel avisa.
+const ARMAZENA = (() => {
+  try { const k = CHAVE + "teste"; localStorage.setItem(k, "1"); const ok = localStorage.getItem(k) === "1"; localStorage.removeItem(k); return ok; }
+  catch { return false; }
+})();
 const gravar = (k, v) => {
+  if (!ARMAZENA) return false;
   try { localStorage.setItem(CHAVE + k, JSON.stringify(v)); return true; }
   catch (e) { aviso("Não deu para guardar: " + (e.name === "QuotaExceededError" ? "imagem grande demais" : e.message)); return false; }
 };
@@ -217,11 +225,62 @@ function avatarAtual() {
   return APP.avatarSistema || "";
 }
 
+// Fundo desenhado num canvas: o desfoque é calculado uma vez por mudança, e não pelo navegador a cada
+// quadro (com filter/backdrop-filter em CSS, mexer num controle travava a página). Desenhar uma imagem
+// de outro arquivo no canvas é permitido em file:// (só ler os pixels é que não).
+const fundo = (() => {
+  const c = $("#fundo"), ctx = c.getContext("2d");
+  let src = null, img = null, carregando = false, ultimo = "";
+  function desenhar() {
+    const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+    const blur = img ? cfg.fundo.desfoque : 0;
+    const chave = [src, blur, cfg.fundo.ajuste, W, H, dpr, !!img].join("|");
+    if (chave === ultimo) return;
+    ultimo = chave;
+    const k = blur >= 3 ? 0.5 : 1;                    // desfocado, meia resolução fica igual e custa 1/4
+    c.width = Math.round(W * dpr * k); c.height = Math.round(H * dpr * k);
+    ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
+    ctx.filter = "none";
+    if (!img) {
+      const g = ctx.createRadialGradient(W * .3, H * .2, 0, W * .3, H * .2, Math.hypot(W, H) * .85);
+      g.addColorStop(0, "#16203d"); g.addColorStop(.45, "#0b1022"); g.addColorStop(1, "#05070f");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      return;
+    }
+    ctx.fillStyle = "#05070f"; ctx.fillRect(0, 0, W, H);
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const s = cfg.fundo.ajuste === "ajustar" ? Math.min(W / iw, H / ih) : cfg.fundo.ajuste === "centralizar" ? 1 : Math.max(W / iw, H / ih);
+    let w = iw * s, h = ih * s;
+    const m = cfg.fundo.ajuste === "preencher" ? blur * 2 : 0;   // sobra fora da tela: a borda do desfoque não clareia
+    ctx.filter = blur ? `blur(${blur * dpr * k}px)` : "none";
+    ctx.drawImage(img, (W - w) / 2 - m, (H - h) / 2 - m, w + 2 * m, h + 2 * m);
+    ctx.filter = "none";
+  }
+  let tRedim = 0;
+  addEventListener("resize", () => { clearTimeout(tRedim); tRedim = setTimeout(desenhar, 120); });
+  return {
+    atualizar() {
+      const s = fundoAtual();
+      if (s !== src) {
+        src = s; img = null; ultimo = "";
+        if (s) {
+          carregando = true;
+          const im = new Image();
+          im.onload = () => { if (src !== s) return; img = im; carregando = false; ultimo = ""; desenhar(); };
+          im.onerror = () => { if (src === s) { carregando = false; desenhar(); } };
+          im.src = s;
+        }
+      }
+      if (!carregando || !src) desenhar();
+    },
+  };
+})();
+
 function aplicarAparencia() {
-  const f = $("#fundo"), src = fundoAtual();
-  f.style.backgroundImage = src ? `url("${src.replace(/"/g, "%22")}")` : "";
-  f.className = src ? cfg.fundo.ajuste : "";
-  raiz.setProperty("--desfoque", (src ? cfg.fundo.desfoque : 0) + "px");
+  const src = fundoAtual();
+  fundo.atualizar();
+  document.body.classList.toggle("minimalista", cfg.estilo === "minimalista");
+  document.body.classList.toggle("fosco", cfg.vidro.fosco && cfg.estilo !== "minimalista");
   raiz.setProperty("--escurecer", src ? cfg.fundo.escurecer / 100 : 0);
   // proteção extra atrás do texto se a imagem for clara (o texto continua legível com qualquer fundo)
   const p = paletaAtual(), l = src && p && typeof p.luminancia === "number" ? p.luminancia : 0;
@@ -518,7 +577,7 @@ function escolherImagem(lado, max) {
 // ------------------------------------------------------------------ painel de configurações
 const painel = $("#config"), corpo = $("#config-corpo");
 let abaAtual = "fundo";
-function abrirConfig() { document.body.classList.add("config-aberta"); painel.classList.add("aberto"); $("#veu").classList.add("aberto"); painel.setAttribute("aria-hidden", "false"); desenharAba(); }
+function abrirConfig() { document.body.classList.add("config-aberta"); painel.classList.add("aberto"); $("#veu").classList.add("aberto"); painel.setAttribute("aria-hidden", "false"); desenharEstilo(); desenharAba(); }
 function fecharConfig() {
   document.body.classList.remove("config-aberta"); painel.classList.remove("aberto"); $("#veu").classList.remove("aberto"); painel.setAttribute("aria-hidden", "true");
   if (location.hash.startsWith("#config")) history.replaceState(null, "", location.pathname);
@@ -537,11 +596,30 @@ $("#restaurar").onclick = () => {
   cfg = clonar(PADRAO);
   imagens = {};
   gravar("imagens", imagens);
-  tudo(); desenharAba();
+  tudo(); desenharEstilo(); desenharAba();
   aviso("Padrão restaurado");
 };
 
-function mudou(fn) { return (v) => { fn(v); salvar(); tudo(); }; }
+// Mexer num controle aplica no próximo quadro (vários movimentos viram um só) e grava 300 ms depois.
+const PADRAO_PARTES = ["aparencia", "layout", "relogio", "busca"];
+let pendentes = new Set(), quadroAplicar = 0, salvarTimer = 0;
+function aplicar(partes) {
+  partes.forEach((p) => pendentes.add(p));
+  if (quadroAplicar) return;
+  quadroAplicar = requestAnimationFrame(() => {
+    quadroAplicar = 0;
+    const p = pendentes; pendentes = new Set();
+    if (p.has("aparencia")) aplicarAparencia();
+    if (p.has("layout")) aplicarLayout();
+    if (p.has("relogio")) iniciarRelogio();
+    if (p.has("busca")) atualizarBusca();
+    if (p.has("atalhos")) desenharAtalhos();
+    if (p.has("frase")) sortearFrase();
+  });
+}
+function salvarLogo() { clearTimeout(salvarTimer); salvarTimer = setTimeout(() => { salvarTimer = 0; salvar(); }, 300); }
+addEventListener("pagehide", () => { if (salvarTimer) { clearTimeout(salvarTimer); salvar(); } });
+function mudou(fn, partes = PADRAO_PARTES) { return (v) => { fn(v); salvarLogo(); aplicar(partes); }; }
 const grupo = (t) => el("div", { class: "grupo" }, t);
 const rotulo = (t, sub) => el("span", {}, t, sub ? el("small", {}, sub) : null);
 function chave(t, valor, fn, sub) {
@@ -554,14 +632,14 @@ function deslizar(t, valor, min, max, passo, sufixo, fn) {
     el("input", { type: "range", min, max, step: passo, value: valor,
       oninput: (e) => { out.value = e.target.value + sufixo; mudou(fn)(Number(e.target.value)); } }), out);
 }
-function escolha(t, valor, opcoes, fn, sub) {
-  const s = el("select", { onchange: (e) => mudou(fn)(e.target.value) },
+function escolha(t, valor, opcoes, fn, sub, partes) {
+  const s = el("select", { onchange: (e) => mudou(fn, partes)(e.target.value) },
     ...opcoes.map(([v, n]) => el("option", { value: v, selected: v === valor }, n)));
   return el("label", { class: "linha" }, rotulo(t, sub), s);
 }
 function texto(t, valor, fn, ph = "", tipo = "text") {
   return el("label", { class: "linha" }, rotulo(t),
-    el("input", { type: tipo, value: valor, placeholder: ph, onchange: (e) => mudou(fn)(e.target.value) }));
+    el("input", { type: tipo, value: valor, placeholder: ph, oninput: (e) => mudou(fn)(e.target.value) }));
 }
 
 const ABAS = {
@@ -573,7 +651,7 @@ const ABAS = {
     const cores = el("div", { class: "amostras" });
     ((p && p.cores) || []).forEach((c, i) => cores.append(el("button", {
       title: c, style: `background:${c}`, class: cfg.cor.modo === "imagem" && cfg.cor.indiceImagem === i ? "ativo" : "",
-      onclick: () => { cfg.cor.modo = "imagem"; cfg.cor.indiceImagem = i; salvar(); tudo(); desenharAba(); },
+      onclick: () => { cfg.cor.modo = "imagem"; cfg.cor.indiceImagem = i; salvar(); aplicar(["aparencia"]); desenharAba(); },
     })));
     return [
       grupo("Imagem de fundo"), previa,
@@ -602,6 +680,7 @@ const ABAS = {
       grupo("Vidro"),
       deslizar("Transparência (opacidade)", cfg.vidro.opacidade, 10, 90, 1, " %", (v) => cfg.vidro.opacidade = v),
       deslizar("Arredondamento", cfg.vidro.raio, 0, 32, 1, " px", (v) => cfg.vidro.raio = v),
+      chave("Vidro fosco", cfg.vidro.fosco, (v) => cfg.vidro.fosco = v, "desfoca o que está atrás dos cartões; mais pesado"),
     ];
   },
   layout() {
@@ -643,7 +722,7 @@ const ABAS = {
   },
   textos() {
     const sa = cfg.textos.saudacoes;
-    const frases = el("textarea", { onchange: (e) => mudou((v) => cfg.textos.frases = v.split("\n").map((x) => x.trim()).filter(Boolean))(e.target.value) });
+    const frases = el("textarea", { oninput: (e) => mudou((v) => cfg.textos.frases = v.split("\n").map((x) => x.trim()).filter(Boolean), ["frase"])(e.target.value) });
     frases.value = cfg.textos.frases.join("\n");
     return [
       grupo("Você"),
@@ -686,7 +765,7 @@ const ABAS = {
       cfg.busca.buscador === "personalizado" && !cfg.busca.personalizado.includes("%s")
         ? el("p", { class: "nota" }, "Sem %s no endereço: a busca usa o DuckDuckGo.") : null,
       grupo("Atalhos"),
-      escolha("Abrir atalhos", cfg.busca.novaAba ? "nova" : "mesma", [["mesma", "Na mesma aba"], ["nova", "Em nova aba"]], (v) => cfg.busca.novaAba = v === "nova"),
+      escolha("Abrir atalhos", cfg.busca.novaAba ? "nova" : "mesma", [["mesma", "Na mesma aba"], ["nova", "Em nova aba"]], (v) => cfg.busca.novaAba = v === "nova", "", ["atalhos"]),
       el("p", { class: "nota" }, "Para editar um atalho, passe o mouse sobre ele (✎ / ✕); para mudar a ordem, arraste."),
       grupo("Backup"),
       el("p", { class: "nota" }, "Um arquivo JSON com tudo: aparência, textos, atalhos, tarefas, notas e as imagens escolhidas nesta página."),
@@ -696,6 +775,21 @@ const ABAS = {
     ];
   },
 };
+function escolherEstilo(e) {
+  if (e === cfg.estilo) return;
+  cfg.estilo = e;
+  const v = cfg.itens.visiveis, mostrar = e === "elegante";
+  // minimalista: só o essencial (dá para religar cada item em Layout e widgets)
+  v.tarefas = v.notas = v.frase = mostrar;
+  cfg.itens.botoesCor = mostrar;
+  cfg.fundo.estrelas = mostrar;
+  salvar(); tudo(); desenharEstilo(); desenharAba();
+}
+function desenharEstilo() {
+  document.querySelectorAll("#estilo button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.estilo === cfg.estilo));
+}
+document.querySelectorAll("#estilo button").forEach((b) => b.onclick = () => escolherEstilo(b.dataset.estilo));
+if (!ARMAZENA) $("#sem-armazenamento").hidden = false;
 function desenharAba() {
   const rolagem = corpo.scrollTop;
   corpo.textContent = "";
@@ -739,7 +833,7 @@ function importar() {
 
 // ------------------------------------------------------------------ início
 document.querySelectorAll("#cores-rapidas button").forEach((b) => b.onclick = () => {
-  cfg.cor.modo = b.dataset.cor; salvar(); tudo();
+  cfg.cor.modo = b.dataset.cor; salvar(); aplicar(["aparencia"]);
   if (painel.classList.contains("aberto")) desenharAba();
 });
 function tudo() { aplicarAparencia(); aplicarLayout(); iniciarRelogio(); atualizarBusca(); desenharAtalhos(); }

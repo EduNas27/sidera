@@ -215,6 +215,19 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   vidro) e grava tudo em `dados/config.js` (`window.SIDERA_NOVA_ABA`), carregado por `<script src>`,
   que funciona em `file://`. Imagem escolhida dentro da página vira `data:` URL, que o canvas lê: aí a
   página faz a mesma conta. Imagem clara → a página engrossa o vidro e escurece atrás do texto.
+- **Desempenho (20/12):** a imagem de fundo é desenhada num `<canvas>` com `ctx.filter = blur()`,
+  uma vez por mudança (meia resolução quando desfocada); desenhar uma imagem de outro arquivo é
+  permitido em `file://`, só ler os pixels não. Antes, `filter: blur()` no fundo e `backdrop-filter`
+  em cada cartão eram refeitos a cada quadro (as estrelas animam por baixo): 248 ms por quadro ao
+  mexer num controle (medido sem placa de vídeo), a página parecia não responder. Agora ~43 ms. O
+  `backdrop-filter` só volta com **Vidro fosco** (`body.fosco`). Mexer num controle aplica no próximo
+  quadro (`aplicar()` junta vários movimentos) e grava 300 ms depois (e no `pagehide`); atalhos só são
+  redesenhados quando mudam. Estilo: `cfg.estilo` = `elegante`|`minimalista` (`body.minimalista`).
+- **Armazenamento:** na abertura a página testa o `localStorage` (gravar e ler); recusado (dados de
+  sites bloqueados, janela privativa) → aviso laranja no painel e nada é gravado.
+- **Teste com mouse e teclado de verdade:** WebDriver BiDi (`firefox --headless --remote-debugging-port
+  9333`, websocket `/session`: `session.new`, `browsingContext.navigate`, `input.performActions`,
+  `script.evaluate`). Tempo por quadro: `requestAnimationFrame` enquanto um `input` muda o controle.
 - **`index.html` é cópia, não link:** o Firefox segue o link de um `file://` e procuraria `dados/` no
   repositório. `sc.nova_aba_preparar()` recopia quando o do repositório muda (chamado pelo app, pela
   TUI e pelo `instalar.sh --ferramentas`).

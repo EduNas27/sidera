@@ -23,7 +23,7 @@ R = AQUI.parents[1]
 M = R / "assets/marca"
 PR = R / "docs/prints"
 
-VERSAO = "1.0"
+VERSAO = "1.1"
 DATA = "20/12/2026"
 CODIGO = "SID-NAV-001"
 TITULO = "Página inicial do Firefox"
@@ -132,11 +132,15 @@ Cada item pode ser ligado, desligado e reordenado em ⚙ → Layout e widgets.
 | **Botões de cor** | Três círculos no topo: Azul (`#7aa7ff`), Rosa (`#ff7aa8`) e Da imagem. Podem ser escondidos. |
 | **⚙** | Abre o painel de configurações pela direita. |
 
-{img("2026-12-20-nova-aba-colorida.png", "Figura 2 — Com uma imagem colorida: o vidro e a sombra mantêm o texto legível.", 92)}
+<div class="grade">{img("2026-12-20-nova-aba-colorida.png", "Figura 2 — Elegante, com uma imagem colorida.")}{img("2026-12-20-nova-aba-minimalista.png", "Figura 3 — Minimalista: sem cartões, só o essencial.")}</div>
+
+**Dois estilos** (no topo do ⚙): **Elegante** mostra tudo em cartões de vidro; **Minimalista** deixa
+saudação, relógio, busca numa linha e atalhos em círculos, e esconde tarefas, notas, frase, botões de
+cor e estrelas (cada um pode ser religado em Layout e widgets).
 """, parte="I")
 
 secao("3", "PARTE I · 3 · LIGAR E ESCOLHER", "Ligar, fundo e avatar", f"""
-{img("2026-12-20-nova-aba-app.png", "Figura 3 — App Sidera → Navegador.", 112)}
+{img("2026-12-20-nova-aba-app.png", "Figura 4 — App Sidera → Navegador.", 112)}
 """ + grade("""
 ### Ligar e desligar
 1. `Super+I` → **Navegador**.
@@ -167,7 +171,8 @@ aba, e vencem o que tiver sido escolhido dentro da página.
 _abas = [recorte(f"2026-12-20-nova-aba-config-{a}.png", (1440, 0, 1920, 1080), f"{a}.png")
          for a in ("fundo", "layout", "textos", "busca")]
 secao("4", "PARTE I · 4 · CONFIGURAÇÕES", "Painel de configurações (⚙)", """
-O ⚙ no canto superior direito abre o painel deslizando da direita. Toda mudança vale na hora.
+O ⚙ no canto superior direito abre o painel deslizando da direita. No topo, o **estilo**
+(Elegante ou Minimalista); embaixo, quatro abas. Toda mudança vale na hora (textos enquanto você digita).
 **Restaurar padrão** volta aparência, layout, textos e busca ao início (atalhos, tarefas e notas
 ficam); **Pronto** fecha (ou `Esc`, ou clique fora).
 
@@ -177,7 +182,7 @@ ficam); **Pronto** fecha (ou `Esc`, ou clique fora).
 
 | Aba | Ajustes |
 |---|---|
-| **Fundo e cores** | Trocar imagem; ajuste (preencher, ajustar, centralizar); desfoque (0–30 px); escurecimento (0–90%); estrelas; cor de destaque (Azul, Rosa, Da imagem, Personalizada); cores da imagem; transparência do vidro; arredondamento. |
+| **Fundo e cores** | Trocar imagem; ajuste (preencher, ajustar, centralizar); desfoque (0–30 px); escurecimento (0–90%); estrelas; cor de destaque (Azul, Rosa, Da imagem, Personalizada); cores da imagem; transparência do vidro; arredondamento; vidro fosco (desfoca atrás dos cartões, mais pesado). |
 | **Layout e widgets** | Ligar e reordenar cada item (arrastar ou setas); avatar; botões de cor; tamanho do relógio; atalhos por linha (3–10); tarefas e notas no meio ou numa coluna à esquerda/direita; posição (esquerda, centro, direita), altura e largura do bloco central; escala geral (60–160%). |
 | **Textos e fonte** | Nome; avatar (fonte, tamanho, borda na cor de destaque); saudações de madrugada, manhã, tarde e noite (`{nome}` vira o seu nome); frases do rodapé (uma por linha); 12 h/24 h; segundos; formato da data; fonte (Outfit, do sistema, serifa, monoespaçada) e tamanho do texto. |
 | **Busca e backup** | Buscador; abrir atalhos na mesma aba ou em nova; **Exportar** e **Importar** tudo num arquivo JSON. |
@@ -322,6 +327,11 @@ mesma conta em JavaScript. O avatar escolhido na página é recortado em 256 px.
 - Imagem clara (luminância alta): o vidro fica mais denso e uma sombra radial escurece atrás do bloco central.
 - Escurecimento e desfoque ajustáveis por você.
 
+### Desempenho (v1.1)
+O fundo é desenhado num canvas, desfocado **uma vez** por mudança; os cartões não desfocam o que está
+atrás (só com Vidro fosco). Antes, o navegador refazia os dois desfoques a cada quadro, e a página
+parecia travada ao mexer num controle.
+
 ### Nomes com hash
 `fundo-<sha1>.jpg`, `avatar-<sha1>.png`: trocar a imagem muda o nome, e o Firefox nunca mostra uma
 cópia velha do cache.
@@ -392,6 +402,8 @@ secao("10", "PARTE II · 10 · IMPLANTAÇÃO", "Instalação, desinstalação e 
 | Container **Fedora 45** + `firefox` | detecta `/usr/lib64/firefox`; instala, liga, `--dry-run`, desinstala |
 | Container **Arch** + `firefox` | detecta `/usr/lib/firefox`; instala, liga, desinstala |
 | Página: 14 testes de lógica | 14 ✓, sem erro de JavaScript |
+| v1.1: mouse e teclado reais (WebDriver BiDi): arrastar, chaves, digitar, estilos | tudo aplica e grava |
+| v1.1: tempo por quadro ao mexer num controle | 248 → 43 ms |
 | Fundos claro, escuro e colorido | texto legível nos três |
 | TUI (Textual pilot) e app (GTK, foto da janela) | telas e ações OK |
 | `shellcheck` dos dois scripts | sem avisos |
@@ -420,6 +432,7 @@ secao("11", "PARTE II · 11 · SEGURANÇA", "Segurança, privacidade e limitaç�
 | Firefox Flatpak não aceita | Pasta de instalação somente leitura. |
 | A barra de endereço mostra `file:///…` | Página local; o Firefox não esconde. |
 | Primeira abertura de um perfil novo mostra a boas-vindas | Comportamento do Firefox. |
+| Aviso laranja "não deixa a página guardar dados" | Dados de sites bloqueados ou janela privativa: ajustes só até fechar a aba. |
 | Página inicial escolhida nas Configurações do Firefox vence | `defaultPref` não sobrescreve escolha do usuário (de propósito). |
 | Dados no `localStorage` somem ao limpar os dados de sites | Exporte o backup antes. |
 | `desinstalar.sh` só desfaz esta página | Outros itens: pendência. |
@@ -475,6 +488,7 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 ### Histórico de revisões
 | Versão | Data | Descrição |
 |---|---|---|
+| 1.1 | 20/12/2026 | Estilos Elegante e Minimalista; fundo em canvas e vidro sem desfoque por padrão (controles voltaram a responder); textos valem ao digitar; aviso quando o Firefox não guarda dados |
 | 1.0 | 20/12/2026 | Primeira versão: página inicial (nova aba + janela nova), seção Navegador do app e da TUI, autoconfig, `desinstalar.sh` (commits `af759a7`, `0e40461`) |
 
 ### Público-alvo

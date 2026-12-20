@@ -45,16 +45,7 @@ h1, h2, p { margin: 0; }
 
 /* ---------- fundo */
 #fundo, #escurecer, #estrelas { position: fixed; inset: 0; pointer-events: none; }
-#fundo {
-  background: radial-gradient(ellipse at 30% 20%, #16203d 0%, #0b1022 45%, #05070f 100%);
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: cover;
-  filter: blur(var(--desfoque));
-  transform: scale(1.06);          /* esconde a borda clara do desfoque */
-}
-#fundo.ajustar { background-size: contain; background-color: #05070f; }
-#fundo.centralizar { background-size: auto; background-color: #05070f; }
+#fundo { width: 100vw; height: 100vh; background: #05070f; }   /* desenhado por pagina.js (canvas) */
 #escurecer {
   background:
     radial-gradient(ellipse at 50% 50%, rgba(5, 8, 18, var(--protecao, 0)) 0%, transparent 70%),
@@ -63,13 +54,15 @@ h1, h2, p { margin: 0; }
 #estrelas { opacity: .9; }
 
 /* ---------- vidro */
+/* Sem backdrop-filter por padrão: o fundo já vem desfocado, e desfocar atrás de cada cartão a cada
+   quadro era o que travava a página. "Vidro fosco" (body.fosco) liga de volta. */
 .vidro {
-  background: var(--vidro);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), var(--vidro);
   border: 1px solid var(--vidro-borda);
   border-radius: var(--raio);
-  backdrop-filter: blur(18px) saturate(140%);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .06);
+  box-shadow: 0 12px 36px -12px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08);
 }
+body.fosco #palco .vidro, body.fosco #topo .vidro { backdrop-filter: blur(16px) saturate(140%); }
 .redondo { border-radius: 50%; }
 
 /* ---------- topo direito */
@@ -78,7 +71,7 @@ h1, h2, p { margin: 0; }
   display: flex; gap: .6rem; align-items: center;
 }
 #cores-rapidas { display: flex; gap: .4rem; padding: .35rem; border-radius: 999px;
-  background: var(--vidro); border: 1px solid var(--vidro-borda); backdrop-filter: blur(18px); }
+  background: var(--vidro); border: 1px solid var(--vidro-borda); }
 #cores-rapidas button {
   width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0;
 }
@@ -122,7 +115,7 @@ h1, h2, p { margin: 0; }
 }
 #avatar.borda { border: 3px solid var(--destaque); }
 #avatar[hidden] { display: none; }
-#saudacao { font-weight: 500; font-size: 1.9rem; letter-spacing: .01em; }
+#saudacao { font-weight: 400; font-size: 1.85rem; letter-spacing: .005em; }
 #saudacao b { color: var(--destaque-texto); font-weight: 600; }
 #data { color: var(--texto-suave); font-size: 1.05rem; margin-top: .15rem; font-weight: 300; }
 #data::first-letter { text-transform: uppercase; }
@@ -157,7 +150,8 @@ h1, h2, p { margin: 0; }
   padding: .9rem .4rem .7rem; text-decoration: none; color: var(--texto); cursor: pointer;
   transition: transform .15s, border-color .15s;
 }
-.atalho:hover, .atalho:focus-visible { transform: translateY(-2px); border-color: var(--destaque); outline: 0; }
+.atalho:hover, .atalho:focus-visible { transform: translateY(-3px); border-color: color-mix(in srgb, var(--destaque) 70%, transparent); outline: 0;
+  box-shadow: 0 14px 32px -14px var(--destaque), inset 0 1px 0 rgba(255, 255, 255, .1); }
 .atalho .icone {
   width: 2.6rem; height: 2.6rem; border-radius: calc(var(--raio) * .6); display: grid; place-items: center;
   background: var(--destaque-fundo); color: var(--destaque-texto); font-weight: 600; font-size: 1.05rem;
@@ -185,7 +179,9 @@ h1, h2, p { margin: 0; }
 
 /* ---------- tarefas e notas */
 .cartao { padding: 1rem 1.1rem; text-shadow: none; }
-.cartao h2 { font-size: .85rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--destaque-texto); margin-bottom: .6rem; }
+.cartao h2 { font-size: .78rem; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--destaque-texto); margin-bottom: .7rem;
+  display: flex; align-items: center; gap: .5rem; }
+.cartao h2::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: var(--destaque); box-shadow: 0 0 10px var(--destaque); }
 #tarefa-nova { display: flex; gap: .4rem; margin-bottom: .4rem; }
 #tarefa-nova input, #notas {
   flex: 1; background: rgba(255, 255, 255, .06); border: 1px solid var(--vidro-borda); border-radius: calc(var(--raio) * .55);
@@ -246,7 +242,7 @@ button.primario, #config footer button.primario { background: var(--destaque); c
   position: fixed; top: .75rem; right: .75rem; bottom: .75rem; z-index: 10;
   width: min(27rem, calc(100vw - 1.5rem));
   display: flex; flex-direction: column;
-  background: rgba(12, 16, 30, .82);
+  background: rgba(12, 16, 30, .94);
   transform: translateX(calc(100% + 2rem)); transition: transform .32s cubic-bezier(.2, .8, .2, 1);
   font-size: calc(15px * var(--escala-painel, 1));
 }
@@ -255,12 +251,26 @@ body.config-aberta #topo { opacity: 0; pointer-events: none; }
 #topo { transition: opacity .2s; }
 #config header { padding: 1.1rem 1.2rem .4rem; }
 #config header h2 { font-size: 1.2rem; font-weight: 500; margin-bottom: .8rem; }
-#config nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; }
+#config nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: .2rem; padding: .2rem; border-radius: 12px; background: rgba(255, 255, 255, .04); }
 #config nav button {
-  border: 1px solid transparent; background: rgba(255, 255, 255, .05); border-radius: 10px;
-  padding: .45rem .3rem; font-size: .8em; cursor: pointer; line-height: 1.2;
+  border: 0; background: none; border-radius: 9px; color: var(--texto-suave);
+  padding: .5rem .3rem; font-size: .8em; cursor: pointer; line-height: 1.2; transition: background .15s, color .15s;
 }
-#config nav button[aria-selected="true"] { background: var(--destaque-fundo); border-color: var(--destaque); color: var(--destaque-texto); }
+#config nav button:hover { color: var(--texto); }
+#config nav button[aria-selected="true"] { background: var(--destaque-fundo); color: var(--destaque-texto); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--destaque) 45%, transparent); }
+#estilo { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .8rem; }
+#estilo button {
+  text-align: left; padding: .6rem .8rem; border-radius: 12px; cursor: pointer;
+  background: rgba(255, 255, 255, .04); border: 1px solid var(--vidro-borda); transition: border-color .15s, background .15s;
+}
+#estilo button b { display: block; font-weight: 500; }
+#estilo button small { display: block; font-size: .78em; color: var(--texto-suave); margin-top: .1rem; }
+#estilo button:hover { border-color: color-mix(in srgb, var(--destaque) 60%, transparent); }
+#estilo button[aria-pressed="true"] { background: var(--destaque-fundo); border-color: var(--destaque); }
+#estilo button[aria-pressed="true"] b { color: var(--destaque-texto); }
+.alerta { font-size: .82em; line-height: 1.4; margin: 0 0 .8rem; padding: .55rem .7rem; border-radius: 10px;
+  background: rgba(255, 180, 80, .12); border: 1px solid rgba(255, 180, 80, .35); color: #ffd9a8; }
+.alerta[hidden] { display: none; }
 #config-corpo { flex: 1; overflow: auto; padding: .6rem 1.2rem 1rem; }
 #config footer { display: flex; justify-content: space-between; gap: .5rem; padding: .8rem 1.2rem 1.1rem; border-top: 1px solid var(--vidro-borda); }
 .grupo { margin: .9rem 0 .4rem; font-size: .75em; letter-spacing: .09em; text-transform: uppercase; color: var(--destaque-texto); }
@@ -299,3 +309,30 @@ body.config-aberta #topo { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   #config, #veu, .atalho, #abrir-config { transition: none; }
 }
+
+/* ---------- estilo minimalista: sem cartões, só tipografia sobre o fundo */
+body.minimalista #palco .vidro { background: none; border-color: transparent; box-shadow: none; }
+body.minimalista #central { gap: 2rem; }
+body.minimalista #saudacao { font-weight: 300; font-size: 1.5rem; }
+body.minimalista #saudacao b { font-weight: 400; }
+body.minimalista #data { font-size: .78rem; letter-spacing: .22em; text-transform: uppercase; margin-top: .35rem; }
+body.minimalista #relogio { font-weight: 100; letter-spacing: -.035em; }
+body.minimalista #b-busca { display: flex !important; justify-content: center; }
+body.minimalista #b-busca[hidden] { display: none !important; }
+body.minimalista #palco.esquerda #b-busca { justify-content: flex-start; }
+body.minimalista #palco.direita #b-busca { justify-content: flex-end; }
+body.minimalista #busca {
+  width: min(30rem, 100%); border-radius: 0; padding: 0 .2rem;
+  border-bottom: 1px solid rgba(255, 255, 255, .28) !important; transition: border-color .2s;
+}
+body.minimalista #busca:focus-within { border-bottom-color: var(--destaque) !important; box-shadow: none; }
+body.minimalista #busca small { display: none; }
+body.minimalista #atalhos { gap: .4rem; }
+body.minimalista .atalho { padding: .5rem .2rem; }
+body.minimalista .atalho:hover, body.minimalista .atalho:focus-visible { box-shadow: none; }
+body.minimalista .atalho .icone { border-radius: 50%; background: rgba(255, 255, 255, .07); color: var(--texto); }
+body.minimalista .atalho:hover .icone { background: var(--destaque-fundo); color: var(--destaque-texto); }
+body.minimalista .atalho .nome { font-size: .75rem; color: var(--texto-suave); }
+body.minimalista .cartao { background: rgba(10, 14, 26, .35) !important; border-color: rgba(255, 255, 255, .08) !important; }
+body.minimalista #abrir-config { background: none; border-color: transparent; box-shadow: none; opacity: .45; transition: opacity .2s, transform .3s; }
+body.minimalista #abrir-config:hover { opacity: 1; }

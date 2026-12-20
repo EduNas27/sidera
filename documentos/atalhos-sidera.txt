@@ -130,8 +130,8 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
                                 bloqueio: dedo ou senha · login e sudo: Enter vazio = dedo
                                 janela de administrador: dedo primeiro, senha após ~10 s
   Página inicial do Firefox ... App → Navegador (ligar, fundo, avatar); vale ao reabrir
-                                o Firefox. Na página: ⚙ no canto = cores, layout, textos,
-                                busca, exportar/importar. Atalhos: mouse em cima → ✎ / ✕,
+                                o Firefox. Na página: ⚙ no canto = estilo (Elegante ou
+                                Minimalista), cores, layout, textos, busca, exportar/importar. Atalhos: mouse em cima → ✎ / ✕,
                                 arrastar muda a ordem. Desfazer tudo: ./desinstalar.sh
   Terminal e shell ............ App → Terminal e shell (Kitty, fastfetch, Ctrl+L, prompt)
   Perfis, versões, validar .... App → Sobre e diagnóstico (perfil por notebook,

@@ -131,9 +131,16 @@ imagem de fundo e um céu estrelado discreto.
 - **Fundo e avatar pelo app:** Navegador → Trocar fundo (ou Usar o papel de parede atual) e Avatar
   (do sistema, imagem ou nenhum). As cores da imagem são tiradas pelo app e aparecem nos botões de cor.
 - **Ajustar a página:** o ⚙ no canto (ou App → Navegador → Configurações da página) abre um painel
-  à direita. Tudo muda na hora; **Restaurar padrão** volta ao início e **Pronto** fecha.
+  à direita. Tudo muda na hora (textos enquanto você digita); **Restaurar padrão** volta ao início
+  e **Pronto** fecha.
+  - *Estilo (no topo do painel):* **Elegante** (vidro, cartões, tarefas, notas, frase, estrelas) ou
+    **Minimalista** (só saudação, relógio, busca numa linha e atalhos em círculos, sem cartões). O
+    Minimalista esconde tarefas, notas, frase, botões de cor e estrelas; dá para religar cada um em
+    Layout e widgets. Voltar ao Elegante mostra tudo de novo.
   - *Fundo e cores:* imagem, ajuste (preencher, ajustar, centralizar), desfoque, escurecimento,
-    estrelas, cor de destaque (Azul, Rosa, Da imagem ou Personalizada), cores da imagem, vidro.
+    estrelas, cor de destaque (Azul, Rosa, Da imagem ou Personalizada), cores da imagem, vidro
+    (transparência, arredondamento e **Vidro fosco**, que desfoca atrás dos cartões: mais bonito com
+    fundo nítido, mais pesado).
   - *Layout e widgets:* ligar e reordenar cada item, avatar, botões de cor, tamanho do relógio,
     atalhos por linha, tarefas e notas no meio ou numa coluna, posição, altura e largura do bloco, escala.
   - *Textos e fonte:* nome, avatar (fonte, tamanho, borda), saudações por horário (`{nome}` vira o
@@ -146,6 +153,9 @@ imagem de fundo e um céu estrelado discreto.
 - **Desligar:** App → Navegador → desligue a chave (o Firefox volta ao padrão ao reabrir).
   `./desinstalar.sh` tira também a ligação com o Firefox.
 - Só o Firefox da distro (Fedora ou Arch). O Firefox em Flatpak não aceita a ligação: o app avisa.
+- **Aviso laranja no painel** ("Este Firefox não deixa a página guardar dados"): o Firefox está
+  bloqueando os dados de sites (ou é uma janela privativa). A página funciona, mas esquece os ajustes
+  ao fechar a aba; fundo e avatar escolhidos pelo app continuam valendo.
 
 ## Perfis por notebook
 
