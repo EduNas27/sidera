@@ -227,7 +227,7 @@ widget_order = [ "bloqueio_hora", "bloqueio_data", "lockscreen-login-box@@SAIDA@
         show_media_controls = false
         show_password_reveal = true
         show_session_buttons = false
-        show_unlock_hint = false
+        show_unlock_hint = true
         show_weather = false
 
 [notification]
@@ -245,7 +245,7 @@ current_workspace_only = true
 
 [theme]
 custom_palette = "Sidera"
-source = "custom"
+source = "wallpaper"
 wallpaper_scheme = "m3-content"
 
 [wallpaper.default]
