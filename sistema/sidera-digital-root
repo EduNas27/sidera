@@ -4,7 +4,8 @@
 #
 # Só faz operações fechadas: liga/desliga as DUAS linhas fixas do Sidera no PAM de sudo,
 # polkit-1 e greetd; liga/desliga o Enter vazio do greeter; tira a digital do system-auth
-# (authselect); cria/remove contas de pessoas. Nenhum texto vindo do app vai para um arquivo,
+# (authselect); liga/desliga o idioma do greetd (biblioteca de fonte fixa, abaixo); cria/remove
+# contas de pessoas. Nenhum texto vindo do app vai para um arquivo,
 # exceto o nome completo da pessoa (validado) no useradd. Antes de mexer no PAM: snapshot
 # (snapper, se houver) e cópia em /var/lib/sidera/pam-backup.
 import datetime
@@ -173,6 +174,62 @@ def greeter_vazio(ligar: bool):
     print(f"greeter: Enter vazio {'usa a digital' if ligar else 'desligado'}")
 
 
+# Idioma do login. O greetd roda o PAM sem chamar setlocale(), então o pam_fprintd fala inglês
+# ("Place your right index finger…") mesmo com LANG e a tradução instalada (testado em 20/12).
+# Esta biblioteca, carregada só no greetd por LD_PRELOAD (drop-in do systemd), ativa o idioma das
+# mensagens no processo `greetd` e não faz nada em outro programa. A sessão do usuário não a herda:
+# o greetd monta o ambiente dela só com o que o PAM define. Sem o arquivo, o ld.so só ignora.
+IDIOMA_FONTE = r"""
+#define _GNU_SOURCE
+#include <errno.h>
+#include <locale.h>
+#include <string.h>
+__attribute__((constructor)) static void sidera_idioma(void) {
+    if (strcmp(program_invocation_short_name, "greetd") == 0)
+        setlocale(LC_MESSAGES, "");
+}
+"""
+IDIOMA_SO = "/usr/local/lib64/sidera/greetd-idioma.so"
+IDIOMA_DROPIN = "/etc/systemd/system/greetd.service.d/sidera-idioma.conf"
+IDIOMA_CONF = [
+    "# Sidera: texto da digital em português na tela de login (app Sidera → Digital).",
+    "# Vale no próximo início do greetd (reiniciar o PC). Tirar: apague este arquivo.",
+    "[Service]",
+    "EnvironmentFile=-/etc/locale.conf",
+    f"Environment=LD_PRELOAD={IDIOMA_SO}",
+]
+
+
+def greetd_idioma(ligar: bool):
+    if not ligar:
+        for f in (IDIOMA_DROPIN, IDIOMA_SO):
+            if os.path.exists(f):
+                os.remove(f)
+        subprocess.run(["systemctl", "daemon-reload"], check=True)
+        print("login: idioma do greetd desligado (vale no próximo início)")
+        return
+    gcc = shutil.which("gcc")
+    if not gcc:
+        erro("falta o gcc (sudo dnf install gcc) para compilar a biblioteca de idioma")
+    with tempfile.TemporaryDirectory() as d:
+        fonte, saida = os.path.join(d, "idioma.c"), os.path.join(d, "idioma.so")
+        with open(fonte, "w") as f:
+            f.write(IDIOMA_FONTE)
+        r = subprocess.run([gcc, "-shared", "-fPIC", "-O2", "-Wall", "-o", saida, fonte],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            erro("a compilação falhou: " + r.stderr.strip()[-300:])
+        os.makedirs(os.path.dirname(IDIOMA_SO), mode=0o755, exist_ok=True)
+        subprocess.run(["install", "-Z", "-o", "root", "-g", "root", "-m", "0755", saida, IDIOMA_SO], check=True)
+    os.makedirs(os.path.dirname(IDIOMA_DROPIN), mode=0o755, exist_ok=True)
+    gravar(IDIOMA_DROPIN, IDIOMA_CONF)
+    os.chmod(IDIOMA_DROPIN, 0o644)
+    subprocess.run(["restorecon", "-R", os.path.dirname(IDIOMA_SO), IDIOMA_DROPIN],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(["systemctl", "daemon-reload"], check=True)
+    print("login: texto da digital em português (vale no próximo início do greetd)")
+
+
 def sem_digital_no_sistema():
     r = subprocess.run(["authselect", "current", "--raw"], capture_output=True, text=True)
     if "with-fingerprint" in r.stdout.split():
@@ -227,6 +284,8 @@ def main():
             pam(s, v == "ligar")
         case ["greeter-vazio", "ligar" | "desligar" as v]:
             greeter_vazio(v == "ligar")
+        case ["greetd-idioma", "ligar" | "desligar" as v]:
+            greetd_idioma(v == "ligar")
         case ["sem-digital-no-sistema"]:
             sem_digital_no_sistema()
         case ["criar-pessoa", login, nome]:
@@ -236,7 +295,7 @@ def main():
             remover_pessoa(login)
         case _:
             erro("uso: pam <sudo|polkit-1|greetd> <ligar|desligar> | greeter-vazio <ligar|desligar> | "
-                 "sem-digital-no-sistema | criar-pessoa <login> <nome> | remover-pessoa <login>", 2)
+                 "greetd-idioma <ligar|desligar> | sem-digital-no-sistema | criar-pessoa <login> <nome> | remover-pessoa <login>", 2)
 
 
 if __name__ == "__main__":

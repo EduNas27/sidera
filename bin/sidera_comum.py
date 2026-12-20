@@ -3572,6 +3572,10 @@ def digital_estado() -> dict:
     for k, s in _SERVICO.items():
         est[k] = _pam_ligado(s)
     avisos = []
+    if est["login"] and not greetd_idioma_ligado():
+        avisos.append("Tela de login: o texto do leitor está em inglês (Reaplicar põe em português; precisa do gcc).")
+    if est["bloqueio"] and not all(_caixas_de_senha().values()):
+        avisos.append("Tela de bloqueio: o aviso da digital acima da senha está escondido (Reaplicar mostra).")
     conf = _ler_conf(CFG / "sidera" / "digital.conf")
     for k, s in _SERVICO.items():
         if conf.get(k.upper()) == "1" and not est[k]:
@@ -3663,11 +3667,42 @@ def _ajudante(*args: str, entrada: str | None = None) -> Resultado:
     return r.returncode == 0, texto or ("Feito." if r.returncode == 0 else "Falhou.")
 
 
+def _caixas_de_senha() -> dict[str, bool]:
+    """Caixas de senha do bloqueio (id → show_unlock_hint). O settings.toml do Noctalia (interface)
+    vence os arquivos; uma caixa só nos arquivos também conta."""
+    caixas: dict[str, bool] = {}
+    fontes = sorted((CFG / "noctalia").glob("*.toml")) + [HOME / ".local" / "state" / "noctalia" / "settings.toml"]
+    for f in fontes:
+        try:
+            dados = tomllib.loads(f.read_text())
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        for wid, w in dados.get("lockscreen_widgets", {}).get("widget", {}).items():
+            if isinstance(w, dict) and w.get("type") == "login_box":
+                dica = w.get("settings", {}).get("show_unlock_hint")
+                if dica is not None or wid not in caixas:
+                    caixas[wid] = bool(dica)
+    return caixas
+
+
+def _bloqueio_faixa(ligar: bool) -> Resultado:
+    """A faixa acima da senha (show_unlock_hint) é onde o Noctalia mostra a digital
+    ("Posicione seu dedo no leitor", "Lendo impressão digital…"). Sem ela o dedo funciona, mas nada avisa."""
+    for wid in _caixas_de_senha():
+        ok, out = nmsg("config-set", f'lockscreen_widgets.widget."{wid}".settings.show_unlock_hint',
+                       "true" if ligar else "false")
+        if not ok:
+            return False, out
+    return True, ""
+
+
 def digital_onde_definir(onde: str, ligar: bool) -> Resultado:
     """Liga/desliga a digital num lugar. PAM: pelo ajudante root (pkexec)."""
     if onde == "bloqueio":
         ok, out = nmsg("config-set", "lockscreen.fingerprint", "true" if ligar else "false")
-        return ok, ("Tela de bloqueio: digital " + ("ligada" if ligar else "desligada")) if ok else out
+        if ok:
+            ok, out = _bloqueio_faixa(ligar)
+        return ok, ("Tela de bloqueio: digital " + ("ligada, com o aviso acima da senha" if ligar else "desligada")) if ok else out
     if onde not in _SERVICO:
         return False, "lugar desconhecido"
     cmds = []
@@ -3683,7 +3718,22 @@ def digital_onde_definir(onde: str, ligar: bool) -> Resultado:
             return False, msg
         msgs.append(msg)
     _digital_conf_definir(**{onde: "1" if ligar else "0"})
-    return True, f"{DIGITAL_ONDE[onde][0]}: digital {'ligada' if ligar else 'desligada'}."
+    extra = ""
+    if onde == "login" and ligar != greetd_idioma_ligado():
+        ok, msg = _ajudante("greetd-idioma", "ligar" if ligar else "desligar")
+        extra = (" Texto do leitor em português a partir do próximo início do PC." if ligar else "") if ok \
+            else f" O texto do leitor continua em inglês: {msg}"
+    return True, f"{DIGITAL_ONDE[onde][0]}: digital {'ligada' if ligar else 'desligada'}.{extra}"
+
+
+# Idioma do login: o greetd não ativa o idioma, e o pam_fprintd falava inglês. O ajudante compila e
+# instala uma biblioteca mínima carregada só no greetd (drop-in do systemd). Vale no próximo início.
+GREETD_IDIOMA_DROPIN = Path("/etc/systemd/system/greetd.service.d/sidera-idioma.conf")
+GREETD_IDIOMA_SO = Path("/usr/local/lib64/sidera/greetd-idioma.so")
+
+
+def greetd_idioma_ligado() -> bool:
+    return GREETD_IDIOMA_DROPIN.exists() and GREETD_IDIOMA_SO.exists()
 
 
 def digital_reaplicar() -> Resultado:
@@ -3695,6 +3745,11 @@ def digital_reaplicar() -> Resultado:
         if not ok:
             return False, msg
         feitos.append("senha sem esperar o dedo")
+    if cfg_get("lockscreen.fingerprint").strip() == "true" and not all(_caixas_de_senha().values()):
+        ok, msg = _bloqueio_faixa(True)
+        if not ok:
+            return False, msg
+        feitos.append("aviso da digital no bloqueio")
     for k in _SERVICO:
         if conf.get(k.upper()) == "1":
             ok, msg = digital_onde_definir(k, True)
