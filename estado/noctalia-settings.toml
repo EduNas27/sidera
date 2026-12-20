@@ -313,13 +313,13 @@ source = "custom"
 wallpaper_scheme = "m3-content"
 
 [wallpaper.default]
-path = "@IMAGENS@/Wallpapers/sidera.png"
+path = "@IMAGENS@/Wallpapers/sidera-bloqueio.png"
 
 [wallpaper.last]
-path = "@IMAGENS@/Wallpapers/sidera.png"
+path = "@IMAGENS@/Wallpapers/sidera-bloqueio.png"
 
 [wallpaper.monitors.@SAIDA@]
-path = "@IMAGENS@/Wallpapers/sidera.png"
+path = "@IMAGENS@/Wallpapers/sidera-bloqueio.png"
 
 [widget.sidera_rapido]
 glyph = "adjustments-horizontal"
