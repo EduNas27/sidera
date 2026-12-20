@@ -51,6 +51,7 @@ explicação em `sc.EXPLICA`) e as duas telas montam os controles sozinhas.
 | Vídeo-pitch (1min22s, Full HD) | `<Vídeos>/Sidera — pitch.mp4` | `ferramentas/video-pitch/gerar.py [saida.mp4]` (Pillow + ffmpeg; `--amostra pasta` grava só quadros PNG); usa os prints de `docs/prints/` |
 | Guia rápido de consulta em PDF (ferramentas, onde mudar, atalhos) | `<Documentos>/Sidera — Guia rápido de consulta.pdf` | `ferramentas/guia-pdf/consulta.py [saida.pdf]` (mesmo visual do guia ilustrado) |
 | **Manual técnico e guia rápido em PDF** (`SID-MAN-001`, padrão corporativo, 20 páginas) | `docs/Sidera — Manual técnico e guia rápido.pdf` (publicado no repositório) | `ferramentas/guia-pdf/manual.py [saida.pdf]`; mudou um guia → atualizar as seções do manual e conferir que nada invade o rodapé |
+| **Página inicial do Firefox em PDF** (`SID-NAV-001`, mesmo padrão do manual, 17 páginas) | `docs/Sidera — Página inicial do Firefox.pdf` | `ferramentas/guia-pdf/nova-aba.py [saida.pdf]` (CSS e estrelas lidos do `manual.py`; prints `docs/prints/2026-12-20-nova-aba-*`) |
 | Imagens do README (banner, divisória, paleta) | — | `ferramentas/readme/gerar.py` → `assets/readme/*.svg` (a partir dos logos da marca) |
 | Guia ilustrado em PDF (tema Sidera) | `<Documentos>/Sidera — Guia ilustrado (tema Sidera).pdf` | `ferramentas/guia-pdf/gerar.py [saida.pdf]` (precisa do WebKitGTK 6); prints em `docs/prints/*-guia-*` |
 
