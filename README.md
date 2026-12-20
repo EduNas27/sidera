@@ -1,36 +1,64 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/marca/Sidera/Logo-completo/sidera-logo-completo-fundo-escuro.svg">
-    <img src="assets/marca/Sidera/Logo-completo/sidera-logo-completo-fundo-claro.svg" alt="Sidera" width="440">
-  </picture>
+  <img src="assets/readme/banner.svg" alt="Sidera — um produto EduNasc" width="100%">
+</p>
+
+<h3 align="center">✦ O desktop azul-noite que se ajusta pela interface ✦</h3>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Fedora-45-4F8CFF?style=for-the-badge&labelColor=0A0E1A&logo=fedora&logoColor=8FB8FF" alt="Fedora 45">
+  <img src="https://img.shields.io/badge/Arch-suportado-6C7CFF?style=for-the-badge&labelColor=0A0E1A&logo=archlinux&logoColor=8FB8FF" alt="Arch">
+  <img src="https://img.shields.io/badge/Noctalia-5.8-8FB8FF?style=for-the-badge&labelColor=0A0E1A" alt="Noctalia 5.8">
+  <img src="https://img.shields.io/badge/Umbriel-1.1-8FB8FF?style=for-the-badge&labelColor=0A0E1A" alt="Umbriel 1.1">
+  <img src="https://img.shields.io/badge/Wayland-nativo-4F8CFF?style=for-the-badge&labelColor=0A0E1A&logo=wayland&logoColor=8FB8FF" alt="Wayland">
+  <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-DCE6FF?style=for-the-badge&labelColor=0A0E1A" alt="MIT">
 </p>
 
 <p align="center">
-  um produto<br>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/marca/EduNasc/Logo-completo/edunasc-logo-completo-fundo-escuro.svg">
-    <img src="assets/marca/EduNasc/Logo-completo/edunasc-logo-completo-fundo-claro.svg" alt="EduNasc" width="200">
-  </picture>
+  <a href="#-comece-em-3-comandos"><b>Instalar</b></a> ·
+  <a href="docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf"><b>Manual (PDF)</b></a> ·
+  <a href="docs/guia-rapido.md"><b>Guia rápido</b></a> ·
+  <a href="#atalhos-principais"><b>Atalhos</b></a> ·
+  <a href="#como-restaurar"><b>Restaurar</b></a> ·
+  <a href="#identidade-visual"><b>Marca</b></a>
 </p>
+
+<p align="center"><img src="assets/readme/divisoria.svg" width="100%" alt=""></p>
 
 # ✦ Sidera
 
-Sidera é um tema completo de desktop para Linux, azul-noite e minimalista, montado sobre o
-shell [Noctalia](https://github.com/noctalia-dev/noctalia) e o compositor Wayland
-[Umbriel](https://github.com/noctalia-dev/umbriel). Ele traz barra em cápsulas, janelas
-flutuantes, 7 áreas de trabalho, launcher [rofi](https://github.com/davatorium/rofi) com
-banner, citação e GIF na área de trabalho, tela de bloqueio com relógio grande, terminal
-Kitty com zsh + starship, e um app próprio (com uma versão de terminal) para ajustar tudo
-sem editar arquivos.
+**Sidera** é um ambiente de desktop completo para Linux — azul-noite, minimalista e entregue como
+código — montado sobre o shell [Noctalia](https://github.com/noctalia-dev/noctalia) e o compositor
+Wayland [Umbriel](https://github.com/noctalia-dev/umbriel). Barra em cápsulas, janelas flutuantes,
+7 áreas de trabalho, launcher [rofi](https://github.com/davatorium/rofi) com banner, widgets de
+citação, música e GIF, tela de bloqueio com relógio grande, login pelo Noctalia Greeter, Kitty com
+zsh + starship e um **app próprio** (com versão de terminal) para ajustar tudo sem editar arquivos.
 
-Cada ajuste feito pelo app é aplicado, validado, desfeito sozinho se der erro e gravado
-como um commit no seu clone deste repositório.
+> [!TIP]
+> Cada ajuste feito pelo app é **aplicado, validado, desfeito sozinho se der erro e gravado como um
+> commit** no seu clone deste repositório. Escala e atalhos entram como prévia: sem confirmação,
+> voltam sozinhos em 15 s.
 
 | Área de trabalho | Launcher |
 |---|---|
 | ![Área de trabalho](capturas/desktop.png) | ![Launcher](capturas/launcher.png) |
 | **Tela de bloqueio** (prévia no app) | **App Sidera** |
 | ![Tela de bloqueio](capturas/bloqueio.png) | ![App Sidera](capturas/app-papel.png) |
+
+### ✦ Em números
+
+| 114 | 17 | 15 s | 1 commit |
+|:---:|:---:|:---:|:---:|
+| ajustes pela interface | seções no app (e na TUI) | de prévia com volta automática | por mudança, com `git revert` |
+
+### ✦ Comece em 3 comandos
+
+```sh
+git clone https://github.com/EduNas27/sidera.git ~/sidera
+cd ~/sidera && ./instalar.sh --dry-run   # mostra tudo o que faria, sem mudar nada
+./instalar.sh                            # instala, com backup do que já existir
+```
+
+Depois, saia da sessão e entre escolhendo **Umbriel**. Detalhes por distro em [Instalação](#instalação).
 
 ## Sumário
 
@@ -41,12 +69,28 @@ como um commit no seu clone deste repositório.
 - [Como restaurar](#como-restaurar)
 - [Estrutura](#estrutura)
 - [Histórico](#histórico)
+- [Identidade visual](#identidade-visual)
 - [Licença e créditos](#licença-e-créditos)
 
 ## Documentação
 
-O mesmo texto está em três lugares: aqui (pasta [`docs/`](docs/)), na **Ajuda** do app (offline,
-`Super+I` → Ajuda; no menu de terminal, item Ajuda) e no documento técnico online.
+<table>
+<tr>
+<td width="96" align="center"><img src="assets/marca/Sidera/Icone-app/sidera-icone-64.png" width="56" alt=""></td>
+<td>
+
+**[Sidera — Manual técnico e guia rápido (PDF)](docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf)** · `SID-MAN-001` v2.0<br>
+20 páginas em padrão corporativo: controle do documento, resumo executivo, **guia rápido de operação**
+(ferramentas, atalhos, tarefas, socorro) e **referência técnica** (arquitetura, componentes, mapa de
+arquivos, gestão de configuração, implantação, segurança e PAM, níveis de recuperação, diagnóstico,
+limitações conhecidas, glossário). Gerado por `ferramentas/guia-pdf/manual.py`.
+
+</td>
+</tr>
+</table>
+
+O mesmo texto em Markdown está aqui (pasta [`docs/`](docs/)) e na **Ajuda** do app (offline,
+`Super+I` → Ajuda; no menu de terminal, item Ajuda).
 
 | Guia | Para quê |
 |---|---|
@@ -56,6 +100,8 @@ O mesmo texto está em três lugares: aqui (pasta [`docs/`](docs/)), na **Ajuda*
 
 [Telas](docs/telas.md): prints de cada tela (desktop, launcher em cada modo, visão geral, Central,
 cada seção do app). Os de cada mudança (antes/depois) ficam em [`docs/prints/`](docs/prints/).
+
+<p align="center"><img src="assets/readme/divisoria.svg" width="100%" alt=""></p>
 
 ## Instalação
 
@@ -308,8 +354,9 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 20/12/2026 | Manual técnico e guia rápido em PDF (`SID-MAN-001` v2.0, 20 páginas, padrão corporativo) em `docs/`; README com o tema Sidera (banner, selos, paleta, marca EduNasc). Registrado como limitação aceita: o texto do leitor de digital na tela de login continua em inglês | `ferramentas/guia-pdf/manual.py`, `ferramentas/readme/gerar.py` | `git revert` do commit | (este) | — |
 | 20/12/2026 | Instalador troca a tela de login pelo Noctalia Greeter (greetd), antes feito à mão: pergunta (ou `--greeter`/`--sem-greeter`), guarda backup em `/root/backup-greeter-<data>`, põe a fonte Outfit no sistema, configura o greetd e o `greeter.toml` do Sidera (`sistema/greeter.toml`, usuário detectado), desativa o gerenciador antigo e liga o greetd para o próximo boot | `./instalar.sh` | Ctrl+Alt+F3 → `sudo systemctl disable greetd`; `sudo systemctl enable --force gdm`; `git revert` do commit | a6e2f78 | — |
-| 20/12/2026 | Indicativo da digital: no bloqueio, a faixa acima da senha volta a aparecer quando a digital está ligada ("Posicione seu dedo no leitor", em português). No login, o texto do leitor passa a sair em português: o greetd não ativava o idioma e o pam_fprintd falava inglês; o ajudante compila uma biblioteca mínima carregada só no greetd (vale no próximo boot; precisa do gcc). Ícone azul com cores por estado (prévia Dig2): não nativo no Noctalia 5.8 nem no Greeter, fica pendente | App → Digital → Onde a digital vale (Tela de bloqueio, Tela de login); avisos com Reaplicar | Desligar a chave no app (tira a faixa ou o drop-in `/etc/systemd/system/greetd.service.d/sidera-idioma.conf`); `git revert` do commit | 53dcbc5 | — |
+| 20/12/2026 | Indicativo da digital: no bloqueio, a faixa acima da senha volta a aparecer quando a digital está ligada ("Posicione seu dedo no leitor", em português). No login, tentativa de pôr o texto do leitor em português (biblioteca mínima carregada só no greetd); na prática continuou em inglês e ficou assim (decisão de 20/12). Ícone azul com cores por estado (prévia Dig2): não nativo no Noctalia 5.8 nem no Greeter, fica pendente | App → Digital → Onde a digital vale (Tela de bloqueio, Tela de login); avisos com Reaplicar | Desligar a chave no app (tira a faixa ou o drop-in `/etc/systemd/system/greetd.service.d/sidera-idioma.conf`); `git revert` do commit | 53dcbc5 | — |
 | 19/12/2026 | Chaveiro pode abrir sozinho no login pela digital: o dedo não leva senha ao PAM e o chaveiro com senha abria travado, com o aviso "Autenticação necessária". A chave nova abre a janela do próprio chaveiro para tirar a senha (o disco segue criptografado). O login continua precisando do Enter vazio: o greeter só começa o PAM no Enter | App → Digital → Chaveiro abre sozinho; TUI → Digital | Desligar a chave e escolher uma senha; `git revert` do commit | bbac162 | — |
 | 19/12/2026 | Digital testada de ponta a ponta e corrigida: no sudo o dedo era aceito e o login recusado (as linhas do Sidera pulavam só o primeiro módulo de um `include system-auth`, e o `pam_deny` barrava); agora sudo usa `sufficient` (senha primeiro, Enter vazio = dedo), o login (greetd, `substack`) segue igual e as janelas de administrador pedem o dedo primeiro (a janela do Noctalia não envia campo vazio; a senha vale depois de até 10 s). App avisa linhas no formato antigo; texto da TUI não é mais cortado | App → Digital → Onde a digital vale; TUI → Digital | Desligar a chave no app (volta o arquivo PAM do pacote); `git revert` do commit | 2531830 | `app-digital-maos`, `app-digital-onde`, `tui-digital` |
 | 19/12/2026 | Seção Digital: desenho das duas mãos, cadastro com anel de progresso, Testar, apagar dedo ou todos, outras pessoas em contas próprias, onde a digital vale (bloqueio, login, sudo, janelas de administrador), ajudante root instalado pelo app (pkexec) | App → Digital; TUI → Digital | Desligar as chaves de "Onde a digital vale"; `git revert` do commit | 68332a8 | — |
@@ -334,6 +381,25 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 | 19/12/2026 | Atalhos (etapa A): launcher em Ctrl+Espaço, Super sozinho = área atual, app em Super+I, Super+D, ajuda com busca, menu do Print com gravação, Alt+Tab da área atual, teclas Fn editáveis, passo do volume/brilho, Caps Lock | App → Atalhos e Sistema → Teclas especiais | App → Atalhos; `git revert` | 897ae18 | `A-*` |
 | 19/12/2026 | Escala da tela e tamanho da interface com prévia; ajustes de janelas, teclado, touchpad, Kitty e launcher no app | App → Tela e escala, Sistema | Prévia volta sozinha; `git revert` | 48583bd | — |
 
+## Identidade visual
+
+<p align="center"><img src="assets/readme/paleta.svg" width="100%" alt="Paleta Sidera"></p>
+
+| Cor | Hex | Uso |
+|---|---|---|
+| Noite | `#0A0E1A` | Fundo principal |
+| Superfície | `#121829` | Cartões, cápsulas da barra |
+| Azul Sidera | `#4F8CFF` | Acento, bordas com foco, seleção |
+| Azul estrela | `#8FB8FF` | Títulos, ícones, destaques |
+| Índigo | `#6C7CFF` | Detalhes secundários |
+| Névoa | `#DCE6FF` | Texto claro |
+| Contorno | `#2A3550` | Linhas e bordas |
+| Yuno (opcional) | `#E46A9A` | Acento da paleta Yuno |
+
+Fontes: **Outfit** (interface e títulos) e **JetBrains Mono** (código e rótulos técnicos). Logos,
+símbolos, ícones e o manual de marca ficam em [`assets/marca/`](assets/marca/). As imagens deste
+README são geradas por `ferramentas/readme/gerar.py` a partir dos logos.
+
 ## Licença e créditos
 
 O Sidera (scripts, configurações, app e imagens deste repositório) é distribuído sob a
@@ -354,3 +420,19 @@ próprias licenças:
 | [Outfit](https://fonts.google.com/specimen/Outfit) (fonte, baixada pelo instalador) | SIL Open Font License 1.1 |
 | [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (fonte do terminal) | SIL Open Font License 1.1 |
 | [Textual](https://github.com/Textualize/textual), [GTK](https://gtk.org) / [libadwaita](https://gitlab.gnome.org/GNOME/libadwaita) | MIT / LGPL-2.1+ |
+
+<p align="center"><img src="assets/readme/divisoria.svg" width="100%" alt=""></p>
+
+<p align="center">
+  <img src="assets/marca/Sidera/Simbolo/sidera-simbolo-fundo-escuro.svg" width="56" alt="✦"><br>
+  <i>“Solidão entre as estrelas. Dentro de mim mesmo me perdi e, dentro de mim mesmo, hei de me encontrar.”</i><br>
+  <sub>— EduNasc</sub>
+</p>
+
+<p align="center">
+  <sub>Sidera é um produto</sub><br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/marca/EduNasc/Logo-completo/edunasc-logo-completo-fundo-escuro.svg">
+    <img src="assets/marca/EduNasc/Logo-completo/edunasc-logo-completo-fundo-claro.svg" alt="EduNasc" width="160">
+  </picture>
+</p>

@@ -48,6 +48,8 @@ explicação em `sc.EXPLICA`) e as duas telas montam os controles sozinhas.
 | Marca (logos, ícones, manual, fontes) | — | `assets/marca/` (ver `LEIA-ME.txt`) |
 | Vídeo-pitch (1min22s, Full HD) | `<Vídeos>/Sidera — pitch.mp4` | `ferramentas/video-pitch/gerar.py [saida.mp4]` (Pillow + ffmpeg; `--amostra pasta` grava só quadros PNG); usa os prints de `docs/prints/` |
 | Guia rápido de consulta em PDF (ferramentas, onde mudar, atalhos) | `<Documentos>/Sidera — Guia rápido de consulta.pdf` | `ferramentas/guia-pdf/consulta.py [saida.pdf]` (mesmo visual do guia ilustrado) |
+| **Manual técnico e guia rápido em PDF** (`SID-MAN-001`, padrão corporativo, 20 páginas) | `docs/Sidera — Manual técnico e guia rápido.pdf` (publicado no repositório) | `ferramentas/guia-pdf/manual.py [saida.pdf]`; mudou um guia → atualizar as seções do manual e conferir que nada invade o rodapé |
+| Imagens do README (banner, divisória, paleta) | — | `ferramentas/readme/gerar.py` → `assets/readme/*.svg` (a partir dos logos da marca) |
 | Guia ilustrado em PDF (tema Sidera) | `<Documentos>/Sidera — Guia ilustrado (tema Sidera).pdf` | `ferramentas/guia-pdf/gerar.py [saida.pdf]` (precisa do WebKitGTK 6); prints em `docs/prints/*-guia-*` |
 
 Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do rofi e do Kitty.
@@ -146,7 +148,8 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   login, o ajudante (`greetd-idioma`) compila uma biblioteca de fonte fixa com o `gcc`, instala em
   `/usr/local/lib64/sidera/greetd-idioma.so` e cria `/etc/systemd/system/greetd.service.d/sidera-idioma.conf`
   (`LD_PRELOAD` + `/etc/locale.conf`). Ela só age no processo `greetd`; vale no próximo boot. Desligar o login
-  apaga os dois.
+  apaga os dois. **Na prática não resolveu: o texto do leitor no login continua em inglês, e ficou assim
+  (decisão de 20/12/2026; bloqueio e sudo seguem em português).**
 - **Login, sudo, janelas de administrador:** linhas do Sidera nos arquivos PAM `greetd`, `sudo` e
   `polkit-1`, logo acima da linha do `system-auth` e com um comentário `# sidera-digital` acima.
   São três formas, conforme o arquivo (`pam.d(5)`: num `substack` o arquivo incluído conta como
@@ -239,7 +242,8 @@ O ffmpeg do Fedora não decodifica H.264 (só o openh264): para inspecionar uma 
 | Progresso e fila na Música, texto estilo fastfetch, comportamento por widget | Não existem no Noctalia 5.8 | Esperar o Noctalia |
 | Altura e alinhamento da Central de controle | Não existem no Noctalia 5.8 | Esperar o Noctalia |
 | Driver de gravação de tela | Instala pacote com sudo e repositório externo | `instalar.sh` oferece (pergunta); comandos manuais no `pacotes.conf` (testado no Fedora 45) |
-| Tela de login (greeter) | Troca o GDM; só com confirmação explícita | Etapa própria |
+| Tela de login (greeter) | Troca o GDM; só com confirmação explícita | `instalar.sh` pergunta (`--greeter`/`--sem-greeter`) |
+| Texto do leitor de digital no login em inglês | O greetd não ativa o idioma; a biblioteca `greetd-idioma` não resolveu | Aceito como está (20/12/2026) |
 
 O resto do Noctalia (barra, notificações, Central…) que o app não cobre está nas Configurações do
 Noctalia (`Super+,`).
