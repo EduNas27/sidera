@@ -15,6 +15,7 @@ Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no termin
 - [Perfis por notebook](#perfis-por-notebook)
 - [Desfazer e recuperar](#desfazer-e-recuperar)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
+- [Sobre o sistema e foto do perfil](#sobre-o-sistema-e-foto-do-perfil)
 
 ## Como o app funciona
 
@@ -182,3 +183,29 @@ perfil deste notebook, exportar (um arquivo `.json` em Documentos) e importar.
 
 A lista completa, com o motivo e o plano de cada item, está na
 [Referência técnica](referencia-tecnica.md#o-que-não-muda-pela-interface).
+
+## Sobre o sistema e foto do perfil
+
+**Sobre o sistema** (seção do app, `Super+Pause` ou "Sobre o sistema" no launcher, que abre numa
+janela própria; na TUI, item "Sobre o sistema") mostra o computador lido na hora: marca, linha e
+modelo (DMI), nº de série oculto (**mostrar** pede a senha de administrador), nome do PC com
+**Renomear**, o logo do Fedora do próprio sistema e os cartões Processador, Memória, Vídeo e tela,
+Armazenamento (disco, Btrfs + snapshots, LUKS), Sistema (kernel, Umbriel, Noctalia, Sidera),
+Bateria (carga, saúde, limite), Uso agora e Rede (Wi-Fi, IP local, Bluetooth, VPN se houver).
+
+- **Uso agora** (chave no topo) mostra ou esconde o cartão de uso; sem ele, os outros esticam.
+- **Visual: Simples** = desenho de notebook e dados em lista. **Com selos** = sua foto do notebook
+  (**Escolher foto**: tratada uma vez em azul Sidera, com cantos arredondados) e selos em
+  Processador, Memória, Vídeo e Armazenamento, montados do hardware detectado.
+- Memória: **Detectar** lê tipo e fabricante da RAM (pede a senha uma vez; fica guardado).
+- Logos: o Sidera não traz logos de marcas. **Abrir pasta de logos** abre `~/.config/sidera/logos`;
+  ponha ali `amd.svg`, `lenovo.png`, `kingston.png`… (nome do fabricante ou da linha, em minúsculas)
+  e eles entram no lugar do selo de texto. Também valem `kernel`, `umbriel`, `noctalia` e `sidera`.
+- Botões: **Copiar informações** (texto sem nº de série nem IP), **Salvar como imagem** (PNG na
+  pasta Imagens) e **Verificar atualizações** (abre o GNOME Software em Atualizações).
+- As duas escolhas ficam em `~/.config/sidera/sobre.conf`; a TUI tem as mesmas opções.
+
+**Foto do perfil** (App → Sistema → Foto do perfil; TUI → "Sistema: foto do perfil"): escolha uma
+imagem; ela é recortada em quadrado, copiada para `~/.local/share/sidera/avatar.png` e aplicada no
+Noctalia, na tela de login e no bloqueio (AccountsService), em `~/.face` e `~/.face.icon`, no rofi e
+na página nova do Firefox. A prévia e a linha "Aplicado em: …" mostram o resultado de cada lugar.

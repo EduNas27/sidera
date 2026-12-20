@@ -54,9 +54,14 @@ zsh + starship e um **app próprio** (com versão de terminal) para ajustar tudo
 
 ```sh
 git clone https://github.com/EduNas27/sidera.git ~/sidera
-cd ~/sidera && ./instalar.sh --dry-run   # mostra tudo o que faria, sem mudar nada
-./instalar.sh                            # instala, com backup do que já existir
+cd ~/sidera
+./instalar-sidera.sh
 ```
+
+Num Fedora limpo, o `instalar-sidera.sh` faz tudo de uma vez (snapshot antes, RPM Fusion, Terra,
+Flathub, dependências, Noctalia, Umbriel, greeter, app + TUI, configs, fontes, rofi, ajudante root e o
+app de música do Release) e pode rodar de novo; registro em `~/.local/state/sidera/`. Outras distros:
+`./instalar.sh` (veja `--dry-run`).
 
 Depois, saia da sessão e entre escolhendo **Umbriel**. Detalhes por distro em [Instalação](#instalação).
 
@@ -71,6 +76,7 @@ Depois, saia da sessão e entre escolhendo **Umbriel**. Detalhes por distro em [
 - [Histórico](#histórico)
 - [Identidade visual](#identidade-visual)
 - [Licença e créditos](#licença-e-créditos)
+- [Sobre o sistema e foto do perfil](#sobre-o-sistema-e-foto-do-perfil)
 
 ## Documentação
 
@@ -361,6 +367,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 20/12/2026 | Sobre o sistema (Simples / Com selos, Uso agora, janela própria), foto do perfil em todos os lugares e instalador completo `instalar-sidera.sh` (app de música pelo Release `musica-v1.2.0`) | App → Sobre o sistema (`Super+Pause`); App → Sistema → Foto do perfil; TUI: mesmos itens | `git revert` do commit | 1cf130c | — |
 | 20/12/2026 | Vídeo do Sidera e do ecossistema inteiro (2min14s): peças (Umbriel, Noctalia, rofi, Kitty, Luciole, Firefox, app, instalador), 22 funcionalidades e a instalação | `ferramentas/video-pitch/gerar.py --completo` → `<Vídeos>/Sidera — ecossistema e funcionalidades.mp4` | `git revert` do commit | 29782ee | — |
 | 20/12/2026 | Instalador: Firefox da distro (menos com `--sem-firefox`) e o que gera os PDFs (`markdown-it-py`, WebKitGTK 6, poppler) viram dependências no `pacotes.conf`; manual 2.1 com a página do Firefox; o `sincronizar.sh` não leva mais para o repositório o logo pessoal do fastfetch (fica `"auto"`) | `./instalar.sh` | `git revert` dos commits | 3102b22, 6ed3e1f | — |
 | 20/12/2026 | Página inicial do Firefox: controles deslizantes do ⚙ refeitos pela página (o nativo do Firefox não arrastava); também aceitam clique na trilha e setas | ⚙ da página | `git revert` do commit | f797e62 | — |
@@ -450,3 +457,15 @@ próprias licenças:
     <img src="assets/marca/EduNasc/Logo-completo/edunasc-logo-completo-fundo-claro.svg" alt="EduNasc" width="160">
   </picture>
 </p>
+
+## Sobre o sistema e foto do perfil
+
+- **Sobre o sistema**: `Super+Pause` (janela própria), App → Sobre o sistema ou TUI. Modelo, nº de série
+  (oculto, "mostrar" pede a senha), nome do PC com Renomear, processador, memória, vídeo, disco, sistema,
+  bateria, uso agora e rede. Visual **Simples** ou **Com selos** (sua foto do notebook tratada em azul e
+  selos do hardware); logos de marca só os seus, em `~/.config/sidera/logos/`. Copiar, salvar como PNG e
+  verificar atualizações.
+- **Foto do perfil**: App → Sistema → Foto do perfil (ou TUI). Uma imagem vale no Noctalia, no login e no
+  bloqueio, em `~/.face`/`~/.face.icon`, no rofi e na página nova do Firefox.
+
+Detalhes: [Guia de uso → Sobre o sistema e foto do perfil](docs/guia-de-uso.md#sobre-o-sistema-e-foto-do-perfil).

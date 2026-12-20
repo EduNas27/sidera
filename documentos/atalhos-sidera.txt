@@ -57,6 +57,7 @@ APPS
   Ctrl+Alt+T .................. Kitty
   Ctrl+Alt+A .................. AyuGram (reservado: avisa enquanto não instalado)
   Super+I ..................... app Sidera (todas as seções; Ctrl+F busca)
+  Super+Pause ................. Sobre o sistema (janela própria)
   Super+Shift+Enter ........... menu "sidera" no terminal (mesmas opções)
 
 SISTEMA
