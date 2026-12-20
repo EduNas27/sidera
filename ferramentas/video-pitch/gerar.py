@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Vídeo-pitch do Sidera: cenas animadas com os prints do app, nas cores e fontes da marca.
 
-Uso: ferramentas/video-pitch/gerar.py [saida.mp4] [--amostra pasta]
-Sem saída, grava em "<Vídeos>/Sidera — pitch.mp4". --amostra grava só alguns quadros em PNG.
+Uso: ferramentas/video-pitch/gerar.py [saida.mp4] [--completo] [--amostra pasta]
+Sem saída, grava em "<Vídeos>/Sidera — pitch.mp4" (~82 s). --completo: o vídeo do ecossistema inteiro
+(peças, instalação e todas as funcionalidades, ~2,5 min) em "<Vídeos>/Sidera — ecossistema e
+funcionalidades.mp4". --amostra grava só alguns quadros em PNG.
 Precisa de python3-pillow e ffmpeg. Vídeo em H.264: usa a placa (VA-API) se houver; senão
 libopenh264 ou libx264. Trilha ambiente gerada pelo próprio ffmpeg (sem música de terceiros).
 Leva ~2,5 min (1920x1080, 30 quadros/s, ~82 s).
@@ -348,7 +350,94 @@ class Fecho(Cena):
         return f
 
 
-def montar():
+class Ecossistema(Cena):
+    """As peças do Sidera em cartões (o que cada uma faz)."""
+    dur = 9.0
+
+    def __init__(self):
+        self.rot = texto("ECOSSISTEMA", 24, 500, ESTRELA, mono=True, espaco=0.32)
+        self.tit = texto("Peças livres, uma identidade só", 70, 650)
+        self.sub = texto("O Sidera junta e configura tudo; você ajusta pelo app.", 32, 350, SUAVE)
+        itens = [("Umbriel", "compositor Wayland: janelas, áreas, efeitos, atalhos"),
+                 ("Noctalia", "barra, Central de controle, notificações, widgets, bloqueio"),
+                 ("rofi", "launcher: apps, arquivos, área de transferência, música"),
+                 ("Kitty + zsh", "terminal com starship e fastfetch"),
+                 ("Luciole", "arquivos, miniaturas e envio para o celular"),
+                 ("Firefox", "nova aba do Sidera: relógio, busca, atalhos, notas"),
+                 ("App + menu", "Super+I e Super+Shift+Enter: todos os ajustes"),
+                 ("Instalador", "Fedora ou Arch, detecta o hardware sozinho")]
+        self.cards = []
+        cw, ch = 400, 210
+        for i, (t1, t2) in enumerate(itens):
+            c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+            d = ImageDraw.Draw(c)
+            d.rounded_rectangle((0, 0, cw - 1, ch - 1), 22, fill=(18, 24, 41, 240), outline=CONTORNO, width=2)
+            d.ellipse((32, 38, 44, 50), fill=AZUL + (255,))
+            c.alpha_composite(texto(t1, 36, 600), (58, 24))
+            c.alpha_composite(texto(t2, 25, 350, SUAVE, largura=cw - 64, entrelinha=1.35), (32, 86))
+            self.cards.append(c)
+
+    def quadro(self, t, tg):
+        f = fundo(tg)
+        colar(f, self.rot, (W - self.rot.width) / 2, 150, janela(t, 0.2))
+        colar(f, self.tit, (W - self.tit.width) / 2, 195, janela(t, 0.4))
+        colar(f, self.sub, (W - self.sub.width) / 2, 300, janela(t, 0.7))
+        gap = 30
+        cw, ch = self.cards[0].size
+        x0 = (W - (4 * cw + 3 * gap)) / 2
+        for i, c in enumerate(self.cards):
+            a = janela(t, 1.0 + 0.25 * i, 0.6)
+            colar(f, c, x0 + (i % 4) * (cw + gap), 410 + (i // 4) * (ch + gap) + 40 * (1 - a), a)
+        return f
+
+
+class Instalacao(Cena):
+    """Terminal com os comandos aparecendo, e o que o instalador faz ao lado."""
+    dur = 8.5
+
+    def __init__(self):
+        self.rot = texto("INSTALAÇÃO", 24, 500, ESTRELA, mono=True, espaco=0.32)
+        self.tit = texto("Três comandos,\nqualquer PC", 70, 650, entrelinha=1.1)
+        self.itens = [texto("• " + s, 31, 380, SUAVE, largura=640) for s in (
+            "Fedora ou Arch; pacotes que faltam são instalados",
+            "Detecta tela e escala, bateria, digital, Btrfs e placa de vídeo",
+            "Backup de tudo o que substituir",
+            "Desfazer: ./desinstalar.sh")]
+        self.linhas = [("$ ", "git clone https://github.com/EduNas27/sidera.git"), ("$ ", "cd sidera"),
+                       ("$ ", "./instalar.sh"), ("", "→ pacotes · configurações · Firefox · tela de login"),
+                       ("", "→ pronto: saia e entre na sessão Umbriel")]
+        self.term = Image.new("RGBA", (900, 460), (0, 0, 0, 0))
+        d = ImageDraw.Draw(self.term)
+        d.rounded_rectangle((0, 0, 899, 459), 20, fill=(8, 11, 20, 250), outline=(58, 76, 120), width=2)
+        for i, c in enumerate(((255, 95, 87), (255, 189, 46), (40, 200, 64))):
+            d.ellipse((26 + i * 30, 24, 42 + i * 30, 40), fill=c + (255,))
+
+    def quadro(self, t, tg):
+        f = fundo(tg)
+        a = janela(t, 0.2, 0.7)
+        tx, ty = 120, 300
+        colar(f, self.rot, tx, ty - 60, janela(t, 0.2))
+        colar(f, self.tit, tx - 25 * (1 - janela(t, 0.4)), ty, janela(t, 0.4))
+        y = ty + self.tit.height + 40
+        for i, it in enumerate(self.itens):
+            colar(f, it, tx, y, janela(t, 2.0 + 0.5 * i))
+            y += it.height + 14
+        term = self.term.copy()
+        y = 80
+        for i, (pr, cmd) in enumerate(self.linhas):
+            ini = 0.8 + 1.1 * i
+            n = int(len(cmd) * clamp((t - ini) / 0.8))
+            if n <= 0:
+                break
+            cor = NEVOA if pr else ESTRELA
+            s = texto(pr + cmd[:n], 27, 450, cor, mono=True)
+            term.alpha_composite(s, (34, y))
+            y += 62
+        colar(f, term, 880 + 60 * (1 - a), (H - term.height) / 2, a)
+        return f
+
+
+def montar(completo=False):
     R_ = [  # (rótulo, título, subtítulo, print, escala, tecla, crop/extra)
         ("Papel de parede", "Clique, e o papel de parede muda", "Transição suave. Importe qualquer foto: o Sidera faz uma cópia e não mexe no original.",
          "2026-12-19-guia-papel.png", 1.15, None),
@@ -377,7 +466,33 @@ def montar():
         ("Diagnóstico", "Restaurar último funcionando", "Valida tudo no login, guarda perfis por notebook e volta ao último estado bom com um clique.",
          "2026-12-19-guia-sobre.png", 1.15, None),
     ]
-    cenas = [Abertura(), Desktop()]
+    if completo:
+        extras = {  # entra depois do item de mesmo rótulo
+            "Widgets": [("Central de controle", "Wi-Fi, som, brilho e música num painel", "Atalhos rápidos e abas escolhidos por você, com o visual do Sidera.",
+                         "2026-12-19-G-tela-central-de-controle.png", 0.55, None),
+                        ("Notificações", "Avisos discretos, onde você quiser", "Posição, tempo, tamanho e som ajustáveis.",
+                         "2026-12-19-guia-notificacoes.png", 1.15, None)],
+            "Janelas": [("Visão geral", "Todas as áreas de uma vez", "Super mostra as janelas da área; o canto da tela, todas as áreas.",
+                         "2026-12-19-G-tela-visao-geral-todas-as-areas.png", 0.55, "Super")],
+            "Capturas e gravação": [("Captura", "Tela congelada, escolha e pronto", "Área, tela ou janela; foto ou vídeo, numa barra de vidro.",
+                                     "2026-12-19-captura-depois-tela.png", 0.55, "Super+Print")],
+            "Teclado": [("Digital", "Desbloqueie com o dedo", "Cadastre os dedos clicando no desenho; vale no bloqueio, login, sudo e janelas de administrador.",
+                         "2026-12-19-app-digital-maos.png", 0.82, None),
+                        ("Terminal e shell", "Terminal bonito e rápido", "Kitty com zsh, starship e fastfetch; fonte, opacidade e prompt pelo app.",
+                         "2026-12-19-guia-terminal.png", 1.15, None),
+                        ("Arquivos", "Miniaturas e envio para o celular", "No Luciole: prévia de fotos, vídeos e PDFs, e botão direito → Enviar para o celular.",
+                         "2026-12-19-luciole-depois.png", 0.55, None),
+                        ("Firefox", "Uma nova aba com a cara do Sidera", "Relógio, busca, atalhos, tarefas e notas sobre a sua imagem; estilo Elegante ou Minimalista.",
+                         "2026-12-20-nova-aba-colorida.png", 0.55, "Ctrl+T")],
+            "Diagnóstico": [("Ajuda e documentação", "Tudo explicado, dentro do app", "Guias na Ajuda, manual técnico em PDF e uma colinha de atalhos.",
+                             "2026-12-19-E-depois-app-ajuda-guia-de-uso.png", 0.78, "Super+F1")],
+        }
+        novo = []
+        for item in R_:
+            novo.append(item)
+            novo += extras.get(item[0], [])
+        R_ = novo
+    cenas = [Abertura(), Desktop()] + ([Ecossistema()] if completo else [])
     app = Recurso(0, 0, "", "", "", P / "2026-12-19-D-depois-app-busca.png", 0.86)
     app.num = texto("", 10)
     app.rot = texto("UM APP PARA TUDO", 24, 500, ESTRELA, mono=True, espaco=0.32)
@@ -388,10 +503,11 @@ def montar():
     app.dur = 5.5
     cenas.append(app)
     pergunta = cartao(P / "2026-12-19-teclado-depois-pergunta-teclado-novo.png", 1.35)
+    minimal = cartao(P / "2026-12-20-nova-aba-minimalista.png", 0.28) if completo else None
     for i, (rot, tit, sub, arq, esc, tecla) in enumerate(R_):
-        extra = (pergunta, -300, 250) if rot == "Teclado" else None
+        extra = (pergunta, -300, 250) if rot == "Teclado" else (minimal, 215, 240) if rot == "Firefox" else None
         cenas.append(Recurso(i + 1, len(R_), rot, tit, sub, P / arq, esc, "d" if i % 2 == 0 else "e", tecla, extra=extra))
-    cenas += [Promessas(), Fecho()]
+    cenas += ([Promessas(), Instalacao(), Fecho()] if completo else [Promessas(), Fecho()])
     return cenas
 
 
@@ -452,16 +568,22 @@ def main():
     global FUNDO
     args = sys.argv[1:]
     FUNDO = fundo_base()
-    cenas = montar()
+    completo = "--completo" in args
+    args = [a for a in args if a != "--completo"]
+    cenas = montar(completo)
     ini, total = linha_do_tempo(cenas)
     print(f"duração {total:.1f} s, {len(cenas)} cenas", flush=True)
     if "--amostra" in args:
         pasta = Path(args[args.index("--amostra") + 1])
         pasta.mkdir(parents=True, exist_ok=True)
-        for k, tg in enumerate([3.5, 9, 16, 21, 33, 52, 60, total - 12, total - 4]):
+        marcas = [3.5, 9, 16, 21, 33, 52, 60, total - 12, total - 4]
+        if completo:
+            marcas = [3.5, 15, 20, 40, 60, 80, 95, 110, total - 22, total - 13, total - 4]
+        for k, tg in enumerate(marcas):
             quadro(cenas, ini, total, tg).save(pasta / f"q{k:02d}-{tg:05.1f}.png")
         return
-    saida = Path(args[0]).resolve() if args else pasta_videos() / "Sidera — pitch.mp4"
+    nome = "Sidera — ecossistema e funcionalidades.mp4" if completo else "Sidera — pitch.mp4"
+    saida = Path(args[0]).resolve() if args else pasta_videos() / nome
     saida.parent.mkdir(parents=True, exist_ok=True)
     pre, vid = codificador()
     n = int(total * FPS)

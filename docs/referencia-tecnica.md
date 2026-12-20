@@ -49,6 +49,7 @@ explicação em `sc.EXPLICA`) e as duas telas montam os controles sozinhas.
 | Guias | `docs/*.md` (lidos pelo app e pela TUI) | `docs/` |
 | Marca (logos, ícones, manual, fontes) | — | `assets/marca/` (ver `LEIA-ME.txt`) |
 | Vídeo-pitch (1min22s, Full HD) | `<Vídeos>/Sidera — pitch.mp4` | `ferramentas/video-pitch/gerar.py [saida.mp4]` (Pillow + ffmpeg; `--amostra pasta` grava só quadros PNG); usa os prints de `docs/prints/` |
+| Vídeo do ecossistema e funcionalidades (2min14s, Full HD) | `<Vídeos>/Sidera — ecossistema e funcionalidades.mp4` | `ferramentas/video-pitch/gerar.py --completo [saida.mp4]` (~3 min para gerar): peças do ecossistema, 22 funcionalidades (inclui Central, digital, terminal, Luciole, Firefox, Ajuda) e a instalação |
 | Guia rápido de consulta em PDF (ferramentas, onde mudar, atalhos) | `<Documentos>/Sidera — Guia rápido de consulta.pdf` | `ferramentas/guia-pdf/consulta.py [saida.pdf]` (mesmo visual do guia ilustrado) |
 | **Manual técnico e guia rápido em PDF** (`SID-MAN-001`, padrão corporativo, 20 páginas) | `docs/Sidera — Manual técnico e guia rápido.pdf` (publicado no repositório) | `ferramentas/guia-pdf/manual.py [saida.pdf]`; mudou um guia → atualizar as seções do manual e conferir que nada invade o rodapé |
 | **Página inicial do Firefox em PDF** (`SID-NAV-001`, mesmo padrão do manual, 17 páginas) | `docs/Sidera — Página inicial do Firefox.pdf` | `ferramentas/guia-pdf/nova-aba.py [saida.pdf]` (CSS e estrelas lidos do `manual.py`; prints `docs/prints/2026-12-20-nova-aba-*`) |
