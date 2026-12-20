@@ -11,6 +11,7 @@ ainda não muda pela interface.
   - [Teclado e tela](#teclado-e-tela)
   - [Captura](#captura)
   - [Digital](#digital)
+  - [Página inicial do Firefox](#página-inicial-do-firefox)
 - [Segurança e recuperação](#segurança-e-recuperação)
 - [Instalação](#instalação)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
@@ -44,6 +45,7 @@ explicação em `sc.EXPLICA`) e as duas telas montam os controles sozinhas.
 | Lógica, app, TUI, scripts | `~/.local/bin/` (links para o `bin/` do repositório, criados por `instalar.sh --ferramentas`) | `bin/` (a fonte: o código é editado aqui) |
 | Preferências locais | `~/.config/sidera/` (captura, widgets, shell, launcher, perfis, último funcionando) | fora do repo |
 | Prévias pendentes | `~/.cache/sidera/previa-<tipo>.json` | — |
+| Página inicial do Firefox | `~/.local/share/sidera/nova-aba/` (`index.html` copiado, o resto links para o repositório, `dados/` do app); `~/.config/sidera/nova-aba.conf`; na pasta do Firefox `defaults/pref/sidera-nova-aba.js` + `sidera-nova-aba.cfg` | `paginas/nova-aba/`, `sistema/firefox/` |
 | Guias | `docs/*.md` (lidos pelo app e pela TUI) | `docs/` |
 | Marca (logos, ícones, manual, fontes) | — | `assets/marca/` (ver `LEIA-ME.txt`) |
 | Vídeo-pitch (1min22s, Full HD) | `<Vídeos>/Sidera — pitch.mp4` | `ferramentas/video-pitch/gerar.py [saida.mp4]` (Pillow + ffmpeg; `--amostra pasta` grava só quadros PNG); usa os prints de `docs/prints/` |
@@ -190,6 +192,40 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   `Completed` do prompt. A senha é digitada só na janela do gnome-keyring. O greeter só começa o PAM no
   Enter (`create_session`), então não há login sem Enter.
 
+### Página inicial do Firefox
+
+- **Página:** HTML, CSS e JS puros (`paginas/nova-aba/`), sem rede além da busca e dos ícones dos
+  atalhos (pedidos ao próprio site, `/favicon.ico`). Ajustes, atalhos, tarefas, notas e imagens
+  escolhidas na página ficam no `localStorage` do Firefox (`sidera-nova-aba:*`); Exportar/Importar
+  levam tudo num JSON. `#config` abre o ⚙; `#config-layout`, `#config-textos`, `#config-busca` abrem a aba.
+- **Ligação com o Firefox (sem extensão):** autoconfig. `defaults/pref/sidera-nova-aba.js` aponta
+  `general.config.filename` para `sidera-nova-aba.cfg` (com `sandbox_enabled=false`). O `.cfg` lê
+  `~/.config/sidera/nova-aba.conf` (`LIGADO`, `URL`) e, ligado, faz `defaultPref("browser.startup.homepage")`
+  (janela nova e página inicial) e `AboutNewTab.newTabURL` (nova aba, reaplicado em
+  `browser-delayed-startup-finished`). Só `defaultPref`: nada vai para o `prefs.js` do perfil, então
+  tirar os dois arquivos (ou `LIGADO="0"`) devolve o padrão. Pasta: a do binário real do `firefox`
+  (`readlink -f`) ou `/usr/lib64/firefox` (Fedora), `/usr/lib/firefox` (Arch), `/opt/firefox`. Se já
+  houver outro autoconfig (`general.config.filename` em outro `.js`), o Sidera não mexe. Flatpak: só aviso.
+- **Por que a paleta vem do app:** em `file://` o Firefox trata cada arquivo como uma origem própria,
+  então um `<canvas>` que desenha uma imagem de outro arquivo (mesmo da mesma pasta) fica "tainted" e
+  `getImageData` falha; `fetch()` de um JSON local também é recusado. Por isso o app copia a imagem
+  para `dados/` (nome com hash, sem cache velho), calcula as cores com o Pillow (`sc.paleta_imagem`:
+  caixas de cor, as mais distintas, a mais viva primeiro, clareadas em HSL até contraste 4,5:1 com o
+  vidro) e grava tudo em `dados/config.js` (`window.SIDERA_NOVA_ABA`), carregado por `<script src>`,
+  que funciona em `file://`. Imagem escolhida dentro da página vira `data:` URL, que o canvas lê: aí a
+  página faz a mesma conta. Imagem clara → a página engrossa o vidro e escurece atrás do texto.
+- **`index.html` é cópia, não link:** o Firefox segue o link de um `file://` e procuraria `dados/` no
+  repositório. `sc.nova_aba_preparar()` recopia quando o do repositório muda (chamado pelo app, pela
+  TUI e pelo `instalar.sh --ferramentas`).
+- **Avatar do sistema:** `~/.face`, `/var/lib/AccountsService/icons/$USER` e `shell.avatar_path` do
+  Noctalia, nessa ordem; a cópia em `dados/` é renovada se o original mudar.
+- **App ↔ página:** `config.js` tem `eventos.fundo`/`eventos.avatar` (data da última troca no app). A
+  página guarda o que já viu: troca nova no app vence o que foi escolhido na página.
+- **Teste sem root:** copie `/usr/lib64/firefox` para uma pasta, ponha os dois arquivos nela e rode
+  `XDG_CONFIG_HOME=<pasta> MOZ_HEADLESS=1 <cópia>/firefox --no-remote -profile <perfil novo>`; um trecho a
+  mais no `.cfg` da cópia pode escrever com `dump()` a URL da nova aba (perfil com
+  `browser.dom.window.dump.enabled`). Prints: `firefox --headless --screenshot arquivo.png <url>`.
+
 ## Segurança e recuperação
 
 - Nada pessoal no repositório: caminhos viram marcadores (`@HOME@`, `@IMAGENS@`, …), a escala
@@ -209,7 +245,7 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 `./instalar.sh` detecta a distro (Fedora e Arch principais; Debian/Ubuntu e openSUSE como
 tentativa), a tela e a escala, a bateria, o leitor de digital, o Btrfs e as pastas do usuário.
 Opções: `--dry-run`, `--so-configs` (só configs), `--ferramentas` (só os links de `~/.local/bin`
-para `bin/`, com backup do que existir e remoção de links quebrados), `--sim`. `--greeter`/`--sem-greeter`: troca (ou não) a tela de login pelo Noctalia Greeter
+para `bin/`, com backup do que existir e remoção de links quebrados; também coloca a página inicial do Firefox no lugar), `--sim`, `--sem-firefox` (não liga a página inicial no Firefox; sem a opção, pergunta e instala o autoconfig com sudo). `--greeter`/`--sem-greeter`: troca (ou não) a tela de login pelo Noctalia Greeter
 (`tela_de_login`: greetd → `noctalia-greeter-session`, `sistema/greeter.toml` com o usuário, fonte Outfit em
 `/usr/local/share/fonts`, gerenciador antigo só desativado, backup em `/root/backup-greeter-<data>`; sem a opção, pergunta). Os nomes dos pacotes por distro estão em
 `pacotes.conf`.
@@ -230,6 +266,12 @@ conflitam com o `mesa-dri-drivers` (o dnf só atualiza o mesa para a mesma vers�
 `vainfo` (linhas `VAEntrypointEncSlice`) e `gpu-screen-recorder --info` (seção `video_codecs`).
 O ffmpeg do Fedora não decodifica H.264 (só o openh264): para inspecionar uma gravação use o
 `ffprobe -hide_banner arquivo` (o modo JSON falha) ou um player como o mpv/Celluloid.
+
+**Desinstalar:** `./desinstalar.sh` (`--dry-run`, `--sim`) desfaz, com pergunta, o que já tem
+desinstalação: hoje a página inicial do Firefox (tira os dois arquivos do autoconfig de toda pasta de
+Firefox encontrada, apaga `nova-aba.conf` e `~/.local/share/sidera/nova-aba`). Tarefas e notas ficam
+no armazenamento do Firefox até limpar os dados de sites. O resto do tema ainda volta pelo backup
+`~/backup-sidera-<data>` e pelo git.
 
 ## O que não muda pela interface
 

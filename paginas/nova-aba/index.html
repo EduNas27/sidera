@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova aba</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l3.2 10.8L30 16l-10.8 3.2L16 30l-3.2-10.8L2 16l10.8-3.2z' fill='%237aa7ff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilo.css">
+<!-- Gravado pelo app Sidera (fundo, avatar, paleta já calculada, nome). Pode não existir. -->
+<script src="dados/config.js"></script>
+</head>
+<body>
+<div id="fundo" aria-hidden="true"></div>
+<div id="escurecer" aria-hidden="true"></div>
+<canvas id="estrelas" aria-hidden="true"></canvas>
+
+<div id="topo">
+  <div id="cores-rapidas" role="group" aria-label="Cor de destaque">
+    <button data-cor="azul" title="Azul"></button>
+    <button data-cor="rosa" title="Rosa"></button>
+    <button data-cor="imagem" title="Cores da imagem"></button>
+  </div>
+  <button id="abrir-config" class="vidro redondo" title="Configurações da página" aria-label="Configurações">⚙</button>
+</div>
+
+<main id="palco">
+  <div id="central">
+    <section data-item="saudacao" id="b-saudacao">
+      <img id="avatar" alt="">
+      <div>
+        <h1 id="saudacao"></h1>
+        <p id="data"></p>
+      </div>
+    </section>
+    <section data-item="relogio" id="b-relogio"><div id="relogio"></div></section>
+    <section data-item="busca" id="b-busca">
+      <form id="busca" class="vidro" autocomplete="off">
+        <span aria-hidden="true">⌕</span>
+        <input id="busca-texto" type="search" placeholder="Buscar" aria-label="Buscar">
+        <small id="busca-nome"></small>
+      </form>
+    </section>
+    <section data-item="atalhos" id="b-atalhos"><div id="atalhos"></div></section>
+    <section data-item="tarefas" id="b-tarefas" class="vidro cartao">
+      <h2>Tarefas</h2>
+      <form id="tarefa-nova"><input placeholder="Nova tarefa" aria-label="Nova tarefa"><button title="Adicionar">+</button></form>
+      <ul id="tarefas"></ul>
+    </section>
+    <section data-item="notas" id="b-notas" class="vidro cartao">
+      <h2>Notas</h2>
+      <textarea id="notas" placeholder="Escreva aqui…" aria-label="Notas"></textarea>
+    </section>
+    <section data-item="frase" id="b-frase"><p id="frase"></p></section>
+  </div>
+  <aside id="lateral"></aside>
+</main>
+
+<!-- editar atalho -->
+<dialog id="dlg-atalho" class="vidro">
+  <form method="dialog">
+    <h2 id="dlg-atalho-titulo">Atalho</h2>
+    <label>Nome <input name="nome" required maxlength="40"></label>
+    <label>Endereço <input name="url" required placeholder="https://exemplo.com"></label>
+    <label>Ícone
+      <select name="icone"><option value="letras">Letras</option><option value="favicon">Ícone do site (favicon)</option></select>
+    </label>
+    <div class="botoes"><button value="cancelar" formnovalidate>Cancelar</button><button value="ok" class="primario">Salvar</button></div>
+  </form>
+</dialog>
+
+<!-- painel de configurações (desliza da direita) -->
+<div id="veu"></div>
+<aside id="config" class="vidro" aria-hidden="true" aria-label="Configurações da página">
+  <header>
+    <h2>Configurações</h2>
+    <nav role="tablist">
+      <button role="tab" data-aba="fundo" aria-selected="true">Fundo e cores</button>
+      <button role="tab" data-aba="layout">Layout e widgets</button>
+      <button role="tab" data-aba="textos">Textos e fonte</button>
+      <button role="tab" data-aba="busca">Busca e backup</button>
+    </nav>
+  </header>
+  <div id="config-corpo"></div>
+  <footer>
+    <button id="restaurar">Restaurar padrão</button>
+    <button id="pronto" class="primario">Pronto</button>
+  </footer>
+</aside>
+<input type="file" id="arquivo" hidden>
+
+<script src="pagina.js"></script>
+</body>
+</html>

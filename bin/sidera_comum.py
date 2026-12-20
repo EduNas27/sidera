@@ -3189,6 +3189,425 @@ def kdeconnect_aplicar(ligar: bool) -> Resultado:
     return True, f"no Luciole: botão direito → Scripts → Enviar para … ({nomes})"
 
 
+# ================================================================ página inicial do Firefox (nova aba + janela nova)
+# A página fica em ~/.local/share/sidera/nova-aba (links para paginas/nova-aba do repositório + a pasta
+# dados/ com o que o app escolhe). O Firefox abre a página por autoconfig (sistema/firefox/: um .js em
+# defaults/pref e um .cfg na pasta do Firefox, instalados uma vez com a senha). O .cfg lê
+# ~/.config/sidera/nova-aba.conf: ligar/desligar depois não pede senha (vale ao reabrir o Firefox).
+# Cores da imagem: em file:// o Firefox não deixa o canvas ler pixels de outro arquivo (nem da mesma
+# pasta), então a paleta é calculada aqui (Pillow) e gravada em dados/config.js, lido por <script src>.
+DADOS_USUARIO = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+NOVA_ABA = DADOS_USUARIO / "sidera" / "nova-aba"
+NOVA_ABA_DADOS = NOVA_ABA / "dados"
+NOVA_ABA_JS = NOVA_ABA_DADOS / "config.js"
+NOVA_ABA_CONF = CFG / "sidera" / "nova-aba.conf"
+NOVA_ABA_ARQUIVOS = ("index.html", "estilo.css", "pagina.js", "fontes")
+FIREFOX_PASTAS = ("/usr/lib64/firefox", "/usr/lib/firefox", "/opt/firefox")   # Fedora, Arch, instalação manual
+FF_PREF = "defaults/pref/sidera-nova-aba.js"
+FF_CFG = "sidera-nova-aba.cfg"
+_JS_PREFIXO = "window.SIDERA_NOVA_ABA = "
+
+
+def nova_aba_url(config: bool = False) -> str:
+    return (NOVA_ABA / "index.html").as_uri() + ("#config" if config else "")
+
+
+def firefox_pasta() -> Path | None:
+    """Pasta de instalação do Firefox do sistema (a que tem application.ini e o binário)."""
+    candidatas = []
+    exe = shutil.which("firefox")
+    if exe:
+        candidatas.append(Path(os.path.realpath(exe)).parent)
+    candidatas += [Path(p) for p in FIREFOX_PASTAS]
+    for p in candidatas:
+        if (p / "application.ini").is_file() and (p / "defaults" / "pref").is_dir():
+            return p.resolve()                       # Arch: /usr/lib64 é link para /usr/lib
+    return None
+
+
+def firefox_flatpak() -> bool:
+    return bool(shutil.which("flatpak")) and run("flatpak", "info", "org.mozilla.firefox", timeout=10)[0]
+
+
+def firefox_rodando() -> bool:
+    return run("pgrep", "-x", "firefox")[0] or run("pgrep", "-f", r"/firefox(-bin)? ")[0]
+
+
+def _ff_pares(pasta: Path) -> list[tuple[Path, Path]]:
+    r = REPO / "sistema" / "firefox"
+    return [(r / "sidera-nova-aba.js", pasta / FF_PREF), (r / FF_CFG, pasta / FF_CFG)]
+
+
+def nova_aba_autoconfig(pasta: Path | None = None) -> str:
+    """'ok', 'falta', 'antigo' (diferente do repositório), 'outro' (já existe outro autoconfig) ou 'sem-firefox'."""
+    pasta = pasta or firefox_pasta()
+    if not pasta:
+        return "sem-firefox"
+    pares = _ff_pares(pasta)
+    if not all(d.exists() for _, d in pares):
+        for f in (pasta / "defaults" / "pref").glob("*.js"):
+            try:
+                if f.name != Path(FF_PREF).name and "general.config.filename" in f.read_text(errors="replace"):
+                    return "outro"
+            except OSError:
+                pass
+        return "falta"
+    try:
+        return "ok" if all(o.read_bytes() == d.read_bytes() for o, d in pares if o.exists()) else "antigo"
+    except OSError:
+        return "ok"
+
+
+def _nova_aba_conf() -> dict:
+    return _ler_conf(NOVA_ABA_CONF)
+
+
+def nova_aba_dados() -> dict:
+    """O que o app gravou em dados/config.js."""
+    try:
+        t = NOVA_ABA_JS.read_text()
+        return json.loads(t[t.index(_JS_PREFIXO) + len(_JS_PREFIXO):].strip().rstrip(";"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _nova_aba_gravar(d: dict) -> None:
+    NOVA_ABA_DADOS.mkdir(parents=True, exist_ok=True)
+    tmp = NOVA_ABA_JS.with_suffix(".tmp")
+    tmp.write_text("// Gravado pelo app Sidera (Navegador). Não edite: use o app ou o ⚙ da página.\n"
+                   + _JS_PREFIXO + json.dumps(d, ensure_ascii=False, indent=1) + ";\n")
+    tmp.replace(NOVA_ABA_JS)
+
+
+def _nome_usuario() -> str:
+    import pwd
+    try:
+        p = pwd.getpwuid(os.getuid())
+        gecos = p.pw_gecos.split(",")[0].strip()
+        return (gecos.split()[0] if gecos else p.pw_name).strip()
+    except (KeyError, IndexError):
+        return ""
+
+
+def avatar_do_sistema() -> Path | None:
+    """Na ordem: ~/.face, /var/lib/AccountsService/icons/$USER, avatar configurado no Noctalia."""
+    usuario = os.environ.get("USER") or HOME.name
+    candidatos = [HOME / ".face", Path("/var/lib/AccountsService/icons") / usuario]
+    noct = cfg_get("shell.avatar_path")
+    if not noct:
+        for f in sorted((CFG / "noctalia").glob("*.toml")):
+            try:
+                noct = tomllib.loads(f.read_text()).get("shell", {}).get("avatar_path", noct)
+            except (OSError, tomllib.TOMLDecodeError):
+                pass
+    if noct:
+        candidatos.append(Path(os.path.expanduser(noct)))
+    for c in candidatos:
+        try:
+            if c.is_file() and os.access(c, os.R_OK) and c.stat().st_size > 0:
+                return c
+        except OSError:
+            pass
+    return None
+
+
+def _hash_arquivo(p: Path) -> str:
+    return hashlib.sha1(p.read_bytes()).hexdigest()[:10]
+
+
+def _lum(rgb) -> float:
+    """Luminância relativa (WCAG)."""
+    c = [(v / 255) / 12.92 if v / 255 <= 0.03928 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in rgb]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def _contraste(a, b) -> float:
+    x, y = sorted((_lum(a), _lum(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+def _legivel(rgb, minimo: float = 4.5) -> str:
+    """Clareia a cor até ter contraste com o fundo escuro do vidro (mesma regra da página)."""
+    import colorsys
+    h, l, s = colorsys.rgb_to_hls(*(v / 255 for v in rgb))
+    s = max(s, 0.35) if s > 0.08 else s                  # clareia mantendo o tom (sem virar cinza)
+    for _ in range(30):
+        rgb = [v * 255 for v in colorsys.hls_to_rgb(h, l, s)]
+        if _contraste(rgb, (11, 16, 32)) >= minimo or l >= 0.97:
+            break
+        l = min(0.97, l + 0.03)
+    return "#" + "".join(f"{round(max(0, min(255, v))):02x}" for v in rgb)
+
+
+def paleta_imagem(src: Path) -> dict:
+    """Cores principais (a mais viva primeiro, já legíveis) e a luminância média da imagem."""
+    from PIL import Image
+    with Image.open(src) as im:
+        im = im.convert("RGB")
+        im.thumbnail((64, 64))
+        px = list(im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata())
+    caixas: dict[int, list] = {}
+    soma = 0.0
+    for r, g, b in px:
+        soma += _lum((r, g, b))
+        k = (r >> 5) << 6 | (g >> 5) << 3 | (b >> 5)
+        c = caixas.setdefault(k, [0, 0, 0, 0])
+        c[0] += r; c[1] += g; c[2] += b; c[3] += 1
+    cores = sorted(((r / q, g / q, b / q, q) for r, g, b, q in caixas.values()), key=lambda c: -c[3])
+    escolhidas = []
+    for c in cores:
+        if len(escolhidas) >= 6:
+            break
+        if all(sum((c[i] - e[i]) ** 2 for i in range(3)) ** 0.5 > 60 for e in escolhidas):
+            escolhidas.append(c)
+
+    def viva(c):
+        return ((max(c[:3]) - min(c[:3])) / 255) ** 2 * c[3] ** 0.5   # croma: preto-azulado não conta como vivo
+    escolhidas.sort(key=viva, reverse=True)
+    return {"cores": [_legivel(c[:3]) for c in escolhidas], "luminancia": round(soma / max(1, len(px)), 3)}
+
+
+def _nova_aba_copiar(src: Path, prefixo: str, quadrado: int = 0) -> Path:
+    """Copia a imagem para dados/ (nome com hash: o Firefox não usa cópia velha do cache) e apaga a anterior."""
+    from PIL import Image, ImageOps
+    NOVA_ABA_DADOS.mkdir(parents=True, exist_ok=True)
+    dst = NOVA_ABA_DADOS / f"{prefixo}-{_hash_arquivo(src)}.{'png' if quadrado else 'jpg'}"
+    if not dst.exists():
+        with Image.open(src) as im:
+            im = ImageOps.exif_transpose(im)
+            if quadrado:
+                im = ImageOps.fit(im.convert("RGBA"), (quadrado, quadrado), Image.LANCZOS)
+                im.save(dst.with_suffix(".tmp"), "PNG")
+            else:
+                im = im.convert("RGB")
+                im.thumbnail((2560, 2560), Image.LANCZOS)
+                im.save(dst.with_suffix(".tmp"), "JPEG", quality=90)
+        dst.with_suffix(".tmp").replace(dst)
+    for velho in NOVA_ABA_DADOS.glob(f"{prefixo}-*"):
+        if velho != dst:
+            velho.unlink(missing_ok=True)
+    return dst
+
+
+def _rel(p: Path) -> str:
+    return "dados/" + p.name
+
+
+def nova_aba_preparar() -> Resultado:
+    """Coloca a página no lugar (links para o repositório) e cria dados/config.js se faltar.
+    Também renova a cópia do avatar do sistema se ele mudou."""
+    origem = REPO / "paginas" / "nova-aba"
+    if not (origem / "index.html").is_file():
+        return False, f"Não achei a página no repositório ({curto(origem)})."
+    NOVA_ABA_DADOS.mkdir(parents=True, exist_ok=True)
+    for n in NOVA_ABA_ARQUIVOS:
+        d, o = NOVA_ABA / n, origem / n
+        # index.html é CÓPIA: o Firefox segue o link de um file:// e procuraria dados/ no repositório.
+        # O resto são links (o que muda no repositório vale na próxima aba).
+        if n == "index.html":
+            if not d.is_symlink() and d.is_file() and d.read_bytes() == o.read_bytes():
+                continue
+        elif d.is_symlink() and Path(os.readlink(d)) == o:
+            continue
+        if d.is_dir() and not d.is_symlink():
+            shutil.rmtree(d)
+        elif d.exists() or d.is_symlink():
+            d.unlink()
+        if n == "index.html":
+            shutil.copyfile(o, d)
+        else:
+            d.symlink_to(o)
+    dados = nova_aba_dados()
+    mudou = not dados
+    dados.setdefault("versao", 1)
+    dados.setdefault("eventos", {})
+    if not dados.get("nome"):
+        dados["nome"] = _nome_usuario()
+        mudou = True
+    sis = avatar_do_sistema()
+    atual = dados.get("avatarSistema")
+    try:
+        novo = _rel(_nova_aba_copiar(sis, "avatar-sistema", 256)) if sis else None
+    except (OSError, ValueError, ImportError):                # ImportError: sem Pillow
+        novo = None
+    if novo != atual:
+        dados["avatarSistema"] = novo
+        mudou = True
+    if mudou:
+        _nova_aba_gravar(dados)
+    return True, f"Página em {curto(NOVA_ABA)}"
+
+
+def nova_aba_status() -> dict:
+    pasta = firefox_pasta()
+    conf = _nova_aba_conf()
+    d = nova_aba_dados()
+    return {
+        "pasta": pasta, "flatpak": firefox_flatpak(), "autoconfig": nova_aba_autoconfig(pasta),
+        "ligada": conf.get("LIGADO") == "1", "pagina": (NOVA_ABA / "index.html").exists(),
+        "fundo": (NOVA_ABA / d["fundo"]) if d.get("fundo") else None, "fundo_nome": d.get("fundoNome", ""),
+        "avatar_fonte": d.get("avatarFonte") or "sistema",
+        "avatar": (NOVA_ABA / d["avatarImagem"]) if d.get("avatarImagem") else None,
+        "avatar_sistema": avatar_do_sistema(), "paleta": (d.get("paleta") or {}).get("cores", []),
+        "rodando": firefox_rodando(),
+    }
+
+
+def nova_aba_resumo(s: dict | None = None) -> str:
+    s = s or nova_aba_status()
+    linhas = []
+    if s["pasta"]:
+        linhas.append(f"Firefox em {s['pasta']}.")
+    elif s["flatpak"]:
+        linhas.append("Só achei o Firefox em Flatpak: o autoconfig não funciona nele (a pasta é só leitura). "
+                      "Instale o Firefox da distro (dnf/pacman) ou use a página como página inicial manualmente.")
+    else:
+        linhas.append("Firefox não encontrado.")
+    if s["pasta"] and s["flatpak"]:
+        linhas.append("Também há um Firefox em Flatpak: nele a página não vale (só no da distro).")
+    linhas.append({
+        "ok": "Ligação com o Firefox instalada.",
+        "falta": "Falta instalar a ligação com o Firefox (pede a senha uma vez).",
+        "antigo": "A ligação com o Firefox está desatualizada: toque em Atualizar.",
+        "outro": "Já existe outro autoconfig nesta instalação do Firefox: o Sidera não mexe nele.",
+        "sem-firefox": "",
+    }[s["autoconfig"]])
+    estado = "Ligada" if s["ligada"] else "Desligada"
+    linhas.append(f"{estado}: nova aba e janela nova " + ("abrem a página do Sidera." if s["ligada"] else "são as do Firefox."))
+    return " ".join(x for x in linhas if x)
+
+
+def nova_aba_ligar(ligar: bool) -> Resultado:
+    """Liga/desliga (sem senha). Vale ao fechar e abrir o Firefox de novo."""
+    if ligar:
+        ok, msg = nova_aba_preparar()
+        if not ok:
+            return ok, msg
+    NOVA_ABA_CONF.parent.mkdir(parents=True, exist_ok=True)
+    NOVA_ABA_CONF.write_text("# Sidera — página inicial do Firefox (app Sidera → Navegador). Lido pelo autoconfig\n"
+                             "# sidera-nova-aba.cfg ao abrir o Firefox. LIGADO=1 = nova aba e janela nova abrem a página.\n"
+                             f'LIGADO="{1 if ligar else 0}"\nURL="{nova_aba_url()}"\n')
+    s = nova_aba_status()
+    extra = ""
+    if ligar and s["autoconfig"] != "ok":
+        extra = " Falta instalar a ligação com o Firefox (botão abaixo)."
+    elif s["rodando"]:
+        extra = " Feche e abra o Firefox para valer."
+    return True, ("Página inicial do Sidera ligada." if ligar else "Firefox de volta à nova aba padrão.") + extra
+
+
+def nova_aba_instalar_firefox() -> Resultado:
+    """Instala (ou atualiza) os dois arquivos do autoconfig na pasta do Firefox. Pede a senha (pkexec)."""
+    pasta = firefox_pasta()
+    if not pasta:
+        return False, "Firefox da distro não encontrado" + (" (o Flatpak não aceita autoconfig)." if firefox_flatpak() else ".")
+    if nova_aba_autoconfig(pasta) == "outro":
+        return False, "Esta instalação do Firefox já tem outro autoconfig (general.config.filename): não vou sobrescrever."
+    pares = _ff_pares(pasta)
+    if not all(o.exists() for o, _ in pares):
+        return False, "Não achei sistema/firefox/ no repositório."
+    if not shutil.which("pkexec"):
+        return False, "Falta o pkexec (pacote polkit)."
+    script = ('set -e; install -D -o root -g root -m 644 "$1" "$2"; install -D -o root -g root -m 644 "$3" "$4"; '
+              'command -v restorecon >/dev/null && restorecon "$2" "$4" || true')
+    r = subprocess.run(["pkexec", "/bin/sh", "-c", script, "sidera-firefox", *[str(x) for o, d in pares for x in (o, d)]],
+                       capture_output=True, text=True, timeout=300)
+    if r.returncode in (126, 127):
+        return False, "Senha de administrador cancelada."
+    if r.returncode != 0:
+        return False, (r.stderr or r.stdout).strip() or "A instalação falhou."
+    nova_aba_preparar()
+    return True, "Ligação com o Firefox instalada." + (" Feche e abra o Firefox para valer." if firefox_rodando() else "")
+
+
+def nova_aba_remover_firefox() -> Resultado:
+    """Tira os dois arquivos do autoconfig: o Firefox volta ao padrão (nada foi gravado no perfil)."""
+    pasta = firefox_pasta()
+    if not pasta:
+        return True, "Firefox da distro não encontrado: nada a remover."
+    alvos = [str(d) for _, d in _ff_pares(pasta) if d.exists()]
+    if not alvos:
+        return True, "A ligação com o Firefox já não estava instalada."
+    r = subprocess.run(["pkexec", "/bin/rm", "-f", "--", *alvos], capture_output=True, text=True, timeout=300)
+    if r.returncode in (126, 127):
+        return False, "Senha de administrador cancelada."
+    if r.returncode != 0:
+        return False, (r.stderr or r.stdout).strip() or "Falhou."
+    return True, "Ligação removida: o Firefox voltou ao padrão." + (" Feche e abra o Firefox." if firefox_rodando() else "")
+
+
+def _evento(d: dict, nome: str) -> None:
+    d.setdefault("eventos", {})[nome] = int(time.time() * 1000)
+
+
+def nova_aba_fundo(src: Path | None) -> Resultado:
+    """Troca a imagem de fundo (None = tira). Copia para dados/ e calcula a paleta aqui."""
+    ok, msg = nova_aba_preparar()
+    if not ok:
+        return ok, msg
+    d = nova_aba_dados()
+    if src is None:
+        for velho in NOVA_ABA_DADOS.glob("fundo-*"):
+            velho.unlink(missing_ok=True)
+        for k in ("fundo", "fundoNome", "paleta"):
+            d.pop(k, None)
+        _evento(d, "fundo")
+        _nova_aba_gravar(d)
+        return True, "Fundo da página inicial: céu do Sidera (sem imagem)."
+    if not src.is_file() or src.suffix.lower() not in IMG_EXT:
+        return False, "arquivo de imagem não encontrado"
+    try:
+        dst = _nova_aba_copiar(src, "fundo")
+        d["fundo"] = _rel(dst)
+        d["fundoNome"] = src.name
+        d["paleta"] = paleta_imagem(dst)
+    except (OSError, ValueError) as e:
+        return False, f"não consegui abrir a imagem: {e}"
+    _evento(d, "fundo")
+    _nova_aba_gravar(d)
+    return True, f"Fundo da página inicial: {src.name} ({len(d['paleta']['cores'])} cores tiradas da imagem). Vale na próxima aba."
+
+
+def nova_aba_avatar(fonte: str, src: Path | None = None) -> Resultado:
+    """fonte: 'imagem' (com src), 'sistema' ou 'nenhum'."""
+    ok, msg = nova_aba_preparar()
+    if not ok:
+        return ok, msg
+    d = nova_aba_dados()
+    if fonte == "imagem":
+        if not src or not src.is_file() or src.suffix.lower() not in IMG_EXT:
+            return False, "arquivo de imagem não encontrado"
+        try:
+            d["avatarImagem"] = _rel(_nova_aba_copiar(src, "avatar", 256))
+        except (OSError, ValueError) as e:
+            return False, f"não consegui abrir a imagem: {e}"
+        texto = f"Avatar da página inicial: {src.name}."
+    elif fonte == "sistema":
+        sis = avatar_do_sistema()
+        if not sis:
+            return False, "Nenhum avatar do sistema (~/.face, AccountsService ou Noctalia)."
+        texto = f"Avatar da página inicial: o do sistema ({curto(sis)})."
+    elif fonte == "nenhum":
+        texto = "Página inicial sem avatar."
+    else:
+        return False, "fonte de avatar desconhecida"
+    d = nova_aba_dados() if fonte == "sistema" else d          # o preparar já renovou o do sistema
+    d["avatarFonte"] = fonte
+    _evento(d, "avatar")
+    _nova_aba_gravar(d)
+    return True, texto + " Vale na próxima aba."
+
+
+def nova_aba_abrir_config() -> Resultado:
+    ok, msg = nova_aba_preparar()
+    if not ok:
+        return ok, msg
+    if not shutil.which("firefox"):
+        return False, "Firefox não encontrado."
+    abrir("firefox", "--new-tab", nova_aba_url(config=True))
+    return True, "Configurações da página abertas no Firefox (⚙ da página)."
+
+
 # ================================================================ perfis por notebook + exportar/importar
 PERFIS = CFG / "sidera" / "perfis"
 _ESTADO_PERFIL = CFG / "sidera" / "perfil-estado.json"
@@ -4009,6 +4428,15 @@ def digital_linha(linha: str) -> tuple[str, str, bool]:
 
 
 EXTRAS_BUSCA = [
+    ("navegador", "navegador", "Navegador → Página inicial do Firefox",
+     "firefox navegador nova aba janela página inicial homepage início relógio busca atalhos tarefas notas",
+     "Liga a página do Sidera na nova aba e na janela nova do Firefox; fundo, avatar e as configurações da página."),
+    ("navegador", "navegador_fundo", "Navegador → Fundo da página inicial",
+     "firefox fundo imagem papel de parede cores paleta nova aba",
+     "Imagem de fundo da página inicial do Firefox; as cores de destaque saem dela."),
+    ("navegador", "navegador_avatar", "Navegador → Avatar da página inicial",
+     "firefox avatar foto perfil face accountsservice nova aba",
+     "Avatar ao lado da saudação: o do sistema, uma imagem ou nenhum."),
     ("celular", "celular", "Sistema → Enviar para o celular (KDE Connect)",
      "kde connect kdeconnect celular telefone android enviar compartilhar arquivo luciole botão direito scripts",
      "Botão direito no arquivo no Luciole → Scripts → Enviar para <aparelho>, um item por aparelho pareado."),
@@ -4131,3 +4559,16 @@ def md_para_pango(txt: str) -> str:
 
 if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] == "vigia-teclados":
     vigia_teclados()                                 # no fim: usa avisar, commit etc., definidos acima
+
+
+# Página inicial do Firefox pelo instalar.sh/desinstalar.sh (no fim: usa funções definidas acima).
+# nova-aba preparar | ligar | desligar | status
+if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "nova-aba":
+    _cmd = {"preparar": nova_aba_preparar, "ligar": lambda: nova_aba_ligar(True),
+            "desligar": lambda: nova_aba_ligar(False),
+            "status": lambda: (True, nova_aba_resumo())}.get(sys.argv[2])
+    if not _cmd:
+        sys.exit("uso: sidera_comum.py nova-aba preparar|ligar|desligar|status")
+    _ok, _msg = _cmd()
+    print(_msg)
+    sys.exit(0 if _ok else 1)

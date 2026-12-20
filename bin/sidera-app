@@ -13,6 +13,7 @@ sem confirmação. Ctrl+F busca qualquer opção em qualquer seção.
 from __future__ import annotations
 
 import math
+import shutil
 import sys
 import threading
 from pathlib import Path
@@ -2136,7 +2137,101 @@ class Ajuda(Secao):
         self.corpo.append(Gtk.Separator(margin_top=12, margin_bottom=6))
 
 
+class Navegador(Secao):
+    TITULO, ICONE = "Navegador", "web-browser-symbolic"
+    GRUPOS = ("navegador",)
+    DICA = ("Página inicial do Sidera no Firefox: nova aba e janela nova com relógio, busca, atalhos, "
+            "tarefas e notas. O resto (cores, layout, textos) se ajusta no ⚙ da própria página.")
+
+    def construir(self):
+        s = sc.nova_aba_status()
+        g = Adw.PreferencesGroup(title="Página inicial do Firefox", description=GLib.markup_escape_text(sc.nova_aba_resumo(s)))
+        g.set_header_suffix(self.saiba_mais("navegador"))
+        self.ancoras["navegador"] = g
+        r = Adw.SwitchRow(title="Usar a página do Sidera", subtitle="nova aba e janela nova; vale ao reabrir o Firefox",
+                          active=s["ligada"])
+        r.set_sensitive(bool(s["pasta"]) or s["ligada"])
+        r.connect("notify::active", lambda row, _p: self.executar(sc.nova_aba_ligar, row.get_active(),
+                                                                  depois=lambda ok: self.montar()))
+        g.add(r)
+        if s["pasta"] and s["autoconfig"] in ("falta", "antigo"):
+            texto = "Instalar" if s["autoconfig"] == "falta" else "Atualizar"
+            g.add(linha_botao(f"{texto} a ligação com o Firefox",
+                              f"dois arquivos em {s['pasta']} (autoconfig); pede a senha uma vez",
+                              botao(texto, lambda: self.executar(sc.nova_aba_instalar_firefox, depois=lambda ok: self.montar(),
+                                                                 ocupado="Instalando (pede a senha numa janela)…"), "suggested-action")))
+        ab = botao("Abrir", lambda: self.executar(sc.nova_aba_abrir_config), "flat")
+        ab.set_sensitive(bool(shutil.which("firefox")))
+        g.add(linha_botao("Configurações da página", "abre a página no Firefox com o ⚙ aberto", ab))
+        self.corpo.append(g)
+
+        g2 = Adw.PreferencesGroup(title="Fundo", description="A imagem é copiada para a pasta da página e as cores "
+                                  "principais são calculadas aqui (o Firefox não deixa a página ler os pixels de um arquivo).")
+        self.ancoras["navegador_fundo"] = g2
+        atual = Adw.ActionRow(title=GLib.markup_escape_text(s["fundo_nome"] or s["fundo"].name) if s["fundo"] else "Sem imagem: céu do Sidera",
+                              subtitle="cores da imagem (a primeira é a sugerida para destaque)" if s["paleta"] else "")
+        mini = picture(s["fundo"], 160, 90, "miniatura")
+        mini.set_margin_top(8)
+        mini.set_margin_bottom(8)
+        atual.add_prefix(mini)
+        amostras = caixa(False, espaco=6, valign=Gtk.Align.CENTER)
+        for c in s["paleta"]:
+            a = Gtk.Box(width_request=22, height_request=22, tooltip_text=c)
+            prov = Gtk.CssProvider()
+            prov.load_from_string(f"box {{ background: {c}; border-radius: 11px; }}")
+            a.get_style_context().add_provider(prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            amostras.append(a)
+        atual.add_suffix(amostras)
+        g2.add(atual)
+        g2.add(linha_botao("Trocar fundo", "escolher uma imagem", botao("Escolher…", self.trocar_fundo, "flat")))
+        g2.add(linha_botao("Usar o papel de parede atual", "", botao("Usar", self.fundo_papel, "flat")))
+        tirar = botao("Tirar", lambda: self.executar(sc.nova_aba_fundo, None, depois=lambda ok: self.montar()), "flat")
+        tirar.set_sensitive(bool(s["fundo"]))
+        g2.add(linha_botao("Sem imagem", "volta ao céu do Sidera", tirar))
+        self.corpo.append(g2)
+
+        g3 = Adw.PreferencesGroup(title="Avatar", description="Redondo, ao lado da saudação. Tamanho e borda: ⚙ da página → Textos e fonte.")
+        self.ancoras["navegador_avatar"] = g3
+        atual = {"sistema": s["avatar_sistema"], "imagem": s["avatar"]}.get(s["avatar_fonte"])
+        linha = Adw.ActionRow(title={"sistema": "Avatar do sistema", "imagem": "Imagem escolhida", "nenhum": "Sem avatar"}
+                              .get(s["avatar_fonte"], ""), subtitle="em uso agora")
+        mini = picture(atual if s["avatar_fonte"] != "nenhum" else None, 56, 56, "miniatura")
+        mini.set_margin_top(8)
+        mini.set_margin_bottom(8)
+        linha.add_prefix(mini)
+        g3.add(linha)
+        sis = s["avatar_sistema"]
+        bs = botao("Usar", lambda: self.executar(sc.nova_aba_avatar, "sistema", depois=lambda ok: self.montar()), "flat")
+        bs.set_sensitive(bool(sis))
+        g3.add(linha_botao("Usar avatar do sistema",
+                           sc.curto(sis) if sis else "nenhum em ~/.face, AccountsService ou Noctalia", bs))
+        g3.add(linha_botao("Escolher imagem", "recortada em círculo", botao("Escolher…", self.trocar_avatar, "flat")))
+        g3.add(linha_botao("Sem avatar", "", botao("Tirar", lambda: self.executar(
+            sc.nova_aba_avatar, "nenhum", depois=lambda ok: self.montar()), "flat")))
+        self.corpo.append(g3)
+
+    def trocar_fundo(self):
+        self.escolher_arquivo("Fundo da página inicial", ["image/png", "image/jpeg", "image/webp", "image/avif"],
+                              lambda p: self.executar(sc.nova_aba_fundo, p, depois=lambda ok: self.montar(),
+                                                      ocupado="Copiando e tirando as cores…"))
+
+    def fundo_papel(self):
+        p = sc.papel_atual()
+        if not p:
+            return self.aviso("Não achei o papel de parede atual.")
+        self.executar(sc.nova_aba_fundo, p, depois=lambda ok: self.montar(), ocupado="Copiando e tirando as cores…")
+
+    def trocar_avatar(self):
+        self.escolher_arquivo("Avatar da página inicial", ["image/png", "image/jpeg", "image/webp"],
+                              lambda p: self.executar(sc.nova_aba_avatar, "imagem", p, depois=lambda ok: self.montar()))
+
+
 AJUDA_EXTRA = [
+    ("navegador", "Página inicial do Firefox",
+     "Liga a página do Sidera na nova aba e na janela nova do Firefox (autoconfig, sem extensão). Fundo e avatar "
+     "escolhidos aqui são copiados para ~/.local/share/sidera/nova-aba/dados e as cores são calculadas pelo app. "
+     "Cores, layout, textos, busca e backup ficam no ⚙ da página. Desligar ou rodar o desinstalar.sh devolve o "
+     "Firefox ao padrão."),
     ("sobre", "Diagnóstico e recuperação",
      "Validar confere Umbriel, Noctalia, launcher e zsh. No login, o Sidera valida tudo: se passou, marca o "
      "commit como \"último funcionando\"; se uma atualização quebrou algo, avisa com o botão Restaurar."),
@@ -2151,7 +2246,7 @@ AJUDA_EXTRA = [
 SECOES = [("papel", Papel), ("bloqueio", Bloqueio), ("banner", Banner), ("aparencia", Aparencia),
           ("tela", Tela), ("barra", Barra), ("launcher", Launcher), ("janelas", Janelas),
           ("widgets", AreaDeTrabalho), ("notificacoes", Notificacoes), ("terminal", Terminal),
-          ("captura", Captura), ("digital", Digital), ("atalhos", Atalhos), ("sistema", Sistema), ("sobre", Sobre), ("ajuda", Ajuda)]
+          ("captura", Captura), ("digital", Digital), ("atalhos", Atalhos), ("navegador", Navegador), ("sistema", Sistema), ("sobre", Sobre), ("ajuda", Ajuda)]
 APELIDOS = {"area": "widgets", "central": "notificacoes", "shell": "terminal", "diagnostico": "sobre"}
 
 

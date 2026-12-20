@@ -11,6 +11,8 @@
 #       ./instalar.sh --greeter     troca a tela de login pelo Noctalia Greeter sem perguntar
 #       ./instalar.sh --sem-greeter  mantém a tela de login atual (GDM, SDDM…)
 #       ./instalar.sh --procurar <pacote…>  Fedora: só procura onde cada pacote existe
+#       ./instalar.sh --sem-firefox  não liga a página inicial do Sidera no Firefox
+#       Desfazer a página inicial do Firefox (e o que mais o desinstalador souber): ./desinstalar.sh
 #
 # Fedora: confere o que já está instalado, instala o que falta pelos repositórios
 # habilitados e, para o que não existir neles, procura na internet (Terra, RPM Fusion e
@@ -25,7 +27,7 @@ set -euo pipefail
 R="$(cd "$(dirname "$0")" && pwd)"
 C="${XDG_CONFIG_HOME:-$HOME/.config}"
 BK="$HOME/backup-sidera-$(date +%Y-%m-%d-%H%M%S)"
-DRY=false; SO_CONFIGS=false; SO_FERRAMENTAS=false; SIM=false; EXTERNOS=perguntar; GREETER=perguntar; PROCURAR=()
+DRY=false; SO_CONFIGS=false; SO_FERRAMENTAS=false; SIM=false; EXTERNOS=perguntar; GREETER=perguntar; PROCURAR=(); FIREFOX=perguntar
 for a in "$@"; do
     if [ "${#PROCURAR[@]}" -gt 0 ] || [ "${PROCURANDO:-}" = 1 ]; then PROCURAR+=("$a"); continue; fi
     case "$a" in
@@ -33,12 +35,13 @@ for a in "$@"; do
         --sem-externos)          EXTERNOS=nao ;;
         --greeter)               GREETER=sim ;;
         --sem-greeter)           GREETER=nao ;;
+        --sem-firefox)           FIREFOX=nao ;;
         --procurar)              PROCURANDO=1 ;;
         --dry-run)               DRY=true ;;
         --so-configs|--sem-sudo) SO_CONFIGS=true ;;
         --ferramentas)           SO_FERRAMENTAS=true ;;
         --sim|-y)                SIM=true ;;
-        -h|--help)               sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)               sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "opção desconhecida: $a (veja --help)" >&2; exit 2 ;;
     esac
 done
@@ -466,6 +469,43 @@ fonte_outfit() {
     faz curl -fsSL -o "$F/OFL.txt" "https://github.com/google/fonts/raw/main/ofl/outfit/OFL.txt" || true
 }
 
+# ------------------------------------------------------------------ página inicial do Firefox
+# Autoconfig (sem extensão): sidera-nova-aba.js em defaults/pref + sidera-nova-aba.cfg na pasta do
+# Firefox. O .cfg só age se ~/.config/sidera/nova-aba.conf tiver LIGADO="1" e usa só defaultPref:
+# tirar os dois arquivos (./desinstalar.sh) devolve o Firefox ao padrão. Flatpak não aceita autoconfig.
+firefox_pasta() {   # Fedora: /usr/lib64/firefox; Arch: /usr/lib/firefox
+    local p d=""
+    p="$(command -v firefox 2>/dev/null)" && d="$(dirname "$(readlink -f "$p")")"
+    for p in "$d" /usr/lib64/firefox /usr/lib/firefox /opt/firefox; do   # Arch: /usr/lib64 → /usr/lib
+        [ -n "$p" ] && [ -f "$p/application.ini" ] && [ -d "$p/defaults/pref" ] && { readlink -f "$p"; return 0; }
+    done
+    return 0
+}
+firefox_flatpak() { tem flatpak && flatpak info org.mozilla.firefox >/dev/null 2>&1; }
+
+pagina_firefox() {
+    aviso "Página inicial do Firefox (nova aba + janela nova)"
+    local ff f; ff="$(firefox_pasta)"
+    if [ -z "$ff" ]; then
+        if firefox_flatpak; then info "Firefox só em Flatpak: o autoconfig não funciona nele (instale o firefox da distro)."
+        else info "Firefox não encontrado: pulei."; fi
+        return 0
+    fi
+    info "Firefox em $ff"
+    firefox_flatpak && info "aviso: também há um Firefox em Flatpak; a página só vale no da distro"
+    for f in "$ff"/defaults/pref/*.js; do
+        [ "${f##*/}" = sidera-nova-aba.js ] && continue
+        if grep -q "general.config.filename" "$f" 2>/dev/null; then
+            info "já existe outro autoconfig ($f): não mexo"; return 0
+        fi
+    done
+    [ "$FIREFOX" = nao ] && { info "pulado (--sem-firefox)"; return 0; }
+    pergunta "Usar a página inicial do Sidera na nova aba e na janela nova do Firefox?" || return 0
+    faz "${SUDO[@]}" install -D -m 644 "$R/sistema/firefox/sidera-nova-aba.js" "$ff/defaults/pref/sidera-nova-aba.js"
+    faz "${SUDO[@]}" install -D -m 644 "$R/sistema/firefox/sidera-nova-aba.cfg" "$ff/sidera-nova-aba.cfg"
+    faz python3 "$R/bin/sidera_comum.py" nova-aba ligar || true
+}
+
 # ------------------------------------------------------------------ tela de login
 # Noctalia Greeter (greetd) no lugar do GDM/SDDM, como em /usr/share/doc/noctalia-greeter/installation.md.
 # O gerenciador antigo só é DESATIVADO (não removido) e a troca vale no próximo boot (sem --now, não
@@ -566,6 +606,8 @@ instala_ferramentas() {
     done
     d="$HOME/.local/share/applications/sidera.desktop"
     cmp -s "$R/aplicativos/sidera.desktop" "$d" || coloca aplicativos/sidera.desktop "$d"
+    # página inicial do Firefox: links para paginas/nova-aba + pasta dados/ (não liga nada no Firefox)
+    if tem python3; then faz python3 "$R/bin/sidera_comum.py" nova-aba preparar >/dev/null || true; fi
 }
 
 instala_configs() {
@@ -656,7 +698,7 @@ if $SO_FERRAMENTAS; then
 fi
 if ! $SO_CONFIGS; then
     if [ "${#SUDO[@]}" -gt 0 ] && ! $DRY; then
-        aviso "Vou usar sudo para: pacotes, Flathub, ajustes do sistema (bateria, snapper, fstrim) e a tela de login."
+        aviso "Vou usar sudo para: pacotes, Flathub, ajustes do sistema (bateria, snapper, fstrim), a tela de login e a página inicial do Firefox."
     fi
     instala_pacotes
     ajustes_sistema
@@ -665,6 +707,7 @@ if ! $SO_CONFIGS; then
 fi
 instala_configs
 $SO_CONFIGS || instala_ferramentas
+$SO_CONFIGS || pagina_firefox
 recarrega
 
 if [ "${#MANUAL[@]}" -gt 0 ]; then

@@ -49,7 +49,9 @@ Uma página: os atalhos que mais se usa e as tarefas mais comuns pela interface.
 9. **Terminal:** App → Terminal e shell: fonte, tamanho, cursor, fastfetch, prompt.
 10. **Digital:** App → Digital: clique num dedo do desenho e encoste até o anel fechar. No sudo e no
    login, Enter vazio usa o dedo; nas janelas de administrador, encoste o dedo assim que ela abrir.
-11. **Achar qualquer ajuste:** `Super+I` e `Ctrl+F` (no menu de terminal, `/`).
+11. **Página inicial do Firefox:** App → Navegador → Usar a página do Sidera (da primeira vez,
+   Instalar pede a senha). Fundo e avatar no app; o resto no ⚙ da própria página. Vale ao reabrir o Firefox.
+12. **Achar qualquer ajuste:** `Super+I` e `Ctrl+F` (no menu de terminal, `/`).
 
 ## Se algo der errado
 

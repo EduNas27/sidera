@@ -168,6 +168,10 @@ manualmente", sem interromper o resto.
 | `--greeter` | Troca a tela de login (GDM, SDDM…) pelo Noctalia Greeter sem perguntar. O gerenciador antigo só é desativado; vale no próximo boot. Volta: Ctrl+Alt+F3 → `sudo systemctl disable greetd && sudo systemctl enable --force gdm`. |
 | `--sem-greeter` | Mantém a tela de login atual. Sem nenhuma das duas, o instalador pergunta. |
 | `--procurar <pacote…>` | Fedora: só mostra onde cada pacote existe (instalado, repositórios habilitados, Terra, RPM Fusion, COPR). |
+| `--sem-firefox` | Não liga a página inicial do Sidera no Firefox (sem a opção, pergunta; instala o autoconfig com sudo). |
+
+Para desfazer: `./desinstalar.sh` (com `--dry-run` e `--sim`). Hoje ele devolve o Firefox à nova aba e à página
+inicial padrão; o resto do tema volta pelo backup `~/backup-sidera-<data>` e pelo git.
 
 ### O que é detectado na hora
 
@@ -256,6 +260,7 @@ ponto certo. Não há "modo avançado": tudo fica à vista.
 | Terminal e shell | Kitty: fonte, tamanho, opacidade, espaço interno, cursor, histórico. zsh: fastfetch ao abrir janela ou aba, Ctrl+L com ou sem fastfetch, prompt (o EDU BLUE ou um preset do starship). |
 | Captura | Foto: pasta, PNG ou JPG (qualidade), copiar, salvar, aviso com miniatura, cursor, menu antigo. Vídeo: pasta, áudio padrão, quadros, qualidade. Atalhos do Print. |
 | Atalhos | Clique na tecla e aperte a nova combinação; conflitos são avisados, a mudança é validada e vale como prévia de 15 s. Inclui as teclas Fn e de mídia. |
+| Navegador | Página inicial do Sidera no Firefox (nova aba e janela nova): ligar/desligar, fundo e avatar (com as cores tiradas da imagem), abrir o ⚙ da página (cores, layout, textos, busca, backup em JSON). |
 | Sistema | Teclado (layout, modelo ABNT2, teclados conhecidos, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, bateria, backup e Btrfs Assistant. |
 | Sobre e diagnóstico | Versões (Noctalia, Umbriel, rofi, Kitty…), validar tudo, registros, exportar relatório sem dados pessoais, restaurar o último estado que funcionou; perfis por notebook (salvar, exportar, importar). |
 | Ajuda | O que cada opção faz, offline. |
@@ -318,9 +323,10 @@ Aplicar e Desfazer. Como o terminal não recebe a tecla Super, em Atalhos a comb
 | `estado/` | Camada da interface do Noctalia (widgets da área de trabalho e do bloqueio) |
 | `bin/` | App (`sidera-app`), menu (`sidera`), lógica comum (`sidera_comum.py`) e scripts do launcher |
 | `imagens/` | Papéis de parede, banner, GIF e avatar criados para o Sidera |
-| `sistema/` | Regra udev da bateria e ações do snapper no dnf |
+| `sistema/` | Regra udev da bateria, ações do snapper no dnf, ajudante da digital e o autoconfig do Firefox (`sistema/firefox/`) |
+| `paginas/nova-aba/` | Página inicial do Firefox (HTML, CSS, JS e a fonte Outfit) |
 | `pacotes.conf` | Nomes dos pacotes em cada distro |
-| `instalar.sh` / `sincronizar.sh` | Instalação, e cópia das configurações atuais para o repositório (nunca código) |
+| `instalar.sh` / `sincronizar.sh` / `desinstalar.sh` | Instalação, cópia das configurações atuais para o repositório (nunca código) e desinstalação |
 
 O repositório guarda marcadores (`@HOME@`, `@IMAGENS@`, `@DOCUMENTOS@`, `@SAIDA@`) no lugar do
 que é de cada máquina. O `instalar.sh` troca pelos valores detectados, e o `sincronizar.sh`
@@ -354,6 +360,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 20/12/2026 | Página inicial do Sidera no Firefox (nova aba e janela nova, sem extensão: autoconfig com `defaultPref`). Vidro, Outfit, céu estrelado sobre a imagem de fundo; avatar, saudação por horário, relógio, data em pt-BR, busca (DuckDuckGo, Google, Brave ou personalizada), atalhos editáveis e arrastáveis, tarefas, notas e frase do rodapé; ⚙ com 4 abas (Fundo e cores, Layout e widgets, Textos e fonte, Busca e backup). Cores da imagem calculadas pelo app (o `file://` não deixa a página ler pixels). Fedora e Arch; Flatpak só com aviso. Novo `desinstalar.sh` | App → Navegador; TUI → Navegador; ⚙ da página | Desligar no app; `./desinstalar.sh`; `git revert` do commit | @COMMIT@ | `docs/prints/2026-12-20-nova-aba-*` |
 | 20/12/2026 | Enviar arquivos para o celular pelo KDE Connect no Luciole: botão direito → Scripts → Enviar para <aparelho> (um item por aparelho pareado; o Luciole não tem extensões, o submenu Scripts é o lugar nativo) | App → Sistema → Enviar para o celular; TUI → Enviar para o celular | Desligar no app ou na TUI; `git revert` do commit | 063cd50 | — |
 | 20/12/2026 | Fastfetch ao abrir passa a rodar pelo próprio Kitty, antes do zsh (`shell zsh -c '…fastfetch; exec zsh --login'`, como no kitty.conf do Fedora 43). Respeita o liga/desliga do app; o `~/.zshrc` não repete (variável `SIDERA_FF_FEITO`) | App → Terminal e shell → Fastfetch ao abrir | `git revert` do commit | 00ab86f | — |
 | 20/12/2026 | Manual técnico e guia rápido em PDF (`SID-MAN-001` v2.0, 20 páginas, padrão corporativo) em `docs/`; README com o tema Sidera (banner, selos, paleta, marca EduNasc). Registrado como limitação aceita: o texto do leitor de digital na tela de login continua em inglês | `ferramentas/guia-pdf/manual.py`, `ferramentas/readme/gerar.py` | `git revert` do commit | e7c6104 | — |

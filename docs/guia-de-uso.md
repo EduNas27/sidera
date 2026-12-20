@@ -11,6 +11,7 @@ Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no termin
 - [Menu no terminal](#menu-no-terminal)
 - [Teclado](#teclado)
 - [Digital](#digital)
+- [Página inicial do Firefox](#página-inicial-do-firefox)
 - [Perfis por notebook](#perfis-por-notebook)
 - [Desfazer e recuperar](#desfazer-e-recuperar)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
@@ -51,6 +52,7 @@ sumir da barra: App → Barra → Botão do Sidera → Pôr na barra.
 | Captura | Foto (pasta, formato PNG/JPG, copiar, salvar, avisar com miniatura, cursor, menu antigo) e vídeo (pasta, áudio padrão, quadros por segundo, qualidade); atalhos do Print. |
 | Digital | Desenho das duas mãos: clicar num dedo cadastra (anel com os toques) ou testa; apagar um dedo ou todos; outras pessoas em contas próprias; onde a digital vale (bloqueio, login, sudo, janelas de administrador). |
 | Atalhos | Trocar a tecla de cada atalho, inclusive Fn e mídia; conflitos são avisados. |
+| Navegador | Página inicial do Sidera no Firefox (nova aba e janela nova): ligar/desligar, instalar a ligação com o Firefox (senha uma vez), fundo (imagem, papel de parede atual ou nenhum, com as cores tiradas dela), avatar (do sistema, imagem ou nenhum) e abrir as configurações da página. |
 | Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais (passo e aviso na tela do brilho), touchpad e mouse, bateria, miniaturas de arquivos do Luciole (ligar/desligar, limite, limpar cache, corrigir vídeos), enviar para o celular pelo KDE Connect (botão direito no Luciole → Scripts → Enviar para o aparelho; Atualizar aparelhos depois de parear outro), backup. |
 | Sobre e diagnóstico | Versões, validar tudo, registros, relatório sem dados pessoais, restaurar o último funcionando, perfis. |
 | Ajuda | Este guia, o guia rápido, a referência técnica e o que cada opção faz. |
@@ -117,6 +119,33 @@ Digital (no menu de terminal, Digital).
 - Na primeira vez, o app pede para instalar o **ajudante da digital** (pede a senha de
   administrador uma vez). Se uma atualização do sistema desfizer algo, aparece um aviso com
   **Reaplicar**.
+
+## Página inicial do Firefox
+
+A nova aba e a janela nova do Firefox abrem a página do Sidera: avatar e saudação com o seu nome,
+relógio grande, data, busca, atalhos, tarefas, notas e uma frase no rodapé, em vidro sobre a
+imagem de fundo e um céu estrelado discreto.
+
+- **Ligar:** App → Navegador → Usar a página do Sidera. Da primeira vez, toque em **Instalar** (a
+  ligação com o Firefox pede a senha uma vez). Vale ao fechar e abrir o Firefox.
+- **Fundo e avatar pelo app:** Navegador → Trocar fundo (ou Usar o papel de parede atual) e Avatar
+  (do sistema, imagem ou nenhum). As cores da imagem são tiradas pelo app e aparecem nos botões de cor.
+- **Ajustar a página:** o ⚙ no canto (ou App → Navegador → Configurações da página) abre um painel
+  à direita. Tudo muda na hora; **Restaurar padrão** volta ao início e **Pronto** fecha.
+  - *Fundo e cores:* imagem, ajuste (preencher, ajustar, centralizar), desfoque, escurecimento,
+    estrelas, cor de destaque (Azul, Rosa, Da imagem ou Personalizada), cores da imagem, vidro.
+  - *Layout e widgets:* ligar e reordenar cada item, avatar, botões de cor, tamanho do relógio,
+    atalhos por linha, tarefas e notas no meio ou numa coluna, posição, altura e largura do bloco, escala.
+  - *Textos e fonte:* nome, avatar (fonte, tamanho, borda), saudações por horário (`{nome}` vira o
+    seu nome), frases do rodapé (uma por linha), 12h/24h, segundos, data, fonte e tamanho.
+  - *Busca e backup:* DuckDuckGo, Google, Brave ou um endereço com `%s`; atalhos na mesma aba ou em
+    nova; Exportar/Importar tudo num arquivo JSON.
+- **Atalhos:** passe o mouse: ✎ edita, ✕ remove; arraste para mudar a ordem; "+ Adicionar atalho"
+  aparece embaixo. Ícone em letras ou o do próprio site.
+- **Botões de cor:** os três círculos no topo trocam Azul, Rosa e Da imagem (dá para esconder).
+- **Desligar:** App → Navegador → desligue a chave (o Firefox volta ao padrão ao reabrir).
+  `./desinstalar.sh` tira também a ligação com o Firefox.
+- Só o Firefox da distro (Fedora ou Arch). O Firefox em Flatpak não aceita a ligação: o app avisa.
 
 ## Perfis por notebook
 
