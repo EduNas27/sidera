@@ -354,7 +354,6 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
-| 20/12/2026 | Kitty volta à config do Fedora 43: fonte MesloLGS NF 11 pt, fundo 8% opaco (92% transparente), espaço interno 12, histórico de 10 000 linhas, tamanho da janela lembrado entre aberturas. Cores continuam da paleta; fastfetch continua vindo do zsh. Opacidade no app agora vai de 5% a 100%; o instalador baixa a MesloLGS NF | App → Terminal e shell (fonte, tamanho, opacidade, espaço, histórico) | Ajustar no app ou `git revert` do commit | 46106e3 | — |
 | 20/12/2026 | Manual técnico e guia rápido em PDF (`SID-MAN-001` v2.0, 20 páginas, padrão corporativo) em `docs/`; README com o tema Sidera (banner, selos, paleta, marca EduNasc). Registrado como limitação aceita: o texto do leitor de digital na tela de login continua em inglês | `ferramentas/guia-pdf/manual.py`, `ferramentas/readme/gerar.py` | `git revert` do commit | e7c6104 | — |
 | 20/12/2026 | Instalador troca a tela de login pelo Noctalia Greeter (greetd), antes feito à mão: pergunta (ou `--greeter`/`--sem-greeter`), guarda backup em `/root/backup-greeter-<data>`, põe a fonte Outfit no sistema, configura o greetd e o `greeter.toml` do Sidera (`sistema/greeter.toml`, usuário detectado), desativa o gerenciador antigo e liga o greetd para o próximo boot | `./instalar.sh` | Ctrl+Alt+F3 → `sudo systemctl disable greetd`; `sudo systemctl enable --force gdm`; `git revert` do commit | a6e2f78 | — |
 | 20/12/2026 | Indicativo da digital: no bloqueio, a faixa acima da senha volta a aparecer quando a digital está ligada ("Posicione seu dedo no leitor", em português). No login, tentativa de pôr o texto do leitor em português (biblioteca mínima carregada só no greetd); na prática continuou em inglês e ficou assim (decisão de 20/12). Ícone azul com cores por estado (prévia Dig2): não nativo no Noctalia 5.8 nem no Greeter, fica pendente | App → Digital → Onde a digital vale (Tela de bloqueio, Tela de login); avisos com Reaplicar | Desligar a chave no app (tira a faixa ou o drop-in `/etc/systemd/system/greetd.service.d/sidera-idioma.conf`); `git revert` do commit | 53dcbc5 | — |
@@ -419,8 +418,7 @@ próprias licenças:
 | [Umbriel](https://github.com/noctalia-dev/umbriel) (compositor) e [Luciole](https://github.com/noctalia-dev/luciole) (arquivos) | MIT |
 | [rofi](https://github.com/davatorium/rofi) (launcher) | MIT/X11 |
 | [Outfit](https://fonts.google.com/specimen/Outfit) (fonte, baixada pelo instalador) | SIL Open Font License 1.1 |
-| [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (código e rótulos técnicos) | SIL Open Font License 1.1 |
-| [MesloLGS NF](https://github.com/romkatv/powerlevel10k-media) (fonte do terminal, baixada pelo instalador) | Apache License 2.0 |
+| [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (fonte do terminal) | SIL Open Font License 1.1 |
 | [Textual](https://github.com/Textualize/textual), [GTK](https://gtk.org) / [libadwaita](https://gitlab.gnome.org/GNOME/libadwaita) | MIT / LGPL-2.1+ |
 
 <p align="center"><img src="assets/readme/divisoria.svg" width="100%" alt=""></p>
