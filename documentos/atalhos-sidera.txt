@@ -63,7 +63,7 @@ SISTEMA
   Print ....................... CAPTURA: a tela congela; Área / Tela / Janela,
                                 Foto ou Vídeo (sem áudio, sistema, microfone ou
                                 os dois), cursor. Enter captura, Esc cancela.
-                                Foto: copiada + @IMAGENS@/Capturas + aviso
+                                Foto: copiada + ~/Imagens/Capturas + aviso
                                 (Abrir, Pasta, Editar). Gravando: tempo ao lado
                                 do relógio; Print de novo ou ■ → Parar.
                                 Vídeos em ~/Vídeos/Gravações. Opções: App → Captura.
@@ -76,6 +76,8 @@ SISTEMA
   Botão ⏻ da barra ............ Bloquear, Suspender, Reiniciar, Desligar, Sair
 
 TERMINAL (Kitty / zsh + starship)
+  Visual do Kitty ............. MesloLGS NF 11, fundo 8% opaco (config do Fedora 43).
+                                Mudar: App → Terminal e shell (opacidade 5–100%)
   Ctrl+L ...................... limpa a tela e mostra o fastfetch
                                 (sem ecoar comando; prompt logo embaixo)
   Janela/aba nova do Kitty .... mostra o fastfetch (não em ssh, VS Code, zsh
@@ -126,6 +128,7 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
   Digital ..................... App → Digital (clique num dedo, encoste até fechar o anel)
                                 bloqueio: dedo ou senha · login e sudo: Enter vazio = dedo
                                 janela de administrador: dedo primeiro, senha após ~10 s
+                                chaveiro sem pedir senha: App → Digital → Chaveiro abre sozinho
   Terminal e shell ............ App → Terminal e shell (Kitty, fastfetch, Ctrl+L, prompt)
   Perfis, versões, validar .... App → Sobre e diagnóstico (perfil por notebook,
                                 exportar/importar, restaurar último funcionando)
