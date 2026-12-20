@@ -8,7 +8,7 @@
   // 14 = título + 11 módulos + 1 conexão + status. Com 2+ conexões ativas o
   // bloco cresce; o `yuno-fastfetch` (opcional) reajusta essa altura sozinho.
  "logo": {
-  "type": "kitty-direct",
+  "type": "auto",
   "source": "auto",
   "width": 30,
   "height": 14,

@@ -59,6 +59,12 @@ cp_if "$HOME/.zshrc"                           "$R/config/shell/zshrc"
 cp_if "$HOME/.zprofile"                        "$R/config/shell/zprofile"
 cp_if "$C/starship.toml"                       "$R/config/starship.toml"
 cp_if "$C/fastfetch/config.jsonc"              "$R/config/fastfetch/config.jsonc"
+# logo do fastfetch apontando para uma imagem pessoal (fora do repositório): no repositório fica "auto"
+[ -f "$R/config/fastfetch/config.jsonc" ] && \
+    sed -i -E -e "s|(\"source\":[[:space:]]*)\"($(esc_re "$HOME")\|~)/[^\"]*\"|\1\"auto\"|" \
+        -e '/"source":[[:space:]]*"auto"/,+0 b' \
+        -e 's|("type":[[:space:]]*)"(kitty[a-z-]*\|sixel\|iterm\|chafa\|file[a-z-]*\|data[a-z-]*)"|\1"auto"|' \
+        "$R/config/fastfetch/config.jsonc"   # sem imagem própria: logo da distro
 cp_if "$C/fontconfig/conf.d/60-sidera.conf"    "$R/config/fontconfig/conf.d/60-sidera.conf"
 cp_if "$C/qt5ct/qt5ct.conf"                    "$R/config/qt5ct/qt5ct.conf"
 cp_if "$C/qt6ct/qt6ct.conf"                    "$R/config/qt6ct/qt6ct.conf"
