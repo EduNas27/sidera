@@ -250,13 +250,13 @@ source = "custom"
 wallpaper_scheme = "m3-content"
 
 [wallpaper.default]
-path = "@IMAGENS@/Wallpapers/710621.jpg"
+path = "@IMAGENS@/Wallpapers/ChatGPT Image 1 de mar. de 2026, 17_36_05-recortada.png"
 
 [wallpaper.last]
-path = "@IMAGENS@/Wallpapers/710621.jpg"
+path = "@IMAGENS@/Wallpapers/ChatGPT Image 1 de mar. de 2026, 17_36_05-recortada.png"
 
 [wallpaper.monitors.@SAIDA@]
-path = "@IMAGENS@/Wallpapers/710621.jpg"
+path = "@IMAGENS@/Wallpapers/ChatGPT Image 1 de mar. de 2026, 17_36_05-recortada.png"
 
 [widget.sidera_rapido]
 glyph = "adjustments-horizontal"
