@@ -244,8 +244,8 @@ app_grid = true
 current_workspace_only = true
 
 [theme]
-custom_palette = "Sidera"
-source = "wallpaper"
+custom_palette = "Sidera Yuno"
+source = "custom"
 wallpaper_scheme = "m3-content"
 
 [wallpaper.default]
