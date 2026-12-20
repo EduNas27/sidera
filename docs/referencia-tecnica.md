@@ -40,7 +40,7 @@ explicação em `sc.EXPLICA`) e as duas telas montam os controles sozinhas.
 | Noctalia (interface, vence a base) | `~/.local/state/noctalia/settings.toml` | `estado/` |
 | Launcher | `~/.config/rofi/sidera.rasi` | `config/rofi/` |
 | Kitty, zsh, starship, fastfetch | `~/.config/kitty/`, `~/.zshrc`, `~/.config/starship.toml`, `~/.config/fastfetch/` | `config/` |
-| Lógica, app, TUI, scripts | `~/.local/bin/` | `bin/` |
+| Lógica, app, TUI, scripts | `~/.local/bin/` (links para o `bin/` do repositório, criados por `instalar.sh --ferramentas`) | `bin/` (a fonte: o código é editado aqui) |
 | Preferências locais | `~/.config/sidera/` (captura, widgets, shell, launcher, perfis, último funcionando) | fora do repo |
 | Prévias pendentes | `~/.cache/sidera/previa-<tipo>.json` | — |
 | Guias | `docs/*.md` (lidos pelo app e pela TUI) | `docs/` |
@@ -60,8 +60,12 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 - **Prévia:** escala, tamanho da interface e atalhos gravam `previa-<tipo>.json` e abrem um
   processo vigia; sem confirmação no prazo, o vigia volta. Confirmar e desfazer disputam o arquivo
   por `rename` atômico.
-- **Commit:** `commit()` roda `sincronizar.sh` (sistema → repo, com marcadores no lugar do que é
-  de cada máquina) e faz o commit em português.
+- **Commit:** `commit()` anota as configurações já pendentes no repo, roda `sincronizar.sh` (só
+  configurações: `config/`, `estado/` e a colinha, com marcadores no lugar do que é de cada máquina) e
+  commita em português apenas os arquivos de configuração que mudaram nessa ação
+  (`git commit --only -- <arquivos>`). Código nunca entra: o sync não copia `~/.local/bin` e
+  `codigo_pendente()` só conta o que ficou de fora para o aviso. A lista `CONFIG_NO_REPO` tem de
+  bater com o `sincronizar.sh`.
 - **Busca:** `busca_global()` procura em títulos, explicações e atalhos; cada seção declara seus
   grupos e âncoras.
 - **Botão da barra:** `custom_button` nativo do Noctalia (`widget.sidera_rapido`).
@@ -133,7 +137,8 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 
 `./instalar.sh` detecta a distro (Fedora e Arch principais; Debian/Ubuntu e openSUSE como
 tentativa), a tela e a escala, a bateria, o leitor de digital, o Btrfs e as pastas do usuário.
-Opções: `--dry-run`, `--so-configs`, `--sim`. Os nomes dos pacotes por distro estão em
+Opções: `--dry-run`, `--so-configs` (só configs), `--ferramentas` (só os links de `~/.local/bin`
+para `bin/`, com backup do que existir e remoção de links quebrados), `--sim`. Os nomes dos pacotes por distro estão em
 `pacotes.conf`.
 
 No Fedora, `instala_pacotes` faz: `rpm -q --whatprovides` (já instalado) → `dnf repoquery

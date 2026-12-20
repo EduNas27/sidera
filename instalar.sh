@@ -3,7 +3,8 @@
 #
 # Uso:  ./instalar.sh               tudo (pacotes, ajustes do sistema e configs)
 #       ./instalar.sh --dry-run     só mostra o que faria; não muda nada
-#       ./instalar.sh --so-configs  só copia as configs (sem pacotes, sem sudo)
+#       ./instalar.sh --so-configs  só copia as configs (sem pacotes, sem sudo, sem as ferramentas)
+#       ./instalar.sh --ferramentas  só liga ~/.local/bin às ferramentas deste repositório
 #       ./instalar.sh --sim         responde "sim" às perguntas (paru, zsh)
 #       ./instalar.sh --externos    Fedora: aceita repositórios externos sem perguntar
 #       ./instalar.sh --sem-externos  Fedora: nunca habilita repositório externo
@@ -22,7 +23,7 @@ set -euo pipefail
 R="$(cd "$(dirname "$0")" && pwd)"
 C="${XDG_CONFIG_HOME:-$HOME/.config}"
 BK="$HOME/backup-sidera-$(date +%Y-%m-%d-%H%M%S)"
-DRY=false; SO_CONFIGS=false; SIM=false; EXTERNOS=perguntar; PROCURAR=()
+DRY=false; SO_CONFIGS=false; SO_FERRAMENTAS=false; SIM=false; EXTERNOS=perguntar; PROCURAR=()
 for a in "$@"; do
     if [ "${#PROCURAR[@]}" -gt 0 ] || [ "${PROCURANDO:-}" = 1 ]; then PROCURAR+=("$a"); continue; fi
     case "$a" in
@@ -31,8 +32,9 @@ for a in "$@"; do
         --procurar)              PROCURANDO=1 ;;
         --dry-run)               DRY=true ;;
         --so-configs|--sem-sudo) SO_CONFIGS=true ;;
+        --ferramentas)           SO_FERRAMENTAS=true ;;
         --sim|-y)                SIM=true ;;
-        -h|--help)               sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)               sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "opção desconhecida: $a (veja --help)" >&2; exit 2 ;;
     esac
 done
@@ -480,6 +482,31 @@ coloca() {
     fi
 }
 
+# O código das ferramentas é editado neste repositório (a fonte). Em ~/.local/bin ficam
+# links simbólicos para cá: o que muda aqui vale na próxima vez que a ferramenta abrir, e o
+# commit automático do app nunca copia código de volta (só grava configurações).
+instala_ferramentas() {
+    aviso "Ferramentas: ~/.local/bin → $R/bin (links)"
+    local f d n
+    for f in "$R"/bin/*; do
+        [ -f "$f" ] || continue                          # pula __pycache__
+        n="${f##*/}"; d="$HOME/.local/bin/$n"
+        if [ "$(readlink "$d" 2>/dev/null)" = "$f" ]; then continue; fi
+        if $DRY; then info "[dry-run] link $d → $f"; continue; fi
+        if [ -e "$d" ] || [ -L "$d" ]; then
+            mkdir -p "$BK/.local/bin"; cp -a "$d" "$BK/.local/bin/$n"
+        fi
+        mkdir -p "$HOME/.local/bin"; ln -sfn "$f" "$d"
+    done
+    # links que apontavam para uma ferramenta que saiu do repositório
+    for d in "$HOME"/.local/bin/*; do
+        [ -L "$d" ] && [ ! -e "$d" ] && case "$(readlink "$d")" in "$R"/bin/*)
+            if $DRY; then info "[dry-run] remove link quebrado $d"; else rm -f "$d"; fi ;; esac
+    done
+    d="$HOME/.local/share/applications/sidera.desktop"
+    cmp -s "$R/aplicativos/sidera.desktop" "$d" || coloca aplicativos/sidera.desktop "$d"
+}
+
 instala_configs() {
     aviso "Arquivos do tema (backup do que existir em $BK)"
     local f
@@ -505,8 +532,6 @@ instala_configs() {
     coloca config/qt6ct/qt6ct.conf              "$C/qt6ct/qt6ct.conf"
     coloca config/xdg-terminals.list            "$C/xdg-terminals.list"
     coloca config/mimeapps.list                 "$C/mimeapps.list"
-    for f in "$R"/bin/*; do coloca "bin/${f##*/}" "$HOME/.local/bin/${f##*/}"; done
-    coloca aplicativos/sidera.desktop           "$HOME/.local/share/applications/sidera.desktop"
     coloca documentos/atalhos-sidera.txt        "$DOCUMENTOS/atalhos-sidera.txt"
 
     # Imagens do Sidera: só as que ainda não existem (nada é sobrescrito)
@@ -562,6 +587,11 @@ if [ "${#PROCURAR[@]}" -gt 0 ] || [ "${PROCURANDO:-}" = 1 ]; then   # --procurar
     done
     exit 0
 fi
+if $SO_FERRAMENTAS; then
+    instala_ferramentas
+    [ -d "$BK" ] && info "Backup do que foi substituído: $BK"
+    exit 0
+fi
 if ! $SO_CONFIGS; then
     if [ "${#SUDO[@]}" -gt 0 ] && ! $DRY; then
         aviso "Vou usar sudo para: pacotes, Flathub e ajustes do sistema (bateria, snapper, fstrim)."
@@ -571,6 +601,7 @@ if ! $SO_CONFIGS; then
     fonte_outfit
 fi
 instala_configs
+$SO_CONFIGS || instala_ferramentas
 recarrega
 
 if [ "${#MANUAL[@]}" -gt 0 ]; then

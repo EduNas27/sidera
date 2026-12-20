@@ -2,6 +2,11 @@
 # Sidera — copia as configurações ATUAIS do sistema para este repositório.
 # Chamado pelo app/menu Sidera antes de cada commit automático. Não apaga nada fora daqui.
 #
+# Só configurações: config/, estado/ e a colinha (documentos/atalhos-sidera.txt); a lista
+# CONFIG_NO_REPO do sidera_comum.py tem de bater com isto. Código (bin/, aplicativos/,
+# sistema/) NUNCA vem para cá: ele é editado no repositório, que é a fonte, e instalado
+# com ./instalar.sh --ferramentas (links em ~/.local/bin).
+#
 # O repositório guarda marcadores no lugar do que é desta máquina: @HOME@, @IMAGENS@,
 # @DOCUMENTOS@ e @SAIDA@ (o instalar.sh troca pelos valores detectados). Imagens
 # importadas, avatar e player escolhido são pessoais e não vêm para cá.
@@ -60,10 +65,6 @@ cp_if "$C/qt6ct/qt6ct.conf"                    "$R/config/qt6ct/qt6ct.conf"
 cp_if "$C/xdg-terminals.list"                  "$R/config/xdg-terminals.list"
 cp_if "$C/mimeapps.list"                       "$R/config/mimeapps.list"
 
-for f in sidera sidera_comum.py sidera-app sidera-launcher sidera-rofi-clip sidera-rofi-musica sidera-ayugram umbriel-touchpad-toggle sidera-ajuda sidera-captura sidera-widgets sidera-rapido; do
-    cp_if "$HOME/.local/bin/$f" "$R/bin/$f"
-done
-cp_if "$HOME/.local/share/applications/sidera.desktop" "$R/aplicativos/sidera.desktop"
 cp_if "$DOCUMENTOS/atalhos-sidera.txt"         "$R/documentos/atalhos-sidera.txt"
 
 marcadores "$R"/config/noctalia/*.toml "$R/estado/noctalia-settings.toml" "$R"/config/umbriel/*.toml \

@@ -166,19 +166,63 @@ def cfg_set(path: str, value) -> Resultado:
 _commit_lock = threading.Lock()
 
 
+# O que o sincronizar.sh grava no repositório (só configurações; tem de bater com ele).
+# Todo o resto (bin/, aplicativos/, sistema/, docs…) é código editado no próprio repositório.
+CONFIG_NO_REPO = ("config", "estado", "documentos/atalhos-sidera.txt")
+
+
+def _git(*args: str, timeout: int = 60) -> Resultado:
+    return run("git", "-C", str(REPO), *args, timeout=timeout)
+
+
+def _git_status(*args: str) -> list[str]:
+    """Linhas do `git status --porcelain -z` (sem strip: o 1º caractere é o estado do índice)."""
+    try:
+        p = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "-z", "--no-renames",
+                            "--untracked-files=all", "--", *args],
+                           capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [i[3:] for i in p.stdout.split("\0") if len(i) > 3] if p.returncode == 0 else []
+
+
+def _config_pendente() -> dict[str, str]:
+    """Configurações do repo com mudança não commitada → hash do conteúdo ("" = apagado)."""
+    estado = {}
+    for caminho in _git_status(*CONFIG_NO_REPO):
+        f = REPO / caminho
+        estado[caminho] = hashlib.sha1(f.read_bytes()).hexdigest() if f.is_file() else ""
+    return estado
+
+
+def codigo_pendente() -> list[str]:
+    """Arquivos fora das configurações com mudança não commitada (o commit automático não mexe)."""
+    return _git_status(".", *(f":(exclude){p}" for p in CONFIG_NO_REPO))
+
+
 def commit(msg: str) -> str:
-    """Sincroniza as configs para o repo e faz um commit em português."""
+    """Sincroniza as configs para o repo e faz um commit em português só com os arquivos de
+    configuração que ESTA ação mudou. Código nunca entra: mudança de código não commitada fica
+    como está (nem é copiada de ~/.local/bin, nem adicionada, nem commitada)."""
     if os.environ.get("SIDERA_SEM_COMMIT"):          # testes: aplica, mas não grava no git
         return f"(teste, sem commit) {msg}"
     if not (REPO / ".git").exists():
         return f"repositório {curto(REPO)} não encontrado (sem commit)"
     with _commit_lock:
+        antes = _config_pendente()
         run(str(REPO / "sincronizar.sh"), timeout=120)
-        run("git", "-C", str(REPO), "add", "-A")
-        ok, out = run("git", "-C", str(REPO), "commit", "-q", "-m", msg)
+        depois = _config_pendente()
+        mudou = sorted(p for p, h in depois.items() if antes.get(p) != h)
+        codigo = codigo_pendente()
+        fora = (f" (código não commitado ficou de fora: {len(codigo)} arquivo"
+                f"{'s' if len(codigo) > 1 else ''})") if codigo else ""
+        if not mudou:
+            return "nada mudou no repositório" + fora
+        _git("add", "-A", "--", *mudou)
+        ok, out = _git("commit", "-q", "--only", "-m", msg, "--", *mudou)
     if ok:
-        return f"commit: {msg}"
-    return "nada mudou no repositório" if "nothing to commit" in out or "nada a submeter" in out else out
+        return f"commit: {msg}{fora}"
+    return ("nada mudou no repositório" + fora) if "nothing to commit" in out or "nada a submeter" in out else out
 
 
 def feito(ok: bool, msg_commit: str, erro: str = "") -> Resultado:

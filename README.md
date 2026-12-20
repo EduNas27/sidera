@@ -115,6 +115,7 @@ manualmente", sem interromper o resto.
 |---|---|
 | `--dry-run` | Só mostra o que faria (pacotes, comandos com sudo, arquivos copiados). |
 | `--so-configs` | Só copia as configurações, sem pacotes e sem sudo. |
+| `--ferramentas` | Só liga `~/.local/bin` às ferramentas do repositório (links para `bin/`, com backup do que existir). O código vive no repositório; a instalação completa já faz isso. |
 | `--sim` | Responde "sim" às perguntas (instalar o paru, usar o zsh). |
 | `--externos` | Fedora: puxa de repositórios externos sem perguntar (a primeira fonte achada: Terra/RPM Fusion antes do COPR). |
 | `--sem-externos` | Fedora: nunca habilita repositório externo; o que faltar vai para "instalar manualmente". |
@@ -248,7 +249,8 @@ Aplicar e Desfazer. Como o terminal não recebe a tecla Super, em Atalhos a comb
 - **Uma atualização do Noctalia/Umbriel quebrou algo:** a notificação do login, ou App → Sobre e
   diagnóstico → Restaurar último funcionando.
 - **Um ajuste que não ficou bom:** cada ajuste é um commit. Veja com `git log` no clone e
-  volte com `git revert <commit>`, depois rode `./instalar.sh --so-configs`.
+  volte com `git revert <commit>`, depois rode `./instalar.sh --so-configs`. Código volta sozinho: as
+  ferramentas em `~/.local/bin` são links para o repositório.
 - **O que existia antes do Sidera:** cada instalação guarda os arquivos substituídos em
   `~/backup-sidera-<data>/`, com os mesmos caminhos a partir da pasta pessoal. Copie de volta
   o que quiser.
@@ -270,7 +272,7 @@ Aplicar e Desfazer. Como o terminal não recebe a tecla Super, em Atalhos a comb
 | `imagens/` | Papéis de parede, banner, GIF e avatar criados para o Sidera |
 | `sistema/` | Regra udev da bateria e ações do snapper no dnf |
 | `pacotes.conf` | Nomes dos pacotes em cada distro |
-| `instalar.sh` / `sincronizar.sh` | Instalação, e cópia do estado atual para o repositório |
+| `instalar.sh` / `sincronizar.sh` | Instalação, e cópia das configurações atuais para o repositório (nunca código) |
 
 O repositório guarda marcadores (`@HOME@`, `@IMAGENS@`, `@DOCUMENTOS@`, `@SAIDA@`) no lugar do
 que é de cada máquina. O `instalar.sh` troca pelos valores detectados, e o `sincronizar.sh`
@@ -304,6 +306,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 19/12/2026 | Incidente e correção do commit automático: ao desligar um widget, o app copiou `~/.local/bin` por cima de `bin/` e fez `git add -A`, apagando código não commitado e levando o ajudante da digital para o commit "Widgets: sistema desligado" (7bdfc03). Agora o repositório é a fonte do código (`~/.local/bin` são links, `instalar.sh --ferramentas`), o sync só copia configurações e o commit automático grava só os arquivos de configuração da ação; código pendente fica de fora, com aviso | Aviso do app após cada ajuste | `git revert` do commit e `./instalar.sh --ferramentas` | (próximo commit) | — |
 | 19/12/2026 | Fastfetch ao abrir o Kitty voltou a aparecer: o Sidera passa a reconhecer o Kitty pelo processo pai (a sessão já passava SHLVL=1 e o teste antigo falhava). `Ctrl+L` segue limpando e mostrando o fastfetch sem o comando visível | App → Terminal e shell | `git revert` do commit | 0578058 | — |
 | 19/12/2026 | Guia rápido de consulta em PDF (ferramentas de gerenciamento, onde mudar cada coisa, atalhos, socorro). "A sessão não abre": o caminho do `instalar.sh` passa a valer em qualquer pasta do repositório | `ferramentas/guia-pdf/consulta.py` | `git revert` do commit | 9052e12 | — |
 | 19/12/2026 | Instalador no Fedora: confere o que já está instalado, instala o que falta e, para o que não existe no Fedora, procura na internet (Terra, RPM Fusion, COPR, conferindo versão e arquitetura) e pergunta de onde puxar; driver de vídeo da gravação pela placa (AMD/Intel); `--externos`, `--sem-externos`, `--procurar` | `./instalar.sh` | `--sem-externos`; `git revert` do commit | 59a8787 | — |

@@ -103,7 +103,7 @@ perfil deste notebook, exportar (um arquivo `.json` em Documentos) e importar.
 | Quero voltar o sistema inteiro | App → Sistema → Backup: pontos do snapper e Btrfs Assistant. |
 | Gravação aparece como indisponível | Falta o driver de vídeo do RPM Fusion: veja [Instalação](referencia-tecnica.md#instalação). |
 | Microfone chiando ou estourado na gravação | Baixe o volume de entrada no painel de áudio do Noctalia (uns 35%). |
-| A sessão não abre | Entre em outra sessão ou no console (`Ctrl+Alt+F3`) e rode `instalar.sh --so-configs` na pasta do repositório (`~/sidera` se instalou pelo README; o caminho está na linha `REPO` de `~/.config/sidera/instalacao.conf`). |
+| A sessão não abre | Entre em outra sessão ou no console (`Ctrl+Alt+F3`) e rode `instalar.sh --so-configs` (e `instalar.sh --ferramentas`, se faltar algum programa do Sidera) na pasta do repositório (`~/sidera` se instalou pelo README; o caminho está na linha `REPO` de `~/.config/sidera/instalacao.conf`). |
 
 ## O que não muda pela interface
 
