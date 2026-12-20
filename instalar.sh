@@ -8,6 +8,8 @@
 #       ./instalar.sh --sim         responde "sim" às perguntas (paru, zsh)
 #       ./instalar.sh --externos    Fedora: aceita repositórios externos sem perguntar
 #       ./instalar.sh --sem-externos  Fedora: nunca habilita repositório externo
+#       ./instalar.sh --greeter     troca a tela de login pelo Noctalia Greeter sem perguntar
+#       ./instalar.sh --sem-greeter  mantém a tela de login atual (GDM, SDDM…)
 #       ./instalar.sh --procurar <pacote…>  Fedora: só procura onde cada pacote existe
 #
 # Fedora: confere o que já está instalado, instala o que falta pelos repositórios
@@ -23,18 +25,20 @@ set -euo pipefail
 R="$(cd "$(dirname "$0")" && pwd)"
 C="${XDG_CONFIG_HOME:-$HOME/.config}"
 BK="$HOME/backup-sidera-$(date +%Y-%m-%d-%H%M%S)"
-DRY=false; SO_CONFIGS=false; SO_FERRAMENTAS=false; SIM=false; EXTERNOS=perguntar; PROCURAR=()
+DRY=false; SO_CONFIGS=false; SO_FERRAMENTAS=false; SIM=false; EXTERNOS=perguntar; GREETER=perguntar; PROCURAR=()
 for a in "$@"; do
     if [ "${#PROCURAR[@]}" -gt 0 ] || [ "${PROCURANDO:-}" = 1 ]; then PROCURAR+=("$a"); continue; fi
     case "$a" in
         --externos)              EXTERNOS=sim ;;
         --sem-externos)          EXTERNOS=nao ;;
+        --greeter)               GREETER=sim ;;
+        --sem-greeter)           GREETER=nao ;;
         --procurar)              PROCURANDO=1 ;;
         --dry-run)               DRY=true ;;
         --so-configs|--sem-sudo) SO_CONFIGS=true ;;
         --ferramentas)           SO_FERRAMENTAS=true ;;
         --sim|-y)                SIM=true ;;
-        -h|--help)               sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)               sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "opção desconhecida: $a (veja --help)" >&2; exit 2 ;;
     esac
 done
@@ -462,6 +466,63 @@ fonte_outfit() {
     faz curl -fsSL -o "$F/OFL.txt" "https://github.com/google/fonts/raw/main/ofl/outfit/OFL.txt" || true
 }
 
+# ------------------------------------------------------------------ tela de login
+# Noctalia Greeter (greetd) no lugar do GDM/SDDM, como em /usr/share/doc/noctalia-greeter/installation.md.
+# O gerenciador antigo só é DESATIVADO (não removido) e a troca vale no próximo boot (sem --now, não
+# derruba a sessão). Volta: Ctrl+Alt+F3 (ou SSH) → sudo systemctl disable greetd;
+# sudo systemctl enable --force <antigo>; sudo systemctl reboot. Backup em /root/backup-greeter-<data>.
+tela_de_login() {
+    tem systemctl || return 0
+    local atual; atual="$(basename "$(readlink /etc/systemd/system/display-manager.service 2>/dev/null || true)" .service)"
+    if [ "$atual" = greetd ] && grep -q noctalia-greeter-session /etc/greetd/config.toml 2>/dev/null; then
+        aviso "Tela de login"; info "já é o Noctalia Greeter"; return 0
+    fi
+    case "$GREETER" in
+        nao) return 0 ;;
+        perguntar)
+            aviso "Tela de login"
+            info "Hoje: ${atual:-nenhum gerenciador de login}. O Sidera usa o Noctalia Greeter (greetd)."
+            info "O atual só é desativado; volta: Ctrl+Alt+F3 → sudo systemctl disable greetd && sudo systemctl enable --force ${atual:-gdm}"
+            if ! $SIM && ! $DRY && [ ! -t 0 ]; then info "sem terminal: mantive a tela atual (use --greeter)"; return 0; fi
+            pergunta "Trocar a tela de login pelo Noctalia Greeter (vale no próximo boot)?" || return 0 ;;
+        sim) aviso "Tela de login" ;;
+    esac
+    if ! tem noctalia-greeter-session && ! $DRY; then
+        case "$DISTRO" in
+            fedora) faz "${SUDO[@]}" dnf install -y greetd noctalia-greeter ;;
+            arch)   faz "${SUDO[@]}" pacman -S --needed --noconfirm greetd
+                    if [ -n "${AJUDA:-}" ]; then faz "$AJUDA" -S --needed --noconfirm noctalia-greeter; fi ;;
+        esac
+        tem noctalia-greeter-session || { MANUAL+=("Noctalia Greeter (greetd + noctalia-greeter): a tela de login ficou a atual"); return 0; }
+    fi
+    $DRY && ! tem noctalia-greeter-session && info "[dry-run] instalaria greetd + noctalia-greeter"
+    local bk gu G=/var/lib/noctalia-greeter
+    bk="/root/backup-greeter-$(date +%Y%m%d-%H%M%S)"
+    gu="$(sed -n 's/^user *= *"\(.*\)"/\1/p' /etc/greetd/config.toml 2>/dev/null | head -1 || true)"; gu="${gu:-greetd}"
+    info "greetd abre o Noctalia Greeter (usuário $gu); backup em $bk"
+    faz "${SUDO[@]}" mkdir -p "$bk"
+    [ -e /etc/greetd/config.toml ] && faz "${SUDO[@]}" cp -a /etc/greetd/config.toml "$bk/greetd-config.toml"
+    # A fonte Outfit tem de ficar no sistema: o usuário do greeter não enxerga o $HOME.
+    if [ -e "$HOME/.local/share/fonts/Outfit/Outfit[wght].ttf" ]; then
+        faz "${SUDO[@]}" install -D -m 644 "$HOME/.local/share/fonts/Outfit/Outfit[wght].ttf" "/usr/local/share/fonts/Outfit/Outfit[wght].ttf"
+        faz "${SUDO[@]}" fc-cache -f /usr/local/share/fonts/Outfit >/dev/null
+    fi
+    local cfg; cfg="$(mktemp)"
+    printf '%s\n' "# Sidera — greetd abre o Noctalia Greeter. Original em $bk/greetd-config.toml" \
+        "[terminal]" "vt = 1" "" "[default_session]" 'command = "/usr/bin/noctalia-greeter-session"' "user = \"$gu\"" > "$cfg"
+    faz "${SUDO[@]}" install -D -m 644 "$cfg" /etc/greetd/config.toml
+    faz "${SUDO[@]}" systemd-tmpfiles --create noctalia-greeter.conf || true
+    faz "${SUDO[@]}" noctalia-greeter-apply-appearance --setup-system || true
+    sed "s|@USUARIO@|$(esc_sub "${USER:-$(id -un)}")|g" "$R/sistema/greeter.toml" > "$cfg"
+    [ -e "$G/greeter.toml" ] && faz "${SUDO[@]}" cp -a "$G/greeter.toml" "$bk/greeter.toml"
+    faz "${SUDO[@]}" install -D -m 644 -o "$gu" -g "$gu" "$cfg" "$G/greeter.toml"
+    rm -f "$cfg"
+    [ -n "$atual" ] && [ "$atual" != greetd ] && { faz "${SUDO[@]}" systemctl disable "$atual.service" || true; }
+    faz "${SUDO[@]}" systemctl enable --force greetd.service
+    info "Pronto: o Noctalia Greeter aparece no próximo boot. Cores e papel de parede: Configurações do"
+    info "Noctalia → Segurança → Noctalia Greeter → Sincronizar agora (com a sessão Umbriel aberta)."
+}
+
 # ------------------------------------------------------------------ arquivos do tema
 # coloca <origem no repo> <destino>: backup do destino e cópia; arquivos de texto têm os
 # marcadores @HOME@ @IMAGENS@ @DOCUMENTOS@ @SAIDA@ trocados pelos valores detectados.
@@ -595,11 +656,12 @@ if $SO_FERRAMENTAS; then
 fi
 if ! $SO_CONFIGS; then
     if [ "${#SUDO[@]}" -gt 0 ] && ! $DRY; then
-        aviso "Vou usar sudo para: pacotes, Flathub e ajustes do sistema (bateria, snapper, fstrim)."
+        aviso "Vou usar sudo para: pacotes, Flathub, ajustes do sistema (bateria, snapper, fstrim) e a tela de login."
     fi
     instala_pacotes
     ajustes_sistema
     fonte_outfit
+    tela_de_login
 fi
 instala_configs
 $SO_CONFIGS || instala_ferramentas

@@ -1,0 +1,30 @@
+# Sidera — Noctalia Greeter (/var/lib/noctalia-greeter/greeter.toml), colocado pelo instalar.sh.
+# Cores e papel de parede vêm do Sync do Noctalia
+# (Configurações → Segurança → Noctalia Greeter → Sincronizar agora).
+[session]
+default = "Umbriel"
+
+[user]
+default = "@USUARIO@"
+
+[appearance]
+scheme = "Synced"
+theme_mode = "dark"
+font_family = "Outfit"
+hide_logo = true
+scheme_selector_position = "hidden"
+power_buttons_position = "bottom-right"
+
+[clock]
+position = "top-left"
+time_format = "{:%H:%M}"
+date_format = "%A, %d de %B"
+time_font_size = 72
+date_font_size = 18
+
+[keyboard]
+layout = "br"
+numlock = true
+
+[idle]
+timeout = 0

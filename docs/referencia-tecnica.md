@@ -199,7 +199,9 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 `./instalar.sh` detecta a distro (Fedora e Arch principais; Debian/Ubuntu e openSUSE como
 tentativa), a tela e a escala, a bateria, o leitor de digital, o Btrfs e as pastas do usuário.
 Opções: `--dry-run`, `--so-configs` (só configs), `--ferramentas` (só os links de `~/.local/bin`
-para `bin/`, com backup do que existir e remoção de links quebrados), `--sim`. Os nomes dos pacotes por distro estão em
+para `bin/`, com backup do que existir e remoção de links quebrados), `--sim`. `--greeter`/`--sem-greeter`: troca (ou não) a tela de login pelo Noctalia Greeter
+(`tela_de_login`: greetd → `noctalia-greeter-session`, `sistema/greeter.toml` com o usuário, fonte Outfit em
+`/usr/local/share/fonts`, gerenciador antigo só desativado, backup em `/root/backup-greeter-<data>`; sem a opção, pergunta). Os nomes dos pacotes por distro estão em
 `pacotes.conf`.
 
 No Fedora, `instala_pacotes` faz: `rpm -q --whatprovides` (já instalado) → `dnf repoquery
