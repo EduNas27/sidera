@@ -86,6 +86,7 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
     box_width = 256.00999999999999
     cx = 1315.6099999999999
     cy = 123.75
+    enabled = false
     output = "@SAIDA@"
     placement_height = 864.0
     placement_width = 1536.0
