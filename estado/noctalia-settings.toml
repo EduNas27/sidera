@@ -83,10 +83,10 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
         opacity = 0.90000000000000002
 
     [desktop_widgets.widget.sidera_midia]
-    box_height = 320.0
-    box_width = 280.0
+    box_height = 120.0
+    box_width = 380.0
     cx = 1315.6099999999999
-    cy = 247.75
+    cy = 147.75
     enabled = true
     output = "@SAIDA@"
     placement_height = 864.0
@@ -96,11 +96,11 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
 
         [desktop_widgets.widget.sidera_midia.settings]
         album_art_background = true
-        audio_visualizer = true
+        audio_visualizer = false
         background = true
         background_opacity = 0.45000000000000001
         hide_when_no_media = true
-        layout = "vertical"
+        layout = "horizontal"
 
     [desktop_widgets.widget.sidera_sistema]
     box_height = 96.0
