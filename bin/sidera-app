@@ -70,6 +70,12 @@ def css_da_paleta() -> str:
     window, label, button, entry, text {{ font-family: "Outfit"; }}
     .titulo-secao {{ font-size: 18pt; font-weight: 600; }}
     .dica {{ color: {c['sd-texto2']}; }}
+    .pessoas {{ background: {c['sd-superficie']}; border: 1px solid {c['sd-contorno']}; border-radius: 12px; padding: 4px; }}
+    .pessoas .pessoa:checked {{ background: alpha({c['sd-primaria']}, 0.22); }}
+    .pessoas .adicionar {{ color: {c['sd-secundaria']}; }}
+    .digital-maos, .digital-painel {{ padding: 16px; }}
+    .titulo-painel {{ font-size: 13pt; font-weight: 600; }}
+    .digital-msg {{ background: alpha({c['sd-primaria']}, 0.12); border-radius: 10px; padding: 10px; }}
     .miniatura {{ border-radius: 10px; border: 2px solid transparent; }}
     .miniatura.atual {{ border-color: {c['sd-primaria']}; }}
     .previa {{ border-radius: 12px; }}
@@ -1382,6 +1388,478 @@ class Captura(Secao):
         sc.abrir("xdg-open", str(p))
 
 
+def _rgb(hexa: str, alfa: float = 1.0):
+    h = hexa.lstrip("#")
+    return int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, alfa
+
+
+def _retangulo_arredondado(cr, x, y, w, h, r):
+    r = min(r, w / 2, h / 2)
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+    cr.close_path()
+
+
+class Maos(Gtk.DrawingArea):
+    """As duas mãos: clicar num dedo escolhe; cadastrados acesos; o escolhido com contorno."""
+    # dedo → (centro x, base y, largura, altura, ângulo em graus) numa área de 460 × 250
+    GEOM = {
+        "left-little-finger": (95, 135, 24, 66, -8), "left-ring-finger": (128, 130, 26, 92, -4),
+        "left-middle-finger": (162, 128, 26, 102, 0), "left-index-finger": (196, 130, 26, 92, 4),
+        "left-thumb": (222, 205, 24, 64, 48),
+        "right-thumb": (238, 205, 24, 64, -48), "right-index-finger": (264, 130, 26, 92, -4),
+        "right-middle-finger": (298, 128, 26, 102, 0), "right-ring-finger": (332, 130, 26, 92, 4),
+        "right-little-finger": (365, 135, 24, 66, 8),
+    }
+    PALMAS = {"esq": (82, 128, 126, 112), "dir": (252, 128, 126, 112)}
+
+    def __init__(self, ao_clicar):
+        super().__init__(content_width=460, content_height=270, hexpand=True, halign=Gtk.Align.CENTER)
+        self.cadastrados: set[str] = set()
+        self.escolhido = ""
+        self.sobre = ""
+        self.ao_clicar = ao_clicar
+        self.set_draw_func(self.desenhar)
+        clique = Gtk.GestureClick()
+        clique.connect("released", lambda _g, _n, x, y: self._clique(x, y))
+        self.add_controller(clique)
+        mov = Gtk.EventControllerMotion()
+        mov.connect("motion", lambda _c, x, y: self._mover(x, y))
+        mov.connect("leave", lambda _c: self._mover(-1, -1))
+        self.add_controller(mov)
+
+    def _caminho(self, cr, dedo):
+        x, y, w, h, ang = self.GEOM[dedo]
+        cr.save()
+        cr.translate(x, y)
+        cr.rotate(math.radians(ang))
+        _retangulo_arredondado(cr, -w / 2, -h, w, h, w / 2)
+        cr.restore()
+
+    def _dedo_em(self, x, y) -> str:
+        sup = cairo.ImageSurface(cairo.FORMAT_A8, 1, 1)
+        cr = cairo.Context(sup)
+        ox, oy = self._origem()
+        for d in self.GEOM:
+            cr.new_path()
+            self._caminho(cr, d)
+            if cr.in_fill(x - ox, y - oy):
+                return d
+        return ""
+
+    def _origem(self):
+        return (self.get_width() - 460) / 2, 0
+
+    def _clique(self, x, y):
+        d = self._dedo_em(x, y)
+        if d:
+            self.ao_clicar(d)
+
+    def _mover(self, x, y):
+        d = self._dedo_em(x, y) if x >= 0 else ""
+        if d != self.sobre:
+            self.sobre = d
+            self.set_cursor(Gdk.Cursor.new_from_name("pointer" if d else "default"))
+            self.set_tooltip_text(sc.ROTULO_DEDO.get(d) if d else None)
+            self.queue_draw()
+
+    def desenhar(self, _a, cr, w, h):
+        c = sc.cores()
+        ox, oy = self._origem()
+        cr.translate(ox, oy)
+        for mao, (x, y, pw, ph) in self.PALMAS.items():
+            _retangulo_arredondado(cr, x, y, pw, ph, 30)
+            cr.set_source_rgba(*_rgb(c["sd-variante"]))
+            cr.fill_preserve()
+            cr.set_source_rgba(*_rgb(c["sd-contorno"]))
+            cr.set_line_width(1.5)
+            cr.stroke()
+            cr.set_source_rgba(*_rgb(c["sd-texto2"]))
+            cr.select_font_face("Outfit")
+            cr.set_font_size(12)
+            txt = "Mão esquerda" if mao == "esq" else "Mão direita"
+            ext = cr.text_extents(txt)
+            cr.move_to(x + pw / 2 - ext.width / 2, y + ph + 22)
+            cr.show_text(txt)
+        for d in self.GEOM:
+            self._caminho(cr, d)
+            aceso = d in self.cadastrados
+            if aceso:
+                cr.set_source_rgba(*_rgb(c["sd-primaria"], 0.85))
+            else:
+                cr.set_source_rgba(*_rgb(c["sd-variante"], 1))
+            cr.fill_preserve()
+            if d == self.escolhido:
+                cr.set_source_rgba(*_rgb(c["sd-texto"]))
+                cr.set_line_width(2.5)
+            elif d == self.sobre:
+                cr.set_source_rgba(*_rgb(c["sd-secundaria"]))
+                cr.set_line_width(1.8)
+            else:
+                cr.set_source_rgba(*_rgb(c["sd-primaria"] if aceso else c["sd-contorno"]))
+                cr.set_line_width(1.5)
+            cr.stroke()
+            if aceso:   # sulcos da digital na ponta
+                x, y, fw, fh, ang = self.GEOM[d]
+                cr.save()
+                cr.translate(x, y)
+                cr.rotate(math.radians(ang))
+                cr.set_source_rgba(*_rgb(c["sd-texto"], 0.8))
+                cr.set_line_width(1.2)
+                for i, r in enumerate((4, 7, 10)):
+                    cr.arc(0, -fh + 15 + i * 3, r, math.radians(200), math.radians(340))
+                    cr.new_sub_path()
+                cr.stroke()
+                cr.restore()
+
+
+class Anel(Gtk.DrawingArea):
+    """Anel de progresso do cadastro: n/N toques."""
+
+    def __init__(self):
+        super().__init__(content_width=124, content_height=124, halign=Gtk.Align.CENTER)
+        self.feito, self.total = 0, 0
+        self.set_draw_func(self.desenhar)
+
+    def definir(self, feito, total):
+        self.feito, self.total = feito, total
+        self.queue_draw()
+
+    def desenhar(self, _a, cr, w, h):
+        c = sc.cores()
+        cx, cy, r = w / 2, h / 2, min(w, h) / 2 - 8
+        cr.set_line_width(9)
+        cr.set_source_rgba(*_rgb(c["sd-contorno"]))
+        cr.arc(cx, cy, r, 0, 2 * math.pi)
+        cr.stroke()
+        if self.total:
+            cr.set_source_rgba(*_rgb(c["sd-primaria"]))
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            cr.arc(cx, cy, r, -math.pi / 2, -math.pi / 2 + 2 * math.pi * self.feito / self.total)
+            cr.stroke()
+        cr.set_source_rgba(*_rgb(c["sd-texto"]))
+        cr.select_font_face("Outfit")
+        cr.set_font_size(24)
+        t = f"{self.feito}/{self.total}" if self.total else "–"
+        e = cr.text_extents(t)
+        cr.move_to(cx - e.width / 2 - e.x_bearing, cy + 4)
+        cr.show_text(t)
+        cr.set_font_size(11)
+        cr.set_source_rgba(*_rgb(c["sd-texto2"]))
+        e = cr.text_extents("toques")
+        cr.move_to(cx - e.width / 2 - e.x_bearing, cy + 24)
+        cr.show_text("toques")
+
+
+class Digital(Secao):
+    TITULO, ICONE = "Digital", "auth-fingerprint-symbolic"
+    GRUPOS = ("digital",)
+    DICA = "Clique num dedo para cadastrar. Os dedos acesos já estão cadastrados."
+
+    def construir(self):
+        self.proc = None
+        self.pessoa = sc._eu()
+        self.dedo = ""
+        self.passos = 0
+        self.tem_leitor, nome_leitor, self.estagios = sc.digital_leitor()
+        # pessoas no topo
+        topo = Gtk.Box(spacing=6, css_classes=["pessoas"], halign=Gtk.Align.END)
+        self.botoes_pessoa = {}
+        grupo = None
+        for p in sc.digital_pessoas():
+            b = Gtk.ToggleButton(label=p["nome"] + (" (você)" if p["voce"] else ""), css_classes=["flat", "pessoa"])
+            if grupo:
+                b.set_group(grupo)
+            grupo = grupo or b
+            b.set_active(p["login"] == self.pessoa)
+            b.connect("toggled", lambda bt, lg=p["login"]: bt.get_active() and self.trocar_pessoa(lg))
+            self.botoes_pessoa[p["login"]] = (b, p)
+            topo.append(b)
+        topo.append(botao("+ Adicionar pessoa", self.adicionar_pessoa, "flat", "adicionar"))
+        self.corpo.append(topo)
+        if not self.tem_leitor:
+            st = Adw.ActionRow(title="Nenhum leitor de digital encontrado",
+                               subtitle="O fprintd não achou o leitor. Os ajustes abaixo valem quando ele aparecer.")
+            st.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic"))
+            g = Adw.PreferencesGroup()
+            g.add(st)
+            self.corpo.append(g)
+        # mãos + painel
+        linha = Gtk.Box(spacing=14)
+        cartao_maos = caixa(espaco=6, css_classes=["card", "digital-maos"], hexpand=True)
+        self.maos = Maos(self.escolher_dedo)
+        cartao_maos.append(self.maos)
+        self.resumo = rotulo("", "dica", xalign=0.5)
+        self.resumo.set_margin_bottom(12)
+        cartao_maos.append(self.resumo)
+        linha.append(cartao_maos)
+        self.painel = caixa(espaco=10, css_classes=["card", "digital-painel"])
+        self.painel.set_size_request(250, -1)
+        self.p_titulo = rotulo("Escolha um dedo", "titulo-painel")
+        self.p_estado = rotulo("", "dica")
+        self.anel = Anel()
+        self.p_msg = rotulo("Clique num dedo no desenho.", "digital-msg", wrap=True, xalign=0.5)
+        self.p_msg.set_justify(Gtk.Justification.CENTER)
+        bts = Gtk.Box(spacing=8, homogeneous=True)
+        self.b_cancelar = botao("Cancelar", self.cancelar)
+        self.b_testar = botao("Testar", self.testar, "suggested-action")
+        bts.append(self.b_cancelar)
+        bts.append(self.b_testar)
+        self.b_cadastrar = botao("Cadastrar este dedo", lambda: self.cadastrar(self.dedo), "suggested-action")
+        self.b_apagar = botao("Apagar este dedo", self.apagar_dedo, "destructive-action")
+        for w in (self.p_titulo, self.p_estado, self.anel, self.p_msg, bts, self.b_cadastrar, self.b_apagar):
+            self.painel.append(w)
+        linha.append(self.painel)
+        self.corpo.append(linha)
+        # onde vale
+        est = sc.digital_estado()
+        self.ancoras["digital"] = cartao_maos
+        onde = Adw.PreferencesGroup(title="Onde a digital vale",
+                                    description="A senha sempre continua funcionando.")
+        if est["avisos"]:
+            av = Adw.ActionRow(title="Algo desfez a configuração da digital", subtitle=" ".join(est["avisos"]))
+            av.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic"))
+            av.add_suffix(botao("Reaplicar", lambda: self.executar(sc.digital_reaplicar, depois=lambda ok: self.montar(),
+                                                                     ocupado="Reaplicando…"), "flat"))
+            onde.add(av)
+        if est["ajudante"] != "ok":
+            falta = est["ajudante"] == "falta"
+            aj = Adw.ActionRow(
+                title="Falta o ajudante da digital" if falta else "Ajudante da digital desatualizado",
+                subtitle=("Para usar a digital no login, no sudo e nas janelas de administrador, o Sidera "
+                          "instala um ajudante do sistema. Pede a senha de administrador uma vez."
+                          if falta else "A versão instalada é diferente da do Sidera. Atualize para usar a nova."))
+            aj.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic"))
+            aj.add_suffix(botao("Instalar ajudante" if falta else "Atualizar ajudante",
+                                lambda: self.executar(sc.digital_instalar_ajudante, depois=lambda ok: self.montar(),
+                                                      ocupado="Instalando o ajudante…"), "suggested-action"))
+            onde.add(aj)
+        for k, (titulo, expl) in sc.DIGITAL_ONDE.items():
+            r = Adw.SwitchRow(title=titulo, subtitle=expl, active=est[k])
+            r.set_sensitive(k == "bloqueio" or est["ajudante"] != "falta")
+            r.connect("notify::active", lambda row, _p, k=k: self.mudar_onde(k, row))
+            onde.add(r)
+        chave = Adw.ActionRow(title="Chaveiro de senhas",
+                              subtitle="Ao entrar pela digital, o sistema pede a sua senha uma vez para abrir o "
+                                       "chaveiro (senhas do Wi-Fi, navegador…). A digital não guarda a senha, por "
+                                       "isso não consegue abrir o chaveiro sozinha.")
+        chave.add_prefix(Gtk.Image(icon_name="dialog-password-symbolic"))
+        onde.add(chave)
+        self.corpo.append(onde)
+        # rodapé
+        rod = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        self.b_remover = botao("Remover esta pessoa", self.remover_pessoa, "flat")
+        self.b_apagar_todas = botao("", self.apagar_todas, "destructive-action")
+        rod.append(self.b_remover)
+        rod.append(self.b_apagar_todas)
+        self.corpo.append(rod)
+        self.atualizar_pessoa()
+
+    # ---------------------------------------------------------------- pessoas
+    def nome_pessoa(self):
+        return self.botoes_pessoa.get(self.pessoa, (None, {"nome": self.pessoa}))[1]["nome"]
+
+    def trocar_pessoa(self, login):
+        if login == self.pessoa:
+            return
+        self.cancelar()
+        self.pessoa, self.dedo = login, ""
+        self.atualizar_pessoa()
+
+    def atualizar_pessoa(self):
+        voce = self.pessoa == sc._eu()
+        self.b_remover.set_visible(not voce)
+        self.b_apagar_todas.set_label(f"Apagar todas as digitais de {self.nome_pessoa()}")
+        self.resumo.set_text("Consultando o leitor…" if voce else "Consultando (pode pedir a senha de administrador)…")
+        self.painel_estado()
+
+        def pronto(dedos):
+            self.maos.cadastrados = set(dedos)
+            self.maos.queue_draw()
+            n = len(dedos)
+            self.resumo.set_text(f"{n} {'dedo cadastrado' if n == 1 else 'dedos cadastrados'} · cabem mais "
+                                 f"{10 - n} nesta conta · se o leitor encher, ele avisa")
+            self.b_apagar_todas.set_sensitive(n > 0)
+            self.painel_estado()
+        em_thread(sc.digital_dedos, self.pessoa, pronto=pronto)
+
+    def adicionar_pessoa(self):
+        dlg = Adw.AlertDialog(heading="Adicionar pessoa",
+                              body="Cria uma conta própria no sistema para ela. A senha é dela: peça para ela "
+                                   "digitar. Depois, cadastre os dedos dela aqui.")
+        cx = caixa(espaco=8)
+        nome = Adw.EntryRow(title="Nome")
+        login = Adw.EntryRow(title="Usuário (para entrar no sistema)")
+        senha = Adw.PasswordEntryRow(title="Senha dela")
+        senha2 = Adw.PasswordEntryRow(title="Repetir a senha")
+        lista = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+        for w in (nome, login, senha, senha2):
+            lista.append(w)
+
+        def sugerir(*_a):
+            base = sc.re.sub(r"[^a-z0-9]", "", nome.get_text().split(" ")[0].lower()
+                             .translate(str.maketrans("áàâãéêíóôõúç", "aaaaeeiooouc")))
+            login.set_text(base[:30])
+        nome.connect("changed", sugerir)
+        cx.append(lista)
+        dlg.set_extra_child(cx)
+        dlg.add_response("nao", "Cancelar")
+        dlg.add_response("sim", "Criar conta")
+        dlg.set_response_appearance("sim", Adw.ResponseAppearance.SUGGESTED)
+
+        def resposta(_d, r):
+            if r != "sim":
+                return
+            if senha.get_text() != senha2.get_text() or len(senha.get_text()) < 4:
+                self.aviso("⚠ As senhas não batem (ou têm menos de 4 letras).")
+                return
+            self.executar(sc.digital_criar_pessoa, login.get_text().strip(), nome.get_text().strip(),
+                          senha.get_text(), depois=lambda ok: ok and self.montar(), ocupado="Criando a conta…")
+        dlg.connect("response", resposta)
+        dlg.present(self.janela)
+
+    def remover_pessoa(self):
+        nome = self.nome_pessoa()
+        dlg = Adw.AlertDialog(heading=f"Remover {nome}?",
+                              body=f"Apaga a conta {self.pessoa}, a pasta pessoal dela e as digitais. Não dá para desfazer.")
+        dlg.add_response("nao", "Cancelar")
+        dlg.add_response("sim", "Remover")
+        dlg.set_response_appearance("sim", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.connect("response", lambda _d, r: r == "sim" and self.executar(
+            sc.digital_remover_pessoa, self.pessoa, depois=lambda ok: ok and self.montar(), ocupado="Removendo…"))
+        dlg.present(self.janela)
+
+    # ---------------------------------------------------------------- dedos
+    def escolher_dedo(self, dedo):
+        if self.proc:
+            return
+        self.dedo = dedo
+        self.maos.escolhido = dedo
+        self.maos.queue_draw()
+        if dedo in self.maos.cadastrados:
+            self.painel_estado()
+        else:
+            self.cadastrar(dedo)
+
+    def painel_estado(self, msg: str = ""):
+        d = self.dedo
+        rodando = self.proc is not None
+        self.p_titulo.set_text(sc.ROTULO_DEDO.get(d, "Escolha um dedo"))
+        cad = d in self.maos.cadastrados
+        if not rodando:
+            self.p_estado.set_text("Cadastrado" if cad else ("Não cadastrado" if d else ""))
+            self.anel.definir(self.estagios if cad else 0, self.estagios)
+        if msg:
+            self.p_msg.set_text(msg)
+        elif not rodando:
+            self.p_msg.set_text("Clique num dedo no desenho." if not d else
+                                ("Toque em Testar para conferir." if cad else "Toque em Cadastrar e encoste o dedo."))
+        self.b_cancelar.set_sensitive(rodando)
+        self.b_testar.set_sensitive(bool(d) and cad and not rodando and self.tem_leitor)
+        self.b_cadastrar.set_visible(bool(d) and not cad and not rodando)
+        self.b_cadastrar.set_sensitive(self.tem_leitor)
+        self.b_apagar.set_visible(bool(d) and cad and not rodando)
+
+    def _rodar(self, acao, dedo):
+        try:
+            self.proc = sc.digital_processo(acao, self.pessoa, dedo)
+        except OSError as e:
+            self.painel_estado(f"Erro: {e}")
+            return
+        self.passos = 0
+        self.painel_estado()
+        proc = self.proc
+
+        def ler():
+            fim_cod = ""
+            for linha in proc.stdout:
+                cod, msg, fim = sc.digital_linha(linha)
+                if cod:
+                    GLib.idle_add(self._status, acao, cod, msg)
+                if fim:
+                    fim_cod = cod
+                    break
+            proc.wait()
+            GLib.idle_add(self._terminou, acao, fim_cod)
+        threading.Thread(target=ler, daemon=True).start()
+
+    def _status(self, acao, cod, msg):
+        if acao == "cadastrar" and cod in ("enroll-stage-passed", "enroll-completed"):
+            self.passos += 1
+            self.anel.definir(min(self.passos, self.estagios or self.passos), self.estagios or self.passos)
+        self.p_msg.set_text(msg)
+        return False
+
+    def _terminou(self, acao, cod):
+        self.proc = None
+        if acao == "cadastrar" and cod == "enroll-completed":
+            self.maos.cadastrados.add(self.dedo)
+            self.maos.queue_draw()
+            self.atualizar_pessoa()
+            self.painel_estado("Pronto! Toque em Testar para conferir.")
+        elif cod:
+            self.painel_estado(sc.DIGITAL_MSG.get(cod, self.p_msg.get_text()))
+        else:
+            self.painel_estado(self.p_msg.get_text() or "Parado.")
+        return False
+
+    def cadastrar(self, dedo):
+        self.p_estado.set_text("Cadastrando…")
+        self.anel.definir(0, self.estagios)
+        self.p_msg.set_text("Encoste o dedo no leitor.")
+        self._rodar("cadastrar", dedo)
+        self.p_estado.set_text("Cadastrando…")
+
+    def testar(self):
+        self.p_estado.set_text("Testando…")
+        self.p_msg.set_text("Encoste o dedo no leitor.")
+        self._rodar("testar", self.dedo)
+        self.p_estado.set_text("Testando…")
+
+    def cancelar(self):
+        if self.proc:
+            import signal
+            self.proc.send_signal(signal.SIGINT)
+            self.p_msg.set_text("Cancelado.")
+
+    def apagar_dedo(self):
+        nome = sc.ROTULO_DEDO.get(self.dedo, self.dedo)
+        dlg = Adw.AlertDialog(heading=f"Apagar {nome.lower()}?", body="A digital desse dedo sai do leitor.")
+        dlg.add_response("nao", "Cancelar")
+        dlg.add_response("sim", "Apagar")
+        dlg.set_response_appearance("sim", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.connect("response", lambda _d, r: r == "sim" and self.executar(
+            sc.digital_apagar, self.pessoa, self.dedo, depois=lambda ok: self.atualizar_pessoa(), ocupado="Apagando…"))
+        dlg.present(self.janela)
+
+    def apagar_todas(self):
+        dlg = Adw.AlertDialog(heading=f"Apagar todas as digitais de {self.nome_pessoa()}?",
+                              body="Todos os dedos dessa conta saem do leitor. A senha continua valendo.")
+        dlg.add_response("nao", "Cancelar")
+        dlg.add_response("sim", "Apagar todas")
+        dlg.set_response_appearance("sim", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.connect("response", lambda _d, r: r == "sim" and self.executar(
+            sc.digital_apagar, self.pessoa, depois=lambda ok: self.atualizar_pessoa(), ocupado="Apagando…"))
+        dlg.present(self.janela)
+
+    # ---------------------------------------------------------------- onde vale
+    def mudar_onde(self, k, row):
+        if getattr(self, "_mudando", False):
+            return
+        ligar = row.get_active()
+
+        def depois(ok):
+            if not ok:
+                self._mudando = True
+                row.set_active(not ligar)
+                self._mudando = False
+        self.executar(sc.digital_onde_definir, k, ligar, depois=depois,
+                      ocupado="Aplicando (pode pedir a senha de administrador)…")
+
+
 class Notificacoes(Secao):
     TITULO, ICONE = "Notificações e Central", "preferences-system-notifications-symbolic"
     GRUPOS = ("notificacoes", "central")
@@ -1610,7 +2088,7 @@ AJUDA_EXTRA = [
 SECOES = [("papel", Papel), ("bloqueio", Bloqueio), ("banner", Banner), ("aparencia", Aparencia),
           ("tela", Tela), ("barra", Barra), ("launcher", Launcher), ("janelas", Janelas),
           ("widgets", AreaDeTrabalho), ("notificacoes", Notificacoes), ("terminal", Terminal),
-          ("captura", Captura), ("atalhos", Atalhos), ("sistema", Sistema), ("sobre", Sobre), ("ajuda", Ajuda)]
+          ("captura", Captura), ("digital", Digital), ("atalhos", Atalhos), ("sistema", Sistema), ("sobre", Sobre), ("ajuda", Ajuda)]
 APELIDOS = {"area": "widgets", "central": "notificacoes", "shell": "terminal", "diagnostico": "sobre"}
 
 

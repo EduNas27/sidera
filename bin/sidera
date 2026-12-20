@@ -716,6 +716,8 @@ def tela_do_grupo(grupo: str):
         return Tela
     if grupo in ("layouts", "teclados"):
         return Teclado
+    if grupo == "digital":
+        return Digital
     if grupo in sc.AJUSTES and grupo not in _TELAS_GRUPO:
         _TELAS_GRUPO[grupo] = tela_ajustes(grupo)
     return _TELAS_GRUPO.get(grupo)
@@ -838,6 +840,181 @@ class LauncherModos(Sub):
         lista[i] = (lista[i][0], not lista[i][1])
         lista = [x for x in lista if x[1]] + [x for x in lista if not x[1]]
         self.gravar(lista, i)
+
+
+class Digital(Sub):
+    TITULO = "Digital"
+
+    def compose_corpo(self):
+        tem, nome, _ = sc.digital_leitor()
+        yield Label(f"Leitor: {nome}" if tem else "Nenhum leitor encontrado pelo fprintd.", classes="dica" if tem else "aviso")
+        est = sc.digital_estado()
+        for a in est["avisos"]:
+            yield Label(f"⚠ {a}", classes="aviso")
+        if est["avisos"]:
+            yield Button("Reaplicar", id="reaplicar")
+        if est["ajudante"] != "ok":
+            falta = est["ajudante"] == "falta"
+            yield Label("⚠ Falta o ajudante da digital (login, sudo e janelas de administrador)." if falta
+                        else "⚠ O ajudante da digital está desatualizado.", classes="aviso")
+            yield Button("Instalar ajudante" if falta else "Atualizar ajudante", id="ajudante", variant="primary")
+        yield Label("Onde a digital vale (a senha sempre continua funcionando):", classes="dica")
+        for k, (titulo, expl) in sc.DIGITAL_ONDE.items():
+            with Horizontal(classes="botoes"):
+                yield Switch(value=est[k], id=f"onde-{k}")
+                yield Label(f"{titulo} — {expl}")
+        yield Label("Chaveiro: ao entrar pela digital, o sistema pede a senha uma vez para abrir o chaveiro.",
+                    classes="dica")
+        pessoas = sc.digital_pessoas()
+        with Horizontal(classes="botoes"):
+            yield Select([(p["nome"] + (" (você)" if p["voce"] else ""), p["login"]) for p in pessoas],
+                         value=pessoas[0]["login"], allow_blank=False, id="pessoa")
+            yield Select([(r, d) for d, r, _ in sc.DEDOS], value="right-index-finger", allow_blank=False, id="dedo")
+        with Horizontal(classes="botoes"):
+            yield Button("Ver dedos", id="ver")
+            yield Button("Cadastrar", id="cadastrar", variant="primary", disabled=not tem)
+            yield Button("Testar", id="testar", disabled=not tem)
+            yield Button("Cancelar", id="cancelar")
+            yield Button("Apagar dedo", id="apagar", variant="error")
+            yield Button("Apagar todos", id="apagar-todos", variant="error")
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="Nome da pessoa nova", id="p-nome")
+            yield Input(placeholder="usuário", id="p-login")
+            yield Input(placeholder="senha dela", password=True, id="p-senha")
+            yield Input(placeholder="repetir", password=True, id="p-senha2")
+            yield Button("Adicionar pessoa", id="p-criar")
+            yield Button("Remover pessoa", id="p-remover", variant="error")
+        yield Log(id="log")
+
+    proc = None
+
+    def pessoa(self) -> str:
+        return self.query_one("#pessoa", Select).value
+
+    def dedo(self) -> str:
+        return self.query_one("#dedo", Select).value
+
+    def escrever(self, txt):
+        self.query_one("#log", Log).write_line(txt)
+
+    @on(Switch.Changed)
+    def onde(self, ev: Switch.Changed):
+        if not ev.switch.id or not ev.switch.id.startswith("onde-") or getattr(self, "_volta", False):
+            return
+        k = ev.switch.id[5:]
+        self.status("Aplicando (pode pedir a senha de administrador)…")
+
+        def fazer():
+            ok, msg = sc.digital_onde_definir(k, ev.value)
+            self.app.call_from_thread(self._onde_pronto, ev.switch, ok, msg)
+        self.run_worker(fazer, thread=True)
+
+    def _onde_pronto(self, sw, ok, msg):
+        self.status(msg if ok else f"⚠ {msg}")
+        if not ok:
+            self._volta = True
+            sw.value = not sw.value
+            self._volta = False
+
+    @on(Button.Pressed, "#ajudante")
+    def instalar_ajudante(self):
+        self.status("Instalando o ajudante (pede a senha de administrador numa janela)…")
+
+        def fazer():
+            r = sc.digital_instalar_ajudante()
+            def mostrar():
+                if r[0]:
+                    self.refresh(recompose=True)
+                self.call_after_refresh(self.status, r)
+            self.app.call_from_thread(mostrar)
+        self.run_worker(fazer, thread=True)
+
+    @on(Button.Pressed, "#reaplicar")
+    def reaplicar(self):
+        self.run_worker(lambda: self.app.call_from_thread(self.status, sc.digital_reaplicar()), thread=True)
+
+    @on(Button.Pressed, "#ver")
+    def ver(self):
+        p = self.pessoa()
+
+        def fazer():
+            dedos = sc.digital_dedos(p)
+            txt = ", ".join(sc.ROTULO_DEDO[d] for d in dedos) or "nenhum"
+            self.app.call_from_thread(self.escrever, f"{p}: {txt} ({len(dedos)}/10)")
+        self.run_worker(fazer, thread=True)
+
+    def _rodar(self, acao):
+        if self.proc:
+            return
+        p, d = self.pessoa(), self.dedo()
+        self.escrever(f"{'Cadastrando' if acao == 'cadastrar' else 'Testando'} {sc.ROTULO_DEDO[d].lower()} "
+                      f"de {p}: encoste o dedo no leitor.")
+
+        def fazer():
+            self.proc = sc.digital_processo(acao, p, d)
+            n = 0
+            for linha in self.proc.stdout:
+                cod, msg, fim = sc.digital_linha(linha)
+                if cod in ("enroll-stage-passed", "enroll-completed"):
+                    n += 1
+                    msg = f"[{n}] {msg}"
+                if msg:
+                    self.app.call_from_thread(self.escrever, msg)
+                if fim:
+                    break
+            self.proc.wait()
+            self.proc = None
+        self.run_worker(fazer, thread=True)
+
+    @on(Button.Pressed, "#cadastrar")
+    def cadastrar(self):
+        self._rodar("cadastrar")
+
+    @on(Button.Pressed, "#testar")
+    def testar(self):
+        self._rodar("testar")
+
+    @on(Button.Pressed, "#cancelar")
+    def cancelar(self):
+        if self.proc:
+            import signal
+            self.proc.send_signal(signal.SIGINT)
+            self.escrever("Cancelado.")
+
+    def _confirmar(self, ev, texto) -> bool:
+        if str(ev.button.label).startswith("Confirmar"):
+            return True
+        ev.button.label = f"Confirmar: {texto}"
+        self.status("Clique de novo para confirmar.")
+        return False
+
+    @on(Button.Pressed, "#apagar")
+    def apagar(self, ev: Button.Pressed):
+        if self._confirmar(ev, "apagar"):
+            ev.button.label = "Apagar dedo"
+            self.status(sc.digital_apagar(self.pessoa(), self.dedo()))
+
+    @on(Button.Pressed, "#apagar-todos")
+    def apagar_todos(self, ev: Button.Pressed):
+        if self._confirmar(ev, "apagar todos"):
+            ev.button.label = "Apagar todos"
+            self.status(sc.digital_apagar(self.pessoa()))
+
+    @on(Button.Pressed, "#p-criar")
+    def criar(self):
+        v = {k: self.query_one(f"#p-{k}", Input).value for k in ("nome", "login", "senha", "senha2")}
+        if v["senha"] != v["senha2"] or len(v["senha"]) < 4:
+            return self.status("⚠ As senhas não batem (ou têm menos de 4 letras).")
+        self.status("Criando a conta (pede a senha de administrador)…")
+        self.run_worker(lambda: self.app.call_from_thread(
+            self.status, sc.digital_criar_pessoa(v["login"].strip(), v["nome"].strip(), v["senha"])), thread=True)
+
+    @on(Button.Pressed, "#p-remover")
+    def remover(self, ev: Button.Pressed):
+        if self._confirmar(ev, f"remover {self.pessoa()}"):
+            ev.button.label = "Remover pessoa"
+            p = self.pessoa()
+            self.run_worker(lambda: self.app.call_from_thread(self.status, sc.digital_remover_pessoa(p)), thread=True)
 
 
 class Sobre(Sub):
@@ -1008,6 +1185,7 @@ ITENS = [
     ("teclas", "Teclas especiais: volume/brilho, Caps Lock, Alt+Tab, Super, Super+D", tela_ajustes("teclas")),
     ("captura", "Captura: foto (pasta, formato, depois da captura, cursor)", tela_ajustes("captura")),
     ("gravacao", "Captura: vídeo (pasta, áudio, quadros, qualidade)", tela_ajustes("gravacao")),
+    ("digital", "Digital: cadastrar dedos, pessoas e onde vale", Digital),
     ("atalhos", "Atalhos: ver e trocar teclas", Atalhos),
     ("terminal", "Terminal (Kitty): fonte, tamanho, cursor, opacidade", tela_ajustes("terminal")),
     ("shell", "Shell: fastfetch, Ctrl+L e prompt", tela_ajustes("shell")),

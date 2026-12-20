@@ -3206,6 +3206,279 @@ def grupo_de(ident: str) -> str:
 
 
 # Controles que não são de sc.AJUSTES (telas próprias): (grupo, âncora, rótulo, palavras, explicação).
+# ------------------------------------------------------------------ digital (fprintd)
+# Lógica da seção Digital (app e TUI). Leitura: arquivos legíveis por todos (/etc/pam.d) e fprintd.
+# Escrita no sistema: só pelo ajudante root fixo (pkexec), que só liga/desliga as linhas do Sidera.
+DIGITAL_AJUDANTE = "/usr/local/libexec/sidera-digital-root"
+DIGITAL_POLICY = "/usr/share/polkit-1/actions/org.sidera.digital.policy"
+DEDOS = [  # (nome do fprintd, rótulo, mão)
+    ("left-little-finger", "Mínimo esquerdo", "esq"), ("left-ring-finger", "Anelar esquerdo", "esq"),
+    ("left-middle-finger", "Médio esquerdo", "esq"), ("left-index-finger", "Indicador esquerdo", "esq"),
+    ("left-thumb", "Polegar esquerdo", "esq"),
+    ("right-thumb", "Polegar direito", "dir"), ("right-index-finger", "Indicador direito", "dir"),
+    ("right-middle-finger", "Médio direito", "dir"), ("right-ring-finger", "Anelar direito", "dir"),
+    ("right-little-finger", "Mínimo direito", "dir"),
+]
+ROTULO_DEDO = {d: r for d, r, _ in DEDOS}
+# Onde a digital vale: chave → (rótulo, explicação ao lado da chave)
+DIGITAL_ONDE = {
+    "bloqueio": ("Tela de bloqueio", "Digital e senha ao mesmo tempo: encoste o dedo ou digite a senha."),
+    "login": ("Tela de login", "Digite a senha, ou aperte Enter vazio para usar a digital."),
+    "sudo": ("sudo no terminal", "Digite a senha, ou aperte Enter vazio para usar a digital."),
+    "polkit": ("Janelas de senha de administrador", "Digite a senha, ou aperte Enter vazio para usar a digital."),
+}
+_SERVICO = {"login": "greetd", "sudo": "sudo", "polkit": "polkit-1"}
+_LINHAS_PAM = [  # as mesmas do ajudante (sistema/sidera-digital-root)
+    "auth       [success=2 default=ignore]   pam_unix.so nodelay",
+    "auth       [success=1 default=ignore]   pam_fprintd.so max-tries=3 timeout=10",
+]
+# Mensagens do fprintd (EnrollStatus/VerifyStatus) traduzidas
+DIGITAL_MSG = {
+    "enroll-stage-passed": "Boa! Levante e encoste de novo, mudando um pouco a posição do dedo.",
+    "enroll-retry-scan": "Não deu para ler. Encoste o dedo de novo.",
+    "enroll-swipe-too-short": "Rápido demais. Encoste de novo, sem pressa.",
+    "enroll-finger-not-centered": "Dedo fora do centro. Encoste no meio do leitor.",
+    "enroll-remove-and-retry": "Levante o dedo e encoste de novo.",
+    "enroll-duplicate": "Esse dedo já está cadastrado (nesta ou em outra conta).",
+    "enroll-data-full": "O leitor está cheio: apague algum dedo para cadastrar outro.",
+    "enroll-disconnected": "O leitor foi desconectado.",
+    "enroll-failed": "O cadastro falhou. Tente de novo.",
+    "enroll-unknown-error": "Erro no leitor. Tente de novo.",
+    "enroll-completed": "Pronto! Dedo cadastrado.",
+    "verify-match": "Reconhecido!",
+    "verify-no-match": "Não reconheci esse dedo.",
+    "verify-retry-scan": "Não deu para ler. Encoste de novo.",
+    "verify-swipe-too-short": "Rápido demais. Encoste de novo.",
+    "verify-finger-not-centered": "Encoste no meio do leitor.",
+    "verify-remove-and-retry": "Levante o dedo e encoste de novo.",
+    "verify-disconnected": "O leitor foi desconectado.",
+    "verify-unknown-error": "Erro no leitor. Tente de novo.",
+}
+
+
+def _eu() -> str:
+    import pwd
+    return pwd.getpwuid(os.getuid()).pw_name
+
+
+def digital_leitor() -> tuple[bool, str, int]:
+    """(tem leitor, nome, toques por cadastro) pelo fprintd."""
+    r = subprocess.run(["busctl", "call", "--system", "net.reactivated.Fprint", "/net/reactivated/Fprint/Manager",
+                        "net.reactivated.Fprint.Manager", "GetDefaultDevice"], capture_output=True, text=True, timeout=20)
+    if r.returncode != 0:
+        return False, "nenhum leitor encontrado pelo fprintd", 0
+    caminho = r.stdout.split()[-1].strip('"')
+    def prop(nome):
+        q = subprocess.run(["busctl", "get-property", "--system", "net.reactivated.Fprint", caminho,
+                            "net.reactivated.Fprint.Device", nome], capture_output=True, text=True, timeout=10)
+        return q.stdout.split(maxsplit=1)[-1].strip().strip('"') if q.returncode == 0 else ""
+    estagios = prop("num-enroll-stages")
+    return True, prop("name") or "leitor", int(estagios) if estagios.isdigit() else 0
+
+
+def digital_dedos(usuario: str = "") -> list[str]:
+    """Dedos cadastrados (nomes do fprintd). De outra conta o fprintd pede a senha de administrador."""
+    r = subprocess.run(["fprintd-list", usuario or _eu()], capture_output=True, text=True, timeout=60)
+    return [d for d, _, _ in DEDOS if re.search(rf"\b{d}\b", r.stdout)]
+
+
+def digital_pessoas() -> list[dict]:
+    """Contas de pessoas (UID ≥ 1000, shell de login): a atual primeiro."""
+    import pwd
+    gente = []
+    for p in pwd.getpwall():
+        if p.pw_uid < 1000 or p.pw_uid >= 60000 or p.pw_shell.endswith(("nologin", "false")):
+            continue
+        nome = p.pw_gecos.split(",")[0] or p.pw_name
+        gente.append({"login": p.pw_name, "nome": nome, "voce": p.pw_name == _eu()})
+    return sorted(gente, key=lambda g: (not g["voce"], g["nome"].lower()))
+
+
+def _pam_ligado(servico: str) -> bool:
+    for base in ("/etc/pam.d", "/usr/lib/pam.d"):
+        f = Path(base) / servico
+        if f.exists():
+            t = [l.strip() for l in f.read_text(errors="replace").splitlines()]
+            return all(l.strip() in t for l in _LINHAS_PAM)
+    return False
+
+
+def digital_estado() -> dict:
+    """Chaves (bloqueio/login/sudo/polkit) + avisos de algo que desfez as linhas do Sidera."""
+    est = {"bloqueio": cfg_get("lockscreen.fingerprint").strip() == "true"}
+    for k, s in _SERVICO.items():
+        est[k] = _pam_ligado(s)
+    avisos = []
+    conf = _ler_conf(CFG / "sidera" / "digital.conf")
+    for k, s in _SERVICO.items():
+        if conf.get(k.upper()) == "1" and not est[k]:
+            avisos.append(f"{DIGITAL_ONDE[k][0]}: as linhas do Sidera sumiram do PAM (atualização?).")
+        if est[k] and Path(f"/etc/pam.d/{s}.rpmnew").exists():
+            avisos.append(f"{DIGITAL_ONDE[k][0]}: o pacote trouxe um PAM novo ({s}.rpmnew).")
+    try:
+        if "with-fingerprint" in Path("/etc/authselect/authselect.conf").read_text().split():
+            avisos.append("O authselect põe a digital antes da senha no sistema todo: a senha espera o dedo (Reaplicar corrige).")
+    except OSError:
+        pass
+    est["avisos"] = avisos
+    est["ajudante"] = digital_ajudante_situacao()
+    return est
+
+
+def _ajudante_pares() -> list[tuple[Path, Path]]:
+    """(cópia no repositório, lugar instalado) do ajudante e da regra do polkit."""
+    return [(REPO / "sistema" / "sidera-digital-root", Path(DIGITAL_AJUDANTE)),
+            (REPO / "sistema" / "org.sidera.digital.policy", Path(DIGITAL_POLICY))]
+
+
+def digital_ajudante_situacao() -> str:
+    """'ok', 'falta' ou 'antigo' (instalado, mas diferente do que está no repositório)."""
+    pares = _ajudante_pares()
+    if not all(dest.exists() for _, dest in pares):
+        return "falta"
+    try:
+        iguais = all(orig.read_bytes() == dest.read_bytes() for orig, dest in pares if orig.exists())
+    except OSError:
+        return "ok"
+    return "ok" if iguais else "antigo"
+
+
+def digital_instalar_ajudante() -> Resultado:
+    """Instala (ou atualiza) o ajudante root e a regra do polkit. Pede a senha numa janela (pkexec).
+    Faz só isto: copia os dois arquivos do repositório, dono root, e acerta o contexto do SELinux."""
+    pares = _ajudante_pares()
+    falta = [str(o) for o, _ in pares if not o.exists()]
+    if falta:
+        return False, "Não achei no repositório: " + ", ".join(falta)
+    if not shutil.which("pkexec"):
+        return False, "Falta o pkexec (pacote polkit)."
+    script = ('set -e; install -D -o root -g root -m 755 "$1" "$2"; '
+              'install -D -o root -g root -m 644 "$3" "$4"; '
+              'command -v restorecon >/dev/null && restorecon "$2" "$4" || true')
+    args = [str(x) for o, d in pares for x in (o, d)]
+    r = subprocess.run(["pkexec", "/bin/sh", "-c", script, "sidera-ajudante", *args],
+                       capture_output=True, text=True, timeout=300)
+    if r.returncode in (126, 127):
+        return False, "Senha de administrador cancelada."
+    if r.returncode != 0:
+        return False, (r.stderr or r.stdout).strip() or "A instalação falhou."
+    return True, "Ajudante da digital instalado. Agora dá para ligar a digital no login, no sudo e nas janelas de administrador."
+
+
+def _ler_conf(f: Path) -> dict:
+    d = {}
+    try:
+        for l in f.read_text().splitlines():
+            m = re.match(r'\s*([A-Z_]+)="?([^"]*)"?\s*$', l)
+            if m:
+                d[m.group(1)] = m.group(2)
+    except OSError:
+        pass
+    return d
+
+
+def _digital_conf_definir(**vals):
+    f = CFG / "sidera" / "digital.conf"
+    d = _ler_conf(f)
+    d.update({k.upper(): v for k, v in vals.items()})
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("# Sidera — onde a digital vale (app Sidera → Digital). 1 = ligado.\n"
+                 + "".join(f'{k}="{v}"\n' for k, v in sorted(d.items())))
+
+
+def _ajudante(*args: str, entrada: str | None = None) -> Resultado:
+    if not Path(DIGITAL_AJUDANTE).exists():
+        return False, "Falta o ajudante da digital: use o botão “Instalar ajudante” na seção Digital."
+    r = subprocess.run(["pkexec", DIGITAL_AJUDANTE, *args], input=entrada, capture_output=True, text=True,
+                       timeout=300)
+    if r.returncode in (126, 127):
+        return False, "Senha de administrador cancelada."
+    texto = (r.stdout + r.stderr).strip().replace("erro: ", "")
+    return r.returncode == 0, texto or ("Feito." if r.returncode == 0 else "Falhou.")
+
+
+def digital_onde_definir(onde: str, ligar: bool) -> Resultado:
+    """Liga/desliga a digital num lugar. PAM: pelo ajudante root (pkexec)."""
+    if onde == "bloqueio":
+        ok, out = nmsg("config-set", "lockscreen.fingerprint", "true" if ligar else "false")
+        return ok, ("Tela de bloqueio: digital " + ("ligada" if ligar else "desligada")) if ok else out
+    if onde not in _SERVICO:
+        return False, "lugar desconhecido"
+    cmds = []
+    if ligar:
+        cmds.append(("sem-digital-no-sistema",))
+    cmds.append(("pam", _SERVICO[onde], "ligar" if ligar else "desligar"))
+    if onde == "login":
+        cmds.append(("greeter-vazio", "ligar" if ligar else "desligar"))
+    msgs = []
+    for c in cmds:
+        ok, msg = _ajudante(*c)
+        if not ok:
+            return False, msg
+        msgs.append(msg)
+    _digital_conf_definir(**{onde: "1" if ligar else "0"})
+    return True, f"{DIGITAL_ONDE[onde][0]}: digital {'ligada' if ligar else 'desligada'}."
+
+
+def digital_reaplicar() -> Resultado:
+    """Reaplica o que o digital.conf diz (depois de uma atualização desfazer)."""
+    conf = _ler_conf(CFG / "sidera" / "digital.conf")
+    feitos = []
+    if any("authselect" in a for a in digital_estado()["avisos"]):
+        ok, msg = _ajudante("sem-digital-no-sistema")
+        if not ok:
+            return False, msg
+        feitos.append("senha sem esperar o dedo")
+    for k in _SERVICO:
+        if conf.get(k.upper()) == "1":
+            ok, msg = digital_onde_definir(k, True)
+            if not ok:
+                return False, msg
+            feitos.append(DIGITAL_ONDE[k][0])
+    return True, "Reaplicado: " + (", ".join(feitos) if feitos else "nada a fazer") + "."
+
+
+def digital_criar_pessoa(login: str, nome: str, senha: str) -> Resultado:
+    return _ajudante("criar-pessoa", login, nome, entrada=senha + "\n")
+
+
+def digital_remover_pessoa(login: str) -> Resultado:
+    return _ajudante("remover-pessoa", login)
+
+
+def digital_apagar(usuario: str, dedo: str = "") -> Resultado:
+    """Apaga um dedo (ou todos, sem `dedo`) de uma conta."""
+    cmd = ["fprintd-delete", usuario] + (["-f", dedo] if dedo else [])
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    alvo = ROTULO_DEDO.get(dedo, dedo) if dedo else "todas as digitais"
+    return r.returncode == 0, (f"Apagado: {alvo}." if r.returncode == 0 else (r.stderr or r.stdout).strip())
+
+
+def digital_processo(acao: str, usuario: str, dedo: str) -> subprocess.Popen:
+    """fprintd-enroll/verify em processo (a tela lê as linhas e traduz com `digital_linha`)."""
+    prog = "fprintd-enroll" if acao == "cadastrar" else "fprintd-verify"
+    return subprocess.Popen([prog, "-f", dedo, usuario], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, bufsize=1, env={**os.environ, "LANG": "C", "LC_ALL": "C"})
+
+
+def digital_linha(linha: str) -> tuple[str, str, bool]:
+    """Linha do fprintd-enroll/verify → (código, mensagem em português, terminou)."""
+    m = re.search(r"(?:Enroll|Verify) result: ([a-z-]+)(?: \(done\))?", linha)
+    if m:
+        cod = m.group(1)
+        fim = cod in ("enroll-completed", "enroll-failed", "enroll-data-full", "enroll-duplicate",
+                      "enroll-disconnected", "enroll-unknown-error", "verify-match", "verify-no-match",
+                      "verify-disconnected", "verify-unknown-error") or "(done)" in linha
+        return cod, DIGITAL_MSG.get(cod, cod), fim
+    if "Not authorized" in linha or "PermissionDenied" in linha:
+        return "negado", "Senha não confirmada: o sistema não deixou mexer nas digitais dessa conta.", True
+    if "No devices available" in linha:
+        return "sem-leitor", "Nenhum leitor de digital encontrado.", True
+    if "already" in linha.lower() and "enroll" in linha.lower():
+        return "enroll-duplicate", DIGITAL_MSG["enroll-duplicate"], True
+    return "", "", False
+
+
 EXTRAS_BUSCA = [
     ("escala", "escala", "Tela e escala → Escala da tela",
      "escala tela zoom tamanho grande pequeno dpi 100% 125% 150% personalizado umbriel",
@@ -3216,6 +3489,9 @@ EXTRAS_BUSCA = [
     ("layouts", "layouts", "Sistema → Teclado → Layouts ativos",
      "layout teclado abnt2 br us internacional intl super+alt+espaço",
      "Só ABNT2, ou ABNT2 + US Internacional alternando com Super+Alt+Espaço."),
+    ("digital", "digital", "Digital",
+     "digital impressão dedo leitor fprintd cadastrar biometria login sudo bloqueio senha pessoa conta",
+     "Cadastrar dedos, pessoas e onde a digital vale (bloqueio, login, sudo, senhas de administrador)."),
     ("teclados", "teclados", "Sistema → Teclados conhecidos",
      "teclado externo usb bluetooth novo conhecidos layout abnt2 us internacional esquecer perguntar",
      "Layout de cada teclado externo, lembrado pelo nome. Teclado novo: o Sidera pergunta uma vez."),
