@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sobre o sistema
+GenericName=Informações do computador
+Comment=Modelo, processador, memória, vídeo, disco, bateria e rede (Sidera)
+Exec=sh -c "\\$HOME/.local/bin/sidera-app --sobre"
+Icon=computer
+Terminal=false
+StartupWMClass=local.sidera.Ajustes.Sobre
+Categories=Settings;System;
+Keywords=sobre;sistema;hardware;processador;memória;disco;bateria;série;sidera;

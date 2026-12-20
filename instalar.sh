@@ -607,6 +607,8 @@ instala_ferramentas() {
     done
     d="$HOME/.local/share/applications/sidera.desktop"
     cmp -s "$R/aplicativos/sidera.desktop" "$d" || coloca aplicativos/sidera.desktop "$d"
+    d="$HOME/.local/share/applications/sidera-sobre.desktop"
+    cmp -s "$R/aplicativos/sidera-sobre.desktop" "$d" || coloca aplicativos/sidera-sobre.desktop "$d"
     # página inicial do Firefox: links para paginas/nova-aba + pasta dados/ (não liga nada no Firefox)
     if tem python3; then faz python3 "$R/bin/sidera_comum.py" nova-aba preparar >/dev/null || true; fi
 }

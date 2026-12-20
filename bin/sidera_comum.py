@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
+import platform
 import re
 import shlex
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -4555,6 +4558,413 @@ def md_para_pango(txt: str) -> str:
     t = re.sub(r"`([^`]+)`", r"<tt>\1</tt>", t)
     t = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", lambda m: f'<a href="{html.escape(m.group(2))}">{m.group(1)}</a>', t)
     return t
+
+
+# ================================================================ sobre o sistema (20/12)
+# Seção "Sobre o sistema" (app, janela própria `sidera-app --sobre` e TUI). Tudo lido do sistema na hora;
+# só o nº de série e os módulos de RAM (dmidecode) passam pelo ajudante root (pkexec). Nada de logos de
+# marcas no Sidera: o usuário pode pôr os dele em ~/.config/sidera/logos/<nome>.png|svg.
+SOBRE_CONF = CFG / "sidera" / "sobre.conf"
+SOBRE_LOGOS = CFG / "sidera" / "logos"
+SOBRE_FOTO = DADOS_USUARIO / "sidera" / "sobre-foto.png"          # a foto já tratada (gerada uma vez)
+SOBRE_RAM = CACHE / "memoria.json"                                 # módulos lidos pelo dmidecode (sem nº de série)
+SOBRE_VISUAIS = {"simples": "Simples", "selos": "Com selos"}
+
+
+def sobre_conf() -> dict:
+    d = _ler_conf(SOBRE_CONF)
+    return {"uso": d.get("USO_AGORA", "1") == "1",
+            "visual": d.get("VISUAL", "simples") if d.get("VISUAL") in SOBRE_VISUAIS else "simples"}
+
+
+def sobre_conf_definir(uso: bool | None = None, visual: str | None = None) -> Resultado:
+    c = sobre_conf()
+    if uso is not None:
+        c["uso"] = bool(uso)
+    if visual is not None:
+        if visual not in SOBRE_VISUAIS:
+            return False, "visual desconhecido"
+        c["visual"] = visual
+    SOBRE_CONF.parent.mkdir(parents=True, exist_ok=True)
+    SOBRE_CONF.write_text("# Sidera — Sobre o sistema (app Sidera → Sobre o sistema; TUI → Sobre o sistema)\n"
+                          f'USO_AGORA="{1 if c["uso"] else 0}"\nVISUAL="{c["visual"]}"\n')
+    return True, f"Sobre o sistema: visual {SOBRE_VISUAIS[c['visual']]}, “Uso agora” {'ligado' if c['uso'] else 'desligado'}."
+
+
+def _ler(p: Path | str, padrao: str = "") -> str:
+    try:
+        return Path(p).read_text(errors="replace").strip()
+    except OSError:
+        return padrao
+
+
+def _gb(bytes_: float, casas: int = 0) -> str:
+    v = bytes_ / 1024 ** 3
+    return f"{v:.{casas}f} GB".replace(".", ",") if casas else f"{round(v)} GB"
+
+
+def _tamanho_disco(b: int) -> str:
+    """Tamanho de venda (decimal), como vem na caixa do SSD: 1000204886016 → ~1 TB."""
+    gb = b / 1000 ** 3
+    return f"~{gb / 1000:.0f} TB" if gb >= 900 else f"~{gb:.0f} GB"
+
+
+def sobre_logo(*nomes: str) -> Path | None:
+    """Logo do usuário em ~/.config/sidera/logos/<nome>.png|svg (nome em minúsculas, sem espaços)."""
+    for n in nomes:
+        s = _slug(n or "")
+        for ext in (".svg", ".png"):
+            f = SOBRE_LOGOS / f"{s}{ext}"
+            if s and f.is_file():
+                return f
+    return None
+
+
+def sobre_logo_fedora() -> Path | None:
+    """O logo da distribuição, pelo LOGO= do /etc/os-release (o arquivo que o sistema já tem)."""
+    nome = next((l.split("=", 1)[1].strip('"') for l in _ler("/etc/os-release").splitlines()
+                 if l.startswith("LOGO=")), "")
+    if not nome:
+        return None
+    for d in ("scalable", "256x256", "128x128", "96x96", "64x64", "48x48"):
+        for ext in (".svg", ".png"):
+            f = Path("/usr/share/icons/hicolor") / d / "apps" / f"{nome}{ext}"
+            if f.is_file():
+                return f
+    f = Path("/usr/share/pixmaps") / f"{nome}.png"
+    return f if f.is_file() else None
+
+
+def _cpu() -> dict:
+    nome, nucleos = "", set()
+    for bloco in _ler("/proc/cpuinfo").split("\n\n"):
+        campos = dict(l.split(":", 1) for l in bloco.splitlines() if ":" in l)
+        campos = {k.strip(): v.strip() for k, v in campos.items()}
+        nome = nome or campos.get("model name", "")
+        if "core id" in campos:
+            nucleos.add((campos.get("physical id"), campos["core id"]))
+    threads = os.cpu_count() or 0
+    mhz = _ler("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq")
+    limpo = re.sub(r"\s+(with|w/).*$", "", re.sub(r"\((R|TM)\)|CPU|Processor|\d+-Core", "", nome))
+    limpo = re.sub(r"\s+@.*$", "", re.sub(r"\s+", " ", limpo)).strip()
+    fab = "AMD" if "AMD" in nome else "INTEL" if "Intel" in nome else (limpo.split() or ["CPU"])[0].upper()
+    m = re.search(r"Ryzen (\d+)", limpo) or re.search(r"Core.*?\b(i\d|Ultra \d)", limpo)
+    familia = (("R" if "Ryzen" in limpo else "") + m.group(1)).replace("Ultra ", "U") if m else \
+        (limpo.split()[1] if len(limpo.split()) > 1 else "CPU")[:5]
+    det = "PRO" if " PRO " in f" {limpo} " else (re.findall(r"\b(\d{4,5}[A-Z]{0,2})\b", limpo) or [""])[-1]
+    modelo = re.sub(r"^(AMD|Intel)\s+", "", limpo)
+    return {"nome": modelo or nome or "?", "fabricante": fab,
+            "nucleos": f"{len(nucleos) or threads} núcleos · {threads} threads",
+            "freq": f"até {int(mhz) / 1e6:.1f} GHz".replace(".", ",") if mhz.isdigit() else "?",
+            "selo": (fab, familia.upper() if familia.startswith("r") else familia, det or "CPU")}
+
+
+def _meminfo() -> dict[str, int]:
+    d = {}
+    for l in _ler("/proc/meminfo").splitlines():
+        p = l.split()
+        if len(p) >= 2 and p[1].isdigit():
+            d[p[0].rstrip(":")] = int(p[1]) * 1024
+    return d
+
+
+def sobre_memoria_detectar() -> Resultado:
+    """Lê os módulos de RAM pelo dmidecode (ajudante root, pede a senha) e guarda em cache, sem nº de série."""
+    ok, out = _ajudante("dmi-memoria")
+    if not ok:
+        return ok, out
+    try:
+        mods = json.loads(out)
+    except json.JSONDecodeError:
+        return False, "resposta estranha do ajudante (atualize o ajudante na seção Digital)"
+    SOBRE_RAM.parent.mkdir(parents=True, exist_ok=True)
+    SOBRE_RAM.write_text(json.dumps(mods, ensure_ascii=False))
+    return True, f"Memória: {len(mods)} módulo(s) detectado(s)."
+
+
+def _memoria() -> dict:
+    mi = _meminfo()
+    total = mi.get("MemTotal", 0)
+    swaps = [l.split() for l in _ler("/proc/swaps").splitlines()[1:] if l.strip()]
+    swap = sum(int(s[2]) * 1024 for s in swaps if len(s) > 2 and s[2].isdigit())
+    zram = any("zram" in s[0] for s in swaps)
+    try:
+        mods = json.loads(SOBRE_RAM.read_text())
+    except (OSError, json.JSONDecodeError):
+        mods = None
+    tipo = fab = ""
+    if mods:
+        tipo = next((m.get("tipo", "") for m in mods if m.get("tipo")), "")
+        fab = next((m.get("fabricante", "") for m in mods if m.get("fabricante")), "")
+    # total "de venda": o kernel reserva um pouco (15,3 GB visíveis = 16 GB instalados)
+    inst = sum(m.get("mb", 0) for m in mods or []) * 1024 ** 2 or 0
+    total_txt = _gb(inst) if inst else f"{_gb(total, 1)} utilizáveis"
+    return {"total": total_txt, "tipo": tipo or ("?" if mods is not None else "toque em Detectar"),
+            "swap": (_gb(swap) + (" (zram)" if zram else "")) if swap else "sem swap",
+            "detectado": mods is not None, "modulos": len(mods or []),
+            "nome": " · ".join(x for x in (fab.title() if fab.isupper() else fab, total_txt.split(" utiliz")[0]) if x),
+            "fabricante": fab,
+            "selo": ((fab or "RAM").upper()[:9], (_gb(inst) if inst else _gb(total)).replace(" ", ""), tipo or "RAM")}
+
+
+def _video() -> dict:
+    gpus = []
+    ok, out = run("lspci", "-mm")
+    for l in out.splitlines() if ok else []:
+        campos = re.findall(r'"([^"]*)"', l)
+        if len(campos) >= 3 and re.search(r"VGA|Display|3D", campos[0]):
+            gpus.append((campos[1], campos[2]))
+    fab_raw, modelo = gpus[0] if gpus else ("", "")
+    fab = "AMD" if "AMD" in fab_raw or "ATI" in fab_raw else "INTEL" if "Intel" in fab_raw else \
+        "NVIDIA" if "NVIDIA" in fab_raw else (fab_raw.split() or ["GPU"])[0].upper()
+    m = re.search(r"\[([^\]]+)\]", modelo)
+    nome = (m.group(1) if m else modelo).split(" / ")[0].replace(" Series", "").strip()
+    integrada = fab in ("AMD", "INTEL") and len(gpus) == 1 and not re.search(r"RX \d|Arc A", nome)
+    palavras = [w.lower() for w in nome.split()]
+    chave = next((w for w in ("vega", "iris", "uhd", "arc", "xe", "rtx", "gtx", "rx", "hd", "radeon", "geforce")
+                  if w in palavras), "")
+    tela = ""
+    for n, d in _drm_conectadas():
+        if n != SAIDA:
+            continue
+        try:
+            res = (d / "modes").read_text().split()[0]
+            e = (d / "edid").read_bytes()
+            pol = math.hypot(e[21], e[22]) / 2.54 if e[21] and e[22] else 0
+            tela = (f'{pol:.0f}" · ' if pol else "") + res.replace("x", "×")
+        except (OSError, IndexError):
+            pass
+    return {"nome": nome or "?", "placa": f"{nome or '?'}" + (" (integrada)" if integrada else ""),
+            "tela": tela or "?", "escala": f"{round(escala_atual() * 100)}%", "fabricante": fab,
+            "selo": (fab, (chave or (nome.split() or ['GPU'])[-1]).upper()[:6], "iGPU" if integrada else "GPU")}
+
+
+def _armazenamento() -> dict:
+    ok, out = run("lsblk", "-J", "-b", "-o", "NAME,MODEL,SIZE,ROTA,TRAN,TYPE,FSTYPE,MOUNTPOINTS")
+    try:
+        discos = json.loads(out)["blockdevices"] if ok else []
+    except (json.JSONDecodeError, KeyError):
+        discos = []
+
+    def tem_raiz(dev) -> bool:
+        return "/" in (dev.get("mountpoints") or []) or any(tem_raiz(c) for c in dev.get("children") or [])
+
+    def tem_tipo(dev, t) -> bool:
+        return dev.get("fstype") == t or any(tem_tipo(c, t) for c in dev.get("children") or [])
+    disco = next((d for d in discos if d.get("type") == "disk" and tem_raiz(d)), None) or \
+        next((d for d in discos if d.get("type") == "disk" and not str(d.get("name", "")).startswith("zram")), {})
+    modelo = (disco.get("model") or "").strip()
+    fab = (modelo.split() or ["?"])[0]
+    if fab.isdigit() or len(fab) <= 2 and fab not in ("WD", "HP"):
+        fab = "?"
+    tipo = "HDD" if disco.get("rota") else "SSD"
+    tran = {"nvme": "NVMe", "sata": "SATA", "usb": "USB", "mmc": "eMMC"}.get(disco.get("tran") or "", "")
+    fs = run("findmnt", "-no", "FSTYPE", "/")[1].strip()
+    snaps = run("snapper", "list-configs")[0] if tem_snapper() else False
+    return {"nome": modelo or "?", "disco": f"{tipo} {_tamanho_disco(int(disco.get('size') or 0))}" if disco else "?",
+            "sistema": ("Btrfs" if fs == "btrfs" else fs or "?") + (" + snapshots" if snaps else ""),
+            "luks": "LUKS" if disco and tem_tipo(disco, "crypto_LUKS") else "nenhuma", "fabricante": fab,
+            "selo": (fab.upper()[:9] if fab != "?" else "DISCO", tipo, tran or tipo)}
+
+
+def _bateria() -> dict:
+    bat = next(iter(sorted(Path("/sys/class/power_supply").glob("BAT*"))), None)
+    if not bat:
+        return {}
+    cheia = _ler(bat / "energy_full") or _ler(bat / "charge_full")
+    projeto = _ler(bat / "energy_full_design") or _ler(bat / "charge_full_design")
+    saude = f"{100 * int(cheia) / int(projeto):.0f}% da original" if cheia.isdigit() and projeto.isdigit() \
+        and int(projeto) else "?"
+    i = bateria_info()
+    if i["tipo"] == "ideapad":
+        lim = "~60% (conservation)" if i["ligado"] else "100%"
+    elif i["tipo"] == "limiar":
+        lim = f"{i['valor'][1]}%"
+    else:
+        lim = "não suportado"
+    status = {"Charging": " · carregando", "Discharging": "", "Full": " · cheia",
+              "Not charging": " · parada no limite"}.get(_ler(bat / "status"), "")
+    return {"carga": f"{_ler(bat / 'capacity', '?')}%{status}", "saude": saude, "limite": lim}
+
+
+def _uso() -> dict:
+    seg = int(float((_ler("/proc/uptime", "0").split() or ["0"])[0]))
+    d, h, m = seg // 86400, seg % 86400 // 3600, seg % 3600 // 60
+    mi = _meminfo()
+    du = shutil.disk_usage("/")
+    return {"ligado": (f"{d} d " if d else "") + f"{h} h {m} min",
+            "disco": f"{_gb(du.free)} de {_gb(du.total)}",
+            "memoria": f"{_gb(mi.get('MemTotal', 0) - mi.get('MemAvailable', 0), 1).split()[0]} de {_gb(mi.get('MemTotal', 0), 1)}"}
+
+
+def _rede() -> dict:
+    wifi = "desconectado"
+    ok, out = run("nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "dev")
+    cabo = False
+    for l in out.splitlines() if ok else []:
+        p = l.split(":", 2)
+        if len(p) == 3 and p[1] == "connected":
+            if p[0] == "wifi":
+                wifi = p[2]
+            elif p[0] == "ethernet":
+                cabo = True
+    ok, out = run("nmcli", "-t", "-f", "NAME,TYPE", "con", "show", "--active")
+    vpn = [l.rsplit(":", 1)[0] for l in out.splitlines() if ok and l.rsplit(":", 1)[-1] in ("vpn", "wireguard")]
+    ok, out = run("ip", "-4", "-o", "addr", "show", "scope", "global")
+    ip = next((l.split()[3].split("/")[0] for l in out.splitlines() if ok and len(l.split()) > 3), "sem IP")
+    bt = "não encontrado"
+    if shutil.which("bluetoothctl"):
+        ok, out = run("bluetoothctl", "show", timeout=5)
+        bt = "ligado" if "Powered: yes" in out else "desligado" if ok and "Powered" in out else "não encontrado"
+    r = {"wifi": wifi + (" (+ cabo)" if cabo else ""), "ip": ip, "bluetooth": bt}
+    if vpn:
+        r["vpn"] = ", ".join(vpn)
+    return r
+
+
+def sobre_dados() -> dict:
+    """Tudo o que a seção mostra (sem o nº de série, que só aparece com "mostrar")."""
+    dmi = Path("/sys/class/dmi/id")
+    marca = _ler(dmi / "sys_vendor").title() if _ler(dmi / "sys_vendor").isupper() else _ler(dmi / "sys_vendor")
+    linha = (modelo_notebook() or _ler(dmi / "product_family")).split()[0] if (modelo_notebook() or _ler(dmi / "product_family")) else ""
+    vers = dict(versoes())
+    data = run("git", "-C", str(REPO), "log", "-1", "--format=%cd", "--date=format:%d/%m/%Y")[1].strip()
+    cfg = sobre_conf()
+    return {
+        "marca": marca, "linha": linha, "nome": modelo_notebook() or _ler(dmi / "product_name") or "Computador",
+        "produto": _ler(dmi / "product_name"), "host": socket.gethostname(),
+        "os": _os_nome().split(" (")[0], "logo_os": sobre_logo_fedora(),
+        "logo_marca": sobre_logo(marca), "logo_linha": sobre_logo(linha),
+        "foto": SOBRE_FOTO if SOBRE_FOTO.is_file() else None,
+        "cpu": _cpu(), "mem": _memoria(), "video": _video(), "disco": _armazenamento(),
+        "sistema": {"Kernel": "Linux " + platform.release().split("-")[0],
+                    "Compositor": vers.get("Umbriel", "?").replace("umbriel", "Umbriel"),
+                    "Shell": re.sub(r"\bv(?=\d)", "", vers.get("Noctalia", "?").replace("noctalia", "Noctalia")),
+                    "Sidera": data or "?"},
+        "bateria": _bateria(), "uso": _uso() if cfg["uso"] else None, "rede": _rede(), "conf": cfg,
+    }
+
+
+def sobre_texto(d: dict | None = None) -> str:
+    """O texto do botão "Copiar informações" (e da TUI). Sem nº de série nem IP."""
+    d = d or sobre_dados()
+    c, m, v, a, b = d["cpu"], d["mem"], d["video"], d["disco"], d["bateria"]
+    linhas = [f"{d['nome']} ({d['produto']})", f"{d['os']} · Sidera de {d['sistema']['Sidera']}", "",
+              f"Processador: {c['nome']} — {c['nucleos']}, {c['freq']}",
+              f"Memória: {m['total']} {m['tipo'] if m['detectado'] else ''} · swap {m['swap']}".replace("  ", " "),
+              f"Vídeo: {v['placa']} · tela {v['tela']} · escala {v['escala']}",
+              f"Armazenamento: {a['nome']} ({a['disco']}) · {a['sistema']} · criptografia {a['luks']}",
+              f"Kernel: {d['sistema']['Kernel']} · {d['sistema']['Compositor']} · {d['sistema']['Shell']}"]
+    if b:
+        linhas.append(f"Bateria: {b['carga']} · saúde {b['saude']} · limite {b['limite']}")
+    if d["uso"]:
+        linhas.append(f"Uso agora: ligado há {d['uso']['ligado']} · disco livre {d['uso']['disco']} · "
+                      f"memória {d['uso']['memoria']}")
+    return "\n".join(linhas)
+
+
+def sobre_serial() -> Resultado:
+    """Nº de série (só root lê o product_serial): pelo ajudante, na hora, sem guardar."""
+    return _ajudante("dmi-serial")
+
+
+def sobre_renomear(nome: str) -> Resultado:
+    nome = nome.strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}", nome):
+        return False, "Nome inválido: letras, números e hífen (até 63)."
+    ok, out = run("hostnamectl", "set-hostname", nome, timeout=120)        # o polkit pede a senha
+    return (True, f"Nome do PC: {nome}") if ok else (False, out or "o hostnamectl recusou")
+
+
+def sobre_foto_tratar(src: Path) -> Resultado:
+    """Trata a foto do notebook UMA vez: duotone #0A0E1A→#4F8CFF, recorte 25:16, cantos arredondados."""
+    from PIL import Image, ImageDraw, ImageOps
+    try:
+        img = ImageOps.exif_transpose(Image.open(src)).convert("L")
+    except (OSError, ValueError) as e:
+        return False, f"não consegui abrir a imagem: {e}"
+    img = ImageOps.fit(ImageOps.autocontrast(img, cutoff=1), (750, 480), Image.LANCZOS)
+    cor = ImageOps.colorize(img, black="#0A0E1A", white="#4F8CFF", mid="#1B2F66").convert("RGBA")
+    mascara = Image.new("L", cor.size, 0)
+    ImageDraw.Draw(mascara).rounded_rectangle((0, 0, *cor.size), radius=48, fill=255)
+    cor.putalpha(mascara)
+    SOBRE_FOTO.parent.mkdir(parents=True, exist_ok=True)
+    cor.save(SOBRE_FOTO)
+    return True, f"Foto tratada e guardada em {curto(SOBRE_FOTO)}."
+
+
+def sobre_abrir_logos() -> Resultado:
+    SOBRE_LOGOS.mkdir(parents=True, exist_ok=True)
+    leia = SOBRE_LOGOS / "LEIA-ME.txt"
+    if not leia.exists():
+        leia.write_text("Logos do Sobre o sistema (visual Com selos). O Sidera não traz logos de marcas.\n"
+                        "Nome do arquivo = fabricante ou linha em minúsculas, .png ou .svg. Exemplos:\n"
+                        "  lenovo.svg  thinkpad.png  amd.svg  intel.png  kingston.png  samsung.svg\n"
+                        "Selos de sistema: kernel, umbriel, noctalia, sidera (.png/.svg).\n")
+    abrir("xdg-open", str(SOBRE_LOGOS))
+    return True, f"Pasta de logos: {curto(SOBRE_LOGOS)}"
+
+
+def sobre_atualizacoes() -> Resultado:
+    if shutil.which("gnome-software"):
+        abrir("gnome-software", "--mode=updates")
+        return True, "GNOME Software aberto em Atualizações."
+    abrir("kitty", "--hold", "sh", "-c", "dnf check-update; flatpak remote-ls --updates")
+    return True, "Atualizações listadas no terminal."
+
+
+# ================================================================ foto do perfil (20/12)
+AVATAR = DADOS_USUARIO / "sidera" / "avatar.png"
+
+
+def avatar_aplicar(src: Path) -> tuple[bool, list[tuple[str, bool, str]], str]:
+    """Copia a foto (quadrada, 512 px) para ~/.local/share/sidera/avatar.png e aplica em todos os lugares.
+    Devolve (tudo ok, [(lugar, ok, detalhe)], resumo)."""
+    from PIL import Image, ImageOps
+    try:
+        img = ImageOps.fit(ImageOps.exif_transpose(Image.open(src)).convert("RGB"), (512, 512), Image.LANCZOS)
+    except (OSError, ValueError) as e:
+        return False, [], f"não consegui abrir a imagem: {e}"
+    AVATAR.parent.mkdir(parents=True, exist_ok=True)
+    img.save(AVATAR)
+    r: list[tuple[str, bool, str]] = []
+    ok, out = nmsg("config-set", "shell.avatar_path", literal_toml(str(AVATAR)))
+    r.append(("Noctalia", ok, "" if ok else out))
+    try:
+        for f in (HOME / ".face", HOME / ".face.icon"):
+            if f.is_symlink() or f.exists():
+                f.unlink()
+        shutil.copyfile(AVATAR, HOME / ".face")
+        (HOME / ".face.icon").symlink_to(".face")
+        r.append(("~/.face e ~/.face.icon", True, ""))
+        r.append(("rofi (lê ~/.face)", True, ""))
+    except OSError as e:
+        r.append(("~/.face e ~/.face.icon", False, str(e)))
+    ok, out = run("busctl", "call", "org.freedesktop.Accounts", f"/org/freedesktop/Accounts/User{os.getuid()}",
+                  "org.freedesktop.Accounts.User", "SetIconFile", "s", str(AVATAR), timeout=120)
+    r.append(("AccountsService (login e bloqueio)", ok, "" if ok else out.splitlines()[-1] if out else "falhou"))
+    if nova_aba_status().get("pasta"):
+        ok, out = nova_aba_avatar("sistema")
+        r.append(("Firefox (página nova)", ok, "" if ok else out))
+    else:
+        r.append(("Firefox (página nova)", False, "sem perfil do Firefox"))
+    tudo = all(o for _, o, _ in r)
+    resumo = "Aplicado em: " + ", ".join(n for n, o, _ in r if o)
+    falhas = [f"{n} ({m})" for n, o, m in r if not o]
+    if falhas:
+        resumo += ". Falhou: " + "; ".join(falhas)
+    return tudo, r, resumo
+
+
+EXTRAS_BUSCA += [
+    ("sobre_sistema", "sobre_sistema", "Sobre o sistema",
+     "sobre sistema hardware processador memória ram vídeo disco ssd bateria rede wifi ip série hostname nome do pc "
+     "renomear selos foto logos atualizações copiar imagem",
+     "Modelo, processador, memória, vídeo, disco, bateria, rede e uso agora; visual Simples ou Com selos."),
+    ("avatar", "avatar", "Sistema → Foto do perfil",
+     "foto perfil avatar usuário face login bloqueio greeter rofi firefox",
+     "Escolhe a foto do perfil e aplica no Noctalia, login/bloqueio, ~/.face, rofi e página nova do Firefox."),
+]
 
 
 if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] == "vigia-teclados":

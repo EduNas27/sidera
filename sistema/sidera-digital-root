@@ -275,6 +275,43 @@ def remover_pessoa(login: str):
     print(f"conta {login} removida")
 
 
+# Sobre o sistema (20/12): só leitura. O nº de série (product_serial é 0400) e os módulos de RAM do
+# dmidecode, sem o nº de série dos módulos. Nada vindo do app é usado aqui.
+def dmi_serial():
+    try:
+        print(open("/sys/class/dmi/id/product_serial").read().strip() or "?")
+    except OSError:
+        erro("nº de série indisponível neste computador")
+
+
+def dmi_memoria():
+    import json
+    r = subprocess.run(["dmidecode", "-t", "17"], capture_output=True, text=True)
+    if r.returncode != 0:
+        erro("dmidecode falhou (pacote dmidecode instalado?)")
+    mods = []
+    for bloco in r.stdout.split("\n\n"):
+        if "Memory Device" not in bloco:
+            continue
+        c = {}
+        for l in bloco.splitlines():
+            if ":" in l:
+                k, v = l.split(":", 1)
+                c[k.strip()] = v.strip()
+        tam = c.get("Size", "")
+        m = re.match(r"(\d+)\s*(MB|GB)", tam)
+        if not m:
+            continue                                  # slot vazio
+        mb = int(m.group(1)) * (1024 if m.group(2) == "GB" else 1)
+        fab = c.get("Manufacturer", "")
+        if fab.lower() in ("unknown", "not specified", "") or re.fullmatch(r"[0-9A-F]{4,}", fab):
+            fab = ""
+        mods.append({"mb": mb, "tipo": c.get("Type", "").replace("Unknown", ""), "fabricante": fab,
+                     "velocidade": c.get("Configured Memory Speed") or c.get("Speed", ""),
+                     "peca": c.get("Part Number", "").replace("Unknown", "").strip()})
+    print(json.dumps(mods))
+
+
 def main():
     if os.geteuid() != 0:
         erro("precisa de root (pkexec)")
@@ -293,9 +330,13 @@ def main():
             criar_pessoa(login, nome)
         case ["remover-pessoa", login]:
             remover_pessoa(login)
+        case ["dmi-serial"]:
+            dmi_serial()
+        case ["dmi-memoria"]:
+            dmi_memoria()
         case _:
             erro("uso: pam <sudo|polkit-1|greetd> <ligar|desligar> | greeter-vazio <ligar|desligar> | "
-                 "greetd-idioma <ligar|desligar> | sem-digital-no-sistema | criar-pessoa <login> <nome> | remover-pessoa <login>", 2)
+                 "greetd-idioma <ligar|desligar> | sem-digital-no-sistema | criar-pessoa <login> <nome> | remover-pessoa <login> | dmi-serial | dmi-memoria", 2)
 
 
 if __name__ == "__main__":

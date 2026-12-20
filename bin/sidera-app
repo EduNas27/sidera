@@ -5,8 +5,9 @@ Mesma lógica da TUI `sidera`: tudo vem de sidera_comum.py. Cada mudança aplica
 valida e faz commit automático no repositório do Sidera. As ações rodam numa thread
 para a janela não travar; o resultado aparece num aviso (toast) embaixo.
 
-Uso: sidera-app [papel|bloqueio|banner|aparencia|tela|barra|launcher|janelas|widgets|notificacoes|
-                 terminal|atalhos|sistema|sobre|ajuda]
+Uso: sidera-app --sobre   (só o Sobre o sistema, numa janela própria)
+     sidera-app [papel|bloqueio|banner|aparencia|tela|barra|launcher|janelas|widgets|notificacoes|
+                 terminal|atalhos|sistema|sobre_sistema|sobre|ajuda]
 Cada ajuste vale na hora, com "Desfazer" no aviso; escala e atalhos voltam sozinhos em 15 s
 sem confirmação. Ctrl+F busca qualquer opção em qualquer seção.
 """
@@ -85,6 +86,34 @@ def css_da_paleta() -> str:
     .simbolos {{ font-size: 18pt; letter-spacing: 6px; }}
     .captura {{ font-size: 20pt; font-weight: 600; }}
     .mono {{ font-family: "JetBrains Mono"; font-size: 9pt; }}
+    .sobre-quadro {{ padding: 4px 0; }}
+    .sobre-heroi {{ border-radius: 20px; padding: 26px 30px; border: 1px solid alpha({c['sd-secundaria']}, 0.18);
+                   background: linear-gradient(120deg, alpha({c['sd-primaria']}, 0.22), alpha({c['sd-fundo']}, 0.85)); }}
+    .sobre-foto {{ border-radius: 16px; border: 1px solid alpha({c['sd-secundaria']}, 0.35); }}
+    .sobre-foto-rotulo {{ font-family: "JetBrains Mono"; font-size: 8pt; letter-spacing: 2px; margin: 10px 12px; }}
+    .sobre-pilula {{ border: 1px dashed alpha({c['sd-secundaria']}, 0.45); border-radius: 9px; padding: 6px 14px;
+                    color: {c['sd-texto2']}; font-size: 9pt; }}
+    .sobre-nome {{ font-size: 26pt; font-weight: 600; }}
+    .sobre-link {{ color: {c['sd-secundaria']}; padding: 0 4px; min-height: 0; }}
+    .sobre-os {{ padding-left: 28px; border-left: 1px solid alpha({c['sd-secundaria']}, 0.15); }}
+    .sobre-os-nome {{ font-size: 14pt; font-weight: 600; }}
+    .sobre-marca {{ font-family: "JetBrains Mono"; font-size: 10pt; color: {c['sd-secundaria']}; }}
+    .sobre-cartao {{ border-radius: 16px; padding: 16px 18px; background: alpha({c['sd-superficie']}, 0.72);
+                    border: 1px solid alpha({c['sd-secundaria']}, 0.14); }}
+    .sobre-cartao-titulo {{ font-weight: 600; }}
+    .sobre-icone {{ color: {c['sd-secundaria']}; background: alpha({c['sd-primaria']}, 0.16); border-radius: 9px;
+                   padding: 7px; }}
+    .sobre-selo-faixa {{ padding: 10px; border-radius: 12px; margin-bottom: 4px;
+                        border: 1px solid alpha({c['sd-secundaria']}, 0.25);
+                        background: linear-gradient(135deg, alpha(#4F8CFF, 0.18), alpha(#0A0E1A, 0.4)); }}
+    .sobre-selo {{ background: #0A0E1A; border: 1.5px solid #4F8CFF; border-radius: 10px; padding: 3px;
+                  box-shadow: 0 0 14px alpha(#4F8CFF, 0.45), inset 0 0 12px alpha(#4F8CFF, 0.25); }}
+    .sobre-selo-fraco {{ font-family: "JetBrains Mono"; font-size: 6pt; letter-spacing: 1px; color: #8FB8FF; }}
+    .sobre-selo-forte {{ font-family: "JetBrains Mono"; font-size: 11pt; font-weight: 600; color: #DCE6FF; }}
+    .sobre-selo-nome {{ font-weight: 600; }}
+    .sobre-mini {{ background: #0A0E1A; border: 1px solid #4F8CFF; border-radius: 6px; color: #8FB8FF;
+                  box-shadow: 0 0 8px alpha(#4F8CFF, 0.4); }}
+    .avatar {{ border-radius: 999px; }}
     .destaque {{ outline: 2px solid {c['sd-primaria']}; outline-offset: 2px; border-radius: 12px; }}
     """
 
@@ -134,13 +163,14 @@ class Secao(Gtk.ScrolledWindow):
     DICA = ""
     ICONE = ""
     GRUPOS: tuple[str, ...] = ()                      # grupos de sc.AJUSTES mostrados aqui (para a busca)
+    LARGURA = 760                                     # largura máxima do conteúdo
 
     def __init__(self, janela: "Janela"):
         super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         self.janela = janela
         self.ancoras: dict[str, Gtk.Widget] = {}
         self.corpo = caixa(espaco=14, margin_top=18, margin_bottom=24, margin_start=24, margin_end=24)
-        clamp = Adw.Clamp(maximum_size=760, child=self.corpo)
+        clamp = Adw.Clamp(maximum_size=self.LARGURA, child=self.corpo)
         self.set_child(clamp)
         self.montar()
 
@@ -1080,9 +1110,10 @@ class AreaDeTrabalho(Secao):
 
 class Sistema(Secao):
     TITULO, ICONE = "Sistema", "emblem-system-symbolic"
-    GRUPOS = ("teclado", "teclas", "ponteiro", "layouts", "teclados", "miniaturas", "celular")
+    GRUPOS = ("teclado", "teclas", "ponteiro", "layouts", "teclados", "miniaturas", "celular", "avatar")
 
     def construir(self):
+        self.corpo.append(self.grupo_avatar())
         g = Adw.PreferencesGroup(title="Teclado", description=f"Ativos: {sc.layouts_ativos()}")
         self.ancoras["layouts"] = g
         tem_us = "English" in sc.layouts_ativos()
@@ -1132,6 +1163,37 @@ class Sistema(Secao):
         self.log.add_css_class("mono")
         self.log_moldura = Gtk.Frame(child=self.log, visible=False)
         self.corpo.append(self.log_moldura)
+
+    def grupo_avatar(self) -> Adw.PreferencesGroup:
+        """Foto do perfil: uma imagem aplicada no Noctalia, login/bloqueio, ~/.face, rofi e Firefox."""
+        g = Adw.PreferencesGroup(title="Foto do perfil",
+                                 description="Copiada para ~/.local/share/sidera/avatar.png e aplicada no Noctalia, "
+                                             "na tela de login e no bloqueio (AccountsService), em ~/.face e "
+                                             "~/.face.icon, no rofi e na página nova do Firefox.")
+        self.ancoras["avatar"] = g
+        atual = sc.AVATAR if sc.AVATAR.is_file() else sc.avatar_do_sistema()
+        r = Adw.ActionRow(title="Foto atual", subtitle=GLib.markup_escape_text(
+            getattr(self, "_avatar_resultado", "") or (sc.curto(atual) if atual else "nenhuma")))
+        r.set_subtitle_lines(0)
+        mini = picture(atual, 64, 64, "avatar")
+        mini.set_valign(Gtk.Align.CENTER)
+        r.add_prefix(mini)
+        esc = botao("Escolher…", self.trocar_avatar, "flat")
+        esc.set_valign(Gtk.Align.CENTER)
+        r.add_suffix(esc)
+        g.add(r)
+        return g
+
+    def trocar_avatar(self):
+        def aplicar(p: Path):
+            def pronto(r):
+                ok, _lista, resumo = r if len(r) == 3 else (False, [], r[1])
+                self._avatar_resultado = resumo
+                self.aviso(("" if ok else "⚠ ") + resumo)
+                self.montar()
+            self.aviso("Aplicando a foto do perfil…")
+            em_thread(sc.avatar_aplicar, p, pronto=pronto)
+        self.escolher_arquivo("Foto do perfil", MIMES_IMAGEM, aplicar)
 
     def grupo_miniaturas(self) -> Adw.PreferencesGroup:
         """Diagnóstico das miniaturas, limpar o cache e trocar o ffmpeg (vídeo H.264/HEVC)."""
@@ -2243,11 +2305,350 @@ AJUDA_EXTRA = [
      "interface e atalhos são prévias: sem confirmar em 15 s voltam sozinhos, mesmo com o app fechado."),
 ]
 
+class DesenhoNotebook(Gtk.DrawingArea):
+    """Desenho genérico de notebook (visual Simples e sem foto): linhas na cor do Sidera."""
+
+    def __init__(self, w: int = 250, h: int = 160):
+        super().__init__(content_width=w, content_height=h)
+        self.set_draw_func(self.desenhar)
+
+    @staticmethod
+    def desenhar(_a, cr, w, h):
+        c = sc.cores()
+        _retangulo_arredondado(cr, 0, 0, w, h, 16)
+        g = cairo.LinearGradient(0, 0, w, h)
+        g.add_color_stop_rgb(0, *_rgb("#1b2f66")[:3])
+        g.add_color_stop_rgb(1, *_rgb("#0b1330")[:3])
+        cr.set_source(g)
+        cr.fill()
+        tw, th = w * 0.56, h * 0.46
+        x, y = (w - tw) / 2, h * 0.16
+        cr.set_line_width(2)
+        cr.set_source_rgba(*_rgb(c["sd-secundaria"], 0.9))
+        _retangulo_arredondado(cr, x, y, tw, th, 6)
+        cr.stroke()
+        _retangulo_arredondado(cr, x + 6, y + 6, tw - 12, th - 12, 3)
+        cr.set_source_rgba(*_rgb(c["sd-primaria"], 0.25))
+        cr.fill()
+        cr.set_source_rgba(*_rgb(c["sd-secundaria"], 0.9))
+        cr.move_to(w * 0.14, y + th + 14)
+        cr.line_to(w * 0.86, y + th + 14)
+        cr.line_to(x + tw + 6, y + th + 2)
+        cr.line_to(x - 6, y + th + 2)
+        cr.close_path()
+        cr.stroke()
+        cx, cy, r = w / 2, y + th / 2, 9                # estrela de 4 pontas (o ✦ do Sidera)
+        cr.move_to(cx, cy - r)
+        for px, py in ((cx + r / 4, cy - r / 4), (cx + r, cy), (cx + r / 4, cy + r / 4), (cx, cy + r),
+                       (cx - r / 4, cy + r / 4), (cx - r, cy), (cx - r / 4, cy - r / 4), (cx, cy - r)):
+            cr.line_to(px, py)
+        cr.fill()
+
+
+class SobreSistema(Secao):
+    TITULO, ICONE = "Sobre o sistema", "computer-symbolic"
+    DICA = ""
+    GRUPOS = ("sobre_sistema",)
+    LARGURA = 1220
+    ICONES = {"Processador": "system-run-symbolic", "Memória": "media-flash-symbolic",
+              "Vídeo e tela": "video-display-symbolic", "Armazenamento": "drive-harddisk-symbolic",
+              "Sistema": "emblem-system-symbolic", "Bateria": "battery-full-symbolic",
+              "Uso agora": "document-open-recent-symbolic", "Rede": "network-wireless-symbolic"}
+    MINI = {"Kernel": ("kernel", "utilities-terminal-symbolic"), "Compositor": ("umbriel", "view-grid-symbolic"),
+            "Shell": ("noctalia", "view-app-grid-symbolic"), "Sidera": ("sidera", "starred-symbolic")}
+
+    def cabecalho(self):
+        pass                                           # o título fica na linha dos controles
+
+    def construir(self):
+        d = sc.sobre_dados()
+        self.dados = d
+        selos = d["conf"]["visual"] == "selos"
+        self.quadro = caixa(espaco=18)
+        self.quadro.add_css_class("sobre-quadro")
+        self.corpo.append(self.quadro)
+
+        topo = caixa(False, espaco=14)
+        topo.append(rotulo(self.TITULO, "titulo-secao", xalign=0))
+        topo.get_first_child().set_hexpand(True)
+        topo.append(rotulo("Uso agora", "dica"))
+        uso = Gtk.Switch(active=d["conf"]["uso"], valign=Gtk.Align.CENTER)
+        uso.connect("notify::active", lambda s, _p: self.executar(
+            sc.sobre_conf_definir, s.get_active(), depois=lambda ok: self.montar()))
+        topo.append(uso)
+        topo.append(rotulo("Visual", "dica"))
+        grupo_v = caixa(False, espaco=0)
+        grupo_v.add_css_class("linked")
+        primeiro = None
+        for chave, nome in sc.SOBRE_VISUAIS.items():
+            b = Gtk.ToggleButton(label=nome, active=chave == d["conf"]["visual"], group=primeiro)
+            primeiro = primeiro or b
+            b.connect("toggled", lambda b, k=chave: b.get_active() and k != self.dados["conf"]["visual"]
+                      and self.executar(sc.sobre_conf_definir, None, k, depois=lambda ok: self.montar()))
+            grupo_v.append(b)
+        topo.append(grupo_v)
+        self.quadro.append(topo)
+        self.quadro.append(self.heroi(d, selos))
+
+        grade = Gtk.Grid(column_homogeneous=True, column_spacing=14, row_spacing=14)
+        de_cima = [("Processador", self.linhas_cpu(d), d["cpu"]), ("Memória", self.linhas_mem(d), d["mem"]),
+                   ("Vídeo e tela", [("Placa", d["video"]["placa"]), ("Tela", d["video"]["tela"]),
+                                     ("Escala", d["video"]["escala"])], d["video"]),
+                   ("Armazenamento", [("Disco", d["disco"]["disco"]), ("Sistema", d["disco"]["sistema"]),
+                                      ("Criptografia", d["disco"]["luks"])], d["disco"])]
+        for i, (titulo, linhas, info) in enumerate(de_cima):
+            grade.attach(self.cartao(titulo, linhas, info if selos else None), i * 3, 0, 3, 1)
+        de_baixo = [("Sistema", list(d["sistema"].items()), None)]
+        if d["bateria"]:
+            b = d["bateria"]
+            de_baixo.append(("Bateria", [("Carga", b["carga"]), ("Saúde", b["saude"]), ("Limite", b["limite"])], None))
+        if d["uso"]:
+            u = d["uso"]
+            de_baixo.append(("Uso agora", [("Ligado há", u["ligado"]), ("Disco livre", u["disco"]),
+                                           ("Memória em uso", u["memoria"])], None))
+        r = d["rede"]
+        de_baixo.append(("Rede", [("Wi-Fi", r["wifi"]), ("IP local", r["ip"]), ("Bluetooth", r["bluetooth"])]
+                         + ([("VPN", r["vpn"])] if r.get("vpn") else []), None))
+        larg = 12 // len(de_baixo)                       # sem "Uso agora" os outros esticam
+        for i, (titulo, linhas, _) in enumerate(de_baixo):
+            grade.attach(self.cartao(titulo, linhas, None, mini=selos and titulo == "Sistema"), i * larg, 1, larg, 1)
+        self.quadro.append(grade)
+
+        bt = caixa(False, espaco=10, halign=Gtk.Align.END)
+        if selos:
+            bt.append(botao("Escolher foto", self.escolher_foto))
+            bt.append(botao("Abrir pasta de logos", lambda: self.executar(sc.sobre_abrir_logos)))
+        bt.append(botao("Copiar informações", self.copiar))
+        bt.append(botao("Salvar como imagem", self.salvar_imagem))
+        bt.append(botao("Verificar atualizações", lambda: self.executar(sc.sobre_atualizacoes), "suggested-action"))
+        self.corpo.append(bt)
+
+    # ---------------------------------------------------------------- topo
+    def logo_ou_texto(self, arq, texto: str, alto: int = 34) -> Gtk.Widget:
+        if arq:
+            p = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, can_shrink=True)
+            p.set_filename(str(arq))
+            p.set_size_request(alto * 3, alto)
+            return p
+        lb = rotulo(texto, "sobre-pilula", xalign=0.5)
+        return lb
+
+    def heroi(self, d: dict, selos: bool) -> Gtk.Widget:
+        h = caixa(False, espaco=36)
+        h.add_css_class("sobre-heroi")
+        if selos and d["foto"]:
+            foto = Gtk.Overlay()
+            pic = picture(d["foto"], 250, 160, "sobre-foto")
+            foto.set_child(pic)
+            sel = rotulo(f"[✦] {d['nome'].replace(d['linha'], '').strip().upper().replace(' GEN', ' · GEN')}",
+                         "sobre-foto-rotulo", xalign=0)
+            sel.set_valign(Gtk.Align.END)
+            sel.set_halign(Gtk.Align.START)
+            foto.add_overlay(sel)
+        else:
+            foto = DesenhoNotebook()
+        foto.set_valign(Gtk.Align.CENTER)
+        h.append(foto)
+
+        meio = caixa(espaco=6, hexpand=True, valign=Gtk.Align.CENTER)
+        logos = caixa(False, espaco=8)
+        if d["marca"]:
+            logos.append(self.logo_ou_texto(d["logo_marca"], d["marca"]))
+        if d["linha"] and d["linha"].lower() != d["marca"].lower():
+            logos.append(self.logo_ou_texto(d["logo_linha"], d["linha"]))
+        meio.append(logos)
+        meio.append(rotulo(d["nome"], "sobre-nome"))
+        serie = caixa(False, espaco=6)
+        serie.append(rotulo(f"Modelo {d['produto']} · Nº de série", "dica"))
+        self.serial = rotulo("••••••••", "mono")
+        serie.append(self.serial)
+        mostrar = Gtk.Button(label="mostrar")
+        mostrar.add_css_class("flat")
+        mostrar.add_css_class("sobre-link")
+        mostrar.connect("clicked", lambda b: self.mostrar_serial(b))
+        serie.append(mostrar)
+        meio.append(serie)
+        host = caixa(False, espaco=10, margin_top=10)
+        host.append(rotulo("Nome do PC", "dica"))
+        self.host = Gtk.Entry(text=d["host"], width_chars=16, max_length=63)
+        self.host.add_css_class("mono")
+        self.host.connect("activate", lambda *_: self.renomear())
+        host.append(self.host)
+        host.append(botao("Renomear", self.renomear, "flat"))
+        meio.append(host)
+        h.append(meio)
+
+        lado = caixa(espaco=10, valign=Gtk.Align.CENTER)
+        lado.add_css_class("sobre-os")
+        if d["logo_os"]:
+            p = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN)
+            p.set_filename(str(d["logo_os"]))
+            p.set_size_request(92, 92)
+            lado.append(p)
+        lado.append(rotulo(d["os"], "sobre-os-nome", xalign=0.5))
+        lado.append(rotulo("[✦] sidera_", "sobre-marca", xalign=0.5))
+        h.append(lado)
+        return h
+
+    # ---------------------------------------------------------------- cartões
+    @staticmethod
+    def linhas_cpu(d):
+        return [("Núcleos", d["cpu"]["nucleos"]), ("Frequência", d["cpu"]["freq"])]
+
+    def linhas_mem(self, d):
+        m = d["mem"]
+        return [("Total", m["total"]), ("Tipo", m["tipo"]), ("Swap", m["swap"])]
+
+    def selo(self, info: dict) -> Gtk.Widget:
+        faixa = caixa(False, espaco=12)
+        faixa.add_css_class("sobre-selo-faixa")
+        logo = sc.sobre_logo(info.get("fabricante", ""), info["selo"][0])
+        if logo:
+            tile = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN)
+            tile.set_filename(str(logo))
+            tile.add_css_class("sobre-selo")
+        else:
+            tile = caixa(espaco=0, valign=Gtk.Align.CENTER)
+            tile.add_css_class("sobre-selo")
+            for i, t in enumerate(info["selo"]):
+                lb = rotulo(str(t), "sobre-selo-forte" if i == 1 else "sobre-selo-fraco", xalign=0.5)
+                lb.set_ellipsize(Pango.EllipsizeMode.END)
+                tile.append(lb)
+        tile.set_size_request(62, 54)
+        faixa.append(tile)
+        txt = caixa(espaco=2, valign=Gtk.Align.CENTER)
+        nome = rotulo(info.get("nome") or "?", "sobre-selo-nome", wrap=True)
+        txt.append(nome)
+        faixa.append(txt)
+        return faixa
+
+    def mini_selo(self, chave: str) -> Gtk.Widget:
+        nome, icone = self.MINI[chave]
+        arq = sc.sobre_logo(nome)
+        if arq:
+            w = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN)
+            w.set_filename(str(arq))
+        else:
+            w = Gtk.Image.new_from_icon_name(icone)
+            w.set_pixel_size(12)
+        w.add_css_class("sobre-mini")
+        w.set_size_request(22, 22)
+        return w
+
+    def cartao(self, titulo: str, linhas, info: dict | None, mini: bool = False) -> Gtk.Widget:
+        c = caixa(espaco=6)
+        c.add_css_class("sobre-cartao")
+        t = caixa(False, espaco=10, margin_bottom=4)
+        ic = Gtk.Image.new_from_icon_name(self.ICONES[titulo])
+        ic.add_css_class("sobre-icone")
+        t.append(ic)
+        t.append(rotulo(titulo, "sobre-cartao-titulo"))
+        c.append(t)
+        if info:
+            c.append(self.selo(info))
+        for k, v in linhas:
+            l = caixa(False, espaco=12)
+            esq = caixa(False, espaco=8, hexpand=True)
+            if mini and k in self.MINI:
+                esq.append(self.mini_selo(k))
+            esq.append(rotulo(k, "dica"))
+            l.append(esq)
+            if titulo == "Memória" and k == "Tipo" and not self.dados["mem"]["detectado"]:
+                b = botao("Detectar", lambda: self.executar(sc.sobre_memoria_detectar, depois=lambda ok: ok and self.montar(),
+                                                            ocupado="Lendo os módulos de RAM (pede a senha)…"), "flat")
+                b.set_tooltip_text("Lê tipo e fabricante da RAM pelo dmidecode (ajudante root; pede a senha uma vez)")
+                l.append(b)
+            else:
+                val = rotulo(str(v), xalign=1, wrap=True)
+                val.set_selectable(True)
+                l.append(val)
+            c.append(l)
+        return c
+
+    # ---------------------------------------------------------------- ações
+    def mostrar_serial(self, b: Gtk.Button):
+        if b.get_label() == "ocultar":
+            self.serial.set_label("••••••••")
+            b.set_label("mostrar")
+            return
+
+        def pronto(r):
+            ok, txt = r
+            if ok:
+                self.serial.set_label(txt.strip())
+                self.serial.set_selectable(True)
+                b.set_label("ocultar")
+            else:
+                self.aviso(f"⚠ {txt}")
+        em_thread(sc.sobre_serial, pronto=pronto)
+
+    def renomear(self):
+        novo = self.host.get_text().strip()
+        if novo == self.dados["host"]:
+            return self.aviso("O nome não mudou: digite o novo nome no campo e toque em Renomear.")
+        self.executar(sc.sobre_renomear, novo, depois=lambda ok: ok and self.montar(),
+                      ocupado="Renomeando (pode pedir a senha)…")
+
+    def escolher_foto(self):
+        self.escolher_arquivo("Foto do notebook", MIMES_IMAGEM, lambda p: self.executar(
+            sc.sobre_foto_tratar, p, depois=lambda ok: ok and self.montar(), ocupado="Tratando a foto…"))
+
+    def copiar(self):
+        Gdk.Display.get_default().get_clipboard().set(sc.sobre_texto(self.dados))
+        self.aviso("Informações copiadas (sem nº de série nem IP).")
+
+    def salvar_imagem(self):
+        w = self.quadro
+        larg, alt = w.get_width(), w.get_height()
+        snap = Gtk.Snapshot()
+        snap.append_color(_gdk_rgba(sc.cores()["sd-fundo"]), Graphene.Rect().init(0, 0, larg, alt))
+        Gtk.WidgetPaintable.new(w).snapshot(snap, larg, alt)
+        no = snap.to_node()
+        if no is None:
+            return self.aviso("⚠ Nada para salvar ainda.")
+        tex = w.get_native().get_renderer().render_texture(no, Graphene.Rect().init(0, 0, larg, alt))
+        destino = sc.IMAGENS / f"sobre-o-sistema-{GLib.DateTime.new_now_local().format('%Y-%m-%d-%H%M%S')}.png"
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        tex.save_to_png(str(destino))
+        self.aviso(f"Imagem salva: {sc.curto(destino)}")
+
+
+def _gdk_rgba(hexa: str) -> Gdk.RGBA:
+    c = Gdk.RGBA()
+    c.parse(hexa)
+    return c
+
+
+class JanelaSobre(Adw.ApplicationWindow):
+    """`sidera-app --sobre`: só o Sobre o sistema, numa janela própria."""
+
+    def __init__(self, app: Adw.Application):
+        super().__init__(application=app, title="Sobre o sistema", default_width=1280, default_height=900)
+        self.css = Gtk.CssProvider()
+        self.css.load_from_string(css_da_paleta())
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.css,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self._desfazer_pendente = None
+        self.toasts = Adw.ToastOverlay()
+        vista = Adw.ToolbarView()
+        vista.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="")))
+        vista.set_content(SobreSistema(self))
+        self.toasts.set_child(vista)
+        self.set_content(self.toasts)
+
+    aviso = lambda self, msg: Janela.aviso(self, msg)                       # noqa: E731
+    aviso_desfazer = lambda self, msg, f: Janela.aviso_desfazer(self, msg, f)  # noqa: E731
+    desfazer_depois = lambda self, f: setattr(self, "_desfazer_pendente", f)   # noqa: E731
+
+    def abrir_ajuda(self, chave: str):
+        sc.abrir(sys.argv[0], "ajuda")
+
+
 SECOES = [("papel", Papel), ("bloqueio", Bloqueio), ("banner", Banner), ("aparencia", Aparencia),
           ("tela", Tela), ("barra", Barra), ("launcher", Launcher), ("janelas", Janelas),
           ("widgets", AreaDeTrabalho), ("notificacoes", Notificacoes), ("terminal", Terminal),
-          ("captura", Captura), ("digital", Digital), ("atalhos", Atalhos), ("navegador", Navegador), ("sistema", Sistema), ("sobre", Sobre), ("ajuda", Ajuda)]
-APELIDOS = {"area": "widgets", "central": "notificacoes", "shell": "terminal", "diagnostico": "sobre"}
+          ("captura", Captura), ("digital", Digital), ("atalhos", Atalhos), ("navegador", Navegador), ("sistema", Sistema), ("sobre_sistema", SobreSistema), ("sobre", Sobre), ("ajuda", Ajuda)]
+APELIDOS = {"hardware": "sobre_sistema", "area": "widgets", "central": "notificacoes", "shell": "terminal", "diagnostico": "sobre"}
 
 
 # ================================================================ janela
@@ -2401,9 +2802,11 @@ class Janela(Adw.ApplicationWindow):
 
 
 class App(Adw.Application):
-    def __init__(self):
-        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+    def __init__(self, so_sobre: bool = False):
+        super().__init__(application_id=APP_ID + (".Sobre" if so_sobre else ""),
+                         flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self.inicial = "papel"
+        self.so_sobre = so_sobre
 
     def do_command_line(self, cmd):
         args = cmd.get_arguments()[1:]
@@ -2416,11 +2819,14 @@ class App(Adw.Application):
         Gtk.Settings.get_default().set_property("gtk-font-name", "Outfit 11")
         win = self.props.active_window
         if win:
-            win.selecionar(self.inicial)
+            if not self.so_sobre:
+                win.selecionar(self.inicial)
             win.present()
             return
-        Janela(self, self.inicial).present()
+        (JanelaSobre(self) if self.so_sobre else Janela(self, self.inicial)).present()
 
 
 if __name__ == "__main__":
+    if "--sobre" in sys.argv:                  # Sobre o sistema numa janela própria (atalho Super+Pause)
+        sys.exit(App(so_sobre=True).run([a for a in sys.argv if a != "--sobre"]))
     sys.exit(App().run(sys.argv))

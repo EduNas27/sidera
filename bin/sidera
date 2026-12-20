@@ -816,7 +816,117 @@ class Navegador(Sub):
         self.call_after_refresh(self.status, r)
 
 
-_TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular, "navegador": Navegador}
+class SobreSistema(Sub):
+    """Sobre o sistema: as mesmas informações e opções do app (visual e "Uso agora" ficam na config)."""
+    TITULO = "Sobre o sistema"
+
+    def compose_corpo(self):
+        d = sc.sobre_dados()
+        c = d["conf"]
+        with Horizontal(classes="botoes"):
+            yield Label("Uso agora:", classes="rot")
+            yield Switch(value=c["uso"], id="so-uso")
+            yield Label("Visual:", classes="rot")
+            yield Select([(n, k) for k, n in sc.SOBRE_VISUAIS.items()], value=c["visual"], allow_blank=False,
+                         id="so-visual")
+        selos = c["visual"] == "selos"
+
+        def selo(info):
+            return f"  [{' · '.join(info['selo'])}] {info['nome']}\n" if selos else ""
+        m = d["mem"]
+        txt = (f"{d['marca']} {d['nome']}  ·  modelo {d['produto']}  ·  nome do PC {d['host']}\n"
+               f"{d['os']}  ·  [✦] sidera_" + (f"  ·  foto: {sc.curto(d['foto'])}" if selos and d['foto'] else "") + "\n\n"
+               f"Processador\n{selo(d['cpu'])}  {d['cpu']['nucleos']} · {d['cpu']['freq']}\n"
+               f"Memória\n{selo(m)}  total {m['total']} · tipo {m['tipo']} · swap {m['swap']}\n"
+               f"Vídeo e tela\n{selo(d['video'])}  {d['video']['placa']} · tela {d['video']['tela']} · escala {d['video']['escala']}\n"
+               f"Armazenamento\n{selo(d['disco'])}  {d['disco']['disco']} · {d['disco']['sistema']} · criptografia {d['disco']['luks']}\n"
+               "Sistema\n  " + " · ".join(f"{k} {v}" for k, v in d["sistema"].items()) + "\n")
+        if d["bateria"]:
+            b = d["bateria"]
+            txt += f"Bateria\n  carga {b['carga']} · saúde {b['saude']} · limite {b['limite']}\n"
+        if d["uso"]:
+            u = d["uso"]
+            txt += f"Uso agora\n  ligado há {u['ligado']} · disco livre {u['disco']} · memória {u['memoria']}\n"
+        r = d["rede"]
+        txt += f"Rede\n  Wi-Fi {r['wifi']} · IP {r['ip']} · Bluetooth {r['bluetooth']}" + (f" · VPN {r['vpn']}" if r.get("vpn") else "")
+        with VerticalScroll(id="rolagem"):
+            yield Static(txt, markup=False)
+        with Horizontal(classes="botoes"):
+            yield Button("Nº de série", id="so-serie")
+            if not m["detectado"]:
+                yield Button("Detectar memória", id="so-ram")
+            yield Input(placeholder="novo nome do PC", id="so-host")
+            yield Button("Renomear", id="so-renomear")
+        with Horizontal(classes="botoes"):
+            if selos:
+                yield Input(placeholder="foto do notebook: ~/Imagens/notebook.jpg", id="so-foto")
+                yield Button("Usar foto", id="so-usar-foto")
+                yield Button("Pasta de logos", id="so-logos")
+            yield Button("Copiar informações", id="so-copiar")
+            yield Button("Verificar atualizações", id="so-atualizar", variant="primary")
+
+    def refazer(self, r):
+        self.refresh(recompose=True)
+        self.call_after_refresh(self.status, r)
+
+    @on(Switch.Changed, "#so-uso")
+    def uso(self, ev: Switch.Changed):
+        if ev.value != sc.sobre_conf()["uso"]:
+            self.refazer(sc.sobre_conf_definir(uso=ev.value))
+
+    @on(Select.Changed, "#so-visual")
+    def visual(self, ev: Select.Changed):
+        if ev.value != sc.sobre_conf()["visual"]:
+            self.refazer(sc.sobre_conf_definir(visual=ev.value))
+
+    @on(Button.Pressed)
+    def apertar(self, ev: Button.Pressed):
+        b = ev.button.id or ""
+        if b == "so-serie":
+            ok, s = sc.sobre_serial()
+            self.status(f"Nº de série: {s}" if ok else s)
+        elif b == "so-ram":
+            self.refazer(sc.sobre_memoria_detectar())
+        elif b == "so-renomear":
+            self.refazer(sc.sobre_renomear(self.query_one("#so-host", Input).value))
+        elif b == "so-usar-foto":
+            self.refazer(sc.sobre_foto_tratar(caminho(self.query_one("#so-foto", Input).value)))
+        elif b == "so-logos":
+            self.status(sc.sobre_abrir_logos())
+        elif b == "so-copiar":
+            self.app.copy_to_clipboard(sc.sobre_texto())
+            ok = subprocess.run(["wl-copy"], input=sc.sobre_texto(), text=True, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL).returncode == 0 if shutil.which("wl-copy") else True
+            self.status("Informações copiadas (sem nº de série nem IP)." if ok else "não consegui copiar")
+        elif b == "so-atualizar":
+            self.status(sc.sobre_atualizacoes())
+
+
+class FotoPerfil(Sub):
+    """Foto do perfil: Noctalia, login/bloqueio (AccountsService), ~/.face(.icon), rofi e Firefox."""
+    TITULO = "Foto do perfil"
+
+    def compose_corpo(self):
+        atual = sc.AVATAR if sc.AVATAR.is_file() else sc.avatar_do_sistema()
+        yield Label(f"Atual: {sc.curto(atual) if atual else 'nenhuma'}. A imagem é recortada em quadrado (512 px), "
+                    "copiada para ~/.local/share/sidera/avatar.png e aplicada no Noctalia, na tela de login e no "
+                    "bloqueio, em ~/.face e ~/.face.icon, no rofi e na página nova do Firefox.", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="~/Imagens/eu.jpg", id="av-caminho")
+            yield Button("Aplicar", id="av-aplicar", variant="primary")
+        yield Log(id="log")
+
+    @on(Button.Pressed, "#av-aplicar")
+    def aplicar(self):
+        ok, lista, resumo = sc.avatar_aplicar(caminho(self.query_one("#av-caminho", Input).value))
+        log = self.query_one("#log", Log)
+        log.clear()
+        log.write("\n".join(f"{'✓' if o else '✗'} {n}{': ' + m if m else ''}" for n, o, m in lista))
+        self.status(resumo)
+
+
+_TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular, "navegador": Navegador,
+                                 "sobre_sistema": SobreSistema, "avatar": FotoPerfil}
 
 
 def tela_do_grupo(grupo: str):
@@ -1326,6 +1436,8 @@ ITENS = [
     ("miniaturas", "Miniaturas de arquivos (Luciole): ligar, limite, limpar cache", Miniaturas),
     ("celular", "Enviar para o celular (KDE Connect no botão direito do Luciole)", Celular),
     ("navegador", "Navegador: página inicial do Firefox (fundo, avatar, ligar)", Navegador),
+    ("sobre_sistema", "Sobre o sistema: hardware, rede, uso agora (Simples / Com selos)", SobreSistema),
+    ("avatar", "Sistema: foto do perfil (login, bloqueio, Noctalia, rofi, Firefox)", FotoPerfil),
     ("perfis", "Perfis por notebook (salvar, exportar, importar)", Perfis),
     ("sobre", "Sobre e diagnóstico (versões, validar, registros, restaurar)", Sobre),
     ("ajuda", "Ajuda: o que cada opção faz", Ajuda),
