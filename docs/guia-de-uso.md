@@ -51,7 +51,7 @@ sumir da barra: App → Barra → Botão do Sidera → Pôr na barra.
 | Captura | Foto (pasta, formato PNG/JPG, copiar, salvar, avisar com miniatura, cursor, menu antigo) e vídeo (pasta, áudio padrão, quadros por segundo, qualidade); atalhos do Print. |
 | Digital | Desenho das duas mãos: clicar num dedo cadastra (anel com os toques) ou testa; apagar um dedo ou todos; outras pessoas em contas próprias; onde a digital vale (bloqueio, login, sudo, janelas de administrador). |
 | Atalhos | Trocar a tecla de cada atalho, inclusive Fn e mídia; conflitos são avisados. |
-| Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais (passo e aviso na tela do brilho), touchpad e mouse, bateria, miniaturas de arquivos do Luciole (ligar/desligar, limite, limpar cache, corrigir vídeos), backup. |
+| Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais (passo e aviso na tela do brilho), touchpad e mouse, bateria, miniaturas de arquivos do Luciole (ligar/desligar, limite, limpar cache, corrigir vídeos), enviar para o celular pelo KDE Connect (botão direito no Luciole → Scripts → Enviar para o aparelho; Atualizar aparelhos depois de parear outro), backup. |
 | Sobre e diagnóstico | Versões, validar tudo, registros, relatório sem dados pessoais, restaurar o último funcionando, perfis. |
 | Ajuda | Este guia, o guia rápido, a referência técnica e o que cada opção faz. |
 

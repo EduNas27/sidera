@@ -85,6 +85,13 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   H.264/HEVC (e o `noopenh264` é vazio), então `sc.miniaturas_corrigir_video()` faz
   `pkexec dnf swap ffmpeg-free ffmpeg --allowerasing` (RPM Fusion free). Cache = `~/.cache/thumbnails`
   (normal, large, x-large, xx-large, fail); "Limpar" apaga tudo.
+- **Enviar para o celular (KDE Connect no Luciole):** o Luciole não aceita extensões no menu; o lugar
+  nativo é o submenu **Scripts** (executáveis de `~/.local/share/luciole/scripts/`, recebem os arquivos
+  selecionados como argumentos). `sc.kdeconnect_aplicar(True)` escreve um script "Enviar para <nome>" por
+  aparelho pareado (`deviceNames(false, true)` do kdeconnectd), marcado com `# sidera: kdeconnect`; o script
+  confere se o aparelho está conectado, manda cada arquivo com `kdeconnect-cli -d <id> --share`, ignora
+  pastas e avisa por notificação. Desligar apaga só os marcados. O submenu não é dinâmico: pareou ou
+  renomeou um aparelho → **Atualizar aparelhos**. (O Nautilus tem a extensão nativa `kde-connect-nautilus`.)
 
 ### Teclado e tela
 

@@ -123,6 +123,9 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
                                 atalhos rápidos da Início; brilho = aba Monitor)
   Miniaturas (Luciole) ........ App → Sistema → Miniaturas (ligar/desligar,
                                 limpar cache, corrigir vídeos H.264/HEVC)
+  Enviar para o celular ....... Luciole: botão direito no arquivo → Scripts →
+                                Enviar para <aparelho> (KDE Connect; só arquivos)
+                                ligar/atualizar: App → Sistema → Enviar para o celular
   Digital ..................... App → Digital (clique num dedo, encoste até fechar o anel)
                                 bloqueio: dedo ou senha · login e sudo: Enter vazio = dedo
                                 janela de administrador: dedo primeiro, senha após ~10 s
