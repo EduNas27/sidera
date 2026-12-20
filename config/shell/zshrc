@@ -53,6 +53,9 @@ if command -v starship >/dev/null 2>&1; then
 fi
 
 # Sidera: fastfetch ao abrir janela ou aba do Kitty (desliga no app → Terminal e shell)
-if (( SIDERA_FF_ABRIR )) && _sidera_kitty_direto && command -v fastfetch >/dev/null 2>&1; then
+# (o Kitty já roda o fastfetch antes do zsh e avisa com SIDERA_FF_FEITO: não repete aqui)
+if [[ -n $SIDERA_FF_FEITO ]]; then
+  unset SIDERA_FF_FEITO
+elif (( SIDERA_FF_ABRIR )) && _sidera_kitty_direto && command -v fastfetch >/dev/null 2>&1; then
   command fastfetch
 fi
