@@ -3704,6 +3704,96 @@ def digital_reaplicar() -> Resultado:
     return True, "Reaplicado: " + (", ".join(feitos) if feitos else "nada a fazer") + "."
 
 
+# Chaveiro (gnome-keyring). Pela digital nenhuma senha chega ao PAM, então um chaveiro com senha
+# abre travado e pede a senha. Sem senha, ele abre sozinho (o disco continua criptografado pelo LUKS).
+# A troca usa a janela do próprio gnome-keyring (ChangeWithPrompt): o Sidera nunca vê a senha.
+CHAVEIROS = HOME / ".local" / "share" / "keyrings"
+_CHAVEIRO_CABECALHO = b"GnomeKeyring\n\r\0\n"
+
+
+def _chaveiro_caminho(arquivo: Path) -> str:
+    """Caminho D-Bus da coleção: nome do arquivo com bytes fora de [A-Za-z0-9] viram _xx."""
+    nome = "".join(chr(b) if chr(b).isascii() and chr(b).isalnum() else f"_{b:02x}"
+                   for b in arquivo.stem.encode())
+    return "/org/freedesktop/secrets/collection/" + nome
+
+
+def chaveiro_situacao() -> list[dict]:
+    """Chaveiros do usuário: nome, se tem senha e o caminho D-Bus."""
+    out = []
+    for f in sorted(CHAVEIROS.glob("*.keyring")):
+        try:
+            protegido = f.read_bytes()[:len(_CHAVEIRO_CABECALHO)] == _CHAVEIRO_CABECALHO
+        except OSError:
+            continue
+        out.append({"nome": f.stem.replace("_", " "), "protegido": protegido, "caminho": _chaveiro_caminho(f)})
+    return out
+
+
+def chaveiro_sem_senha() -> bool:
+    ch = chaveiro_situacao()
+    return bool(ch) and not any(c["protegido"] for c in ch)
+
+
+def _chaveiro_trocar(caminho: str) -> bool:
+    """Abre a janela de troca de senha do gnome-keyring e espera o fim. True se concluída."""
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio, GLib
+    svc = "org.freedesktop.secrets"
+    ctx = GLib.MainContext.new()
+    ctx.push_thread_default()
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        prompt = bus.call_sync(svc, "/org/freedesktop/secrets",
+                               "org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface", "ChangeWithPrompt",
+                               GLib.Variant("(o)", (caminho,)), GLib.VariantType("(o)"),
+                               Gio.DBusCallFlags.NONE, -1, None).unpack()[0]
+        if prompt == "/":
+            return True
+        loop, fim = GLib.MainLoop(ctx), {}
+
+        def completou(_c, _s, _p, _i, _n, params):
+            fim["dispensado"] = params.unpack()[0]
+            loop.quit()
+        sid = bus.signal_subscribe(None, "org.freedesktop.Secret.Prompt", "Completed", prompt, None,
+                                   Gio.DBusSignalFlags.NONE, completou)
+        bus.call_sync(svc, prompt, "org.freedesktop.Secret.Prompt", "Prompt", GLib.Variant("(s)", ("",)),
+                      None, Gio.DBusCallFlags.NONE, -1, None)
+        limite = GLib.timeout_source_new_seconds(600)
+        limite.set_callback(lambda *_: loop.quit())
+        limite.attach(ctx)
+        loop.run()
+        limite.destroy()
+        bus.signal_unsubscribe(sid)
+        return fim.get("dispensado") is False
+    finally:
+        ctx.pop_thread_default()
+
+
+def chaveiro_definir_sem_senha(sem_senha: bool) -> Resultado:
+    """Tira (ou põe de volta) a senha de cada chaveiro, uma janela do gnome-keyring por chaveiro."""
+    alvo = [c for c in chaveiro_situacao() if c["protegido"] == sem_senha]
+    if not alvo:
+        return True, "Nada a fazer: os chaveiros já estão " + ("sem senha." if sem_senha else "com senha.")
+    feitos, falhas = [], []
+    for c in alvo:
+        try:
+            ok = _chaveiro_trocar(c["caminho"])
+        except Exception as e:  # noqa: BLE001 — erro do D-Bus vira mensagem na interface
+            return False, f"Chaveiro “{c['nome']}”: {e}"
+        (feitos if ok else falhas).append(c["nome"])
+    agora = {c["caminho"]: c["protegido"] for c in chaveiro_situacao()}
+    errados = [c["nome"] for c in alvo if agora.get(c["caminho"]) == sem_senha]
+    if errados:
+        dica = ("deixe a senha nova em branco e confirme guardar sem criptografia"
+                if sem_senha else "escolha uma senha nova (a mesma da sua conta abre o chaveiro no login por senha)")
+        return False, f"Não mudou: {', '.join(errados)}. Na janela, digite a senha atual, {dica}."
+    if sem_senha:
+        return True, "Chaveiro sem senha: ao entrar pela digital, ele abre sozinho."
+    return True, "Chaveiro com senha de novo: ao entrar pela digital, ele vai pedir a senha uma vez."
+
+
 def digital_criar_pessoa(login: str, nome: str, senha: str) -> Resultado:
     return _ajudante("criar-pessoa", login, nome, entrada=senha + "\n")
 

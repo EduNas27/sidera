@@ -898,8 +898,13 @@ class Digital(Sub):
                 texto = Label(f"{titulo} — {expl}")
                 texto.styles.width = "1fr"  # quebra a linha em vez de cortar
                 yield texto
-        yield Label("Chaveiro: ao entrar pela digital, o sistema pede a senha uma vez para abrir o chaveiro.",
-                    classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Switch(value=sc.chaveiro_sem_senha(), id="chaveiro")
+            texto = Label("Chaveiro abre sozinho (sem senha) — ao entrar pela digital, não pede a senha; as senhas "
+                          "salvas ficam protegidas só pela criptografia do disco. Ao mudar, abre a janela do "
+                          "chaveiro: senha atual e a nova em branco (ou uma senha, para voltar).")
+            texto.styles.width = "1fr"
+            yield texto
         pessoas = sc.digital_pessoas()
         with Horizontal(classes="botoes"):
             yield Select([(p["nome"] + (" (você)" if p["voce"] else ""), p["login"]) for p in pessoas],
@@ -934,6 +939,15 @@ class Digital(Sub):
 
     @on(Switch.Changed)
     def onde(self, ev: Switch.Changed):
+        if ev.switch.id == "chaveiro" and not getattr(self, "_volta", False):
+            self.status("Esperando a janela do chaveiro (senha atual; a nova " +
+                        ("em branco" if ev.value else "à sua escolha") + ")…")
+
+            def trocar():
+                r = sc.chaveiro_definir_sem_senha(ev.value)
+                self.app.call_from_thread(self._onde_pronto, ev.switch, r[0], r[1])
+            self.run_worker(trocar, thread=True)
+            return
         if not ev.switch.id or not ev.switch.id.startswith("onde-") or getattr(self, "_volta", False):
             return
         k = ev.switch.id[5:]

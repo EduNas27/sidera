@@ -1659,11 +1659,17 @@ class Digital(Secao):
             r.set_sensitive(k == "bloqueio" or est["ajudante"] != "falta")
             r.connect("notify::active", lambda row, _p, k=k: self.mudar_onde(k, row))
             onde.add(r)
-        chave = Adw.ActionRow(title="Chaveiro de senhas",
-                              subtitle="Ao entrar pela digital, o sistema pede a sua senha uma vez para abrir o "
-                                       "chaveiro (senhas do Wi-Fi, navegador…). A digital não guarda a senha, por "
-                                       "isso não consegue abrir o chaveiro sozinha.")
+        sem_senha = sc.chaveiro_sem_senha()
+        chave = Adw.SwitchRow(
+            title="Chaveiro abre sozinho (sem senha)",
+            subtitle=("Ligado: ao entrar pela digital, o chaveiro (senhas do Wi-Fi, navegador…) abre sem pedir "
+                      "nada. As senhas salvas ficam protegidas só pela criptografia do disco. Desligado: ele "
+                      "pede a sua senha uma vez, porque a digital não consegue abrir o chaveiro. Ao mudar, "
+                      "abre a janela do chaveiro: digite a senha atual e deixe a nova em branco (ou escolha "
+                      "uma senha, para voltar)."),
+            active=sem_senha)
         chave.add_prefix(Gtk.Image(icon_name="dialog-password-symbolic"))
+        chave.connect("notify::active", lambda row, _p: self.mudar_chaveiro(row))
         onde.add(chave)
         self.corpo.append(onde)
         # rodapé
@@ -1875,6 +1881,21 @@ class Digital(Secao):
                 self._mudando = False
         self.executar(sc.digital_onde_definir, k, ligar, depois=depois,
                       ocupado="Aplicando (pode pedir a senha de administrador)…")
+
+    def mudar_chaveiro(self, row):
+        if getattr(self, "_mudando", False):
+            return
+        ligar = row.get_active()
+
+        def depois(ok):
+            certo = sc.chaveiro_sem_senha()
+            if certo != row.get_active():
+                self._mudando = True
+                row.set_active(certo)
+                self._mudando = False
+        self.executar(sc.chaveiro_definir_sem_senha, ligar, depois=depois,
+                      ocupado="Esperando a janela do chaveiro (senha atual; a nova " +
+                              ("em branco" if ligar else "à sua escolha") + ")…")
 
 
 class Notificacoes(Secao):

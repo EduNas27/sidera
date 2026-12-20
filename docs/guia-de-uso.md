@@ -108,8 +108,12 @@ Digital (no menu de terminal, Digital).
 | sudo no terminal | Digite a senha, ou aperte Enter com o campo vazio e encoste o dedo. |
 | Janelas de senha de administrador | Encoste o dedo assim que a janela abrir. Para usar a senha, espere uns 10 s (ou erre o dedo 3 vezes) e digite. A janela do Noctalia não aceita Enter vazio, por isso ali o dedo vem primeiro. |
 
-- **Chaveiro:** entrando pela digital no login, o sistema pede a senha uma vez para abrir o
-  chaveiro (senhas do Wi-Fi, do navegador…): a digital não guarda a senha.
+- **Chaveiro:** a digital não guarda a sua senha, então não consegue abrir o chaveiro (senhas do
+  Wi-Fi, do navegador…): entrando pela digital, ele pede a senha uma vez. Para ele abrir sozinho,
+  ligue **Chaveiro abre sozinho (sem senha)**. Abre a janela do chaveiro: digite a senha atual e
+  deixe a nova em branco (uma janela por chaveiro). As senhas salvas passam a ficar protegidas só
+  pela criptografia do disco. Para voltar, desligue a chave e escolha uma senha (a mesma da conta
+  abre o chaveiro sozinho no login por senha).
 - Na primeira vez, o app pede para instalar o **ajudante da digital** (pede a senha de
   administrador uma vez). Se uma atualização do sistema desfizer algo, aparece um aviso com
   **Reaplicar**.

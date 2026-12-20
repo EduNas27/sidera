@@ -165,6 +165,13 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 - **Teste sem mexer no sistema:** `pam_start_confdir` (libpam) com cópias dos arquivos numa pasta
   dá para conferir uma pilha nova antes de instalar, com o dedo de verdade:
   `PAM_PASTA=<pasta> ferramentas/digital/testar-pam.py sudo "$USER" ""` (`""` = Enter vazio).
+- **Chaveiro:** pela digital o `pam_gnome_keyring` recebe senha vazia, e um chaveiro com senha abre
+  travado (aviso "Autenticação necessária"). Nenhuma janela do chaveiro aceita o dedo, porque a senha
+  é a chave da criptografia. `sc.chaveiro_situacao()` lê `~/.local/share/keyrings/*.keyring`
+  (cabeçalho `GnomeKeyring\n\r\0\n` = com senha; texto = sem senha). `sc.chaveiro_definir_sem_senha()`
+  chama `ChangeWithPrompt` (interface interna do gnome-keyring) em cada chaveiro e espera o
+  `Completed` do prompt. A senha é digitada só na janela do gnome-keyring. O greeter só começa o PAM no
+  Enter (`create_session`), então não há login sem Enter.
 
 ## Segurança e recuperação
 
