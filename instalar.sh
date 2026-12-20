@@ -466,6 +466,17 @@ fonte_outfit() {
     faz curl -fsSL -o "$F/OFL.txt" "https://github.com/google/fonts/raw/main/ofl/outfit/OFL.txt" || true
 }
 
+fonte_meslo() {
+    aviso "Fonte MesloLGS NF (do Kitty; romkatv/powerlevel10k-media, licença Apache 2.0)"
+    local F="$HOME/.local/share/fonts/MesloLGS-NF" b="https://github.com/romkatv/powerlevel10k-media/raw/master" e
+    if [ -e "$F/MesloLGS NF Regular.ttf" ]; then info "já instalada"; return; fi
+    faz mkdir -p "$F"
+    for e in Regular Bold Italic "Bold Italic"; do
+        faz curl -fsSL -o "$F/MesloLGS NF $e.ttf" "$b/MesloLGS%20NF%20${e// /%20}.ttf" \
+            || { MANUAL+=("fonte MesloLGS NF (https://github.com/romkatv/powerlevel10k-media)"); return; }
+    done
+}
+
 # ------------------------------------------------------------------ tela de login
 # Noctalia Greeter (greetd) no lugar do GDM/SDDM, como em /usr/share/doc/noctalia-greeter/installation.md.
 # O gerenciador antigo só é DESATIVADO (não removido) e a troca vale no próximo boot (sem --now, não
@@ -661,6 +672,7 @@ if ! $SO_CONFIGS; then
     instala_pacotes
     ajustes_sistema
     fonte_outfit
+    fonte_meslo
     tela_de_login
 fi
 instala_configs

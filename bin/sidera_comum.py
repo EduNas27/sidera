@@ -1857,7 +1857,7 @@ AJUSTES: dict[str, dict] = {
     ]},
     "terminal": {"titulo": "Terminal (Kitty)", "dica": "Os terminais abertos recarregam na hora (a fonte nova vale em janelas novas).", "itens": [
         ("fonte_kitty", "Tamanho da fonte (pt)", "float", 8.0, 20.0, 0.5, ("kitty", "font_size")),
-        ("opac_kitty", "Opacidade do fundo", "pct", 0.5, 1.0, 0.02, ("kitty", "background_opacity")),
+        ("opac_kitty", "Opacidade do fundo", "pct", 0.05, 1.0, 0.01, ("kitty", "background_opacity")),
         ("familia_kitty", "Fonte", "escolha", _fontes_mono(), None, None, ("kitty", "font_family")),
         ("margem_kitty", "Espaço interno (px)", "int", 0, 30, 1, ("kitty", "window_padding_width")),
         ("cursor_kitty", "Cursor", "escolha", CURSOR_OPCOES, None, None, ("kitty", "cursor_shape")),
