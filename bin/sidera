@@ -861,6 +861,7 @@ class SobreSistema(Sub):
             if selos:
                 yield Input(placeholder="foto do notebook: ~/Imagens/notebook.jpg", id="so-foto")
                 yield Button("Usar foto", id="so-usar-foto")
+                yield Button("Logos…", id="so-logos-tela")
                 yield Button("Pasta de logos", id="so-logos")
             yield Button("Copiar informações", id="so-copiar")
             yield Button("Verificar atualizações", id="so-atualizar", variant="primary")
@@ -891,6 +892,8 @@ class SobreSistema(Sub):
             self.refazer(sc.sobre_renomear(self.query_one("#so-host", Input).value))
         elif b == "so-usar-foto":
             self.refazer(sc.sobre_foto_tratar(caminho(self.query_one("#so-foto", Input).value)))
+        elif b == "so-logos-tela":
+            self.app.push_screen(SobreLogos())
         elif b == "so-logos":
             self.status(sc.sobre_abrir_logos())
         elif b == "so-copiar":
@@ -900,6 +903,51 @@ class SobreSistema(Sub):
             self.status("Informações copiadas (sem nº de série nem IP)." if ok else "não consegui copiar")
         elif b == "so-atualizar":
             self.status(sc.sobre_atualizacoes())
+
+
+class SobreLogos(Sub):
+    """Logos dos selos: buscar variações na internet (lista numerada) ou usar um arquivo."""
+    TITULO = "Sobre o sistema: logos dos selos"
+
+    def compose_corpo(self):
+        self.vagas = sc.sobre_logo_vagas()
+        self.achados = []
+        yield Label("Busca no Simple Icons e no Wikimedia Commons (só o nome da marca vai na busca). "
+                    "Para ver as imagens antes, use o app (Sobre o sistema → Logos…).", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Select([(f"{v['rotulo']}" + (" ✓" if v["atual"] else ""), i) for i, v in enumerate(self.vagas)],
+                         value=0, allow_blank=False, id="lg-vaga")
+            yield Button("Buscar", id="lg-buscar", variant="primary")
+            yield Button("Tirar logo", id="lg-tirar")
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="nº da variação", id="lg-num")
+            yield Button("Usar nº", id="lg-usar")
+            yield Input(placeholder="ou arquivo: ~/Imagens/logo.svg", id="lg-arq")
+            yield Button("Usar arquivo", id="lg-arquivo")
+        yield Log(id="log")
+
+    @on(Button.Pressed)
+    def apertar(self, ev: Button.Pressed):
+        b = ev.button.id or ""
+        if not b.startswith("lg-") or not self.vagas:
+            return
+        v = self.vagas[self.query_one("#lg-vaga", Select).value]
+        log = self.query_one("#log", Log)
+        if b == "lg-buscar":
+            self.status("Buscando…")
+            ok, self.achados, msg = sc.sobre_logo_buscar(v["busca"])
+            log.clear()
+            log.write("\n".join(f"{i + 1:>2}. {a['nome']}  ({a['fonte']})" for i, a in enumerate(self.achados)))
+            self.status(msg)
+        elif b == "lg-usar":
+            n = self.query_one("#lg-num", Input).value.strip()
+            if not n.isdigit() or not 1 <= int(n) <= len(self.achados):
+                return self.status("Busque primeiro e digite um nº da lista.")
+            self.status(sc.sobre_logo_definir(v["slug"], self.achados[int(n) - 1]["caminho"]))
+        elif b == "lg-arquivo":
+            self.status(sc.sobre_logo_definir(v["slug"], caminho(self.query_one("#lg-arq", Input).value)))
+        elif b == "lg-tirar":
+            self.status(sc.sobre_logo_remover(v["slug"]))
 
 
 class FotoPerfil(Sub):

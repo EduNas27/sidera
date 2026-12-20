@@ -4893,6 +4893,104 @@ def sobre_foto_tratar(src: Path) -> Resultado:
     return True, f"Foto tratada e guardada em {curto(SOBRE_FOTO)}."
 
 
+# Logos dos selos: escolhidos pelo usuário (arquivo) ou buscados na internet, com variações para escolher.
+# Fontes: Simple Icons (SVG da marca: cor da marca, branco ou azul Sidera) e Wikimedia Commons (logos
+# reais, em PNG renderizado). Só o nome da marca vai na busca; o escolhido fica em ~/.config/sidera/logos.
+LOGOS_BUSCA = CACHE / "logos-busca"
+_UA = {"User-Agent": "Sidera/1.0 (desktop)"}
+
+
+def sobre_logo_vagas(d: dict | None = None) -> list[dict]:
+    """Onde cabe um logo: [{slug, rotulo, busca, atual}] (marca, linha, CPU, vídeo, memória, disco, kernel)."""
+    d = d or sobre_dados()
+    vagas, vistos = [], set()
+    for rot, nome in (("Marca", d["marca"]), ("Linha", d["linha"]), ("Processador", d["cpu"]["fabricante"]),
+                      ("Vídeo", d["video"]["fabricante"]), ("Memória", d["mem"].get("fabricante", "")),
+                      ("Armazenamento", d["disco"]["fabricante"]), ("Kernel", "Linux")):
+        s = _slug(nome or "")
+        if not nome or nome in ("?", "RAM", "GPU", "DISCO") or s in vistos:
+            continue
+        vistos.add(s)
+        slug = "kernel" if rot == "Kernel" else s
+        vagas.append({"slug": slug, "rotulo": f"{rot}: {nome.title() if nome.isupper() and len(nome) > 4 else nome}",
+                      "busca": nome, "atual": sobre_logo(slug)})
+    return vagas
+
+
+def _baixar(url: str, destino: Path, limite: int = 2_000_000) -> bool:
+    import urllib.request
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=_UA), timeout=15) as r:
+            dados = r.read(limite + 1)
+        if not dados or len(dados) > limite:
+            return False
+        destino.write_bytes(dados)
+        return True
+    except OSError:
+        return False
+
+
+def sobre_logo_buscar(busca: str) -> tuple[bool, list[dict], str]:
+    """Baixa variações do logo para uma pasta de cache: [{caminho, nome, fonte}]."""
+    import urllib.parse
+    import urllib.request
+    pasta = LOGOS_BUSCA / _slug(busca)
+    shutil.rmtree(pasta, ignore_errors=True)
+    pasta.mkdir(parents=True, exist_ok=True)
+    achados = []
+    si = re.sub(r"[^a-z0-9]", "", busca.lower())
+    for cor, nome in (("", "cor da marca"), ("/ffffff", "branco"), ("/8FB8FF", "azul Sidera")):
+        f = pasta / f"si-{len(achados)}.svg"
+        if _baixar(f"https://cdn.simpleicons.org/{si}{cor}", f):
+            achados.append({"caminho": f, "nome": f"Símbolo · {nome}", "fonte": "Simple Icons (CC0)"})
+        elif not cor:
+            break                                       # a marca não está no Simple Icons
+    q = urllib.parse.urlencode({"action": "query", "format": "json", "generator": "search", "gsrnamespace": 6,
+                                "gsrlimit": 20, "gsrsearch": f"intitle:{busca} logo", "prop": "imageinfo",
+                                "iiprop": "url|mime", "iiurlwidth": 256})
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"https://commons.wikimedia.org/w/api.php?{q}",
+                                                           headers=_UA), timeout=15) as r:
+            paginas = json.load(r).get("query", {}).get("pages", {}).values()
+    except (OSError, ValueError):
+        paginas = []
+    for p in sorted(paginas, key=lambda p: p.get("index", 99)):
+        info = (p.get("imageinfo") or [{}])[0]
+        if info.get("mime") not in ("image/svg+xml", "image/png") or not info.get("thumburl"):
+            continue                                    # fotos (jpg) ficam de fora
+        f = pasta / f"wc-{len(achados)}.png"
+        if _baixar(info["thumburl"], f):
+            achados.append({"caminho": f, "nome": p["title"].removeprefix("File:").rsplit(".", 1)[0][:48],
+                            "fonte": "Wikimedia Commons"})
+        if len(achados) >= 12:
+            break
+    if not achados:
+        return False, [], f"Nada encontrado na internet para “{busca}” (ou sem conexão)."
+    return True, achados, f"{len(achados)} variação(ões) para “{busca}”: escolha uma."
+
+
+def sobre_logo_definir(slug: str, src: Path) -> Resultado:
+    """Usa uma imagem (da busca ou escolhida à mão) como logo da vaga `slug`."""
+    src = Path(src)
+    ext = src.suffix.lower()
+    if not src.is_file() or ext not in (".svg", ".png", ".jpg", ".jpeg", ".webp"):
+        return False, "Arquivo não encontrado (use .svg, .png, .jpg ou .webp)."
+    SOBRE_LOGOS.mkdir(parents=True, exist_ok=True)
+    sobre_logo_remover(slug)
+    if ext in (".svg", ".png"):
+        shutil.copyfile(src, SOBRE_LOGOS / f"{slug}{ext}")
+    else:
+        from PIL import Image
+        Image.open(src).convert("RGBA").save(SOBRE_LOGOS / f"{slug}.png")
+    return True, f"Logo de {slug} trocado (visual Com selos)."
+
+
+def sobre_logo_remover(slug: str) -> Resultado:
+    for ext in (".svg", ".png"):
+        (SOBRE_LOGOS / f"{slug}{ext}").unlink(missing_ok=True)
+    return True, f"Logo de {slug} tirado: volta o selo de texto."
+
+
 def sobre_abrir_logos() -> Resultado:
     SOBRE_LOGOS.mkdir(parents=True, exist_ok=True)
     leia = SOBRE_LOGOS / "LEIA-ME.txt"

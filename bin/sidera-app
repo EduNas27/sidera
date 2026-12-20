@@ -2417,6 +2417,7 @@ class SobreSistema(Secao):
         bt = caixa(False, espaco=10, halign=Gtk.Align.END)
         if selos:
             bt.append(botao("Escolher foto", self.escolher_foto))
+            bt.append(botao("Logos…", lambda: LogosDialog(self).present(self.janela)))
             bt.append(botao("Abrir pasta de logos", lambda: self.executar(sc.sobre_abrir_logos)))
         bt.append(botao("Copiar informações", self.copiar))
         bt.append(botao("Salvar como imagem", self.salvar_imagem))
@@ -2617,6 +2618,84 @@ def _gdk_rgba(hexa: str) -> Gdk.RGBA:
     c = Gdk.RGBA()
     c.parse(hexa)
     return c
+
+
+class LogosDialog(Adw.Dialog):
+    """Logos dos selos: por vaga (marca, linha, CPU…), buscar na internet e escolher a variação, ou um arquivo."""
+
+    def __init__(self, secao: "SobreSistema"):
+        super().__init__(title="Logos dos selos", content_width=760, content_height=640)
+        self.secao = secao
+        vista = Adw.ToolbarView()
+        vista.add_top_bar(Adw.HeaderBar())
+        self.pagina = Adw.PreferencesPage()
+        vista.set_content(self.pagina)
+        self.set_child(vista)
+        self.montar()
+
+    def montar(self):
+        if getattr(self, "grupo", None):
+            self.pagina.remove(self.grupo)
+        self.grupo = Adw.PreferencesGroup(
+            description="Busca no Simple Icons e no Wikimedia Commons (só o nome da marca vai na busca) ou "
+                        "escolha um arquivo seu. O escolhido fica em ~/.config/sidera/logos.")
+        pasta = botao("Abrir pasta", lambda: self.secao.executar(sc.sobre_abrir_logos), "flat")
+        self.grupo.set_header_suffix(pasta)
+        for v in sc.sobre_logo_vagas(self.secao.dados):
+            exp = Adw.ExpanderRow(title=GLib.markup_escape_text(v["rotulo"]),
+                                  subtitle="logo escolhido" if v["atual"] else "selo de texto (sem logo)")
+            mini = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN)
+            mini.set_size_request(48, 32)
+            if v["atual"]:
+                mini.set_filename(str(v["atual"]))
+            exp.add_prefix(mini)
+            caixa_b = caixa(False, espaco=6, valign=Gtk.Align.CENTER)
+            caixa_b.append(botao("Buscar", lambda v=v, e=exp: self.buscar(v, e), "flat"))
+            caixa_b.append(botao("Arquivo…", lambda v=v: self.arquivo(v), "flat"))
+            if v["atual"]:
+                caixa_b.append(botao("Tirar", lambda v=v: self.usar(sc.sobre_logo_remover, v["slug"]), "flat"))
+            exp.add_suffix(caixa_b)
+            self.grupo.add(exp)
+        self.pagina.add(self.grupo)
+
+    def buscar(self, v: dict, exp: Adw.ExpanderRow):
+        exp.set_subtitle("buscando na internet…")
+
+        def pronto(r):
+            ok, achados, msg = r if len(r) == 3 else (False, [], r[1])
+            exp.set_subtitle(msg)
+            if not ok:
+                return
+            fb = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4,
+                             min_children_per_line=3, row_spacing=8, column_spacing=8, homogeneous=True,
+                             margin_top=8, margin_bottom=8, margin_start=8, margin_end=8)
+            for a in achados:
+                b = Gtk.Button(tooltip_text=f"{a['nome']} — {a['fonte']}")
+                c = caixa(espaco=4)
+                p = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN)
+                p.set_filename(str(a["caminho"]))
+                p.set_size_request(140, 64)
+                c.append(p)
+                lb = rotulo(a["nome"], "dica", xalign=0.5)
+                lb.set_ellipsize(Pango.EllipsizeMode.END)
+                c.append(lb)
+                b.set_child(c)
+                b.connect("clicked", lambda _b, a=a: self.usar(sc.sobre_logo_definir, v["slug"], a["caminho"]))
+                fb.append(b)
+            exp.add_row(fb)
+            exp.set_expanded(True)
+        em_thread(sc.sobre_logo_buscar, v["busca"], pronto=pronto)
+
+    def arquivo(self, v: dict):
+        self.secao.escolher_arquivo(f"Logo — {v['rotulo']}", MIMES_IMAGEM + ["image/svg+xml"],
+                                    lambda p: self.usar(sc.sobre_logo_definir, v["slug"], p))
+
+    def usar(self, fn, *args):
+        def depois(ok):
+            if ok:
+                self.montar()
+                self.secao.montar()
+        self.secao.executar(fn, *args, depois=depois)
 
 
 class JanelaSobre(Adw.ApplicationWindow):
@@ -2827,6 +2906,6 @@ class App(Adw.Application):
 
 
 if __name__ == "__main__":
-    if "--sobre" in sys.argv:                  # Sobre o sistema numa janela própria (atalho Super+Pause)
+    if "--sobre" in sys.argv:                  # Sobre o sistema numa janela própria (atalho Super+Shift+I)
         sys.exit(App(so_sobre=True).run([a for a in sys.argv if a != "--sobre"]))
     sys.exit(App().run(sys.argv))

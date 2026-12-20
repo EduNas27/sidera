@@ -186,7 +186,7 @@ A lista completa, com o motivo e o plano de cada item, está na
 
 ## Sobre o sistema e foto do perfil
 
-**Sobre o sistema** (seção do app, `Super+Pause` ou "Sobre o sistema" no launcher, que abre numa
+**Sobre o sistema** (seção do app, `Super+Shift+I` ou "Sobre o sistema" no launcher, que abre numa
 janela própria; na TUI, item "Sobre o sistema") mostra o computador lido na hora: marca, linha e
 modelo (DMI), nº de série oculto (**mostrar** pede a senha de administrador), nome do PC com
 **Renomear**, o logo do Fedora do próprio sistema e os cartões Processador, Memória, Vídeo e tela,
@@ -198,9 +198,13 @@ Bateria (carga, saúde, limite), Uso agora e Rede (Wi-Fi, IP local, Bluetooth, V
   (**Escolher foto**: tratada uma vez em azul Sidera, com cantos arredondados) e selos em
   Processador, Memória, Vídeo e Armazenamento, montados do hardware detectado.
 - Memória: **Detectar** lê tipo e fabricante da RAM (pede a senha uma vez; fica guardado).
-- Logos: o Sidera não traz logos de marcas. **Abrir pasta de logos** abre `~/.config/sidera/logos`;
-  ponha ali `amd.svg`, `lenovo.png`, `kingston.png`… (nome do fabricante ou da linha, em minúsculas)
-  e eles entram no lugar do selo de texto. Também valem `kernel`, `umbriel`, `noctalia` e `sidera`.
+- **Logos…** (visual Com selos): para cada vaga (marca, linha, processador, vídeo, memória, disco,
+  kernel) dá para **Buscar** na internet e escolher uma das variações (Simple Icons: cor da marca,
+  branco ou azul Sidera; Wikimedia Commons: logos reais, antigos e atuais), escolher um **Arquivo…**
+  seu ou **Tirar** (volta o selo de texto). Só o nome da marca vai na busca. O escolhido fica em
+  `~/.config/sidera/logos/` (**Abrir pasta de logos**), onde também dá para pôr arquivos à mão:
+  `amd.svg`, `lenovo.png`… e `kernel`, `umbriel`, `noctalia`, `sidera` para os mini-selos.
+  Na TUI: Sobre o sistema → Logos… (lista numerada das variações).
 - Botões: **Copiar informações** (texto sem nº de série nem IP), **Salvar como imagem** (PNG na
   pasta Imagens) e **Verificar atualizações** (abre o GNOME Software em Atualizações).
 - As duas escolhas ficam em `~/.config/sidera/sobre.conf`; a TUI tem as mesmas opções.
