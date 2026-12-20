@@ -197,14 +197,24 @@ Bateria (carga, saúde, limite), Uso agora e Rede (Wi-Fi, IP local, Bluetooth, V
 - **Visual: Simples** = desenho de notebook e dados em lista. **Com selos** = sua foto do notebook
   (**Escolher foto**: tratada uma vez em azul Sidera, com cantos arredondados) e selos em
   Processador, Memória, Vídeo e Armazenamento, montados do hardware detectado.
-- Memória: **Detectar** lê tipo e fabricante da RAM (pede a senha uma vez; fica guardado).
-- **Logos…** (visual Com selos): para cada vaga (marca, linha, processador, vídeo, memória, disco,
-  kernel) dá para **Buscar** na internet e escolher uma das variações (Simple Icons: cor da marca,
-  branco ou azul Sidera; Wikimedia Commons: logos reais, antigos e atuais), escolher um **Arquivo…**
-  seu ou **Tirar** (volta o selo de texto). Só o nome da marca vai na busca. O escolhido fica em
-  `~/.config/sidera/logos/` (**Abrir pasta de logos**), onde também dá para pôr arquivos à mão:
-  `amd.svg`, `lenovo.png`… e `kernel`, `umbriel`, `noctalia`, `sidera` para os mini-selos.
-  Na TUI: Sobre o sistema → Logos… (lista numerada das variações).
+- Memória: cada módulo de RAM aparece com o seu selo (fabricante, linha, tamanho, tipo e velocidade),
+  lidos sem senha (o fabricante vem do código JEDEC quando o BIOS diz "Unknown"). Se não aparecerem,
+  **Detectar** tenta pelo dmidecode (pede a senha).
+- **Logos…** (visual Com selos): **um logo por componente**: marca, linha, sistema, processador, vídeo
+  (separado do processador), cada módulo de RAM, armazenamento, rede sem fio, bateria, kernel,
+  Umbriel, Noctalia e Sidera. Em cada um:
+  - **chave** liga ou desliga só aquele logo (desligado = selo de texto), mesmo com o visual Com
+    selos; **Ligar todos** / **Desligar todos** no topo;
+  - **busca com termo livre** (ex.: "AMD Ryzen 5 PRO", "Radeon Vega", "Kingston FURY") ou uma das
+    **sugestões** tiradas do hardware, da mais específica à mais genérica; fontes: Simple Icons (cor da
+    marca, branco ou azul Sidera), Wikipédia (logo do artigo) e Wikimedia Commons. Só o termo sai do
+    computador; a mesma busca no mesmo dia não sai de novo. Se a Wikimedia limitar ("muitas buscas"),
+    espere 2 minutos;
+  - **Arquivo…** (um seu) ou **Apagar**.
+  Os arquivos ficam em `~/.config/sidera/logos/<vaga>.png|svg` (`cpu`, `video`, `ram-1`, `ram-2`,
+  `disco`, `rede`, `bateria`, `marca`, `linha`, `os`, `kernel`, `umbriel`, `noctalia`, `sidera`);
+  chaves e termos em `~/.config/sidera/sobre-logos.json`. Na TUI: Sobre o sistema → Logos… (vaga,
+  chave, termo, `s1`/`s2`… para as sugestões e o nº da variação).
 - Botões: **Copiar informações** (texto sem nº de série nem IP), **Salvar como imagem** (PNG na
   pasta Imagens) e **Verificar atualizações** (abre o GNOME Software em Atualizações).
 - As duas escolhas ficam em `~/.config/sidera/sobre.conf`; a TUI tem as mesmas opções.

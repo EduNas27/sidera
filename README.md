@@ -367,6 +367,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 20/12/2026 | Sobre o sistema: um logo por componente (processador e vídeo integrado separados, um por módulo de RAM, rede, bateria…), chave liga/desliga em cada um, busca com termo livre e sugestões do hardware (+ Wikipédia), os dois módulos de RAM lidos pelo udev sem senha (antes: busca só pelo fabricante, ecedc28) | App → Sobre o sistema → Logos…; TUI → Sobre o sistema → Logos… | Chave do logo desligada ou Apagar; `git revert` do commit | b594c47 | — |
 | 20/12/2026 | Sobre o sistema (Simples / Com selos, Uso agora, janela própria), foto do perfil em todos os lugares e instalador completo `instalar-sidera.sh` (app de música pelo Release `musica-v1.2.0`) | App → Sobre o sistema (`Super+Shift+I`); App → Sistema → Foto do perfil; TUI: mesmos itens | `git revert` do commit | 1cf130c | — |
 | 20/12/2026 | Vídeo do Sidera e do ecossistema inteiro (2min14s): peças (Umbriel, Noctalia, rofi, Kitty, Luciole, Firefox, app, instalador), 22 funcionalidades e a instalação | `ferramentas/video-pitch/gerar.py --completo` → `<Vídeos>/Sidera — ecossistema e funcionalidades.mp4` | `git revert` do commit | 29782ee | — |
 | 20/12/2026 | Instalador: Firefox da distro (menos com `--sem-firefox`) e o que gera os PDFs (`markdown-it-py`, WebKitGTK 6, poppler) viram dependências no `pacotes.conf`; manual 2.1 com a página do Firefox; o `sincronizar.sh` não leva mais para o repositório o logo pessoal do fastfetch (fica `"auto"`) | `./instalar.sh` | `git revert` dos commits | 3102b22, 6ed3e1f | — |
@@ -463,9 +464,10 @@ próprias licenças:
 - **Sobre o sistema**: `Super+Shift+I` (janela própria), App → Sobre o sistema ou TUI. Modelo, nº de série
   (oculto, "mostrar" pede a senha), nome do PC com Renomear, processador, memória, vídeo, disco, sistema,
   bateria, uso agora e rede. Visual **Simples** ou **Com selos** (sua foto do notebook tratada em azul e
-  selos do hardware); logos em **Logos…**: busca na internet com variações para escolher (Simple Icons e
-  Wikimedia Commons) ou um arquivo seu, guardados em `~/.config/sidera/logos/`. Copiar, salvar como PNG e
-  verificar atualizações.
+  selos do hardware, um por módulo de RAM); **Logos…**: um logo por componente (processador e vídeo
+  separados), cada um com chave liga/desliga, busca com termo livre e sugestões do hardware (Simple Icons,
+  Wikipédia e Wikimedia Commons) ou um arquivo seu, em `~/.config/sidera/logos/`. Copiar, salvar como PNG
+  e verificar atualizações.
 - **Foto do perfil**: App → Sistema → Foto do perfil (ou TUI). Uma imagem vale no Noctalia, no login e no
   bloqueio, em `~/.face`/`~/.face.icon`, no rofi e na página nova do Firefox.
 
