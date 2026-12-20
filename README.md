@@ -176,7 +176,8 @@ inicial padrão; o resto do tema volta pelo backup `~/backup-sidera-<data>` e pe
 ### O que é detectado na hora
 
 - **Distro**, pelo `/etc/os-release`. Os nomes dos pacotes de cada distro ficam em
-  [`pacotes.conf`](pacotes.conf).
+  [`pacotes.conf`](pacotes.conf). Inclui o Firefox da distro (menos com `--sem-firefox`) e o que gera
+  os PDFs da documentação (`markdown-it-py`, WebKitGTK 6, poppler).
 - **Tela principal** (a interna do notebook, se houver) e a **escala**, calculada pela
   densidade de pixels.
 - **Bateria com limite de carga** (IdeaPad: conservation mode; ThinkPad e outros: limites do

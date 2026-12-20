@@ -266,7 +266,8 @@ Opções: `--dry-run`, `--so-configs` (só configs), `--ferramentas` (só os lin
 para `bin/`, com backup do que existir e remoção de links quebrados; também coloca a página inicial do Firefox no lugar), `--sim`, `--sem-firefox` (não liga a página inicial no Firefox; sem a opção, pergunta e instala o autoconfig com sudo). `--greeter`/`--sem-greeter`: troca (ou não) a tela de login pelo Noctalia Greeter
 (`tela_de_login`: greetd → `noctalia-greeter-session`, `sistema/greeter.toml` com o usuário, fonte Outfit em
 `/usr/local/share/fonts`, gerenciador antigo só desativado, backup em `/root/backup-greeter-<data>`; sem a opção, pergunta). Os nomes dos pacotes por distro estão em
-`pacotes.conf`.
+`pacotes.conf` (item `firefox`, condição `firefox` = sem `--sem-firefox`; item `documentos` = `markdown-it-py`,
+WebKitGTK 6 e poppler para `ferramentas/guia-pdf/`).
 
 No Fedora, `instala_pacotes` faz: `rpm -q --whatprovides` (já instalado) → `dnf repoquery
 --available` nos repositórios habilitados (ou `--whatprovides`, para nome renomeado/virtual) →

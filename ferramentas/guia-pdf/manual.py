@@ -22,7 +22,7 @@ R = AQUI.parents[1]
 M = R / "assets/marca"
 CAP = R / "capturas"
 
-VERSAO = "2.0"
+VERSAO = "2.1"
 DATA = "20/12/2026"
 CODIGO = "SID-MAN-001"
 PLATAFORMA = "Fedora 45 · Noctalia 5.8 · Umbriel 1.1"
@@ -136,6 +136,7 @@ Toda alteração entra por uma destas portas, sem abrir arquivo. O que muda vale
 | Notificações e Central de controle | Notificações e Central | Notificações |
 | Kitty, fastfetch, prompt | Terminal e shell | Shell |
 | Qualquer atalho de teclado | Atalhos | Atalhos |
+| Página inicial do Firefox (nova aba) | Navegador (+ ⚙ da página) | Navegador |
 | Teclado, touchpad, bateria, miniaturas, backup | Sistema | Teclado · Sistema |
 | Captura: pasta, formato; áudio e qualidade do vídeo | Captura | Captura: foto / vídeo |
 | Leitor de digital: dedos e onde vale | Digital | Digital |
@@ -265,6 +266,7 @@ secao("6", "PARTE II · 6 · COMPONENTES", "Inventário de componentes", """
 | gpu-screen-recorder | Gravação | Vídeo H.264 pela GPU (VA-API) | Terra / RPM Fusion (driver) |
 | grim · wl-clipboard · cliphist | Captura | Captura e área de transferência | Repositório oficial |
 | gtk4-layer-shell · PyGObject · Textual | Bibliotecas | App, captura, TUI | Repositório oficial |
+| Firefox (autoconfig) | Navegador | Página inicial do Sidera na nova aba e janela nova | Repositório oficial |
 | fprintd · fprintd-pam | Biometria | Leitor de digital (se presente) | Repositório oficial |
 | snapper · Btrfs Assistant | Backup | Snapshots (só com raiz Btrfs) | Repositório oficial |
 | Outfit · JetBrains Mono · Symbola | Fontes | Interface, código, símbolos | Instalador / AUR |
@@ -302,6 +304,7 @@ secao("7", "PARTE II · 7 · ARQUIVOS", "Mapa de arquivos", """
 | Tecla / ? (Lenovo ABNT2) | `/etc/udev/hwdb.d/61-sidera-teclado.hwdb` | `sistema/` |
 | Bateria | regra udev `90-sidera-bateria.rules` | `sistema/` |
 | Tela de login | `/etc/greetd/`, `greeter.toml` | `sistema/greeter.toml` |
+| Página inicial do Firefox | `~/.local/share/sidera/nova-aba/` · `<firefox>/sidera-nova-aba.cfg` | `paginas/nova-aba/` · `sistema/firefox/` |
 | Backups do instalador | `~/backup-sidera-<data>/` · `/root/backup-greeter-<data>/` | — |
 
 **Gerados (não versionados):** cores do Umbriel, do rofi e do Kitty, produzidas pelos templates do
@@ -375,6 +378,7 @@ Saia da sessão e entre escolhendo **Umbriel**. O instalador é idempotente: pod
 | `--sim` | Responde sim às perguntas |
 | `--externos` · `--sem-externos` | Fedora: repositórios externos sem perguntar · nunca |
 | `--greeter` · `--sem-greeter` | Trocar · manter a tela de login |
+| `--sem-firefox` | Não liga a página inicial no Firefox |
 | `--procurar <pac…>` | Fedora: só diz onde o pacote existe |
 
 ### Detecção automática
@@ -526,6 +530,7 @@ secao("14", "PARTE II · 14 · GLOSSÁRIO", "Glossário e referências", grade("
 | Referência técnica | `docs/referencia-tecnica.md` |
 | Prints de cada tela | `docs/telas.md` |
 | Colinha de atalhos | `<Documentos>/atalhos-sidera.txt` |
+| Página do Firefox | `docs/Sidera — Página inicial do Firefox.pdf` |
 | Manual de marca | `assets/marca/` |
 | Noctalia · Umbriel | github.com/noctalia-dev |
 
@@ -702,6 +707,7 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 ### Histórico de revisões
 | Versão | Data | Descrição |
 |---|---|---|
+| 2.1 | 20/12/2026 | Página inicial do Firefox (seção Navegador, `--sem-firefox`, arquivos); Firefox e ferramentas de PDF como dependências do instalador |
 | 2.0 | 20/12/2026 | Manual unificado: guia rápido + referência técnica em padrão corporativo; tela de login pelo instalador; limitação do idioma no login registrada |
 | 1.1 | 19/12/2026 | Guia rápido de consulta em PDF (ferramentas, atalhos, socorro) |
 | 1.0 | 19/12/2026 | Guias em Markdown (`docs/`), Ajuda do app e da TUI, guia ilustrado |

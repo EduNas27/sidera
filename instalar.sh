@@ -166,6 +166,7 @@ condicao_ok() {
         digital) [ "$DIGITAL" = sim ] ;;
         bateria) [ "$BATERIA" != nenhuma ] ;;
         amd|intel) [ "$GPU" = "$1" ] ;;
+        firefox) [ "$FIREFOX" != nao ] ;;
         *)       return 1 ;;
     esac
 }
