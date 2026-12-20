@@ -63,7 +63,7 @@ SISTEMA
   Print ....................... CAPTURA: a tela congela; Área / Tela / Janela,
                                 Foto ou Vídeo (sem áudio, sistema, microfone ou
                                 os dois), cursor. Enter captura, Esc cancela.
-                                Foto: copiada + ~/Imagens/Capturas + aviso
+                                Foto: copiada + @IMAGENS@/Capturas + aviso
                                 (Abrir, Pasta, Editar). Gravando: tempo ao lado
                                 do relógio; Print de novo ou ■ → Parar.
                                 Vídeos em ~/Vídeos/Gravações. Opções: App → Captura.
