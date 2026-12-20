@@ -1,11 +1,11 @@
 # Guia rápido do Sidera
 
-Uma página: os atalhos que mais se usa e as 10 tarefas mais comuns pela interface.
+Uma página: os atalhos que mais se usa e as tarefas mais comuns pela interface.
 
 ## Sumário
 
 - [Atalhos principais](#atalhos-principais)
-- [As 10 tarefas mais comuns](#as-10-tarefas-mais-comuns)
+- [As tarefas mais comuns](#as-tarefas-mais-comuns)
 - [Se algo der errado](#se-algo-der-errado)
 
 ## Atalhos principais
@@ -30,7 +30,7 @@ Uma página: os atalhos que mais se usa e as 10 tarefas mais comuns pela interfa
 | `Ctrl+Alt+T` | Terminal |
 | `Ctrl+L` (no terminal) | Limpar e mostrar o fastfetch |
 
-## As 10 tarefas mais comuns
+## As tarefas mais comuns
 
 1. **Trocar o papel de parede:** botão ⚙ da barra → Papel de parede (ou App → Papel de parede).
 2. **Trocar a paleta de cores:** botão ⚙ → Paleta (ou App → Aparência).
@@ -47,7 +47,9 @@ Uma página: os atalhos que mais se usa e as 10 tarefas mais comuns pela interfa
 8. **Notificações e Central:** App → Notificações e Central: posição, tempo na tela, som; abas da
    Central (o **brilho** fica na aba Monitor) e atalhos rápidos da Início.
 9. **Terminal:** App → Terminal e shell: fonte, tamanho, cursor, fastfetch, prompt.
-10. **Achar qualquer ajuste:** `Super+I` e `Ctrl+F` (no menu de terminal, `/`).
+10. **Digital:** App → Digital: clique num dedo do desenho e encoste até o anel fechar. No sudo e no
+   login, Enter vazio usa o dedo; nas janelas de administrador, encoste o dedo assim que ela abrir.
+11. **Achar qualquer ajuste:** `Super+I` e `Ctrl+F` (no menu de terminal, `/`).
 
 ## Se algo der errado
 

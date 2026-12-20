@@ -3465,13 +3465,24 @@ DIGITAL_ONDE = {
     "bloqueio": ("Tela de bloqueio", "Digital e senha ao mesmo tempo: encoste o dedo ou digite a senha."),
     "login": ("Tela de login", "Digite a senha, ou aperte Enter vazio para usar a digital."),
     "sudo": ("sudo no terminal", "Digite a senha, ou aperte Enter vazio para usar a digital."),
-    "polkit": ("Janelas de senha de administrador", "Digite a senha, ou aperte Enter vazio para usar a digital."),
+    "polkit": ("Janelas de senha de administrador", "Encoste o dedo assim que a janela abrir; a senha vale depois "
+               "de até 10 s ou de 3 tentativas erradas (a janela não aceita Enter vazio)."),
 }
 _SERVICO = {"login": "greetd", "sudo": "sudo", "polkit": "polkit-1"}
-_LINHAS_PAM = [  # as mesmas do ajudante (sistema/sidera-digital-root)
+# As mesmas do ajudante (sistema/sidera-digital-root). `substack system-auth` (greetd) usa o salto;
+# `include system-auth` (sudo, polkit-1) usa `sufficient`: num include o salto não pula o system-auth
+# inteiro e o pam_deny recusava até o dedo aceito (corrigido em 19/12).
+_LINHAS_PAM_SALTO = [
     "auth       [success=2 default=ignore]   pam_unix.so nodelay",
     "auth       [success=1 default=ignore]   pam_fprintd.so max-tries=3 timeout=10",
 ]
+_LINHAS_PAM_SUFICIENTE = [
+    "auth       sufficient   pam_unix.so nodelay",
+    "auth       sufficient   pam_fprintd.so max-tries=3 timeout=10",
+]
+# polkit-1: a janela da Noctalia não envia campo vazio, então ali o dedo vem primeiro (escolha de 19/12)
+_LINHAS_PAM_DEDO_PRIMEIRO = ["auth       sufficient   pam_fprintd.so max-tries=3 timeout=10"]
+_DEDO_PRIMEIRO = {"polkit-1"}
 # Mensagens do fprintd (EnrollStatus/VerifyStatus) traduzidas
 DIGITAL_MSG = {
     "enroll-stage-passed": "Boa! Levante e encoste de novo, mudando um pouco a posição do dedo.",
@@ -3534,13 +3545,25 @@ def digital_pessoas() -> list[dict]:
     return sorted(gente, key=lambda g: (not g["voce"], g["nome"].lower()))
 
 
-def _pam_ligado(servico: str) -> bool:
+def _pam_situacao(servico: str) -> str:
+    """'ligado', 'antigo' (linhas no formato que não serve para esse arquivo) ou 'desligado'."""
     for base in ("/etc/pam.d", "/usr/lib/pam.d"):
         f = Path(base) / servico
         if f.exists():
-            t = [l.strip() for l in f.read_text(errors="replace").splitlines()]
-            return all(l.strip() in t for l in _LINHAS_PAM)
-    return False
+            t = [" ".join(l.split()) for l in f.read_text(errors="replace").splitlines()]
+            tem = lambda linhas: all(" ".join(l.split()) in t for l in linhas)
+            substack = any(l.split()[:3] == ["auth", "substack", "system-auth"] for l in t if l)
+            formatos = [_LINHAS_PAM_SALTO, _LINHAS_PAM_SUFICIENTE, _LINHAS_PAM_DEDO_PRIMEIRO]
+            certas = (_LINHAS_PAM_DEDO_PRIMEIRO if servico in _DEDO_PRIMEIRO
+                      else _LINHAS_PAM_SALTO if substack else _LINHAS_PAM_SUFICIENTE)
+            if tem(certas) and not any(tem(f) for f in formatos if f is not certas and f[-1] != certas[-1]):
+                return "ligado"
+            return "antigo" if any(tem(f) for f in formatos) else "desligado"
+    return "desligado"
+
+
+def _pam_ligado(servico: str) -> bool:
+    return _pam_situacao(servico) != "desligado"
 
 
 def digital_estado() -> dict:
@@ -3553,6 +3576,9 @@ def digital_estado() -> dict:
     for k, s in _SERVICO.items():
         if conf.get(k.upper()) == "1" and not est[k]:
             avisos.append(f"{DIGITAL_ONDE[k][0]}: as linhas do Sidera sumiram do PAM (atualização?).")
+        if _pam_situacao(s) == "antigo":
+            avisos.append(f"{DIGITAL_ONDE[k][0]}: linhas do Sidera no formato antigo, que recusa a digital "
+                          "(Atualizar ajudante e Reaplicar corrigem).")
         if est[k] and Path(f"/etc/pam.d/{s}.rpmnew").exists():
             avisos.append(f"{DIGITAL_ONDE[k][0]}: o pacote trouxe um PAM novo ({s}.rpmnew).")
     try:

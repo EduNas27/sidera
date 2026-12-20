@@ -19,12 +19,30 @@ import tempfile
 
 MARCA = "# sidera-digital"
 # O PAM não aceita comentário no fim da linha: a marca fica numa linha própria, logo acima.
-LINHAS = [
-    f"{MARCA}: senha primeiro; Enter vazio usa a digital (app Sidera → Digital)",
+# Duas formas, pela linha do system-auth (pam.d(5)): num `substack` o system-auth conta como UM
+# módulo no salto, então success=2/1 pulam a pilha toda e o que vem depois (chaveiro do greetd)
+# continua rodando. Num `include` os módulos incluídos contam um a um: o salto pularia só o
+# primeiro e o pam_deny do system-auth recusaria até o dedo aceito (testado em 19/12). Ali vale
+# `sufficient`: senha certa ou dedo aceito encerram com sucesso; se nada passar, segue o system-auth.
+AVISO = f"{MARCA}: senha primeiro; Enter vazio usa a digital (app Sidera → Digital)"
+LINHAS_SALTO = [
+    AVISO,
     "auth       [success=2 default=ignore]   pam_unix.so nodelay",
     "auth       [success=1 default=ignore]   pam_fprintd.so max-tries=3 timeout=10",
 ]
-EXATAS = {l.strip() for l in LINHAS}
+LINHAS_SUFICIENTE = [
+    AVISO,
+    "auth       sufficient   pam_unix.so nodelay",
+    "auth       sufficient   pam_fprintd.so max-tries=3 timeout=10",
+]
+# Janelas de administrador (polkit-1): a janela da Noctalia não envia campo vazio, então ali o dedo
+# vem primeiro (escolha do usuário, 19/12): a caixa de senha só vale depois de até 10 s ou de 3 erros.
+LINHAS_DEDO_PRIMEIRO = [
+    f"{MARCA}: dedo primeiro; a senha vale depois de até 10 s (app Sidera → Digital)",
+    "auth       sufficient   pam_fprintd.so max-tries=3 timeout=10",
+]
+DEDO_PRIMEIRO = {"polkit-1"}
+EXATAS = {l.strip() for l in LINHAS_SALTO + LINHAS_SUFICIENTE + LINHAS_DEDO_PRIMEIRO}
 SERVICOS = ("sudo", "polkit-1", "greetd")
 ETC, USR = "/etc/pam.d", "/usr/lib/pam.d"
 BACKUP = "/var/lib/sidera/pam-backup"
@@ -58,13 +76,21 @@ def ponto_insercao(linhas: list[str]) -> int:
     return -1
 
 
-def validar(linhas: list[str], ligado: bool):
+def linhas_para(linhas: list[str], i: int, servico: str) -> list[str]:
+    """As linhas do Sidera certas para o serviço e a linha do system-auth em `i` (substack ou include)."""
+    if servico in DEDO_PRIMEIRO:
+        return LINHAS_DEDO_PRIMEIRO
+    return LINHAS_SALTO if linhas[i].split()[1] == "substack" else LINHAS_SUFICIENTE
+
+
+def validar(linhas: list[str], ligado: bool, servico: str):
     """A senha precisa continuar funcionando: a pilha do system-auth (pam_unix) fica intacta."""
     i = ponto_insercao(linhas)
     if i < 0:
         erro("pilha 'auth include system-auth' não encontrada: arquivo fora do padrão, nada mudou")
     nossas = [l for l in linhas if l.strip() in EXATAS or MARCA in l]
-    if ligado and (nossas != LINHAS or linhas[i - len(LINHAS):i] != LINHAS):
+    esperadas = linhas_para(linhas, i, servico)
+    if ligado and (nossas != esperadas or linhas[i - len(esperadas):i] != esperadas):
         erro("validação falhou (linhas do Sidera fora do lugar), nada mudou")
     if not ligado and nossas:
         erro("validação falhou (sobrou linha do Sidera), nada mudou")
@@ -112,8 +138,8 @@ def pam(servico: str, ligar: bool):
         i = ponto_insercao(linhas)
         if i < 0:
             erro(f"{servico}: pilha 'auth include system-auth' não encontrada; nada mudou")
-        linhas[i:i] = LINHAS
-    validar(linhas, ligar)
+        linhas[i:i] = linhas_para(linhas, i, servico)
+    validar(linhas, ligar, servico)
     snapshot(f"Sidera: antes de {'ligar' if ligar else 'desligar'} a digital ({servico})")
     guardar(etc)
     # desligado e igual ao do pacote: tira a cópia de /etc (volta a valer o /usr/lib)

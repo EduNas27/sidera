@@ -895,7 +895,9 @@ class Digital(Sub):
         for k, (titulo, expl) in sc.DIGITAL_ONDE.items():
             with Horizontal(classes="botoes"):
                 yield Switch(value=est[k], id=f"onde-{k}")
-                yield Label(f"{titulo} — {expl}")
+                texto = Label(f"{titulo} — {expl}")
+                texto.styles.width = "1fr"  # quebra a linha em vez de cortar
+                yield texto
         yield Label("Chaveiro: ao entrar pela digital, o sistema pede a senha uma vez para abrir o chaveiro.",
                     classes="dica")
         pessoas = sc.digital_pessoas()

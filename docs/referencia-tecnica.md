@@ -10,6 +10,7 @@ ainda não muda pela interface.
 - [App e menu no terminal](#app-e-menu-no-terminal)
   - [Teclado e tela](#teclado-e-tela)
   - [Captura](#captura)
+  - [Digital](#digital)
 - [Segurança e recuperação](#segurança-e-recuperação)
 - [Instalação](#instalação)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
@@ -131,6 +132,39 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   última escolha. `MENU_ANTIGO="1"` volta ao menu rofi.
 - **Testes:** `SIDERA_CAPTURA_FUNDO=<png>` usa uma imagem no lugar da tela (prints sem nada
   pessoal); `SIDERA_CAPTURA_DEMO=capturar` captura sozinho; `=audio` abre o seletor de áudio.
+
+### Digital
+
+- **Leitor e cadastro:** fprintd (+ `fprintd-pam`); o app chama `fprintd-enroll`/`fprintd-verify`
+  e traduz as mensagens (`sc.DIGITAL_MSG`). Dedos de outra conta: o fprintd pede a senha de
+  administrador. Contas novas: `useradd` + `chpasswd` pelo ajudante.
+- **Bloqueio:** `lockscreen.fingerprint` do Noctalia, que fala direto com o fprintd (sem PAM): dedo
+  e senha ao mesmo tempo.
+- **Login, sudo, janelas de administrador:** linhas do Sidera nos arquivos PAM `greetd`, `sudo` e
+  `polkit-1`, logo acima da linha do `system-auth` e com um comentário `# sidera-digital` acima.
+  São três formas, conforme o arquivo (`pam.d(5)`: num `substack` o arquivo incluído conta como
+  um módulo no salto; num `include` cada módulo conta sozinho):
+
+| Arquivo | Linha do system-auth | Linhas do Sidera | Efeito |
+|---|---|---|---|
+| `greetd` | `auth substack system-auth` | `[success=2 default=ignore] pam_unix.so nodelay` e `[success=1 default=ignore] pam_fprintd.so` | Senha certa ou dedo pulam a pilha de senha; o chaveiro (`pam_gnome_keyring`) continua rodando depois. |
+| `sudo` | `auth include system-auth` | `sufficient pam_unix.so nodelay` e `sufficient pam_fprintd.so` | Senha primeiro; Enter vazio cai no leitor. Com o salto num `include`, o `pam_deny` do system-auth recusava até o dedo aceito (corrigido em 19/12). |
+| `polkit-1` | `auth include system-auth` | só `sufficient pam_fprintd.so` | A janela do Noctalia não envia campo vazio: o dedo vem primeiro; sem dedo em 10 s (ou 3 erros), vale a senha. |
+
+  `pam_fprintd` usa `max-tries=3 timeout=10`. O `authselect` fica sem `with-fingerprint` (senão o
+  `system-auth` faria a senha esperar o dedo em todo lugar).
+- **Ajudante root:** `/usr/local/libexec/sidera-digital-root` (de `sistema/`), chamado por `pkexec`
+  (ação `org.sidera.digital`, `auth_admin_keep`). Só faz operações fechadas: liga/desliga as linhas
+  do Sidera (valida a posição, snapshot do snapper e cópia em `/var/lib/sidera/pam-backup` antes),
+  liga o Enter vazio do greeter (`allow_empty_password`), tira a digital do authselect e cria/remove
+  contas. Desligado e igual ao do pacote, o arquivo de `/etc/pam.d` some e volta o de `/usr/lib/pam.d`.
+- **Estado:** `sc.digital_estado()` lê os arquivos PAM (legíveis por todos) e
+  `~/.config/sidera/digital.conf` (o que foi ligado). Linhas sumidas (atualização), `.rpmnew`, linhas
+  no formato antigo ou `with-fingerprint` no authselect → aviso com Reaplicar. Ajudante instalado
+  diferente do repositório → "Atualizar ajudante".
+- **Teste sem mexer no sistema:** `pam_start_confdir` (libpam) com cópias dos arquivos numa pasta
+  dá para conferir uma pilha nova antes de instalar, com o dedo de verdade:
+  `PAM_PASTA=<pasta> ferramentas/digital/testar-pam.py sudo "$USER" ""` (`""` = Enter vazio).
 
 ## Segurança e recuperação
 

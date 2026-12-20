@@ -92,6 +92,18 @@ Prints de cada tela, de 19/12/2026. Dados pessoais (histórico da área de trans
 
 ![Terminal e shell](prints/2026-12-19-G-tela-app-terminal.png)
 
+**Digital: as duas mãos e o cadastro (nome desfocado)**
+
+![Digital: as duas mãos e o cadastro](prints/2026-12-19-app-digital-maos.png)
+
+**Digital: onde a digital vale**
+
+![Digital: onde a digital vale](prints/2026-12-19-app-digital-onde.png)
+
+**Menu no terminal: Digital**
+
+![Menu no terminal: Digital](prints/2026-12-19-tui-digital.png)
+
 **Atalhos**
 
 ![Atalhos](prints/2026-12-19-G-tela-app-atalhos.png)

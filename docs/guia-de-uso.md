@@ -10,6 +10,7 @@ Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no termin
 - [Seções do app](#seções-do-app)
 - [Menu no terminal](#menu-no-terminal)
 - [Teclado](#teclado)
+- [Digital](#digital)
 - [Perfis por notebook](#perfis-por-notebook)
 - [Desfazer e recuperar](#desfazer-e-recuperar)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
@@ -48,6 +49,7 @@ sumir da barra: App → Barra → Botão do Sidera → Pôr na barra.
 | Notificações e Central | Posição, tempo, largura, limite, nome do app, botões, som; Central: largura, barra lateral, botão de sessão, visualizador, quais abas aparecem (o brilho da tela fica na aba Monitor) e os até seis atalhos rápidos da aba Início. |
 | Terminal e shell | Kitty (fonte, tamanho, opacidade, espaço interno, cursor, histórico) e zsh (fastfetch ao abrir, Ctrl+L, prompt). |
 | Captura | Foto (pasta, formato PNG/JPG, copiar, salvar, avisar com miniatura, cursor, menu antigo) e vídeo (pasta, áudio padrão, quadros por segundo, qualidade); atalhos do Print. |
+| Digital | Desenho das duas mãos: clicar num dedo cadastra (anel com os toques) ou testa; apagar um dedo ou todos; outras pessoas em contas próprias; onde a digital vale (bloqueio, login, sudo, janelas de administrador). |
 | Atalhos | Trocar a tecla de cada atalho, inclusive Fn e mídia; conflitos são avisados. |
 | Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais (passo e aviso na tela do brilho), touchpad e mouse, bateria, miniaturas de arquivos do Luciole (ligar/desligar, limite, limpar cache, corrigir vídeos), backup. |
 | Sobre e diagnóstico | Versões, validar tudo, registros, relatório sem dados pessoais, restaurar o último funcionando, perfis. |
@@ -87,6 +89,31 @@ ajustes tem Aplicar e Desfazer. Como o terminal não recebe a tecla Super, atalh
   Ctrl direito. O instalador corrige no sistema (regra do udev); veja a
   [referência técnica](referencia-tecnica.md#teclado-e-tela).
 
+## Digital
+
+Para notebooks com leitor de digital (no ThinkPad L14, o leitor fica no botão de ligar). App →
+Digital (no menu de terminal, Digital).
+
+- **Cadastrar:** clique num dedo do desenho e encoste o dedo várias vezes, mudando um pouco a
+  posição, até o anel fechar. Os dedos acesos já estão cadastrados; clicar num deles oferece
+  Testar e Apagar. Cabem 10 dedos por conta.
+- **Outras pessoas:** "+ Adicionar pessoa" cria uma conta própria no sistema (com a senha dela) e
+  ela cadastra os dedos dela ali.
+- **Onde vale** (a senha sempre continua funcionando):
+
+| Lugar | Como usar |
+|---|---|
+| Tela de bloqueio | Encoste o dedo ou digite a senha, o que vier primeiro. |
+| Tela de login | Digite a senha, ou aperte Enter com o campo vazio e encoste o dedo. |
+| sudo no terminal | Digite a senha, ou aperte Enter com o campo vazio e encoste o dedo. |
+| Janelas de senha de administrador | Encoste o dedo assim que a janela abrir. Para usar a senha, espere uns 10 s (ou erre o dedo 3 vezes) e digite. A janela do Noctalia não aceita Enter vazio, por isso ali o dedo vem primeiro. |
+
+- **Chaveiro:** entrando pela digital no login, o sistema pede a senha uma vez para abrir o
+  chaveiro (senhas do Wi-Fi, do navegador…): a digital não guarda a senha.
+- Na primeira vez, o app pede para instalar o **ajudante da digital** (pede a senha de
+  administrador uma vez). Se uma atualização do sistema desfizer algo, aparece um aviso com
+  **Reaplicar**.
+
 ## Perfis por notebook
 
 O Sidera reconhece o modelo do notebook. Ao levar o SSD para outro notebook, no login ele guarda
@@ -103,6 +130,7 @@ perfil deste notebook, exportar (um arquivo `.json` em Documentos) e importar.
 | Quero voltar o sistema inteiro | App → Sistema → Backup: pontos do snapper e Btrfs Assistant. |
 | Brilho sumiu da Central | App → Notificações e Central → Central: abas → ligue a aba Monitor (o slider de brilho só existe nela). As teclas Fn de brilho funcionam sempre. |
 | Vídeos sem miniatura no Luciole | App → Sistema → Miniaturas: se aparecer "Vídeo H.264: NÃO", clique em Corrigir (troca o ffmpeg-free pelo ffmpeg do RPM Fusion, pede a senha); depois Limpar cache e reabra a pasta. |
+| A digital parou no sudo, no login ou nas janelas de administrador | App → Digital: se houver aviso, clique em Reaplicar (e em Atualizar ajudante, se aparecer). A senha sempre funciona. Para desligar, use as chaves de "Onde a digital vale". |
 | Gravação aparece como indisponível | Falta o driver de vídeo do RPM Fusion: veja [Instalação](referencia-tecnica.md#instalação). |
 | Microfone chiando ou estourado na gravação | Baixe o volume de entrada no painel de áudio do Noctalia (uns 35%). |
 | A sessão não abre | Entre em outra sessão ou no console (`Ctrl+Alt+F3`) e rode `instalar.sh --so-configs` (e `instalar.sh --ferramentas`, se faltar algum programa do Sidera) na pasta do repositório (`~/sidera` se instalou pelo README; o caminho está na linha `REPO` de `~/.config/sidera/instalacao.conf`). |
