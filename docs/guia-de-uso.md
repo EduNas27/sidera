@@ -63,7 +63,7 @@ cancela; o último modo fica lembrado. Depois da foto vem um aviso com miniatura
 Editar (abre a anotação do Noctalia). Gravando, um ponto vermelho, o tempo e o ■ aparecem ao lado
 do relógio; `Print` de novo também para. `Super+Print` grava a tela inteira direto.
 
-O fastfetch ao abrir o terminal só aparece no Kitty aberto direto: não em ssh, no terminal do
+O fastfetch ao abrir o terminal roda pelo próprio Kitty, antes do zsh, e só aparece no Kitty aberto direto: não em ssh, no terminal do
 VS Code, em scripts ou num zsh dentro de outro.
 
 ## Menu no terminal
