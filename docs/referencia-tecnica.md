@@ -139,7 +139,14 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   e traduz as mensagens (`sc.DIGITAL_MSG`). Dedos de outra conta: o fprintd pede a senha de
   administrador. Contas novas: `useradd` + `chpasswd` pelo ajudante.
 - **Bloqueio:** `lockscreen.fingerprint` do Noctalia, que fala direto com o fprintd (sem PAM): dedo
-  e senha ao mesmo tempo.
+  e senha ao mesmo tempo. O aviso do dedo aparece na faixa acima da senha (`show_unlock_hint` de cada caixa
+  `lockscreen-login-box@<tela>`), que o app liga junto com a chave; só texto, nas cores da paleta (o Noctalia 5.8
+  não tem ícone nem cor da digital).
+- **Idioma no login:** o greetd não chama `setlocale()`, então o `pam_fprintd` falava inglês. Ao ligar o
+  login, o ajudante (`greetd-idioma`) compila uma biblioteca de fonte fixa com o `gcc`, instala em
+  `/usr/local/lib64/sidera/greetd-idioma.so` e cria `/etc/systemd/system/greetd.service.d/sidera-idioma.conf`
+  (`LD_PRELOAD` + `/etc/locale.conf`). Ela só age no processo `greetd`; vale no próximo boot. Desligar o login
+  apaga os dois.
 - **Login, sudo, janelas de administrador:** linhas do Sidera nos arquivos PAM `greetd`, `sudo` e
   `polkit-1`, logo acima da linha do `system-auth` e com um comentário `# sidera-digital` acima.
   São três formas, conforme o arquivo (`pam.d(5)`: num `substack` o arquivo incluído conta como

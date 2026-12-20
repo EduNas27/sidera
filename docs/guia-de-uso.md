@@ -103,8 +103,8 @@ Digital (no menu de terminal, Digital).
 
 | Lugar | Como usar |
 |---|---|
-| Tela de bloqueio | Encoste o dedo ou digite a senha, o que vier primeiro. |
-| Tela de login | Digite a senha, ou aperte Enter com o campo vazio e encoste o dedo. |
+| Tela de bloqueio | Encoste o dedo ou digite a senha, o que vier primeiro. A faixa acima da senha mostra "Posicione seu dedo no leitor". |
+| Tela de login | Digite a senha, ou aperte Enter com o campo vazio e encoste o dedo. O texto do leitor sai em português a partir do boot seguinte ao ligar. |
 | sudo no terminal | Digite a senha, ou aperte Enter com o campo vazio e encoste o dedo. |
 | Janelas de senha de administrador | Encoste o dedo assim que a janela abrir. Para usar a senha, espere uns 10 s (ou erre o dedo 3 vezes) e digite. A janela do Noctalia não aceita Enter vazio, por isso ali o dedo vem primeiro. |
 
