@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Sidera — instalação completa num Fedora limpo, de uma vez:
-#   git clone https://github.com/EduNas27/sidera.git ~/sidera && cd ~/sidera && ./instalar-sidera.sh
+# Sidera — instalação completa num Fedora limpo, de uma vez (o repositório é privado: o gh faz o login):
+#   sudo dnf install -y git gh && gh auth login
+#   gh repo clone EduNas27/sidera ~/sidera && ~/sidera/instalar-sidera.sh
 #
 # Faz, nesta ordem: snapshot do snapper (antes de tudo), repositórios (RPM Fusion free e nonfree,
-# Terra, Flathub sem filtro), todas as dependências (dnf, flatpak, pip só se faltar algum módulo),
+# Terra, Flathub sem filtro), atualização do sistema, codecs (ffmpeg completo) e driver de vídeo,
+# todas as dependências (dnf, flatpak, pip só se faltar algum módulo),
 # e então o ./instalar.sh sem perguntas (Noctalia, Umbriel, Noctalia Greeter, app Sidera + TUI,
 # configs, fontes, temas, rofi), o ajudante root/polkit do app e o app de música (AppImage do
 # Release do GitHub, com atalho no menu). Pode rodar de novo: o que já existe é pulado.
 # Registro em ~/.local/state/sidera/instalar-<data>.log. No fim: o que precisa de ação manual.
 # Nada de BIOS/firmware.
 #
-# Uso: ./instalar-sidera.sh [--dry-run] [--sem-greeter] [--sem-musica]
+# Uso: ./instalar-sidera.sh [--dry-run] [--sem-greeter] [--sem-musica] [--sem-atualizar]
 set -uo pipefail
 
 R="$(cd "$(dirname "$0")" && pwd)"
@@ -20,13 +22,14 @@ REPO_GH="EduNas27/sidera"
 MUSICA_TAG="musica-v1.2.0"
 MUSICA_ARQ="Sidera-Musica-1.2.0-x86_64.AppImage"
 MUSICA_DIR="$HOME/.local/opt/sidera-musica"
-DRY=false; GREETER=--greeter; MUSICA=true
+DRY=false; GREETER=--greeter; MUSICA=true; ATUALIZAR=true
 for a in "$@"; do
     case "$a" in
         --dry-run) DRY=true ;;
         --sem-greeter) GREETER=--sem-greeter ;;
         --sem-musica) MUSICA=false ;;
-        -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --sem-atualizar) ATUALIZAR=false ;;
+        -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "opção desconhecida: $a (veja --help)" >&2; exit 2 ;;
     esac
 done
@@ -83,11 +86,33 @@ tem flatpak || faz sudo dnf install -y flatpak
 faz sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 faz sudo flatpak remote-modify --no-filter --enable flathub
 
+# ------------------------------------------------------------------ 2b. sistema atualizado, codecs e vídeo
+# Atualizar antes evita conflito de versão (o driver de vídeo do RPM Fusion puxa o mesa junto).
+if $ATUALIZAR; then
+    aviso "Atualizando o sistema (dnf upgrade)"
+    faz sudo dnf upgrade --refresh -y || MANUAL+=("dnf upgrade falhou: rode 'sudo dnf upgrade --refresh' e de novo este script")
+fi
+aviso "Codecs e driver de vídeo (RPM Fusion)"
+# ffmpeg-free (Fedora) não decodifica H.264/HEVC: miniaturas de vídeo no Luciole e gravação. Troca, não install.
+if rpm -q ffmpeg >/dev/null 2>&1; then info "ffmpeg completo: já instalado"
+elif rpm -q ffmpeg-free >/dev/null 2>&1; then faz sudo dnf swap -y ffmpeg-free ffmpeg --allowerasing || MANUAL+=("ffmpeg completo: sudo dnf swap ffmpeg-free ffmpeg --allowerasing")
+else faz sudo dnf install -y ffmpeg || MANUAL+=("ffmpeg (RPM Fusion)"); fi
+# Intel: o Workstation traz libva-intel-media-driver, que conflita com o intel-media-driver (com H.264).
+for f in /sys/class/drm/card[0-9]/device/vendor; do
+    [ "$(cat "$f" 2>/dev/null)" = 0x8086 ] || continue
+    if rpm -q libva-intel-media-driver >/dev/null 2>&1 && ! rpm -q intel-media-driver >/dev/null 2>&1; then
+        faz sudo dnf swap -y libva-intel-media-driver intel-media-driver --allowerasing \
+            || MANUAL+=("driver de vídeo Intel: sudo dnf swap libva-intel-media-driver intel-media-driver")
+    else info "Intel: driver de vídeo ok"; fi
+    break
+done
+# AMD: mesa-va-drivers-freeworld vem pelo pacotes.conf (install comum, não conflita).
+
 # ------------------------------------------------------------------ 3. dependências extras
 # (as do tema estão no pacotes.conf e vão pelo instalar.sh; estas são do instalador completo,
 # do Sobre o sistema e do app de música)
 aviso "Dependências extras (dnf)"
-EXTRAS=(dmidecode pciutils NetworkManager bluez gnome-software fuse-libs polkit python3-pip desktop-file-utils)
+EXTRAS=(git gh dmidecode pciutils usbutils NetworkManager bluez gnome-software fuse-libs polkit python3-pip desktop-file-utils)
 FALTA=()
 for p in "${EXTRAS[@]}"; do rpm -q --whatprovides "$p" >/dev/null 2>&1 || FALTA+=("$p"); done
 if [ "${#FALTA[@]}" -gt 0 ]; then faz sudo dnf install -y "${FALTA[@]}" || MANUAL+=("dnf install ${FALTA[*]}")
@@ -168,7 +193,7 @@ if [ -d /sys/class/fingerprint ] || { tem lsusb && lsusb | grep -iE 'fingerprint
 else
     MANUAL+=("Digital: nenhum leitor encontrado; se o notebook tiver, cadastre em App Sidera → Digital")
 fi
-MANUAL+=("Reinicie: o Noctalia Greeter aparece no próximo boot; entre na sessão Umbriel"
+MANUAL+=("Reinicie (sudo systemctl reboot): o Noctalia Greeter aparece no próximo boot; entre na sessão Umbriel"
          "Foto do perfil: App Sidera → Sistema → Foto do perfil"
          "Página inicial do Firefox: App Sidera → Navegador (se a instalação pediu e você pulou)")
 printf '  • %s\n' "${MANUAL[@]}"

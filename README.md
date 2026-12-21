@@ -53,17 +53,19 @@ zsh + starship e um **app próprio** (com versão de terminal) para ajustar tudo
 ### ✦ Comece em 3 comandos
 
 ```sh
-git clone https://github.com/EduNas27/sidera.git ~/sidera
-cd ~/sidera
-./instalar-sidera.sh
+sudo dnf install -y git gh && gh auth login
+gh repo clone EduNas27/sidera ~/sidera
+~/sidera/instalar-sidera.sh
 ```
 
-Num Fedora limpo, o `instalar-sidera.sh` faz tudo de uma vez (snapshot antes, RPM Fusion, Terra,
-Flathub, dependências, Noctalia, Umbriel, greeter, app + TUI, configs, fontes, rofi, ajudante root e o
-app de música do Release) e pode rodar de novo; registro em `~/.local/state/sidera/`. Outras distros:
-`./instalar.sh` (veja `--dry-run`).
+O repositório é privado: o `gh auth login` (pelo navegador) serve para clonar e para baixar o app de
+música do Release. Num Fedora limpo, o `instalar-sidera.sh` faz tudo de uma vez, sem perguntas: snapshot
+antes, RPM Fusion, Terra, Flathub, `dnf upgrade`, ffmpeg completo e driver de vídeo (troca os pacotes do
+Fedora que conflitam), dependências, Noctalia, Umbriel, greeter, app + TUI, configs, fontes, rofi, zsh
+como shell, ajudante root e o app de música. Pode rodar de novo; registro em `~/.local/state/sidera/`.
+Opções: `--dry-run`, `--sem-greeter`, `--sem-musica`, `--sem-atualizar`. Outras distros: `./instalar.sh`.
 
-Depois, saia da sessão e entre escolhendo **Umbriel**. Detalhes por distro em [Instalação](#instalação).
+Depois, reinicie e entre escolhendo **Umbriel**. Detalhes por distro em [Instalação](#instalação).
 
 ## Sumário
 
@@ -367,6 +369,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 21/12/2026 | Instalador do Fedora revisto: 3 comandos com `gh` (repo privado), `dnf upgrade`, ffmpeg completo e driver Intel trocados sem conflito, lote do dnf que falha vira um por um, zsh sem pedir senha, fim sem erro falso; testado num Fedora 45 limpo (container) | `instalar-sidera.sh` (`--sem-atualizar` novo) | `git revert` do commit | (este commit) | — |
 | 21/12/2026 | Atalhos: adicionar (abrir app, rodar comando ou ação do sistema, com nome), editar nome/ação/tecla e remover qualquer atalho do Sidera (antes: só trocar a tecla) | App → Atalhos → Adicionar atalho / ✎; TUI → Atalhos → Adicionar…/Editar…/Remover | Desfazer no aviso do app, ou `git revert` do commit | 4a5fd9f | — |
 | 20/12/2026 | Sobre o sistema: um logo por componente (processador e vídeo integrado separados, um por módulo de RAM, rede, bateria…), chave liga/desliga em cada um, busca com termo livre e sugestões do hardware (+ Wikipédia), os dois módulos de RAM lidos pelo udev sem senha (antes: busca só pelo fabricante, ecedc28) | App → Sobre o sistema → Logos…; TUI → Sobre o sistema → Logos… | Chave do logo desligada ou Apagar; `git revert` do commit | b594c47 | — |
 | 20/12/2026 | Sobre o sistema (Simples / Com selos, Uso agora, janela própria), foto do perfil em todos os lugares e instalador completo `instalar-sidera.sh` (app de música pelo Release `musica-v1.2.0`) | App → Sobre o sistema (`Super+Shift+I`); App → Sistema → Foto do perfil; TUI: mesmos itens | `git revert` do commit | 1cf130c | — |

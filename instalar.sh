@@ -316,6 +316,21 @@ procura_externa() {
         fi
     done
 }
+# instala_lote_dnf <pacote…>: tudo de uma vez; se o lote falhar (um conflito derruba o lote inteiro),
+# tenta um por um, e o que conflitar com algo instalado é trocado com --allowerasing (pergunta antes).
+instala_lote_dnf() {
+    faz "${SUDO[@]}" dnf install -y "$@" && return 0
+    info "o lote falhou: tentando um pacote por vez"
+    local p
+    for p in "$@"; do
+        instalado "$p" && continue
+        faz "${SUDO[@]}" dnf install -y "$p" >/dev/null 2>&1 && { info "  $p: ok"; continue; }
+        if pergunta "\"$p\" conflita com pacotes instalados. Trocar os pacotes em conflito (dnf --allowerasing)?"; then
+            faz "${SUDO[@]}" dnf install -y --allowerasing "$p" && { info "  $p: ok (trocado)"; continue; }
+        fi
+        MANUAL+=("$p (o dnf falhou: rode 'sudo dnf install $p' para ver o motivo)")
+    done
+}
 # analisa_fedora: separa QUERO em instalados, a instalar (repositórios habilitados) e sem fonte
 analisa_fedora() {
     local p alt inst=() faltam=()
@@ -369,7 +384,7 @@ instala_pacotes() {
         analisa_fedora
         if [ "${#A_INSTALAR[@]}" -gt 0 ]; then
             info "instalando dos repositórios habilitados: ${A_INSTALAR[*]}"
-            faz "${SUDO[@]}" dnf install -y "${A_INSTALAR[@]}" || MANUAL+=("(o dnf falhou: confira a saída acima)")
+            instala_lote_dnf "${A_INSTALAR[@]}"
         fi
         if [ "${#SEM_FONTE[@]}" -gt 0 ]; then
             aviso "Fora dos repositórios habilitados: ${SEM_FONTE[*]}"
@@ -456,7 +471,8 @@ ajustes_sistema() {
     tem systemctl && { faz "${SUDO[@]}" systemctl enable --now fstrim.timer || true; }
     local zsh; zsh="$(command -v zsh || true)"
     if [ -n "$zsh" ] && [ "$(getent passwd "$USER" 2>/dev/null | cut -d: -f7)" != "$zsh" ]; then
-        pergunta "Usar o zsh (com starship) como shell padrão?" && { faz chsh -s "$zsh" || true; }
+        # usermod (shadow-utils) e não chsh: o chsh pede a senha e nem sempre está instalado
+        pergunta "Usar o zsh (com starship) como shell padrão?" && { faz "${SUDO[@]}" usermod -s "$zsh" "${USER:-$(id -un)}" || true; }
     fi
 }
 
@@ -658,11 +674,11 @@ instala_configs() {
 
     aviso "Aparência GTK (escuro, cores originais) e ícones"
     if tem gsettings; then
-        faz gsettings set org.gnome.desktop.interface color-scheme prefer-dark
-        faz gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark
-        faz gsettings set org.gnome.desktop.interface icon-theme Papirus-Dark
-        faz gsettings set org.gnome.desktop.interface font-name 'Outfit 11'
-        faz gsettings set org.gnome.desktop.interface monospace-font-name 'JetBrains Mono 11'
+        faz gsettings set org.gnome.desktop.interface color-scheme prefer-dark || true
+        faz gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark || true
+        faz gsettings set org.gnome.desktop.interface icon-theme Papirus-Dark || true
+        faz gsettings set org.gnome.desktop.interface font-name 'Outfit 11' || true
+        faz gsettings set org.gnome.desktop.interface monospace-font-name 'JetBrains Mono 11' || true
     else
         info "gsettings não encontrado: pulei o tema GTK"
     fi
@@ -719,5 +735,6 @@ if [ "${#MANUAL[@]}" -gt 0 ]; then
 fi
 if $DRY; then aviso "Dry-run concluído: nada foi alterado."
 else aviso "Pronto. Saia e entre de novo na sessão (Umbriel) para tudo valer."
-    [ -d "$BK" ] && info "Backup do que foi substituído: $BK"
+    if [ -d "$BK" ]; then info "Backup do que foi substituído: $BK"; fi   # sem backup não é erro
 fi
+exit 0
