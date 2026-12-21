@@ -121,7 +121,7 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
         stat2 = "ram_pct"
 
 [lockscreen]
-wallpaper = "@IMAGENS@/Wallpapers/sidera.png"
+wallpaper = "@IMAGENS@/Wallpapers/ChatGPT Image 1 de mar. de 2026, 17_36_05-recortada.png"
 
 [lockscreen_widgets]
 enabled = true
