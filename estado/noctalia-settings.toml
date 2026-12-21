@@ -309,7 +309,7 @@ avatar_path = "@HOME@/.local/share/sidera/avatar.png"
     current_workspace_only = true
 
 [theme]
-custom_palette = "Sidera Yuno"
+custom_palette = "Sidera"
 source = "custom"
 wallpaper_scheme = "m3-content"
 
