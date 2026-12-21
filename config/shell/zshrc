@@ -1,6 +1,15 @@
 # Portable Zsh setup managed by chezmoi.
 [[ -o interactive ]] || return
 
+# Histórico persistente e compartilhado entre terminais.
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=100000
+SAVEHIST=100000
+setopt APPEND_HISTORY INC_APPEND_HISTORY SHARE_HISTORY
+setopt HIST_IGNORE_DUPS
+[[ -e $HISTFILE ]] || : >| "$HISTFILE"
+chmod 600 "$HISTFILE"
+
 autoload -Uz compinit && compinit
 
 for plugin in \

@@ -8,6 +8,7 @@ wallpaper       = "@IMAGENS@/Wallpapers/sidera.png"
 blurred_desktop = false
 tint_intensity  = 0.0
 transition      = []
+fingerprint     = true
 
 [lockscreen_widgets]
 enabled        = true

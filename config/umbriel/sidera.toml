@@ -232,7 +232,7 @@ default_floating_size = { width = 0.6, height = 0.7 }
 "Print"          = { action = "spawn sh -c '$HOME/.local/bin/sidera-captura'", repeat = false }   # captura: foto e vídeo (de novo: para a gravação)
 "Mod+Print"      = { action = "spawn sh -c '$HOME/.local/bin/sidera-captura gravar'", repeat = false }   # grava a tela direto (de novo: para)
 "Mod+L"          = { action = "spawn noctalia msg session lock", repeat = false }
-"Mod+S"          = { action = "spawn noctalia msg session suspend", repeat = false }
+"Mod+S"          = { action = "spawn systemctl suspend", repeat = false }
 "Mod+Alt+Space"  = { action = "keyboard-layout-next", repeat = false }
 "Alt+Tab"        = "spawn noctalia msg window-switcher hold"
 "Alt+Shift+Tab"  = "spawn noctalia msg window-switcher hold reverse"
