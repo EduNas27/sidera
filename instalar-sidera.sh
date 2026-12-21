@@ -54,12 +54,12 @@ $DRY || { while sleep 50; do sudo -n true 2>/dev/null || exit; kill -0 $$ 2>/dev
 aviso "Snapshot antes de mexer"
 if [ "$(findmnt -no FSTYPE / 2>/dev/null)" = btrfs ]; then
     tem snapper || faz sudo dnf install -y snapper libdnf5-plugin-actions
-    snapper list-configs 2>/dev/null | grep -q '^root ' || faz sudo snapper -c root create-config /
+    snapper list-configs 2>/dev/null | grep '^root ' >/dev/null || faz sudo snapper -c root create-config /
     if [ "$(findmnt -no FSTYPE /home 2>/dev/null)" = btrfs ]; then
-        snapper list-configs 2>/dev/null | grep -q '^home ' || faz sudo snapper -c home create-config /home
+        snapper list-configs 2>/dev/null | grep '^home ' >/dev/null || faz sudo snapper -c home create-config /home
     fi
     for c in root home; do
-        snapper list-configs 2>/dev/null | grep -q "^$c " || $DRY || continue
+        snapper list-configs 2>/dev/null | grep "^$c " >/dev/null || $DRY || continue
         faz sudo snapper -c "$c" create -d "Sidera: antes do instalar-sidera.sh" && { $DRY || info "$c: snapshot criado"; }
     done
 else
@@ -68,7 +68,7 @@ fi
 
 # ------------------------------------------------------------------ 2. repositórios
 aviso "Repositórios: RPM Fusion, Terra e Flathub"
-habilitado() { dnf repolist --enabled 2>/dev/null | grep -q "^$1[[:space:]]"; }
+habilitado() { dnf repolist --enabled 2>/dev/null | grep "^$1[[:space:]]" >/dev/null; }
 v="$(rpm -E %fedora)"
 for t in free nonfree; do
     if habilitado "rpmfusion-$t"; then info "RPM Fusion $t: já habilitado"
@@ -163,7 +163,7 @@ fi
 
 # ------------------------------------------------------------------ 8. o que fica para você
 aviso "Ação manual"
-if [ -d /sys/class/fingerprint ] || { tem lsusb && lsusb | grep -qiE 'fingerprint|synaptics|goodix|elan.*fp|validity'; }; then
+if [ -d /sys/class/fingerprint ] || { tem lsusb && lsusb | grep -iE 'fingerprint|synaptics|goodix|elan.*fp|validity' >/dev/null; }; then
     MANUAL+=("Digital: cadastre os dedos em App Sidera (Super+I) → Digital e escolha onde vale (login, sudo, janelas de senha)")
 else
     MANUAL+=("Digital: nenhum leitor encontrado; se o notebook tiver, cadastre em App Sidera → Digital")
