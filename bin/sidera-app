@@ -783,9 +783,9 @@ class CapturaAtalho(Adw.Dialog):
                 (Gdk.ModifierType.ALT_MASK, "Alt"), (Gdk.ModifierType.SHIFT_MASK, "Shift")]
     MOD_DA_TECLA = {"Super": "Mod", "Meta": "Mod", "Control": "Ctrl", "Alt": "Alt", "Shift": "Shift"}
 
-    def __init__(self, secao: "Atalhos", item: dict):
+    def __init__(self, secao: "Atalhos", item: dict, ao_escolher=None):
         super().__init__(title="Novo atalho", content_width=440)
-        self.secao, self.item, self.combo = secao, item, None
+        self.secao, self.item, self.combo, self.ao_escolher = secao, item, None, ao_escolher
         self.so_mods: set[str] = set()
         tv = Adw.ToolbarView()
         tv.add_top_bar(Adw.HeaderBar())
@@ -855,6 +855,8 @@ class CapturaAtalho(Adw.Dialog):
         """Aplica como prévia; pergunta se mantém; sem resposta em 15 s, volta sozinho."""
         combo, antigo = self.combo, self.item["combo"]
         self.close()
+        if self.ao_escolher:                          # editor de atalho: só devolve a tecla
+            return self.ao_escolher(combo)
         secao = self.secao
         secao.aviso("Validando com o Umbriel…")
 
@@ -867,14 +869,124 @@ class CapturaAtalho(Adw.Dialog):
         em_thread(sc.atalho_testar, antigo, combo, self.item.get("acao", "") if not antigo else "", pronto=pronto)
 
 
+class EditorAtalho(Adw.Dialog):
+    """Adicionar ou editar um atalho: nome, o que faz (app, comando ou ação do sistema) e a tecla."""
+
+    def __init__(self, secao: "Atalhos", item: dict | None = None):
+        novo = item is None
+        super().__init__(title="Adicionar atalho" if novo else "Editar atalho", content_width=520)
+        self.secao, self.item = secao, item or {"combo": "", "acao": "", "nome": "", "nome_proprio": ""}
+        self.combo = self.item["combo"]
+        self.apps = sc.apps_atalho()
+        self.acoes = sc.acoes_umbriel()
+        tipo, valor = sc.tipo_da_acao(self.item["acao"]) if self.item["acao"] else ("app", "")
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+        b = caixa(espaco=18, margin_top=12, margin_bottom=18, margin_start=18, margin_end=18)
+        g = Adw.PreferencesGroup()
+        self.tipo = Adw.ComboRow(title="O que faz", model=Gtk.StringList.new([n for _, n in sc.TIPOS_ATALHO]))
+        self.tipo.set_selected(next((i for i, (k, _) in enumerate(sc.TIPOS_ATALHO) if k == tipo), 0))
+        self.tipo.connect("notify::selected", lambda *_: self.mostrar())
+        g.add(self.tipo)
+        busca = Gtk.PropertyExpression.new(Gtk.StringObject, None, "string")
+        self.app = Adw.ComboRow(title="Aplicativo", enable_search=True, expression=busca,
+                                model=Gtk.StringList.new([a["nome"] for a in self.apps]))
+        if tipo == "app":
+            self.app.set_selected(next((i for i, a in enumerate(self.apps) if a["id"] == valor), 0))
+        g.add(self.app)
+        self.cmd = Adw.EntryRow(title="Comando (como no terminal)", text=valor if tipo == "comando" else "")
+        g.add(self.cmd)
+        self.acao = Adw.ComboRow(title="Ação", enable_search=True, expression=busca,
+                                 model=Gtk.StringList.new([f"{n}  ·  {a}" if n != a else a for a, n in self.acoes]))
+        if tipo == "umbriel":
+            self.acao.set_selected(next((i for i, (a, _) in enumerate(self.acoes) if a == valor), 0))
+        g.add(self.acao)
+        self.nome = Adw.EntryRow(title="Nome (opcional: aparece na lista e na ajuda)", text=self.item["nome_proprio"])
+        g.add(self.nome)
+        self.tecla = Gtk.Button(label=sc.combo_bonito(self.combo) if self.combo else "Escolher…",
+                                valign=Gtk.Align.CENTER)
+        self.tecla.add_css_class("tecla")
+        self.tecla.connect("clicked", lambda _b: self.capturar())
+        g.add(linha_botao("Tecla", "", self.tecla))
+        b.append(g)
+        self.info = rotulo("Vai validar com o Umbriel antes de gravar.", "dica", wrap=True, xalign=0.5)
+        b.append(self.info)
+        botoes = caixa(vertical=False, espaco=12, halign=Gtk.Align.CENTER)
+        if not novo:
+            botoes.append(botao("Remover", self.remover, "destructive-action", "pill"))
+        botoes.append(botao("Salvar", self.salvar, "suggested-action", "pill"))
+        b.append(botoes)
+        tv.set_content(b)
+        self.set_child(tv)
+        self.mostrar()
+
+    def tipo_escolhido(self) -> str:
+        return sc.TIPOS_ATALHO[self.tipo.get_selected()][0]
+
+    def mostrar(self):
+        t = self.tipo_escolhido()
+        self.app.set_visible(t == "app")
+        self.cmd.set_visible(t == "comando")
+        self.acao.set_visible(t == "umbriel")
+
+    def capturar(self):
+        self.secao.janela.pausar_atalhos()
+        CapturaAtalho(self.secao, {"nome": self.nome.get_text() or "Atalho", "combo": self.combo},
+                      ao_escolher=self.escolheu).present(self.secao.janela)
+
+    def escolheu(self, combo: str):
+        self.combo = combo
+        self.tecla.set_label(sc.combo_bonito(combo))
+        cs = [c for c in sc.conflitos(combo, ignorar=self.item["combo"]) if not c[2]]
+        self.info.set_label(f"⚠ Substitui o padrão do Umbriel: \"{sc.nome_acao(cs[0][1])}\"." if cs
+                            else "Livre. Vai validar com o Umbriel antes de gravar.")
+
+    def valor(self) -> str:
+        t = self.tipo_escolhido()
+        if t == "app":
+            i = self.app.get_selected()
+            return self.apps[i]["id"] if 0 <= i < len(self.apps) else ""
+        if t == "umbriel":
+            i = self.acao.get_selected()
+            return self.acoes[i][0] if 0 <= i < len(self.acoes) else ""
+        return self.cmd.get_text()
+
+    def salvar(self):
+        acao = sc.acao_de(self.tipo_escolhido(), self.valor(), self.item["acao"])
+        if not acao:
+            return self.info.set_label("⚠ Escolha o que o atalho faz.")
+        if not self.combo:
+            return self.info.set_label("⚠ Escolha a tecla.")
+        it, combo, nome = self.item, self.combo, self.nome.get_text()
+        self.close()
+        if it["combo"]:
+            self.secao.janela.desfazer_depois(lambda: self.secao.executar(
+                sc.atalho_salvar, combo, it["combo"], it["acao"], it["nome_proprio"], depois=lambda ok: self.secao.montar()))
+        else:
+            self.secao.janela.desfazer_depois(lambda: self.secao.executar(
+                sc.atalho_remover, combo, depois=lambda ok: self.secao.montar()))
+        self.secao.executar(sc.atalho_salvar, it["combo"], combo, acao, nome,
+                            depois=lambda ok: self.secao.montar(), ocupado="Validando com o Umbriel…")
+
+    def remover(self):
+        it = self.item
+        self.close()
+        self.secao.janela.desfazer_depois(lambda: self.secao.executar(
+            sc.atalho_salvar, "", it["combo"], it["acao"], it["nome_proprio"], depois=lambda ok: self.secao.montar()))
+        self.secao.executar(sc.atalho_remover, it["combo"], depois=lambda ok: self.secao.montar(),
+                            ocupado="Validando com o Umbriel…")
+
+
 class Atalhos(Secao):
     TITULO, ICONE = "Atalhos", "preferences-desktop-keyboard-shortcuts-symbolic"
-    DICA = ("Clique na tecla e aperte a nova combinação. Conflitos são avisados; a mudança é "
-            "validada com o Umbriel e vale na hora como prévia: sem confirmar em 15 s, volta sozinha. "
-            "Super+F1 ou Super+? mostra todos os atalhos, com busca.")
+    DICA = ("Adicione atalhos para abrir apps, rodar comandos ou ações do sistema; ✎ edita (nome, ação, tecla) "
+            "ou remove. Clicar só na tecla troca a combinação como prévia: sem confirmar em 15 s, volta sozinha. "
+            "Tudo é validado com o Umbriel. Super+F1 ou Super+? mostra todos os atalhos, com busca.")
 
     def construir(self):
-        grupo = Adw.PreferencesGroup()
+        grupo = Adw.PreferencesGroup(title="Atalhos do Sidera")
+        grupo.set_header_suffix(botao("Adicionar atalho", lambda: EditorAtalho(self).present(self.janela),
+                                      "suggested-action"))
         fn = Adw.PreferencesGroup(title="Teclas especiais (Fn e mídia)",
                                   description="Volume, brilho, mídia e as outras teclas Fn. O passo do volume e do "
                                               "brilho fica em Sistema → Teclas especiais.")
@@ -883,13 +995,16 @@ class Atalhos(Secao):
                 b = Gtk.Button(label=sc.combo_bonito(item["combo"]))
                 b.add_css_class("tecla")
                 b.connect("clicked", lambda _b, it=item: self.capturar(it))
-                fn.add(linha_botao(item["nome"], "", b))
+                r = linha_botao(GLib.markup_escape_text(item["nome"]), "", b)
+                r.add_suffix(self.botao_editar(item))
+                fn.add(r)
         for item in sc.atalhos_sidera():
             b = Gtk.Button(label=sc.combo_bonito(item["combo"]))
             b.add_css_class("tecla")
             b.connect("clicked", lambda _b, it=item: self.capturar(it))
             sub = item["acao"] if item["nome"] != item["acao"] else ""
-            r = linha_botao(item["nome"], GLib.markup_escape_text(sub[:70]), b)
+            r = linha_botao(GLib.markup_escape_text(item["nome"]), GLib.markup_escape_text(sub[:70]), b)
+            r.add_suffix(self.botao_editar(item))
             grupo.add(r)
         self.corpo.append(grupo)
         self.corpo.append(fn)
@@ -897,6 +1012,13 @@ class Atalhos(Secao):
     def capturar(self, item: dict):
         self.janela.pausar_atalhos()
         CapturaAtalho(self, item).present(self.janela)
+
+    def botao_editar(self, item: dict) -> Gtk.Button:
+        b = Gtk.Button(icon_name="document-edit-symbolic", valign=Gtk.Align.CENTER,
+                       tooltip_text="Editar ou remover")
+        b.add_css_class("flat")
+        b.connect("clicked", lambda _b: EditorAtalho(self, item).present(self.janela))
+        return b
 
 
 class Janelas(Secao):

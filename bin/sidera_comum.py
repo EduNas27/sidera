@@ -1209,7 +1209,34 @@ def nome_acao(acao: str) -> str:
         m = re.search(padrao, acao)
         if m:
             return nome.format(*m.groups())
+    tipo, valor = tipo_da_acao(acao)
+    if tipo == "app":
+        return nome_app(valor)
+    if tipo == "comando":
+        return f"Abrir {valor}" if re.fullmatch(r"[\w.\-/]+", valor) else f"Comando: {valor}"
     return acao
+
+
+def nome_app(ident: str) -> str:
+    """Nome do app no menu, pelo .desktop (o do usuário vence o do sistema)."""
+    lang = (os.environ.get("LANG") or "pt_BR").split(".")[0]
+    for pasta, _o in reversed(APP_DIRS):
+        f = pasta / f"{ident}.desktop"
+        try:
+            linhas = f.read_text(encoding="utf-8").splitlines() if f.is_file() else []
+        except (OSError, UnicodeDecodeError):
+            continue
+        campos: dict[str, str] = {}
+        secao = ""
+        for l in linhas:
+            if l.startswith("["):
+                secao = l.strip()
+            elif secao == "[Desktop Entry]" and "=" in l and not l.startswith("#"):
+                k, v = l.split("=", 1)
+                campos.setdefault(k.strip(), v.strip())
+        if campos:
+            return campos.get(f"Name[{lang}]") or campos.get(f"Name[{lang[:2]}]") or campos.get("Name", ident)
+    return ident
 
 
 def normalizar(combo: str) -> tuple[frozenset, str]:
@@ -1287,13 +1314,26 @@ def atalhos_sidera(com_fn: bool = False) -> list[dict]:
         kb = tomllib.loads(UMBRIEL_SIDERA.read_text()).get("keybinds", {})
     except (OSError, tomllib.TOMLDecodeError):
         return []
+    proprios = _nomes_proprios()
     lista = []
     for combo, v in kb.items():
         if not com_fn and combo.startswith("XF86"):
             continue
         acao = _acao_texto(v)
-        lista.append({"combo": combo, "acao": acao, "nome": nome_acao(acao)})
+        lista.append({"combo": combo, "acao": acao, "nome": proprios.get(combo) or nome_acao(acao),
+                      "nome_proprio": proprios.get(combo, "")})
     return lista
+
+
+_RX_NOME = re.compile(r'^\s*"([^"]+)"\s*=.*#\s*nome:\s*(.+?)\s*$')
+
+
+def _nomes_proprios() -> dict[str, str]:
+    """Nomes dados pelo usuário: comentário `# nome: …` no fim da linha do atalho."""
+    try:
+        return {m.group(1): m.group(2) for l in UMBRIEL_SIDERA.read_text().splitlines() if (m := _RX_NOME.match(l))}
+    except OSError:
+        return {}
 
 
 def conflitos(combo_novo: str, ignorar: str = "") -> list[tuple[str, str, bool]]:
@@ -1336,6 +1376,190 @@ def _alterar_atalho(combo_antigo: str, combo_novo: str) -> Resultado:
         return False, f"validação falhou, desfeito: {out}"
     return True, "ok"
 
+
+
+# ================================================================ adicionar, editar e remover atalhos
+# Um atalho do Sidera é uma linha do [keybinds] do sidera.toml. O nome dado pelo usuário vai num
+# comentário `# nome: …` no fim da linha. O Umbriel aceita ação inválida sem erro (o `config validate`
+# passa), então as ações do Umbriel vêm só de uma lista fechada: as que o pacote ou o Sidera já usam.
+TIPOS_ATALHO = [("app", "Abrir um aplicativo"), ("comando", "Rodar um comando"), ("umbriel", "Ação do sistema")]
+
+
+def apps_atalho() -> list[dict]:
+    """Apps com ícone no menu (qualquer origem): [{id, nome}], id = nome do .desktop sem extensão."""
+    import configparser
+    achados: dict[str, dict] = {}
+    lang = (os.environ.get("LANG") or "pt_BR").split(".")[0]
+    for pasta, _origem in reversed(APP_DIRS):          # o do usuário vence o do sistema
+        if not pasta.is_dir():
+            continue
+        for f in sorted(pasta.glob("*.desktop")):
+            cp = configparser.ConfigParser(interpolation=None, strict=False)
+            cp.optionxform = str
+            try:
+                cp.read(f, encoding="utf-8")
+                e = cp["Desktop Entry"]
+            except (configparser.Error, KeyError, UnicodeDecodeError):
+                continue
+            if f.stem in achados or e.get("Type", "Application") != "Application":
+                continue
+            if e.get("NoDisplay", "").lower() == "true" or e.get("Hidden", "").lower() == "true":
+                achados[f.stem] = {}                   # escondido: não oferecer nem o do sistema
+                continue
+            nome = e.get(f"Name[{lang}]") or e.get(f"Name[{lang[:2]}]") or e.get("Name", f.stem)
+            achados[f.stem] = {"id": f.stem, "nome": nome}
+    return sorted((a for a in achados.values() if a), key=lambda a: a["nome"].lower())
+
+
+def acoes_umbriel() -> list[tuple[str, str]]:
+    """[(ação, nome)] das ações do Umbriel (sem `spawn`) que o pacote ou o Sidera já usam."""
+    vistas: dict[str, str] = {}
+    for arq in (UMBRIEL_PACOTE, UMBRIEL_SIDERA):
+        try:
+            kb = tomllib.loads(arq.read_text()).get("keybinds", {})
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        for v in kb.values():
+            a = _acao_texto(v).strip()
+            if a and not a.startswith("spawn"):
+                vistas.setdefault(a, nome_acao(a))
+    for a, nome in ENCAIXES_TECLADO:
+        vistas.setdefault(a, nome)
+    return sorted(vistas.items(), key=lambda x: x[1].lower())
+
+
+def acao_de(tipo: str, valor: str, original: str = "") -> str | None:
+    """Monta a ação do Umbriel: app (id do .desktop), comando (texto livre) ou ação da lista.
+    Se tipo e valor são os da ação `original`, devolve ela sem reescrever (`spawn kitty` continua igual)."""
+    valor = valor.strip()
+    if original and tipo_da_acao(original) == (tipo, valor):
+        return original
+    if not valor:
+        return None
+    if tipo == "app":
+        return f"spawn gtk-launch {valor}" if re.fullmatch(r"[\w.\-@+]+", valor) else None
+    if tipo == "comando":
+        return "spawn sh -c " + shlex.quote(valor)
+    if tipo == "umbriel":
+        return valor if valor in dict(acoes_umbriel()) else None
+    return None
+
+
+def tipo_da_acao(acao: str) -> tuple[str, str]:
+    """O inverso de `acao_de`: ('app', id) / ('comando', texto) / ('umbriel', ação)."""
+    if m := re.fullmatch(r"spawn gtk-launch (\S+)", acao):
+        return "app", m.group(1)
+    if acao.startswith("spawn "):
+        resto = acao[len("spawn "):]
+        try:
+            partes = shlex.split(resto)
+        except ValueError:
+            partes = []
+        if len(partes) == 3 and partes[:2] == ["sh", "-c"]:
+            return "comando", partes[2]
+        return "comando", resto
+    return "umbriel", acao
+
+
+def _toml_valor(v) -> str:
+    return ("true" if v else "false") if isinstance(v, bool) else json.dumps(v, ensure_ascii=False)
+
+
+def _linha_atalho(combo: str, opcoes: dict, comentario: str) -> str:
+    corpo = ", ".join(f"{k} = {_toml_valor(v)}" for k, v in opcoes.items())
+    valor = _toml_valor(opcoes["action"]) if list(opcoes) == ["action"] else f"{{ {corpo} }}"
+    linha = f"{json.dumps(combo)} = {valor}"
+    return linha + (f"   # {comentario}" if comentario else "")
+
+
+def _separar_comentario(resto: str):
+    """'{ action = "x # y" } # nota' → (valor, 'nota'); o # dentro de aspas não conta."""
+    for i in [i for i, ch in enumerate(resto) if ch == "#"] + [len(resto)]:
+        try:
+            return tomllib.loads("x =" + resto[:i])["x"], resto[i + 1:].strip()
+        except tomllib.TOMLDecodeError:
+            continue
+    return None, ""
+
+
+def atalho_salvar(combo_antigo: str, combo_novo: str, acao: str, nome: str = "") -> Resultado:
+    """Cria (combo_antigo = "") ou edita um atalho do Sidera: tecla, ação e nome de uma vez.
+    Valida com o Umbriel e confere que ele carregou; se falhar, desfaz sozinho. Faz commit."""
+    ok, out = _atalho_salvar(combo_antigo, combo_novo, acao, nome)
+    if not ok or out == "nada mudou":
+        return ok, out
+    rotulo = nome.strip() or nome_acao(acao)
+    if combo_antigo:
+        return True, commit(f"Atalho editado: {rotulo} ({combo_bonito(combo_novo)})")
+    return True, commit(f"Atalho novo: {rotulo} ({combo_bonito(combo_novo)})")
+
+
+def _atalho_salvar(combo_antigo: str, combo_novo: str, acao: str, nome: str) -> Resultado:
+    nome = " ".join(nome.split()).replace("#", "")
+    if not acao.strip() or "\n" in acao:
+        return False, "falta a ação"
+    if not combo_novo:
+        return False, "falta a tecla"
+    sid = [c for c in conflitos(combo_novo, ignorar=combo_antigo) if c[2]]
+    if sid:
+        return False, f"{combo_bonito(combo_novo)} já é \"{nome_acao(sid[0][1])}\" no Sidera"
+    txt = UMBRIEL_SIDERA.read_text()
+    comentario = f"nome: {nome}" if nome and nome != nome_acao(acao) else ""
+    if not combo_antigo:
+        if txt.count(_MARCA_FN) != 1:
+            return False, "não achei o bloco das teclas especiais em sidera.toml"
+        linha = _linha_atalho(combo_novo, {"action": acao, "repeat": False}, comentario)
+        if "\n\n" + _MARCA_FN in txt:                # entra no fim do bloco, sem linha em branco a mais
+            novo = txt.replace("\n\n" + _MARCA_FN, "\n" + linha + "\n\n" + _MARCA_FN, 1)
+        else:
+            novo = txt.replace(_MARCA_FN, linha + "\n\n" + _MARCA_FN, 1)
+    else:
+        rx = re.compile(r'^([ \t]*)"' + re.escape(combo_antigo) + r'"([ \t]*)=([^\n]*)$', re.M)
+        achou = rx.findall(txt)
+        if len(achou) != 1:
+            return False, f"não achei \"{combo_antigo}\" em sidera.toml"
+        recuo, espaco, resto = achou[0]
+        v, velho_coment = _separar_comentario(resto)
+        if v is None:
+            return False, f"não entendi a linha de \"{combo_antigo}\""
+        opcoes = dict(v) if isinstance(v, dict) else {"action": str(v)}
+        acao_velha = opcoes.get("action", "")
+        opcoes["action"] = acao
+        if not comentario and acao == acao_velha and not velho_coment.startswith("nome:"):
+            comentario = velho_coment                  # explicação antiga continua valendo
+        espaco = " " * max(1, len(espaco) + len(combo_antigo) - len(combo_novo)) if espaco else " "
+        linha = recuo + _linha_atalho(combo_novo, opcoes, comentario).replace('" = ', '"' + espaco + '= ', 1)
+        novo = rx.sub(lambda _m: linha, txt, count=1)
+    if novo == txt:
+        return True, "nada mudou"
+    ok, out = _gravar_umbriel(novo, {json.dumps(c) for c in (combo_antigo, combo_novo) if c})
+    if not ok:
+        return False, out
+    alvo = normalizar(combo_novo)
+    if not any(normalizar(c) == alvo and a == acao for c, a in atalhos_ativos().items()):
+        UMBRIEL_SIDERA.write_text(txt)
+        return False, "o Umbriel não carregou o atalho; desfeito"
+    return True, "ok"
+
+
+def atalho_remover(combo: str) -> Resultado:
+    """Tira um atalho do sidera.toml. O Umbriel não tem "desligar atalho": se o pacote usar a mesma
+    tecla, o padrão dele volta a valer (e é avisado)."""
+    item = next((a for a in atalhos_sidera(True) if a["combo"] == combo), None)
+    if not item:
+        return True, "esse atalho já não existe"
+    txt = UMBRIEL_SIDERA.read_text()
+    novo, n = re.subn(r'^[ \t]*"' + re.escape(combo) + r'"[ \t]*=[^\n]*\n', "", txt, count=1, flags=re.M)
+    if n != 1:
+        return False, f"não achei \"{combo}\" em sidera.toml"
+    while "\n\n\n" in novo and "\n\n\n" not in txt:     # não deixa buraco onde estava a linha
+        novo = novo.replace("\n\n\n", "\n\n", 1)
+    ok, out = _gravar_umbriel(novo, {json.dumps(combo)})
+    if not ok:
+        return False, out
+    volta = [nome_acao(a) for c, a in atalhos_ativos().items() if normalizar(c) == normalizar(combo)]
+    msg = commit(f"Atalho removido: {item['nome']} ({combo_bonito(combo)})")
+    return True, msg + (f" — {combo_bonito(combo)} volta a ser o padrão do Umbriel: {volta[0]}" if volta else "")
 
 
 # ================================================================ encaixe de janelas pelo teclado
@@ -2286,6 +2510,7 @@ GRUPOS_AJUDA = [
 def lista_ajuda() -> list[tuple[str, str, str]]:
     """[(grupo, tecla bonita, o que faz)], com Super+1…9 iguais juntadas numa linha."""
     juntos: dict[tuple[str, str], list[str]] = {}
+    proprios = {normalizar(c): n for c, n in _nomes_proprios().items()}
     for combo, acao in atalhos_ativos().items():
         chave_c, chave_a = re.sub(r"\+\d$", "+#", combo), re.sub(r"--index \d+$", "--index #", acao)
         juntos.setdefault((chave_c, chave_a), []).append(combo)
@@ -2296,7 +2521,7 @@ def lista_ajuda() -> list[tuple[str, str, str]]:
             tecla = combo_bonito(cc.replace("#", "1")).rsplit("+", 1)[0] + f"+{nums[0]}…{nums[-1]}"
             nome = nome_acao(ca.replace("#", "1")).replace(" 1", " 1…" + str(nums[-1]))
         else:
-            tecla, nome = combo_bonito(combos[0]), nome_acao(ca)
+            tecla, nome = combo_bonito(combos[0]), proprios.get(normalizar(combos[0])) or nome_acao(ca)
         if nome.startswith("spawn "):
             nome = "Abrir " + nome.split()[1]
         grupo = next(g for g, rx in GRUPOS_AJUDA if re.search(rx, ca))

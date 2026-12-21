@@ -52,7 +52,7 @@ sumir da barra: App → Barra → Botão do Sidera → Pôr na barra.
 | Terminal e shell | Kitty (fonte, tamanho, opacidade, espaço interno, cursor, histórico) e zsh (fastfetch ao abrir, Ctrl+L, prompt). |
 | Captura | Foto (pasta, formato PNG/JPG, copiar, salvar, avisar com miniatura, cursor, menu antigo) e vídeo (pasta, áudio padrão, quadros por segundo, qualidade); atalhos do Print. |
 | Digital | Desenho das duas mãos: clicar num dedo cadastra (anel com os toques) ou testa; apagar um dedo ou todos; outras pessoas em contas próprias; onde a digital vale (bloqueio, login, sudo, janelas de administrador). |
-| Atalhos | Trocar a tecla de cada atalho, inclusive Fn e mídia; conflitos são avisados. |
+| Atalhos | Adicionar atalho (abrir um app, rodar um comando ou uma ação do sistema, com nome opcional); ✎ edita nome, ação e tecla ou remove (com Desfazer); clicar na tecla só troca a combinação (prévia de 15 s), inclusive Fn e mídia; conflitos são avisados. |
 | Navegador | Página inicial do Sidera no Firefox (nova aba e janela nova): ligar/desligar, instalar a ligação com o Firefox (senha uma vez), fundo (imagem, papel de parede atual ou nenhum, com as cores tiradas dela), avatar (do sistema, imagem ou nenhum) e abrir as configurações da página. |
 | Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais (passo e aviso na tela do brilho), touchpad e mouse, bateria, miniaturas de arquivos do Luciole (ligar/desligar, limite, limpar cache, corrigir vídeos), enviar para o celular pelo KDE Connect (botão direito no Luciole → Scripts → Enviar para o aparelho; Atualizar aparelhos depois de parear outro), backup. |
 | Sobre e diagnóstico | Versões, validar tudo, registros, relatório sem dados pessoais, restaurar o último funcionando, perfis. |
@@ -73,7 +73,8 @@ VS Code, em scripts ou num zsh dentro de outro.
 
 `Super+Shift+Enter` (comando `sidera`): as mesmas opções em modo texto. `/` busca; cada tela de
 ajustes tem Aplicar e Desfazer. Como o terminal não recebe a tecla Super, atalhos são digitados
-(por exemplo `Super+Shift+K`).
+(por exemplo `Super+Shift+K`). Em "Atalhos": Adicionar…, Editar… e Remover (clique duas vezes para
+confirmar).
 
 ## Teclado
 

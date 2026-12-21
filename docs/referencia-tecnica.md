@@ -73,6 +73,14 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   (`git commit --only -- <arquivos>`). Código nunca entra: o sync não copia `~/.local/bin` e
   `codigo_pendente()` só conta o que ficou de fora para o aviso. A lista `CONFIG_NO_REPO` tem de
   bater com o `sincronizar.sh`.
+- **Atalhos (adicionar, editar, remover):** `atalho_salvar(antigo, novo, ação, nome)` cria
+  (`antigo` vazio: linha nova no fim do bloco antes de `# --- Teclas especiais`) ou reescreve só a
+  linha do atalho, mantendo as outras opções (`repeat`, `allow_when_locked`…); `atalho_remover(combo)`
+  tira a linha e avisa se o padrão do pacote volta a valer. Tipos: app = `spawn gtk-launch <id do
+  .desktop>`, comando = `spawn sh -c '<comando>'` (com `shlex.quote`), ação do sistema = lista fechada
+  das ações que o pacote ou o Sidera já usam (`acoes_umbriel()`), porque o `umbriel config validate`
+  aceita ação inexistente. O nome dado fica no comentário `# nome: …` da linha. Depois de gravar,
+  confere em `umbriel config get keybinds` que o Umbriel carregou a ação; senão desfaz.
 - **Busca:** `busca_global()` procura em títulos, explicações e atalhos; cada seção declara seus
   grupos e âncoras.
 - **Botão da barra:** `custom_button` nativo do Noctalia (`widget.sidera_rapido`).
@@ -298,7 +306,6 @@ no armazenamento do Firefox até limpar os dados de sites. O resto do tema ainda
 | Item | Motivo | Plano |
 |---|---|---|
 | Desligar um atalho que vem do pacote do Umbriel | O Umbriel 1.1 não tem "desligar atalho" | Esperar suporte no Umbriel |
-| Ação de cada atalho (o app troca só a tecla) | Ação errada pode travar a sessão | Lista de ações do schema do Umbriel, com validação |
 | Autostart e variáveis de ambiente do Umbriel | Erro aqui impede a sessão de abrir | Editor com validação e prévia |
 | Regras de janela por app, desfoque por camada, detalhes de sombra e mola | Opções avançadas, pouco usadas | Controle quando forem mexidas |
 | Gestos de 3/4 dedos e TrackPoint | Dependem do hardware | Seção Sistema → Touchpad e mouse |

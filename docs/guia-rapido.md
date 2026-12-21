@@ -38,7 +38,9 @@ Uma página: os atalhos que mais se usa e as tarefas mais comuns pela interface.
    em 15 s, volta sozinho). Num notebook novo o Sidera já aplica a escala pela densidade da tela
    (Full HD de 14" = 125%). O tamanho só da barra e dos painéis fica em Configurações do Noctalia →
    Aparência → Escala da Interface (deixe em 100%: ela soma com a escala da tela).
-4. **Trocar um atalho:** App → Atalhos → clique na tecla → aperte a nova combinação → Manter.
+4. **Atalhos:** App → Atalhos → **Adicionar atalho** (abrir um app, rodar um comando ou uma ação do
+   sistema, com nome e tecla); o **✎** ao lado de cada atalho edita o nome, a ação e a tecla, ou
+   **Remover**. Só trocar a tecla: clique nela → aperte a nova combinação → Manter.
 5. **Encaixar janelas:** arraste até a borda ou o canto; ou ligue as teclas em App → Janelas →
    Encaixe pelo teclado.
 6. **Mexer nos widgets:** App → Widgets: ligar, estilo, tamanho; "Editar na tela" para arrastar e

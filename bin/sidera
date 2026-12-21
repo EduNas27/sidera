@@ -396,21 +396,42 @@ class Player(Sub):
 
 
 class Atalhos(Sub):
-    """Trocar a tecla de um atalho do Sidera. No terminal o Super não chega ao programa,
-    então a combinação é digitada (ex.: Super+Shift+K); o app gráfico captura direto."""
-    TITULO = "Atalhos: trocar teclas"
+    """Ver, adicionar, editar e remover os atalhos do Sidera. No terminal o Super não chega ao
+    programa, então a combinação é digitada (ex.: Super+Shift+K); o app gráfico captura direto."""
+    TITULO = "Atalhos: adicionar, editar e remover"
 
     def compose_corpo(self):
-        self.lista = sc.atalhos_sidera(com_fn=True)
-        yield Label("Escolha o atalho, digite a nova combinação (ex.: Super+Shift+K, Ctrl+Alt+T, Super+?) e "
-                    "Gravar. Conflito com o Sidera é recusado; com o padrão do Umbriel, avisa. Vale na hora como "
-                    f"prévia: sem confirmar em {sc.PREVIA_SEGUNDOS} s, volta sozinho.", classes="dica")
-        yield ListView(*[ListItem(Label(f"{sc.combo_bonito(a['combo']):<22} {a['nome']}", markup=False))
-                         for a in self.lista], id="lista")
+        yield Label("Adicionar/Editar: abrir um app, rodar um comando ou uma ação do sistema, com nome e tecla. "
+                    "Para só trocar a tecla: escolha, digite a combinação (ex.: Super+Shift+K, Ctrl+Alt+T, Super+?) e "
+                    f"Trocar tecla (prévia: sem confirmar em {sc.PREVIA_SEGUNDOS} s, volta sozinho). Conflito com o "
+                    "Sidera é recusado; com o padrão do Umbriel, avisa.", classes="dica")
+        yield ListView(id="lista")
+        with Horizontal(classes="botoes"):
+            yield Button("Adicionar…", id="adicionar", variant="primary")
+            yield Button("Editar…", id="editar")
+            yield Button("Remover", id="remover", variant="error")
         with Horizontal(classes="botoes"):
             yield Input(placeholder="nova combinação", id="combo")
-            yield Button("Gravar", id="gravar", variant="primary")
+            yield Button("Trocar tecla", id="gravar")
         yield Label("Lista completa com busca: Super+F1 ou Super+?.", classes="dica")
+
+    def on_mount(self):
+        self.recarregar()
+
+    def recarregar(self, *_):
+        self.lista = sc.atalhos_sidera(com_fn=True)
+        lv = self.query_one("#lista", ListView)
+        i = lv.index or 0
+        lv.clear()
+        for a in self.lista:
+            lv.append(ListItem(Label(f"{sc.combo_bonito(a['combo']):<22} {a['nome']}", markup=False)))
+        lv.index = min(i, len(self.lista) - 1) if self.lista else None
+
+    @on(ListView.Highlighted, "#lista")
+    def mudou_item(self):
+        b = self.query_one("#remover", Button)
+        if str(b.label).startswith("Confirmar"):
+            b.label = "Remover"
 
     @on(Input.Changed, "#combo")
     def previa(self, ev: Input.Changed):
@@ -434,7 +455,123 @@ class Atalhos(Sub):
         ok, msg = sc.atalho_testar(self.lista[i]["combo"], combo)
         if not ok:
             return self.status(msg)
-        self.app.push_screen(ConfirmarPrevia("atalho", combo), callback=self.status)
+        self.app.push_screen(ConfirmarPrevia("atalho", combo), callback=lambda r: (self.status(r), self.recarregar()))
+
+    @on(Button.Pressed, "#adicionar")
+    def adicionar(self):
+        self.app.push_screen(EditorAtalho(None), callback=self.fim_editor)
+
+    @on(Button.Pressed, "#editar")
+    def editar(self):
+        i = self.indice()
+        if i is None:
+            return self.status("Escolha um atalho.")
+        self.app.push_screen(EditorAtalho(self.lista[i]), callback=self.fim_editor)
+
+    def fim_editor(self, r):
+        if r:
+            self.status(r)
+            self.recarregar()
+
+    @on(Button.Pressed, "#remover")
+    def remover(self, ev: Button.Pressed):
+        i = self.indice()
+        if i is None:
+            return self.status("Escolha um atalho.")
+        a = self.lista[i]
+        if not str(ev.button.label).startswith("Confirmar"):
+            ev.button.label = f"Confirmar: remover {sc.combo_bonito(a['combo'])}"
+            return self.status("Clique de novo para confirmar.")
+        ev.button.label = "Remover"
+        self.status(sc.atalho_remover(a["combo"]))
+        self.recarregar()
+
+
+class EditorAtalho(ModalScreen):
+    """Adicionar (item None) ou editar um atalho: o que faz, nome e tecla. Devolve a mensagem (ou None)."""
+    BINDINGS = [Binding("escape", "cancelar", "Cancelar")]
+
+    def __init__(self, item: dict | None):
+        super().__init__()
+        self.item = item or {"combo": "", "acao": "", "nome": "", "nome_proprio": ""}
+        self.apps = sc.apps_atalho()
+        self.acoes = sc.acoes_umbriel()
+        self.tipo, self.valor = sc.tipo_da_acao(self.item["acao"]) if self.item["acao"] else ("app", "")
+
+    def compose(self) -> ComposeResult:
+        ids_apps = {a["id"] for a in self.apps}
+        acoes = {a for a, _ in self.acoes}
+        with Vertical(id="dialogo"):
+            yield Label("Editar atalho" if self.item["combo"] else "Adicionar atalho", id="titulo")
+            yield Label("O que faz", classes="dica")
+            yield Select([(n, k) for k, n in sc.TIPOS_ATALHO], value=self.tipo, allow_blank=False, id="tipo")
+            yield Select([(a["nome"], a["id"]) for a in self.apps], prompt="Aplicativo (digite para buscar)",
+                         value=self.valor if self.tipo == "app" and self.valor in ids_apps else Select.NULL, id="app")
+            yield Input(value=self.valor if self.tipo == "comando" else "", placeholder="comando, como no terminal",
+                        id="cmd")
+            yield Select([(f"{n} · {a}" if n != a else a, a) for a, n in self.acoes], prompt="Ação (digite para buscar)",
+                         value=self.valor if self.tipo == "umbriel" and self.valor in acoes else Select.NULL, id="acao")
+            yield Label("Nome (opcional: aparece na lista e na ajuda)", classes="dica")
+            yield Input(value=self.item["nome_proprio"], placeholder=self.item["nome"] or "nome", id="nome")
+            yield Label("Tecla (ex.: Super+Shift+K, Ctrl+Alt+T)", classes="dica")
+            yield Input(value=sc.combo_bonito(self.item["combo"]) if self.item["combo"] else "", id="tecla")
+            yield Static("", id="info")
+            with Horizontal(classes="botoes"):
+                yield Button("Salvar", id="salvar", variant="primary")
+                yield Button("Cancelar", id="cancelar")
+
+    def on_mount(self):
+        self.mostrar()
+
+    @on(Select.Changed, "#tipo")
+    def mostrar(self, *_):
+        t = self.query_one("#tipo", Select).value
+        self.query_one("#app").display = t == "app"
+        self.query_one("#cmd").display = t == "comando"
+        self.query_one("#acao").display = t == "umbriel"
+
+    @on(Input.Changed, "#tecla")
+    def tecla(self, ev: Input.Changed):
+        if not ev.value.strip():
+            return self.info("")
+        combo = sc.combo_de_texto(ev.value)
+        if not combo:
+            return self.info("combinação não reconhecida (use Super, Ctrl, Alt, Shift + tecla)")
+        cs = sc.conflitos(combo, ignorar=self.item["combo"])
+        sid = [c for c in cs if c[2]]
+        self.info(f"{sc.combo_bonito(combo)}: " + (f"já é \"{sc.nome_acao(sid[0][1])}\" no Sidera" if sid else
+                  f"substitui o padrão \"{sc.nome_acao(cs[0][1])}\"" if cs else "livre"))
+
+    def info(self, msg: str):
+        self.query_one("#info", Static).update(msg)
+
+    def action_cancelar(self):
+        self.dismiss(None)
+
+    @on(Button.Pressed, "#cancelar")
+    def cancelar(self):
+        self.dismiss(None)
+
+    @on(Button.Pressed, "#salvar")
+    def salvar(self):
+        t = self.query_one("#tipo", Select).value
+        if t == "comando":
+            valor = self.query_one("#cmd", Input).value
+        else:
+            v = self.query_one("#app" if t == "app" else "#acao", Select).value
+            valor = "" if v is Select.NULL or v == Select.BLANK else str(v)
+        acao = sc.acao_de(t, valor, self.item["acao"])
+        if not acao:
+            return self.info("Escolha o que o atalho faz.")
+        combo = sc.combo_de_texto(self.query_one("#tecla", Input).value)
+        if not combo:
+            return self.info("Digite a tecla (ex.: Super+Shift+K).")
+        self.info("Validando com o Umbriel…")
+        nome = self.query_one("#nome", Input).value
+        ok, msg = sc.atalho_salvar(self.item["combo"], combo, acao, nome)
+        if not ok:
+            return self.info(f"⚠ {msg}")
+        self.dismiss(msg)
 
 
 class EncaixeTeclado(Sub):
@@ -1535,7 +1672,7 @@ ITENS = [
     ("captura", "Captura: foto (pasta, formato, depois da captura, cursor)", tela_ajustes("captura")),
     ("gravacao", "Captura: vídeo (pasta, áudio, quadros, qualidade)", tela_ajustes("gravacao")),
     ("digital", "Digital: cadastrar dedos, pessoas e onde vale", Digital),
-    ("atalhos", "Atalhos: ver e trocar teclas", Atalhos),
+    ("atalhos", "Atalhos: adicionar, editar, remover e trocar teclas", Atalhos),
     ("terminal", "Terminal (Kitty): fonte, tamanho, cursor, opacidade", tela_ajustes("terminal")),
     ("shell", "Shell: fastfetch, Ctrl+L e prompt", tela_ajustes("shell")),
     ("launcher", "Launcher (rofi): largura e fonte", tela_ajustes("launcher")),
@@ -1580,7 +1717,9 @@ class Sidera(App):
     #rolagem { border: round $panel; }
     .off { color: $text-disabled; }
     #dialogo { width: 60; height: auto; padding: 1 2; background: $surface; border: round $primary; }
-    ConfirmarPrevia { align: center middle; }
+    ConfirmarPrevia, EditorAtalho { align: center middle; }
+    EditorAtalho #dialogo { width: 76; }
+    EditorAtalho Select, EditorAtalho Input { width: 100%; }
     .ajustes { height: auto; max-height: 70%; }
     .linha { height: auto; }
     .rot { width: 1fr; padding: 1 0 0 0; }
