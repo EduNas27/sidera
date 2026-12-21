@@ -26,9 +26,9 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
 
     [desktop_widgets.widget.sidera_autor]
     box_height = 24.0
-    box_width = 127.98999999999999
-    cx = 528.49000000000001
-    cy = 801.0
+    box_width = 127.98999786376953
+    cx = 528.489990234375
+    cy = 801.00006103515625
     output = "@SAIDA@"
     placement_height = 864.0
     placement_width = 1536.0
@@ -46,8 +46,8 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
 
     [desktop_widgets.widget.sidera_citacao]
     box_height = 88.0
-    box_width = 415.99000000000001
-    cx = 337.33999999999997
+    box_width = 415.989990234375
+    cx = 337.34002685546875
     cy = 720.0
     output = "@SAIDA@"
     placement_height = 864.0
@@ -68,9 +68,8 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
     [desktop_widgets.widget.sidera_gif]
     box_height = 96.0
     box_width = 96.0
-    cx = 123.69
+    cx = 123.69000244140625
     cy = 157.5
-    enabled = true
     output = "@SAIDA@"
     placement_height = 864.0
     placement_width = 1536.0
@@ -85,9 +84,8 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
     [desktop_widgets.widget.sidera_midia]
     box_height = 120.0
     box_width = 380.0
-    cx = 1315.6099999999999
+    cx = 1315.610107421875
     cy = 147.75
-    enabled = true
     output = "@SAIDA@"
     placement_height = 864.0
     placement_width = 1536.0
@@ -105,8 +103,8 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
     [desktop_widgets.widget.sidera_sistema]
     box_height = 96.0
     box_width = 240.0
-    cx = 1360.01
-    cy = 432.0
+    cx = 1360.010009765625
+    cy = 432.00003051757812
     enabled = false
     output = "@SAIDA@"
     placement_height = 864.0
@@ -147,7 +145,7 @@ widget_order = [
     box_height = 34.0
     box_width = 380.0
     cx = 258.62374877929688
-    cy = 249.75
+    cy = 249.75001525878906
     output = "@SAIDA@"
     placement_height = 864.0
     placement_width = 1536.0
@@ -301,14 +299,17 @@ width = 360
     [notification.filter.sidera_8s]
     play_sound = true
 
-[shell.launcher]
-app_grid = true
+[shell]
+avatar_path = "@HOME@/.local/share/sidera/avatar.png"
 
-[shell.window_switcher]
-current_workspace_only = true
+    [shell.launcher]
+    app_grid = true
+
+    [shell.window_switcher]
+    current_workspace_only = true
 
 [theme]
-custom_palette = "Sidera"
+custom_palette = "Sidera Yuno"
 source = "custom"
 wallpaper_scheme = "m3-content"
 
