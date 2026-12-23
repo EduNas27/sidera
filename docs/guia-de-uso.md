@@ -164,18 +164,20 @@ imagem de fundo e um céu estrelado discreto.
 
 Fotos, GIFs e vídeos da pasta num rolo só, como a galeria do celular. Abra **Sidera Galeria** no
 launcher; a pasta 🗀 escolhe outro lugar (fica lembrado) e Tudo, Fotos, Vídeos e GIFs filtram.
-Clique numa miniatura e deslize: vídeo e GIF já saem tocando. **Reproduzir tudo** (▶ na grade)
+A aba **Álbuns** mostra cada pasta como um álbum, com capa, nome e quantidade; o álbum aberto tem os
+mesmos filtros e o mesmo ▶. Clique numa miniatura e deslize: vídeo e GIF já saem tocando. **Reproduzir tudo** (▶ na grade)
 passa a pasta inteira sozinho e recomeça no fim. O menu ☰ tem *Incluir subpastas* e *Segundos por foto*.
 
 | Tecla | O que faz |
 |---|---|
-| `N` / `M` ou `←` / `→` | Anterior / próximo |
+| `N` / `M` ou `←` / `→` | Anterior / próximo; na tela inicial, aba Fotos / Álbuns |
 | `Espaço` | Pausar ou continuar o vídeo |
 | `,` / `.` | Voltar / avançar 5 s |
 | `C` / `V`, `X` | Volume − / +, mudo |
 | `B` | Reproduzir tudo |
 | `Z` ou dois cliques, `Ctrl`+roda | Zoom na foto |
 | `F` ou `F11`, `Esc` | Tela cheia, voltar |
+| `F5` | Reler a pasta |
 
 ## Perfis por notebook
 

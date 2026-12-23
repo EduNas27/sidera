@@ -21,11 +21,11 @@ gi.require_version("Gly", "2")
 gi.require_version("GlyGtk4", "2")
 gi.require_version("GnomeDesktop", "4.0")
 gi.require_version("Gst", "1.0")
-from gi.repository import Adw, Gdk, Gio, GLib, Gly, GlyGtk4, GnomeDesktop, GObject, Graphene, Gsk, Gst, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gly, GlyGtk4, GnomeDesktop, GObject, Graphene, Gsk, Gst, Gtk, Pango  # noqa: E402
 
 APP_ID = "local.sidera.Galeria"
 CONF = Path(GLib.get_user_config_dir()) / "sidera" / "galeria.json"
-PADROES = {"pasta": "", "subpastas": True, "mudo": False, "volume": 1.0, "segundos": 4}
+PADROES = {"pasta": "", "subpastas": True, "mudo": False, "volume": 1.0, "segundos": 4, "aba": "fotos"}
 FOTO, GIF, VIDEO = "foto", "gif", "video"
 TIPOS = {
     **dict.fromkeys("jpg jpeg jfif png webp heic heif avif bmp tif tiff jxl svg".split(), FOTO),
@@ -94,6 +94,27 @@ def varrer(pasta: str, subpastas: bool, parar: threading.Event) -> list[Item]:
             continue
     itens.sort(key=lambda i: (-i.mtime, i.caminho))
     return itens
+
+
+class Album(GObject.Object):
+    """Uma pasta com mídia dentro. A capa é o item mais novo."""
+
+    def __init__(self, pasta: str, itens: list[Item]):
+        super().__init__()
+        self.pasta, self.itens, self.capa = pasta, itens, itens[0]
+        self.nome = os.path.basename(pasta) or pasta
+
+
+def separar_albuns(itens: list[Item]) -> list[Album]:
+    """Um álbum por pasta; o que tem a mídia mais nova vem primeiro (`itens` já chega nessa ordem)."""
+    pastas: dict[str, list[Item]] = {}
+    for i in itens:
+        pastas.setdefault(os.path.dirname(i.caminho), []).append(i)
+    return [Album(p, lista) for p, lista in pastas.items()]
+
+
+def contar(n: int) -> str:
+    return "1 item" if n == 1 else f"{n} itens"
 
 
 class Miniaturas:
@@ -205,6 +226,86 @@ class Celula(Gtk.Overlay):
     def soltar(self) -> None:
         self.item = None
         self.quadro.definir(None)
+
+
+class CelulaAlbum(Gtk.Box):
+    def __init__(self):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.album = None
+        self.quadro = Quadrado()
+        self.nome = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, margin_top=4, margin_start=4,
+                              css_classes=["heading"])
+        self.total = Gtk.Label(xalign=0, margin_start=4, margin_bottom=6, css_classes=["dim-label", "caption"])
+        for w in (self.quadro, self.nome, self.total):
+            self.append(w)
+
+    def ligar(self, album: Album, minis: Miniaturas) -> None:
+        self.album = album
+        self.nome.set_label(album.nome)
+        self.total.set_label(contar(len(album.itens)))
+        self.set_tooltip_text(album.pasta)
+        self.quadro.definir(None)
+        minis.pedir(album.capa, self.quadro.definir, lambda: self.album is album)
+
+    def soltar(self) -> None:
+        self.album = None
+        self.quadro.definir(None)
+
+
+def fazer_grade(modelo, celula, minis: Miniaturas, ao_abrir) -> Gtk.GridView:
+    fabrica = Gtk.SignalListItemFactory()
+    fabrica.connect("setup", lambda _, li: li.set_child(celula()))
+    fabrica.connect("bind", lambda _, li: li.get_child().ligar(li.get_item(), minis))
+    fabrica.connect("unbind", lambda _, li: li.get_child().soltar())
+    grade = Gtk.GridView(model=Gtk.SingleSelection(model=modelo), factory=fabrica, max_columns=40, min_columns=2,
+                         single_click_activate=True, css_classes=["rolo"])
+    grade.connect("activate", lambda _, i: ao_abrir(i))
+    return grade
+
+
+def vazio() -> Adw.StatusPage:
+    return Adw.StatusPage(icon_name="image-x-generic-symbolic", title="Nada por aqui",
+                          description="Nenhuma foto, GIF ou vídeo nesta pasta.")
+
+
+class Rolo(Gtk.Box):
+    """Grade de mídia com os filtros. Serve para a aba Fotos e para dentro de um álbum."""
+
+    def __init__(self, janela):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.itens: list[Item] = []
+        self.modelo = Gio.ListStore(item_type=Item)
+        self.grade = fazer_grade(self.modelo, Celula, janela.minis, lambda i: janela.ver(self, i))
+        self.filtros = Adw.ToggleGroup()
+        for nome, rotulo in (("tudo", "Tudo"), (FOTO, "Fotos"), (VIDEO, "Vídeos"), (GIF, "GIFs")):
+            self.filtros.add(Adw.Toggle(name=nome, label=rotulo))
+        self.filtros.set_active_name("tudo")
+        self.filtros.connect("notify::active-name", lambda *_: self.filtrar())
+        self.total = Gtk.Label(css_classes=["dim-label", "numeric"], margin_end=14)
+        self.append(Gtk.CenterBox(center_widget=self.filtros, end_widget=self.total, margin_top=6, margin_bottom=6))
+        self.pilha = Gtk.Stack(vexpand=True)
+        self.pilha.add_named(Gtk.ScrolledWindow(child=self.grade, hscrollbar_policy=Gtk.PolicyType.NEVER), "grade")
+        self.pilha.add_named(vazio(), "vazio")
+        self.append(self.pilha)
+
+    def definir(self, itens: list[Item], limpar_filtro: bool = False) -> None:
+        self.itens = itens
+        if limpar_filtro:
+            self.filtros.set_active_name("tudo")
+        self.filtrar()
+
+    def filtrar(self) -> None:
+        f = self.filtros.get_active_name()
+        vis = [i for i in self.itens if f == "tudo" or i.tipo == f]
+        self.modelo.splice(0, self.modelo.get_n_items(), vis)
+        self.total.set_label(contar(len(vis)))
+        self.pilha.set_visible_child_name("grade" if vis else "vazio")
+        if vis:
+            self.grade.scroll_to(0, Gtk.ListScrollFlags.NONE, None)
+
+    def focar(self, i: int) -> None:
+        if i < self.modelo.get_n_items():
+            self.grade.scroll_to(i, Gtk.ListScrollFlags.FOCUS | Gtk.ListScrollFlags.SELECT, None)
 
 
 class Tocador(Gtk.Box):
@@ -819,46 +920,48 @@ class Janela(Adw.ApplicationWindow):
         self.conf = ler_conf()
         self.minis = Miniaturas()
         self.itens: list[Item] = []
-        self.filtro = "tudo"
         self.parar = threading.Event()
         self.pasta = ""
         self.abrir_em = None
 
-        self.modelo = Gio.ListStore(item_type=Item)
-        fabrica = Gtk.SignalListItemFactory()
-        fabrica.connect("setup", lambda _, li: li.set_child(Celula()))
-        fabrica.connect("bind", lambda _, li: li.get_child().ligar(li.get_item(), self.minis))
-        fabrica.connect("unbind", lambda _, li: li.get_child().soltar())
-        self.grade = Gtk.GridView(model=Gtk.SingleSelection(model=self.modelo), factory=fabrica, max_columns=40,
-                                  min_columns=2, single_click_activate=True, css_classes=["rolo"])
-        self.grade.connect("activate", lambda _, i: self.ver(i))
+        # Aba Fotos (tudo junto) e aba Álbuns (uma pasta = um álbum)
+        self.rolo = self.rolo_aberto = Rolo(self)
+        self.albuns = Gio.ListStore(item_type=Album)
+        self.grade_albuns = fazer_grade(self.albuns, CelulaAlbum, self.minis,
+                                        lambda i: self.abrir_album(self.albuns.get_item(i)))
+        self.pilha = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self.pilha.add_named(self.rolo, "fotos")
+        self.pilha.add_named(Gtk.ScrolledWindow(child=self.grade_albuns, hscrollbar_policy=Gtk.PolicyType.NEVER),
+                             "albuns")
+        self.pilha.add_named(vazio(), "vazio")
+        self.pilha.add_named(Adw.Spinner(), "lendo")
 
-        self.titulo = Adw.WindowTitle(title="Galeria")
-        topo = Adw.HeaderBar(title_widget=self.titulo)
-        abrir = Gtk.Button(icon_name="folder-open-symbolic", tooltip_text="Escolher pasta (Ctrl+O)")
+        self.abas = Adw.ToggleGroup()
+        self.abas.add(Adw.Toggle(name="fotos", label="Fotos", tooltip="Tudo junto (N)"))
+        self.abas.add(Adw.Toggle(name="albuns", label="Álbuns", tooltip="Uma pasta, um álbum (M)"))
+        self.abas.set_active_name("albuns" if self.conf["aba"] == "albuns" else "fotos")
+        self.abas.connect("notify::active-name", self._trocou_aba)
+        topo = Adw.HeaderBar(title_widget=self.abas)
+        self.nome_pasta = Adw.ButtonContent(icon_name="folder-open-symbolic", can_shrink=True)
+        abrir = Gtk.Button(child=self.nome_pasta, tooltip_text="Escolher pasta (Ctrl+O)")
         abrir.connect("clicked", lambda *_: self.escolher())
         topo.pack_start(abrir)
-        self.tocar = Gtk.Button(icon_name="media-playback-start-symbolic",
-                                tooltip_text="Reproduzir tudo desde o começo (B)")
-        self.tocar.connect("clicked", lambda *_: self.reproduzir())
         topo.pack_end(self._opcoes())
-        topo.pack_end(self.tocar)
-        filtros = self.filtros = Adw.ToggleGroup(halign=Gtk.Align.CENTER, margin_top=6, margin_bottom=6)
-        for nome, rotulo in (("tudo", "Tudo"), (FOTO, "Fotos"), (VIDEO, "Vídeos"), (GIF, "GIFs")):
-            filtros.add(Adw.Toggle(name=nome, label=rotulo))
-        filtros.set_active_name("tudo")
-        filtros.connect("notify::active-name", lambda g, _: self.filtrar(g.get_active_name()))
-
-        self.pilha = Gtk.Stack()
-        self.pilha.add_named(Gtk.ScrolledWindow(child=self.grade, hscrollbar_policy=Gtk.PolicyType.NEVER), "grade")
-        self.pilha.add_named(Adw.StatusPage(icon_name="image-x-generic-symbolic", title="Nada por aqui",
-                                            description="Nenhuma foto, GIF ou vídeo nesta pasta."), "vazio")
-        self.pilha.add_named(Adw.Spinner(), "lendo")
+        topo.pack_end(self._botao_tocar())
         barras = Adw.ToolbarView(content=self.pilha)
         barras.add_top_bar(topo)
-        barras.add_top_bar(filtros)
+
+        self.rolo_album = Rolo(self)
+        self.titulo_album = Adw.WindowTitle()
+        topo_album = Adw.HeaderBar(title_widget=self.titulo_album)
+        topo_album.pack_end(self._botao_tocar())
+        barras_album = Adw.ToolbarView(content=self.rolo_album)
+        barras_album.add_top_bar(topo_album)
+
         self.nav = Adw.NavigationView()
         self.nav.add(Adw.NavigationPage(child=barras, title="Galeria", tag="grade"))
+        self.pagina_album = Adw.NavigationPage(child=barras_album, title="Álbum", tag="album")
+        self.nav.add(self.pagina_album)
         self.visor = Visor(self)
         self.nav.add(self.visor)
         self.set_content(self.nav)
@@ -872,9 +975,14 @@ class Janela(Adw.ApplicationWindow):
         self.add_controller(soltar)
         self.connect("close-request", self._fechar)
 
+    def _botao_tocar(self) -> Gtk.Button:
+        b = Gtk.Button(icon_name="media-playback-start-symbolic", tooltip_text="Reproduzir tudo desde o começo (B)")
+        b.connect("clicked", lambda *_: self.reproduzir())
+        return b
+
     def _opcoes(self) -> Gtk.MenuButton:
         lista = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"], width_request=330)
-        sub = Adw.SwitchRow(title="Incluir subpastas", active=self.conf["subpastas"])
+        sub = Adw.SwitchRow(title="Incluir subpastas", subtitle="Na aba Fotos", active=self.conf["subpastas"])
         sub.connect("notify::active", lambda r, _: self._subpastas(r.get_active()))
         seg = Adw.SpinRow.new_with_range(1, 60, 1)
         seg.set_title("Segundos por foto")
@@ -887,7 +995,20 @@ class Janela(Adw.ApplicationWindow):
 
     def _subpastas(self, ligar: bool) -> None:
         self.conf["subpastas"] = ligar
-        self.ler(self.pasta)
+        self._mostrar_fotos()
+
+    # --- álbuns
+    def _trocou_aba(self, *_) -> None:
+        self.conf["aba"] = self.abas.get_active_name()
+        if self.pilha.get_visible_child_name() != "lendo":
+            self.pilha.set_visible_child_name(self.conf["aba"] if self.itens else "vazio")
+
+    def abrir_album(self, album: Album) -> None:
+        self.titulo_album.set_title(album.nome)
+        self.titulo_album.set_subtitle(GLib.filename_display_name(album.pasta.replace(str(Path.home()), "~", 1)))
+        self.pagina_album.set_title(album.nome)
+        self.rolo_album.definir(album.itens, limpar_filtro=True)
+        self.nav.push_by_tag("album")
 
     # --- pasta
     def abrir(self, arquivo: Gio.File) -> bool:
@@ -907,10 +1028,9 @@ class Janela(Adw.ApplicationWindow):
         self.parar.set()
         parar = self.parar = threading.Event()
         self.pasta, self.abrir_em = pasta, abrir_em
-        self.titulo.set_title(os.path.basename(pasta) or pasta)
-        self.titulo.set_subtitle("Lendo…")
+        self.nome_pasta.set_label(os.path.basename(pasta) or pasta)
         self.pilha.set_visible_child_name("lendo")
-        subpastas = self.conf["subpastas"] and not so_ela
+        subpastas = not so_ela  # os álbuns precisam de todas; a aba Fotos filtra depois
 
         def fundo():
             itens = varrer(pasta, subpastas, parar)
@@ -919,25 +1039,20 @@ class Janela(Adw.ApplicationWindow):
 
     def _leu(self, itens: list[Item]) -> None:
         self.itens = itens
+        self.albuns.splice(0, self.albuns.get_n_items(), separar_albuns(itens))
+        self._mostrar_fotos(limpar_filtro=bool(self.abrir_em))
+        self.pilha.set_visible_child_name(self.conf["aba"] if itens else "vazio")
         if self.abrir_em:
-            self.filtros.set_active_name("tudo")
-        self.filtrar("tudo" if self.abrir_em else self.filtro)
-        if self.abrir_em:
-            for i in range(self.modelo.get_n_items()):
-                if self.modelo.get_item(i).caminho == self.abrir_em:
-                    self.ver(i)
+            modelo = self.rolo.modelo
+            for i in range(modelo.get_n_items()):
+                if modelo.get_item(i).caminho == self.abrir_em:
+                    self.ver(self.rolo, i)
                     break
             self.abrir_em = None
 
-    def filtrar(self, filtro: str) -> None:
-        self.filtro = filtro
-        vis = [i for i in self.itens if filtro == "tudo" or i.tipo == filtro]
-        self.modelo.splice(0, self.modelo.get_n_items(), vis)
-        self.titulo.set_subtitle("1 item" if len(vis) == 1 else f"{len(vis)} itens")
-        self.tocar.set_sensitive(bool(vis))
-        self.pilha.set_visible_child_name("grade" if vis else "vazio")
-        if vis:
-            self.grade.scroll_to(0, Gtk.ListScrollFlags.NONE, None)
+    def _mostrar_fotos(self, limpar_filtro: bool = False) -> None:
+        self.rolo.definir([i for i in self.itens if self.conf["subpastas"] or os.path.dirname(i.caminho) == self.pasta],
+                          limpar_filtro)
 
     def escolher(self) -> None:
         d = Gtk.FileDialog(title="Escolher pasta", initial_folder=Gio.File.new_for_path(self.pasta or pasta_imagens()))
@@ -950,28 +1065,34 @@ class Janela(Adw.ApplicationWindow):
         d.select_folder(self, None, pronto)
 
     # --- visor
-    def ver(self, i: int) -> None:
-        self.visor.abrir(self.modelo, i)
+    def ver(self, rolo: Rolo, i: int) -> None:
+        self.rolo_aberto = rolo
+        self.visor.abrir(rolo.modelo, i)
         self.nav.push_by_tag("visor")
 
     def reproduzir(self) -> None:
-        if self.modelo.get_n_items():
-            self.ver(0)
+        rolo = self.rolo_album if self.nav.get_visible_page() is self.pagina_album else self.rolo
+        if rolo.modelo.get_n_items():
+            self.ver(rolo, 0)
             self.visor.reproduzir_tudo(True)
 
     def voltou(self, i: int) -> None:
-        if i < self.modelo.get_n_items():
-            self.grade.scroll_to(i, Gtk.ListScrollFlags.FOCUS | Gtk.ListScrollFlags.SELECT, None)
+        self.rolo_aberto.focar(i)
 
     def _tecla(self, _, tecla, __, estado) -> bool:
         ctrl = bool(estado & Gdk.ModifierType.CONTROL_MASK)
         if self.nav.get_visible_page() is self.visor:
             return self.visor.tecla(tecla, ctrl)
-        nome = Gdk.keyval_name(Gdk.keyval_to_lower(tecla))
+        nome = (Gdk.keyval_name(Gdk.keyval_to_lower(tecla)) or "").lower()
         if ctrl and nome == "o":
             self.escolher()
+        elif nome == "f5" or (ctrl and nome == "r"):
+            self.nav.pop_to_tag("grade")
+            self.ler(self.pasta)
         elif not ctrl and nome == "b":
             self.reproduzir()
+        elif not ctrl and nome in ("n", "m") and self.nav.get_visible_page() is not self.pagina_album:
+            self.abas.set_active_name("fotos" if nome == "n" else "albuns")
         else:
             return False
         return True
