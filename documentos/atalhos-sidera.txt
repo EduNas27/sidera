@@ -139,6 +139,9 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
   Logos do Sobre o sistema .... Super+Shift+I → Com selos → Logos…: um logo por peça
                                 (CPU, vídeo, cada RAM, disco, rede…), chave liga/desliga
                                 em cada um, busca com o termo que quiser ou sugestão
+  Sidera Galeria .............. launcher → Sidera Galeria (fotos, GIFs e vídeos num rolo só)
+                                N/M anterior/próximo · Espaço pausa · , . 5 s · C/V volume
+                                X mudo · B reproduzir tudo · Z zoom · F tela cheia · Esc volta
   Perfis, versões, validar .... App → Sobre e diagnóstico (perfil por notebook,
                                 exportar/importar, restaurar último funcionando)
   Menu "sidera": as mesmas telas; "/" busca. O resto: Configurações do Noctalia (Super+,).
