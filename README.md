@@ -369,6 +369,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 22/12/2026 | Sidera Galeria em .rpm (dnf) e AppImage | `ferramentas/pacotes-galeria/gerar.sh` → `~/.local/opt/sidera-galeria` | `sudo dnf remove sidera-galeria`; apagar a AppImage | df1a55a | — |
 | 22/12/2026 | Sidera Galeria: aba Álbuns, cada pasta com capa, nome e quantidade | Sidera Galeria → Álbuns | `git revert` do commit | 30cccd0 | — |
 | 22/12/2026 | Sidera Galeria: fotos, GIFs e vídeos da pasta num rolo só, com filtros e reproduzir tudo | Launcher → Sidera Galeria; opções no menu ☰ dela | `git revert` do commit e `./instalar.sh --ferramentas` | b75bad8 | — |
 | 21/12/2026 | Instalador do Fedora revisto: 3 comandos com `gh` (repo privado), `dnf upgrade`, ffmpeg completo e driver Intel trocados sem conflito, lote do dnf que falha vira um por um, zsh sem pedir senha, fim sem erro falso; testado num Fedora 45 limpo (container) | `instalar-sidera.sh` (`--sem-atualizar` novo) | `git revert` do commit | 8429c5c | — |
