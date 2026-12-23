@@ -12,6 +12,7 @@ Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no termin
 - [Teclado](#teclado)
 - [Digital](#digital)
 - [Página inicial do Firefox](#página-inicial-do-firefox)
+- [Sidera Galeria](#sidera-galeria)
 - [Perfis por notebook](#perfis-por-notebook)
 - [Desfazer e recuperar](#desfazer-e-recuperar)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
@@ -158,6 +159,23 @@ imagem de fundo e um céu estrelado discreto.
 - **Aviso laranja no painel** ("Este Firefox não deixa a página guardar dados"): o Firefox está
   bloqueando os dados de sites (ou é uma janela privativa). A página funciona, mas esquece os ajustes
   ao fechar a aba; fundo e avatar escolhidos pelo app continuam valendo.
+
+## Sidera Galeria
+
+Fotos, GIFs e vídeos da pasta num rolo só, como a galeria do celular. Abra **Sidera Galeria** no
+launcher; a pasta 🗀 escolhe outro lugar (fica lembrado) e Tudo, Fotos, Vídeos e GIFs filtram.
+Clique numa miniatura e deslize: vídeo e GIF já saem tocando. **Reproduzir tudo** (▶ na grade)
+passa a pasta inteira sozinho e recomeça no fim. O menu ☰ tem *Incluir subpastas* e *Segundos por foto*.
+
+| Tecla | O que faz |
+|---|---|
+| `N` / `M` ou `←` / `→` | Anterior / próximo |
+| `Espaço` | Pausar ou continuar o vídeo |
+| `,` / `.` | Voltar / avançar 5 s |
+| `C` / `V`, `X` | Volume − / +, mudo |
+| `B` | Reproduzir tudo |
+| `Z` ou dois cliques, `Ctrl`+roda | Zoom na foto |
+| `F` ou `F11`, `Esc` | Tela cheia, voltar |
 
 ## Perfis por notebook
 

@@ -28,6 +28,7 @@ ainda não muda pela interface.
 | `sidera-app` | App GTK4/libadwaita: só telas, chama o `sidera_comum`. |
 | `sidera` | Menu no terminal (Textual): só telas, a mesma lógica. |
 | Scripts | `sidera-launcher`, `sidera-rapido`, `sidera-captura`, `sidera-ajuda`, `sidera-widgets`, `sidera-rofi-*`. |
+| `sidera-galeria` | Galeria GTK4: miniaturas do cache do sistema (GnomeDesktop), fotos e GIFs pelo glycin, vídeo por GStreamer (`uridecodebin3` → `gtk4paintablesink`). Opções no menu ☰ dela, em `~/.config/sidera/galeria.json` (fora do repo). |
 
 Regra do projeto: toda configuração tem controle no app **e** no menu de terminal, ou está nas
 Configurações do Noctalia. Ajustes simples são declarados uma vez em `sc.AJUSTES` (com a
