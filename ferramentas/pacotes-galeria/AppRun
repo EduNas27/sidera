@@ -1,0 +1,19 @@
+#!/bin/sh
+# Usa o GTK, o GStreamer e o glycin do sistema (não vêm dentro da AppImage).
+aqui="$(dirname "$(readlink -f "$0")")"
+if ! erro="$(python3 -c '
+import gi
+for n, v in (("Gtk", "4.0"), ("Adw", "1"), ("Gly", "2"), ("GlyGtk4", "2"), ("GnomeDesktop", "4.0"), ("Gst", "1.0")):
+    gi.require_version(n, v)
+from gi.repository import Gst
+Gst.init(None)
+assert Gst.ElementFactory.find("gtk4paintablesink"), "falta o gtk4paintablesink"
+' 2>&1)"; then
+    msg="A Sidera Galeria precisa destes pacotes do sistema.
+Fedora: sudo dnf install python3-gobject gtk4 libadwaita glycin-gtk4-libs glycin-loaders gnome-desktop4 gstreamer1-plugin-gtk4 gstreamer1-plugins-good
+Arch: sudo pacman -S python-gobject gtk4 libadwaita glycin-gtk4 gnome-desktop-4 gst-plugin-gtk4 gst-plugins-good"
+    printf '%s\n\n%s\n' "$msg" "$erro" >&2
+    command -v notify-send >/dev/null && notify-send "Sidera Galeria" "$msg"
+    exit 1
+fi
+exec python3 "$aqui/usr/bin/sidera-galeria" "$@"

@@ -179,6 +179,10 @@ passa a pasta inteira sozinho e recomeça no fim. O menu ☰ tem *Incluir subpas
 | `F` ou `F11`, `Esc` | Tela cheia, voltar |
 | `F5` | Reler a pasta |
 
+Para outro computador: `ferramentas/pacotes-galeria/gerar.sh` gera o `.rpm` (`sudo dnf install ./arquivo.rpm`)
+e a AppImage em `~/.local/opt/sidera-galeria`. A AppImage usa o GTK 4, o GStreamer e o glycin do sistema e
+avisa o que falta.
+
 ## Perfis por notebook
 
 O Sidera reconhece o modelo do notebook. Ao levar o SSD para outro notebook, no login ele guarda

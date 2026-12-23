@@ -1,0 +1,40 @@
+Name:           sidera-galeria
+Version:        %{versao}
+Release:        1%{?dist}
+Summary:        Galeria de fotos, GIFs e vídeos num rolo só, com álbuns
+License:        MIT
+URL:            https://github.com/EduNas27/sidera
+BuildArch:      noarch
+BuildRequires:  desktop-file-utils
+Requires:       python3-gobject
+Requires:       gtk4
+Requires:       libadwaita >= 1.7
+Requires:       glycin-gtk4-libs
+Requires:       glycin-loaders
+Requires:       gnome-desktop4
+Requires:       gstreamer1-plugin-gtk4
+Requires:       gstreamer1-plugins-base
+Requires:       gstreamer1-plugins-good
+Requires:       gstreamer1-plugins-bad-free
+Recommends:     gstreamer1-plugin-libav
+Recommends:     glycin-thumbnailer
+Recommends:     gst-thumbnailers
+
+%description
+Mostra as fotos, os GIFs e os vídeos de uma pasta juntos, como a galeria do
+celular: abas Fotos e Álbuns, deslizar entre os itens e reproduzir tudo.
+
+%install
+install -Dm755 %{fonte}/sidera-galeria %{buildroot}%{_bindir}/sidera-galeria
+install -Dm644 %{fonte}/sidera-galeria.desktop %{buildroot}%{_datadir}/applications/sidera-galeria.desktop
+install -Dm644 %{fonte}/local.sidera.Galeria.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/local.sidera.Galeria.svg
+install -Dm644 %{fonte}/LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
+
+%check
+desktop-file-validate %{buildroot}%{_datadir}/applications/sidera-galeria.desktop
+
+%files
+%license %{_datadir}/licenses/%{name}/LICENSE
+%{_bindir}/sidera-galeria
+%{_datadir}/applications/sidera-galeria.desktop
+%{_datadir}/icons/hicolor/scalable/apps/local.sidera.Galeria.svg
