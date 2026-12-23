@@ -627,6 +627,8 @@ instala_ferramentas() {
     cmp -s "$R/aplicativos/sidera-sobre.desktop" "$d" || coloca aplicativos/sidera-sobre.desktop "$d"
     d="$HOME/.local/share/applications/sidera-galeria.desktop"
     cmp -s "$R/aplicativos/sidera-galeria.desktop" "$d" || coloca aplicativos/sidera-galeria.desktop "$d"
+    # a Galeria aparece no "Abrir com" (não vira o app padrão)
+    if tem update-desktop-database; then faz update-desktop-database "$HOME/.local/share/applications" || true; fi
     # página inicial do Firefox: links para paginas/nova-aba + pasta dados/ (não liga nada no Firefox)
     if tem python3; then faz python3 "$R/bin/sidera_comum.py" nova-aba preparar >/dev/null || true; fi
 }
