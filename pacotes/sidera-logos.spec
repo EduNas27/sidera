@@ -27,6 +27,7 @@ install -Dm644 $L/sidera-logo-completo-fundo-escuro.png $D/pixmaps/system-logo-w
 install -Dm644 $I/sidera-icone-128.png $D/pixmaps/fedora-logo-small.png
 install -Dm644 $I/sidera-icone.svg $D/pixmaps/fedora-logo-sprite.svg
 install -Dm644 $I/sidera-icone-128.png $D/pixmaps/sidera-logo.png
+install -Dm644 $M/Simbolo/sidera-simbolo-fundo-escuro.png $D/pixmaps/sidera-simbolo.png
 install -Dm644 $I/sidera-icone-128.png $D/anaconda/pixmaps/sidebar-logo.png
 install -Dm644 $I/sidera-icone-48.png $D/plymouth/themes/spinner/watermark.png
 printf '/* Sidera: folha vazia por enquanto; o visual entra na etapa 3 */\n' > $D/anaconda/pixmaps/fedora.css
