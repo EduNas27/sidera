@@ -70,6 +70,13 @@ base_profile = fedora
 [Profile Detection]
 os_id = sidera
 
+[Anaconda]
+# estes dois desistem logo ao abrir (um é da assinatura da Red Hat, o outro vem desligado), mas o instalador
+# espera a resposta deles por 10 minutos: não chamar
+forbidden_modules =
+    org.fedoraproject.Anaconda.Modules.Subscription
+    org.fedoraproject.Anaconda.Addons.Kdump
+
 [Bootloader]
 # o carregador assinado do Fedora procura a configuração em EFI/fedora: não mudar
 efi_dir = fedora
