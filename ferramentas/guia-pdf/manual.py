@@ -22,8 +22,8 @@ R = AQUI.parents[1]
 M = R / "assets/marca"
 CAP = R / "capturas"
 
-VERSAO = "2.1"
-DATA = "20/12/2026"
+VERSAO = "2.2"
+DATA = "25/12/2026"
 CODIGO = "SID-MAN-001"
 PLATAFORMA = "Fedora 45 · Noctalia 5.8 · Umbriel 1.1"
 
@@ -69,7 +69,7 @@ def ferr(icone, nome, tecla, faz):
 # ---------------------------------------------------------------- conteúdo
 FERR = "".join([
     ferr("✦", "App Sidera", "Super+I · clique direito no ⚙ da barra",
-         "Todos os ajustes, em 17 seções. <code>Ctrl+F</code> busca qualquer opção; o ⓘ abre a Ajuda no ponto certo."),
+         "Todos os ajustes, em 22 seções. <code>Ctrl+F</code> busca qualquer opção; o ⓘ abre a Ajuda no ponto certo."),
     ferr("▤", "Menu de terminal", "Super+Shift+Enter · comando sidera",
          "As mesmas opções do app pelo teclado (Textual). <code>/</code> busca, <code>Esc</code> volta. Plano B se a tela ficar ruim."),
     ferr("⚙", "Botão ⚙ da barra", "clique esquerdo",
@@ -100,7 +100,7 @@ azul-noite, configurações do shell **Noctalia** e do compositor Wayland **Umbr
 próprio de administração (GTK4/libadwaita) com equivalente em terminal (Textual), ferramentas de
 captura, widgets e um instalador que detecta distribuição e hardware.
 
-<div class="kpis">{kpi("114", "ajustes declarados<br>em 17 grupos")}{kpi("17", "seções no app,<br>espelhadas na TUI")}{kpi("15 s", "prévia com volta<br>automática")}{kpi("1 commit", "por alteração<br>feita pela interface")}</div>
+<div class="kpis">{kpi("293", "ajustes declarados<br>em 34 grupos")}{kpi("22", "seções no app,<br>espelhadas na TUI")}{kpi("15 s", "prévia com volta<br>automática")}{kpi("1 commit", "por alteração<br>feita pela interface")}</div>
 
 ### Princípios de projeto
 | Princípio | Como é garantido |
@@ -130,14 +130,14 @@ Toda alteração entra por uma destas portas, sem abrir arquivo. O que muda vale
 | Papel de parede, bloqueio, banner do launcher | Papel de parede · Tela de bloqueio · Banner | idem |
 | Paleta de cores, estilo das áreas | Aparência | Aparência |
 | Escala da tela, tamanho da interface | Tela e escala | Tela |
-| Barra: altura, posição, itens e ordem | Barra | Barra |
-| Bordas, sombra, animações, encaixe, canto quente | Janelas | Janelas |
+| Barra: altura, posição, itens e ordem | Barra e dock | Barra |
+| Bordas, sombra, vidro, encaixe | Janelas | Janelas |
 | Widgets (Sistema, Música, Frase, GIF) | Widgets | Widgets |
 | Notificações e Central de controle | Notificações e Central | Notificações |
 | Kitty, fastfetch, prompt | Terminal e shell | Shell |
 | Qualquer atalho de teclado | Atalhos | Atalhos |
 | Página inicial do Firefox (nova aba) | Navegador (+ ⚙ da página) | Navegador |
-| Teclado, touchpad, bateria, miniaturas, backup | Sistema | Teclado · Sistema |
+| Teclado, bateria, miniaturas, backup | Sistema | Teclado · Sistema |
 | Captura: pasta, formato; áudio e qualidade do vídeo | Captura | Captura: foto / vídeo |
 | Leitor de digital: dedos e onde vale | Digital | Digital |
 | Versões, validar, perfis por notebook, restaurar | Sobre e diagnóstico | Sobre |
@@ -204,7 +204,7 @@ secao("4", "PARTE I · 4 · OPERAÇÃO", "Tarefas comuns e socorro", grade("""
 2. **Escala:** App → Tela e escala → escolha → **Testar** → **Manter**. Sem resposta, volta em 15 s.
 3. **Atalho:** App → Atalhos → clique na tecla → aperte a nova → **Manter**.
 4. **Imagens:** App → Papel de parede / Tela de bloqueio / Banner → clique; **Importar imagem…** recorta numa cópia (o original fica intacto).
-5. **Barra:** App → Barra: ↑ ↓ ordem, ← → lado, — tira; **Adicionar item** traz de volta.
+5. **Barra:** App → Barra e dock: ↑ ↓ ordem, ← → lado, — tira; **Adicionar item** traz de volta.
 6. **Widgets:** App → Widgets → **Editar na tela** → arraste → **Concluir e guardar** (posição em fração da tela).
 7. **Digital:** App → Digital → clique num dedo e encoste até o anel fechar. No sudo e no login, Enter vazio usa o dedo.
 8. **Teclado externo:** ao conectar, uma notificação pergunta o layout (fechar = ABNT2).
@@ -244,8 +244,8 @@ secao("5", "PARTE II · 5 · ARQUITETURA", "Arquitetura da solução", DIAGRAMA 
 |---|---|---|
 | **Umbriel** | Composição Wayland, janelas, áreas de trabalho, atalhos, animações, canto quente | `sidera.toml` incluído no `config.toml`; `umbriel config validate/set`; `umbriel subscribe` (eventos) |
 | **Noctalia** | Barra, Central, notificações, OSD, widgets, bloqueio, paletas | `noctalia msg config-set` (camada da interface, vence os arquivos); `noctalia config validate` |
-| **sidera_comum.py** | Única fonte de lógica (≈4 000 linhas); app e TUI só desenham | Funções `sc.*`; ajustes declarativos em `sc.AJUSTES` + `sc.EXPLICA` |
-| **sidera-app / sidera** | Telas: 17 seções, busca global, Ajuda offline (lê `docs/*.md`) | Chamam `sc.aplicar_ajustes(grupo, {item: valor})` |
+| **sidera_comum.py** | Única fonte de lógica (≈6 300 linhas); app e TUI só desenham | Funções `sc.*`; ajustes declarativos em `sc.AJUSTES` + `sc.EXPLICA` |
+| **sidera-app / sidera** | Telas: 22 seções, busca global, Ajuda offline (lê `docs/*.md`) | Chamam `sc.aplicar_ajustes(grupo, {item: valor})` |
 | **Ajudante root** | Operações privilegiadas fechadas (PAM, contas, greetd) | `pkexec` → `/usr/local/libexec/sidera-digital-root`, ação polkit `org.sidera.digital` |
 | **Repositório git** | Fonte do código e histórico das configurações | `~/.local/bin/*` são links para `bin/`; commit automático por ação |
 
@@ -274,7 +274,7 @@ secao("6", "PARTE II · 6 · COMPONENTES", "Inventário de componentes", """
 ### Artefatos do repositório
 | Artefato | Linhas | Papel |
 |---|---|---|
-| `bin/sidera_comum.py` | ≈4 000 | Lógica comum |
+| `bin/sidera_comum.py` | ≈6 300 | Lógica comum |
 | `bin/sidera-app` | ≈2 300 | App GTK4 |
 | `bin/sidera` | ≈1 350 | Menu de terminal |
 | `bin/sidera-captura` | ≈770 | Captura e gravação |
@@ -489,7 +489,7 @@ secao("13", "PARTE II · 13 · LIMITAÇÕES", "Limitações conhecidas", """
 | Desligar atalho do pacote do Umbriel | Umbriel 1.1 não tem "desligar atalho" | Aguardar Umbriel |
 | Ação de cada atalho | Ação errada pode travar a sessão; o app troca só a tecla | Lista validada pelo schema |
 | Autostart e ambiente do Umbriel | Erro impede a sessão de abrir | Editor com validação e prévia |
-| Gestos 3/4 dedos, TrackPoint, regras por app, mola, blur por camada | Avançados, só por arquivo | Controle quando forem alterados |
+| TrackPoint, regras por app, blur por camada | Avançados, só por arquivo | Controle quando forem alterados |
 | Lembrar posição por app, ímã, terços | Não existem no Umbriel 1.1 | Aguardar Umbriel |
 | Progresso/fila na Música, widget estilo fastfetch | Não existem no Noctalia 5.8 | Aguardar Noctalia |
 | Altura/alinhamento da Central; slider de brilho na Início | Não existem no Noctalia 5.8 | Brilho fica na aba Monitor |
@@ -707,6 +707,7 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 ### Histórico de revisões
 | Versão | Data | Descrição |
 |---|---|---|
+| 2.2 | 25/12/2026 | Interface com 293 opções, estilos prontos e volta ao padrão |
 | 2.1 | 20/12/2026 | Página inicial do Firefox (seção Navegador, `--sem-firefox`, arquivos); Firefox e ferramentas de PDF como dependências do instalador |
 | 2.0 | 20/12/2026 | Manual unificado: guia rápido + referência técnica em padrão corporativo; tela de login pelo instalador; limitação do idioma no login registrada |
 | 1.1 | 19/12/2026 | Guia rápido de consulta em PDF (ferramentas, atalhos, socorro) |
