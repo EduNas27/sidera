@@ -2,7 +2,7 @@
 # Liga uma máquina virtual de teste, sem janela, e controla por um arquivo de comando. Não usa administrador.
 # Uso: vm.sh ligar <nome> <bios|uefi|seguro> [--iso arquivo] [--disco arquivo.qcow2] [--serial]
 #      vm.sh foto <nome> <arquivo.png> · vm.sh tecla <nome> <tecla…> · vm.sh texto <nome> "…" · vm.sh clique <nome> x y
-#      vm.sh desligar <nome>
+#      vm.sh energia <nome> (desliga direito) · vm.sh desligar <nome> (corta na hora)
 # Sem /dev/kvm (virtualização desligada na BIOS) roda por emulação: bem mais lento, mesmo resultado.
 # Emulando, usa um processador simples (PROC=Nehalem): sem AVX a emulação anda mais rápido.
 set -euo pipefail
@@ -57,5 +57,6 @@ ligar)
     esac; done
     qemu-system-x86_64 "${a[@]}"; echo "ligada: $nome ($modo)" ;;
 desligar) qmp sair || true ;;
+energia) qmp desligar ;;                                  # aperta o botão de energia: o sistema desliga sozinho
 *) qmp "$acao" "$@" ;;
 esac
