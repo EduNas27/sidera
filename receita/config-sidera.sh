@@ -81,6 +81,11 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 		    sed -i '0,/^end = \[ /s//end = [ "sidera_instalar", /' "$S"
 		    printf '\n[widget.sidera_instalar]\nglyph = "device-desktop-down"\ntooltip = "Instalar o Sidera neste computador"\ntype = "custom_button"\n\n[widget.sidera_instalar.actions]\nleft = "exec liveinst"\n' >> "$S"
 		fi
+		# a janela do instalador nasce pequena demais: abre centralizada, ocupando quase a tela toda
+		U="$HOME/.config/umbriel/sidera.toml"
+		if [ -f "$U" ] && ! grep -q liveinst "$U"; then
+		    printf '\n[[window_rule]]\nmatch.app_id = "^liveinst$"\ndefault_floating = true\ndefault_floating_size = { width = 0.9, height = 0.86 }\ndefault_position = { x = 0, y = 0, anchor = "center" }\n' >> "$U"
+		fi
 		( for _ in $(seq 60); do sleep 5; notify-send -a Sidera "Bem-vindo ao Sidera" "Você está só experimentando: nada muda no computador. Para instalar, use o primeiro botão do lado direito da barra." && break; done ) &
 		exec /usr/libexec/sidera/sessao
 		EOF
