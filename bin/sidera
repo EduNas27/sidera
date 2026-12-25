@@ -99,7 +99,7 @@ class Papel(Sub):
         self.lista = sc.imagens()
         atual = sc.papel_atual()
         yield Label(f"Pasta: {sc.WALLS}   •   atual: {atual.name if atual else '?'}", classes="dica")
-        yield ListView(*[ListItem(Label(("Vésper: " if p.parent == sc.PAPEIS_VESPER else "") + sc.nome_imagem(p))) for p in self.lista], id="lista")
+        yield ListView(*[ListItem(Label(sc.rotulo_imagem(p))) for p in self.lista], id="lista")
         with Horizontal(classes="botoes"):
             yield Button("Aplicar (fade)", id="aplicar", variant="primary")
             yield Button("Miniaturas", id="minis", disabled=not em_kitty(),
@@ -130,7 +130,7 @@ class Banner(Sub):
     def compose_corpo(self):
         self.lista = sc.imagens_banner()
         yield Label("Recorta a imagem em 2,4:1 e salva em launcher-banner.png.", classes="dica")
-        yield ListView(*[ListItem(Label(("Vésper: " if p.parent == sc.PAPEIS_VESPER else "") + sc.nome_imagem(p))) for p in self.lista], id="lista")
+        yield ListView(*[ListItem(Label(sc.rotulo_imagem(p))) for p in self.lista], id="lista")
         with Horizontal(classes="botoes"):
             yield Select([("Esquerda", 0.0), ("Centro", 0.5), ("Direita", 1.0)], value=1.0,
                          allow_blank=False, id="hx")
@@ -158,7 +158,7 @@ class Gif(Sub):
         self.lista = sc.gifs()
         atual = sc.gif_atual()
         yield Label(f"Atual: {atual.name if atual else '—'}   •   pasta {sc.GIFS}", classes="dica")
-        yield ListView(*[ListItem(Label(("Vésper: " if p.parent == sc.PAPEIS_VESPER else "") + sc.nome_imagem(p))) for p in self.lista], id="lista")
+        yield ListView(*[ListItem(Label(sc.rotulo_imagem(p))) for p in self.lista], id="lista")
         yield Button("Usar este", id="usar", variant="primary")
         yield Label("Adicionar GIF (caminho):")
         with Horizontal(classes="botoes"):
@@ -305,10 +305,10 @@ class Bloqueio(Sub):
     DESTINO = "bloqueio"
 
     def compose_corpo(self):
-        self.lista = sc.imagens()
+        self.lista = sc.imagens(bloqueio=True)
         atual = sc.bloqueio_atual()
         yield Label(f"Atual: {atual.name if atual else 'o do desktop'}", classes="dica")
-        yield ListView(*[ListItem(Label(("Vésper: " if p.parent == sc.PAPEIS_VESPER else "") + sc.nome_imagem(p))) for p in self.lista], id="lista")
+        yield ListView(*[ListItem(Label(sc.rotulo_imagem(p))) for p in self.lista], id="lista")
         with Horizontal(classes="botoes"):
             yield Button("Usar esta", id="usar", variant="primary")
             yield Button("Prévia (editor)", id="previa")
@@ -323,6 +323,27 @@ class Bloqueio(Sub):
     def previa(self):
         sc.editor_bloqueio()
         self.status("Editor aberto — clique em Pronto para sair.")
+
+
+class BloqueioEstilo(Sub):
+    """O visual inteiro do bloqueio: o que a pessoa já tinha ou a Constelação."""
+    TITULO = "Estilo da tela de bloqueio"
+
+    def compose_corpo(self):
+        d = sc.bloqueio_conf()
+        sim_nao = [("Sim", True), ("Não", False)]
+        yield Label("Vale no próximo bloqueio (Super+L). \"Meu atual\" guarda o que você já tinha.", classes="dica")
+        yield Label("Visual")
+        yield Select([(n, c) for c, n in sc.BLOQUEIO_ESTILOS], value=d["estilo"], allow_blank=False, id="be-estilo")
+        yield Label("Mostrar a Vésper (só na Constelação)")
+        yield Select(sim_nao, value=d["vesper"], allow_blank=False, id="be-vesper")
+        yield Label("Botões Suspender, Reiniciar e Desligar, sem pedir senha (só na Constelação)")
+        yield Select(sim_nao, value=d["energia"], allow_blank=False, id="be-energia")
+        yield Button("Aplicar", id="be-ok", variant="primary")
+
+    @on(Button.Pressed, "#be-ok")
+    def ok(self):
+        self.status(sc.bloqueio_estilo({c: self.query_one(f"#be-{c}", Select).value for c in ("estilo", "vesper", "energia")}))
 
 
 class Backup(Sub):
@@ -1242,7 +1263,7 @@ class FotoPerfil(Sub):
         self.status(resumo)
 
 
-_TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular, "padroes": Padroes, "navegador": Navegador,
+_TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular, "bloqueio_estilo": BloqueioEstilo, "padroes": Padroes, "navegador": Navegador,
                                  "sobre_sistema": SobreSistema, "avatar": FotoPerfil}
 
 
@@ -1775,6 +1796,7 @@ ITENS = [
     ("", "Computador", None),
     ("tela", "Tela: escala e tamanho da interface (com prévia)", Tela),
     ("luz", "Luz noturna", tela_ajustes("luz")),
+    ("bloqueio_estilo", "Tela de bloqueio: estilo, Vésper e botões", BloqueioEstilo),
     ("bloqueio", "Fundo da tela de bloqueio", Bloqueio),
     ("bloqueio_ap", "Tela de bloqueio: aparência", tela_ajustes("bloqueio")),
     ("inatividade", "Tela de bloqueio: bloquear, apagar e suspender sozinho", tela_ajustes("inatividade")),

@@ -245,16 +245,38 @@ def nome_imagem(p: Path) -> str:
     """Nome curto para as grades: "vesper-ano-novo.jpg" vira "Ano novo"."""
     if p.parent != PAPEIS_VESPER:
         return p.name
-    nome = p.stem.removeprefix("vesper-").replace("-", " ")
-    return {"aniversario": "Aniversário", "perolas": "Pérolas", "sueter": "Suéter", "ilustracao": "Ilustração"}.get(nome, nome.capitalize())
+    nome = re.sub(r"^(vesper|(azul|natal|yandere|bloqueio|roupa)-\d+)-", "", p.stem).replace("-", " ")
+    return {"aniversario": "Aniversário", "perolas": "Pérolas", "sueter": "Suéter", "ilustracao": "Ilustração",
+            "constelacao": "Constelação", "constelacao vesper": "Constelação com a Vésper", "petalas": "Pétalas", "nevoa": "Névoa",
+            "galaxia": "Galáxia", "diario": "Diário", "silencio": "Silêncio", "estrela nas maos": "Estrela nas mãos"}.get(nome, nome.capitalize())
 
 
-def imagens(pasta: Path = WALLS) -> list[Path]:
+GRUPOS_VESPER = ("Vésper, a mascote", "Natal", "Yandere", "Fundos de bloqueio")
+
+
+def grupo_vesper(p: Path) -> str:
+    """Em qual grupo da galeria entra um papel da pasta da Vésper (pelo nome do arquivo)."""
+    n = p.stem.removeprefix("vesper-")
+    return GRUPOS_VESPER[1 if n.startswith("natal") else 2 if n.startswith("yandere") else 3 if n.startswith("bloqueio-") else 0]
+
+
+def imagens(pasta: Path = WALLS, bloqueio: bool = False) -> list[Path]:
+    """Papéis da pasta e os da Vésper, por grupo. bloqueio=True inclui os fundos feitos para a tela de bloqueio."""
     if not pasta.is_dir():
         return []
     achadas = sorted(p for p in pasta.iterdir()
                      if p.suffix.lower() in IMG_EXT and p.name != BANNER.name)
-    return achadas + imagens(PAPEIS_VESPER) if pasta == WALLS else achadas
+    if pasta != WALLS:
+        return achadas
+    dela = [p for p in imagens(PAPEIS_VESPER) if bloqueio or grupo_vesper(p) != GRUPOS_VESPER[3]]
+    return achadas + sorted(dela, key=lambda p: GRUPOS_VESPER.index(grupo_vesper(p)))
+
+
+def rotulo_imagem(p: Path) -> str:
+    """Nome com o grupo, para as listas do menu do terminal."""
+    if p.parent != PAPEIS_VESPER:
+        return nome_imagem(p)
+    return f"{grupo_vesper(p).split(',')[0]}: {nome_imagem(p)}"
 
 
 def miniatura(p: Path, largura: int = 320, altura: int = 180) -> Path:
@@ -319,6 +341,218 @@ def bloqueio_atual() -> Path | None:
 def aplicar_bloqueio(p: Path) -> Resultado:
     ok, out = cfg_set("lockscreen.wallpaper", str(p))
     return feito(ok, f"Tela de bloqueio: {p.name}", out)
+
+
+# Estilos do bloqueio. "atual" = o que a pessoa já tinha, guardado inteiro ao sair dele; "constelacao" = o visual da tela de
+# login do Sidera. Desenhado num quadro de 1920x1080 e levado para o tamanho da tela. Só widgets nativos do Noctalia.
+BLOQUEIO_CONF = CFG / "sidera" / "bloqueio.json"
+BLOQUEIO_IMGS = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "sidera" / "bloqueio"
+BLOQUEIO_ESTILOS = [("atual", "Meu atual"), ("constelacao", "Constelação")]
+_BLOQ_CHAVES = ("wallpaper", "blur_intensity", "blurred_desktop", "tint_intensity")
+_BLOQ_BOTOES = (("suspender", "Suspender", "systemctl suspend", 703, 130), ("reiniciar", "Reiniciar", "systemctl reboot", 820, 110),
+                ("desligar", "Desligar", "systemctl poweroff", 927, 110))
+
+
+def bloqueio_conf() -> dict:
+    try:
+        d = json.loads(BLOQUEIO_CONF.read_text())
+    except (OSError, json.JSONDecodeError):
+        d = {}
+    if "estilo" not in d:                              # veio pronto na instalação: ainda não há arquivo da pessoa
+        ordem = (_noctalia_tabela("lockscreen_widgets") or {}).get("widget_order", [])
+        d["estilo"] = "constelacao" if "constelacao_hora" in ordem else "atual"
+    return {"vesper": True, "energia": True, "guardado": None} | d
+
+
+def _bloqueio_fabrica() -> dict | None:
+    """O bloqueio que vem no Sidera (70-bloqueio.toml), para quando não há um guardado."""
+    try:
+        t = tomllib.loads((CFG / "noctalia" / "70-bloqueio.toml").read_text())
+        w = t["lockscreen_widgets"]
+        return {"raiz": {"blur_intensity": 0.5} | {c: t["lockscreen"][c] for c in _BLOQ_CHAVES if c in t["lockscreen"]},
+                "ordem": w["widget_order"], "widgets": {i: {"enabled": True} | x for i, x in w["widget"].items()}}
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return None
+
+
+def _bloqueio_gravar(d: dict) -> None:
+    BLOQUEIO_CONF.parent.mkdir(parents=True, exist_ok=True)
+    tmp = BLOQUEIO_CONF.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+    tmp.replace(BLOQUEIO_CONF)
+
+
+def _toml_linha(v) -> str:
+    if isinstance(v, dict):
+        return "{ " + ", ".join(f"{json.dumps(k, ensure_ascii=False)} = {_toml_linha(x)}" for k, x in v.items()) + " }"
+    if isinstance(v, list):
+        return "[" + ", ".join(map(_toml_linha, v)) + "]"
+    return literal_toml(v)
+
+
+def _noctalia_tabela(caminho: str) -> dict | None:
+    ok, out = nmsg("config-get", caminho)
+    try:
+        return tomllib.loads(out) if ok else None
+    except tomllib.TOMLDecodeError:
+        return None
+
+
+def _fundo_constelacao(vesper: bool) -> Path:
+    nome = "bloqueio-01-constelacao-vesper.jpg" if vesper else "bloqueio-02-constelacao.jpg"
+    p = PAPEIS_VESPER / nome
+    return p if p.exists() else DADOS / "imagens" / "Wallpapers" / "Vesper" / nome
+
+
+def bloqueio_imagens() -> None:
+    """Foto com o nome e marca, em PNG com transparência. O nome da pessoa fica só na imagem,
+    em ~/.local/share: assim não entra na configuração nem no repositório."""
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+    BLOQUEIO_IMGS.mkdir(parents=True, exist_ok=True)
+    k = 3
+
+    def fonte(familia: str, tam: int, peso: int):
+        f = ImageFont.truetype(run("fc-match", "-f", "%{file}", familia)[1].strip(), tam * k)
+        try:
+            f.set_variation_by_axes([peso])
+        except (OSError, AttributeError, ValueError):
+            pass                                       # fonte sem peso variável
+        return f
+
+    nome = (run("getent", "passwd", str(os.getuid()))[1].split(":") + [""] * 5)[4].split(",")[0].strip()
+    nome = (nome or os.environ.get("USER", "")).split(" ")[0][:18]
+    f = fonte("Outfit", 32, 400)
+    larg = f.getlength(nome)
+    im = Image.new("RGBA", (400 * k, 64 * k))
+    x0 = int((im.width - (60 + 17) * k - larg) / 2)
+    foto = next((p for p in (HOME / ".face", IMAGENS / "avatar.png") if p.exists()), None)
+    masc = Image.new("L", (240 * k, 240 * k))
+    ImageDraw.Draw(masc).ellipse((0, 0, masc.width - 1, masc.height - 1), fill=255)
+    masc = masc.resize((60 * k, 60 * k), Image.LANCZOS)
+    try:
+        cara = ImageOps.fit(Image.open(foto).convert("RGB"), masc.size, Image.LANCZOS)
+    except (OSError, AttributeError):                  # sem foto: a inicial, como na prévia
+        cara = Image.new("RGB", masc.size, "#2f5fc0")
+        ImageDraw.Draw(cara).text((30 * k, 30 * k), nome[:1].upper(), font=fonte("Outfit", 26, 400), fill="#DCE6FF", anchor="mm")
+    im.paste(cara, (x0, 2 * k), masc)
+    ImageDraw.Draw(im).text((x0 + 77 * k, 32 * k), nome, font=f, fill="#DCE6FF", anchor="lm")
+    im.save(BLOQUEIO_IMGS / "pessoa.png")
+    marca = Image.new("RGBA", (190 * k, 36 * k))         # [✦] sidera_
+    d = ImageDraw.Draw(marca)
+    for a, b in ((3, 11), (53, 45)):
+        d.line([(b * k, 4 * k), (a * k, 4 * k), (a * k, 31 * k), (b * k, 31 * k)], fill="#8FB8FF", width=2 * k + 1)
+    pontas = [(28 + r * math.sin(i * math.pi / 4), 18 - r * math.cos(i * math.pi / 4)) for i in range(8) for r in ((12, 2.9)[i % 2],)]
+    d.polygon([(x * k, y * k) for x, y in pontas], fill="#DCE6FF")
+    f = fonte("JetBrains Mono", 28, 400)
+    d.text((74 * k, 27 * k), "sidera", font=f, fill="#DCE6FF", anchor="ls")
+    d.text((74 * k + f.getlength("sidera"), 27 * k), "_", font=f, fill="#4F8CFF", anchor="ls")
+    marca.save(BLOQUEIO_IMGS / "marca.png")
+
+
+def _constelacao(tela: str, W: int, H: int, energia: bool) -> dict:
+    """Os widgets do estilo Constelação: {id: tabela do Noctalia}."""
+    e = min(W / 1920, H / 1080)
+
+    def w(tipo, cx, cy, larg, alt, **ajustes):
+        return {"type": tipo, "enabled": True, "output": tela, "rotation": 0.0, "cx": round(cx * W / 1920, 2), "cy": round(cy * H / 1080, 2),
+                "box_width": round(larg * e, 2), "box_height": round(alt * e, 2), "placement_width": float(W),
+                "placement_height": float(H), "settings": ajustes}
+
+    def img(nome):
+        return {"image_path": str(BLOQUEIO_IMGS / f"{nome}.png"), "background": False, "opacity": 1.0}
+    hora = {"clock_style": "digital", "background": False, "shadow": False}
+    r = {
+        "constelacao_hora": w("clock", 272, 156, 440, 170, format="{:%H:%M}", font_family="Sidera Thin", color="on_surface", **hora),
+        "constelacao_data": w("clock", 252, 260, 340, 38, format="{:%A, %d de %B}", font_family="Sidera Light", color="secondary", **hora),
+        "constelacao_pessoa": w("sticker", 810, 414, 400, 64, **img("pessoa")),
+        "constelacao_marca": w("sticker", 190, 1010, 190, 36, **img("marca")),
+        "constelacao_musica": w("media_player", 810, 716, 400, 130, layout="horizontal", hide_when_no_media=True,
+                                album_art_background=False, audio_visualizer=False, background=True,
+                                background_color="surface_container", background_opacity=0.45, background_radius=22.0),
+        "constelacao_ondas": w("audio_visualizer", 810, 880, 400, 90, bands=32, mirrored=True, centered=True, show_when_idle=False,
+                               background=False),
+        f"lockscreen-login-box@{tela}": w("login_box", 810, 562, 420, 64,          # a dica do Noctalia sai 78 px acima do campo
+                                           layout="compact", background_opacity=0.0, input_opacity=0.0,
+                                          background_color="surface_container", background_radius=22.0, input_radius=16.0,
+                                          center_password_text=True, show_caps_lock=True, show_password_reveal=False,
+                                          show_login_button=False, show_session_buttons=False, show_keyboard_layout=False,
+                                          show_media=False, show_media_controls=False, show_weather=False, show_unlock_hint=True),
+    }
+    if energia:
+        for ident, rot, cmd, x, larg in _BLOQ_BOTOES:
+            r[f"constelacao_{ident}"] = w("button", x, 1012, larg, 48, label=rot, glyph="", command=cmd, variant="ghost", font_family="Outfit")
+    return r
+
+
+def _bloqueio_por(raiz: dict, ordem: list[str], widgets: dict) -> Resultado:
+    """Troca fundo e widgets. A ordem vai por último: até lá, nada novo aparece."""
+    base = "lockscreen_widgets.widget"
+    velhos = (_noctalia_tabela("lockscreen_widgets") or {}).get("widget", {})
+    for ident, tab in widgets.items():
+        ok, out = nmsg("config-set", f"{base}.{json.dumps(ident)}", _toml_linha(tab))
+        if not ok:
+            return False, out
+    for ident in velhos:
+        if ident not in ordem and velhos[ident].get("enabled", True):
+            nmsg("config-set", f"{base}.{json.dumps(ident)}.enabled", "false")
+    ok, out = nmsg("config-set", "lockscreen_widgets.widget_order", _toml_linha(ordem))
+    if not ok:
+        return False, out
+    for chave, v in raiz.items():
+        ok, out = cfg_set(f"lockscreen.{chave}", v)
+        if not ok:
+            return False, out
+    return True, ""
+
+
+def _bloqueio_ler() -> dict | None:
+    fundo, tab = _noctalia_tabela("lockscreen"), _noctalia_tabela("lockscreen_widgets")
+    if fundo is None or tab is None or not tab.get("widget_order"):
+        return None
+    return {"raiz": {c: fundo[c] for c in _BLOQ_CHAVES if c in fundo}, "ordem": tab["widget_order"],
+            "widgets": {i: w for i, w in tab.get("widget", {}).items() if i in tab["widget_order"]}}
+
+
+def bloqueio_estilo(novos: dict) -> Resultado:
+    """novos: estilo, vesper e/ou energia. Se algo falhar no meio, volta ao que estava na tela."""
+    d = bloqueio_conf()
+    n = d | novos
+    if n["estilo"] not in dict(BLOQUEIO_ESTILOS):
+        return False, "estilo de bloqueio desconhecido"
+    if n["estilo"] == "atual" and d["estilo"] == "atual":     # Vésper e botões só existem na Constelação
+        _bloqueio_gravar(n)
+        return True, "Guardado. Vale quando você escolher o estilo Constelação."
+    agora = _bloqueio_ler()
+    if agora is None:
+        return False, "não consegui ler o bloqueio atual; nada foi mudado"
+    if n["estilo"] == "constelacao":
+        if d["estilo"] == "atual":
+            n["guardado"] = agora
+        fundo = _fundo_constelacao(n["vesper"])
+        if not fundo.exists():
+            return False, f"faltou a imagem {fundo.name}"
+        try:
+            bloqueio_imagens()
+        except (OSError, ImportError) as e:
+            return False, f"não consegui preparar as imagens: {e}"
+        tela, W, H = _tela_widgets()
+        tabela = _constelacao(tela, W, H, n["energia"])
+        outras = [i for i in agora["ordem"] if i.startswith("lockscreen-login-box@") and i not in tabela]
+        alvo = ({"wallpaper": str(fundo), "blur_intensity": 0.0, "blurred_desktop": False, "tint_intensity": 0.0},
+                [*tabela, *outras], tabela)
+    else:
+        g = d["guardado"] or _bloqueio_fabrica()
+        if not g:
+            return False, "não achei o seu bloqueio guardado; nada foi mudado"
+        alvo = (g["raiz"], g["ordem"], g["widgets"])
+        n["guardado"] = None
+    ok, out = _bloqueio_por(*alvo)
+    if not ok:
+        _bloqueio_por(agora["raiz"], agora["ordem"], agora["widgets"])
+        return False, f"erro: {out}. Voltei ao que estava."
+    _bloqueio_gravar(n)
+    return True, commit("Tela de bloqueio: " + (dict(BLOQUEIO_ESTILOS)[n["estilo"]]
+                        + ("" if n["estilo"] == "atual" else (", com" if n["vesper"] else ", sem") + " a Vésper")))
 
 
 def editor_bloqueio() -> Resultado:
@@ -5781,6 +6015,9 @@ EXTRAS_BUSCA = [
     ("navegador", "navegador_avatar", "Navegador → Avatar da página inicial",
      "firefox avatar foto perfil face accountsservice nova aba",
      "Avatar ao lado da saudação: o do sistema, uma imagem ou nenhum."),
+    ("bloqueio_estilo", "bloqueio_estilo", "Tela de bloqueio → Estilo",
+     "bloqueio estilo constelação vésper mascote planeta suspender reiniciar desligar botões tela de bloqueio visual",
+     "Troca o visual do bloqueio inteiro, mostra ou esconde a Vésper e os botões de energia."),
     ("celular", "celular", "Sistema → Enviar para o celular (KDE Connect)",
      "kde connect kdeconnect celular telefone android enviar compartilhar arquivo luciole botão direito scripts",
      "Botão direito no arquivo no Luciole → Scripts → Enviar para <aparelho>, um item por aparelho pareado."),
@@ -6675,6 +6912,11 @@ def avatar_aplicar(src: Path) -> tuple[bool, list[tuple[str, bool, str]], str]:
         r.append(("~/.face e ~/.face.icon", False, str(e)))
     ok, out = run("busctl", "call", "org.freedesktop.Accounts", f"/org/freedesktop/Accounts/User{os.getuid()}",
                   "org.freedesktop.Accounts.User", "SetIconFile", "s", str(AVATAR), timeout=120)
+    try:                                               # o estilo Constelação usa a foto numa imagem pronta
+        if bloqueio_conf()["estilo"] == "constelacao":
+            bloqueio_imagens()
+    except (OSError, ImportError) as e:
+        r.append(("Bloqueio Constelação", False, str(e)))
     r.append(("AccountsService (login e bloqueio)", ok, "" if ok else out.splitlines()[-1] if out else "falhou"))
     if nova_aba_status().get("pasta"):
         ok, out = nova_aba_avatar("sistema")

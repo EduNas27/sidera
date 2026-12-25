@@ -273,14 +273,16 @@ class Secao(Gtk.ScrolledWindow):
         fb.connect("child-activated", lambda _fb, ch: ao_escolher(ch.get_child().caminho))
         return fb
 
-    def grades(self, atual, ao_escolher, **tam):
+    def grades(self, atual, ao_escolher, bloqueio=False, **tam):
         """Os papéis de parede da pessoa e, à parte, os da Vésper (a mascote)."""
-        todas = sc.imagens()
+        todas = sc.imagens(bloqueio=bloqueio)
         dela = [p for p in todas if p.parent == sc.PAPEIS_VESPER]
+        grupos = {g: [p for p in dela if sc.grupo_vesper(p) == g] for g in sc.GRUPOS_VESPER}
         self.corpo.append(self.grade_imagens([p for p in todas if p not in dela], atual, ao_escolher, **tam))
-        if dela:
-            self.corpo.append(rotulo("Vésper, a mascote", "heading"))
-            self.corpo.append(self.grade_imagens(dela, atual, ao_escolher, **tam))
+        for nome, lista in grupos.items():
+            if lista:
+                self.corpo.append(rotulo(nome, "heading"))
+                self.corpo.append(self.grade_imagens(lista, atual, ao_escolher, **tam))
 
     def escolher_arquivo(self, titulo: str, mimes: list[str], ao_escolher):
         filtro = Gtk.FileFilter(name="Imagens")
@@ -789,10 +791,11 @@ class Papel(Secao):
 
 class Bloqueio(Secao):
     TITULO, ICONE = "Tela de bloqueio", "system-lock-screen-symbolic"
-    GRUPOS = ("bloqueio", "inatividade")
+    GRUPOS = ("bloqueio_estilo", "bloqueio", "inatividade")
     DICA = "Fundo, aparência e quando bloquear. Escolha a imagem, veja a prévia e clique em \"Usar esta\"."
 
     def construir(self):
+        self.corpo.append(self.grupo_estilo())
         self.escolhida = sc.bloqueio_atual() or sc.papel_atual()
         ov = Gtk.Overlay()
         self.previa = picture(self.escolhida, 560, 315, "previa")
@@ -807,7 +810,7 @@ class Bloqueio(Secao):
         self.corpo.append(ov)
         self.nome = rotulo(f"Prévia: {self.escolhida.name if self.escolhida else '—'}", "dica", xalign=0.5)
         self.corpo.append(self.nome)
-        self.grades(sc.bloqueio_atual(), self.ver, w=160, h=90)
+        self.grades(sc.bloqueio_atual(), self.ver, bloqueio=True, w=160, h=90)
         bts = caixa(False, halign=Gtk.Align.CENTER)
         bts.append(botao("Usar esta", self.usar, "suggested-action", "pill"))
         bts.append(botao("Importar imagem…", lambda: self.importar("bloqueio", self.importada), "pill"))
@@ -816,6 +819,30 @@ class Bloqueio(Secao):
         self.corpo.append(bts)
         self.corpo.append(self.grupo_ajustes("bloqueio"))
         self.corpo.append(self.grupo_ajustes("inatividade"))
+
+    def grupo_estilo(self) -> Adw.PreferencesGroup:
+        """O visual inteiro do bloqueio. O que a pessoa tinha fica guardado em "Meu atual"."""
+        d = sc.bloqueio_conf()
+        g = Adw.PreferencesGroup(title="Estilo", description="Vale no próximo bloqueio. \"Meu atual\" guarda o que você já tinha: "
+                                 "fundo, relógio, senha e música.")
+        self.ancoras["bloqueio_estilo"] = g
+        nomes = [n for _, n in sc.BLOQUEIO_ESTILOS]
+        chaves = [c for c, _ in sc.BLOQUEIO_ESTILOS]
+        combo = Adw.ComboRow(title="Visual da tela de bloqueio", subtitle="Constelação: relógio, planeta, sua foto e a marca do Sidera",
+                             model=Gtk.StringList.new(nomes), selected=chaves.index(d["estilo"]))
+        combo.connect("notify::selected", lambda r, _p: self.trocar_estilo({"estilo": chaves[r.get_selected()]}, d))
+        g.add(combo)
+        for chave, nome, sub in (("vesper", "Mostrar a Vésper", "Segurando a estrela, à direita"),
+                                 ("energia", "Botões de energia", "Suspender, Reiniciar e Desligar, sem pedir senha")):
+            r = Adw.SwitchRow(title=nome, subtitle=sub, active=d[chave], sensitive=d["estilo"] == "constelacao")
+            r.connect("notify::active", lambda row, _p, c=chave: self.trocar_estilo({c: row.get_active()}, d))
+            g.add(r)
+        return g
+
+    def trocar_estilo(self, novos: dict, antes: dict):
+        volta = {c: antes[c] for c in novos}
+        self.janela.desfazer_depois(lambda: self.executar(sc.bloqueio_estilo, volta, depois=lambda ok: self.montar()))
+        self.executar(sc.bloqueio_estilo, novos, depois=lambda ok: self.montar())
 
     def ver(self, p: Path):
         self.escolhida = p
