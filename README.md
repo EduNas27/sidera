@@ -396,8 +396,8 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
-| 25/12/2026 | Vésper como mascote: 18 papéis de parede e README; avaliação da ISO ([documento](docs/avaliacao-iso.md)) | App → Papel de parede, Tela de bloqueio | `git revert` do commit | @C2@ | `docs/prints/2026-12-25-vesper-*` |
-| 25/12/2026 | Arquivos e mídia: Luciole, aplicativos padrão, vídeo destacado e moldura; Sidera Galeria com zoom, áudio e editor ([detalhes](docs/melhorias-arquivos-galeria.md)) | App → Arquivos e mídia, Janelas; Sidera Galeria → lápis | ↶ no grupo ou `git revert` do commit | @C1@ | `docs/prints/2026-12-25-galeria-*` |
+| 25/12/2026 | Vésper como mascote: 18 papéis de parede e README; avaliação da ISO ([documento](docs/avaliacao-iso.md)) | App → Papel de parede, Tela de bloqueio | `git revert` do commit | 09a669e | `docs/prints/2026-12-25-vesper-*` |
+| 25/12/2026 | Arquivos e mídia: Luciole, aplicativos padrão, vídeo destacado e moldura; Sidera Galeria com zoom, áudio e editor ([detalhes](docs/melhorias-arquivos-galeria.md)) | App → Arquivos e mídia, Janelas; Sidera Galeria → lápis | ↶ no grupo ou `git revert` do commit | f8d32ac | `docs/prints/2026-12-25-galeria-*` |
 | 25/12/2026 | Interface: de 114 para 293 opções, estilos prontos, voltar ao padrão, controles de arrastar, busca sem acento, seções em quatro grupos; Picture-in-Picture pequeno no canto, moldura vermelha ao compartilhar, ponteiro some ao digitar; 4 defeitos corrigidos ([detalhes](docs/melhorias-2026-12-25.md)) | App e TUI, todas as seções | ↶ no grupo ou `git revert` do commit | 960fa0d | `docs/prints/2026-12-25-ajustes-*` |
 | 22/12/2026 | Sidera Galeria em .rpm (dnf) e AppImage | `ferramentas/pacotes-galeria/gerar.sh` → `~/.local/opt/sidera-galeria` | `sudo dnf remove sidera-galeria`; apagar a AppImage | df1a55a | — |
 | 22/12/2026 | Sidera Galeria: aba Álbuns, cada pasta com capa, nome e quantidade | Sidera Galeria → Álbuns | `git revert` do commit | 30cccd0 | — |

@@ -69,7 +69,7 @@ def ferr(icone, nome, tecla, faz):
 # ---------------------------------------------------------------- conteúdo
 FERR = "".join([
     ferr("✦", "App Sidera", "Super+I · clique direito no ⚙ da barra",
-         "Todos os ajustes, em 22 seções. <code>Ctrl+F</code> busca qualquer opção; o ⓘ abre a Ajuda no ponto certo."),
+         "Todos os ajustes, em 23 seções. <code>Ctrl+F</code> busca qualquer opção; o ⓘ abre a Ajuda no ponto certo."),
     ferr("▤", "Menu de terminal", "Super+Shift+Enter · comando sidera",
          "As mesmas opções do app pelo teclado (Textual). <code>/</code> busca, <code>Esc</code> volta. Plano B se a tela ficar ruim."),
     ferr("⚙", "Botão ⚙ da barra", "clique esquerdo",
@@ -245,7 +245,7 @@ secao("5", "PARTE II · 5 · ARQUITETURA", "Arquitetura da solução", DIAGRAMA 
 | **Umbriel** | Composição Wayland, janelas, áreas de trabalho, atalhos, animações, canto quente | `sidera.toml` incluído no `config.toml`; `umbriel config validate/set`; `umbriel subscribe` (eventos) |
 | **Noctalia** | Barra, Central, notificações, OSD, widgets, bloqueio, paletas | `noctalia msg config-set` (camada da interface, vence os arquivos); `noctalia config validate` |
 | **sidera_comum.py** | Única fonte de lógica (≈6 300 linhas); app e TUI só desenham | Funções `sc.*`; ajustes declarativos em `sc.AJUSTES` + `sc.EXPLICA` |
-| **sidera-app / sidera** | Telas: 22 seções, busca global, Ajuda offline (lê `docs/*.md`) | Chamam `sc.aplicar_ajustes(grupo, {item: valor})` |
+| **sidera-app / sidera** | Telas: 23 seções, busca global, Ajuda offline (lê `docs/*.md`) | Chamam `sc.aplicar_ajustes(grupo, {item: valor})` |
 | **Ajudante root** | Operações privilegiadas fechadas (PAM, contas, greetd) | `pkexec` → `/usr/local/libexec/sidera-digital-root`, ação polkit `org.sidera.digital` |
 | **Repositório git** | Fonte do código e histórico das configurações | `~/.local/bin/*` são links para `bin/`; commit automático por ação |
 
