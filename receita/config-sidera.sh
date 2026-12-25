@@ -40,38 +40,31 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 		cat >> /etc/greetd/config.toml <<-'CONF'
 
 		[initial_session]
-		command = "/usr/libexec/sidera/sessao"
+		command = "/usr/libexec/sidera/live-sessao"
 		user = "liveuser"
 		CONF
 		usermod -s /usr/bin/zsh liveuser
 		sed -i -e 's/NoDisplay=true/NoDisplay=false/' /usr/share/applications/liveinst.desktop
-		# botão "Instalar o Sidera" na barra, só na live
-		install -d /home/liveuser/.config/systemd/user/graphical-session.target.wants
-		printf '[Unit]\nDescription=Botão de instalar\nAfter=graphical-session.target\n[Service]\nExecStart=/usr/bin/python3 /usr/libexec/sidera/live-botao\n' > /home/liveuser/.config/systemd/user/sidera-instalar.service
-		ln -sf ../sidera-instalar.service /home/liveuser/.config/systemd/user/graphical-session.target.wants/sidera-instalar.service
 		# chaveiro sem senha: a live não tem senha, e sem isto apareceria um pedido em inglês
 		install -d -m 700 /home/liveuser/.local/share/keyrings
 		printf '[keyring]\ndisplay-name=Login\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' > /home/liveuser/.local/share/keyrings/login.keyring
 		echo login > /home/liveuser/.local/share/keyrings/default
 		chmod 600 /home/liveuser/.local/share/keyrings/login.keyring
 		EOF
-		cat > /usr/libexec/sidera/live-botao <<-'EOF'
-		# Só na live: põe "Instalar o Sidera" na barra e avisa uma vez.
-		import subprocess, sys, time
-		sys.path.insert(0, "/usr/share/sidera/bin")
-		import sidera_comum as sc
-		for _ in range(120):
-		    if sc.nmsg("config-get", "bar")[0]: break
-		    time.sleep(5)
-		W = "sidera_instalar"
-		for chave, lit in (("type", '"custom_button"'), ("glyph", '"device-desktop-down"'),
-		                   ("tooltip", '"Instalar o Sidera neste computador"'), ("actions.left", '"exec liveinst"')):
-		    sc.cfg_set_literal(f"widget.{W}.{chave}", lit)
-		lados = sc.barra_widgets()
-		if not any(W in ws for ws in lados.values()):
-		    lados["end"].insert(0, W)
-		    print(sc.barra_definir(lados, "botão de instalar"))
-		subprocess.run(["notify-send", "-a", "Sidera", "Bem-vindo ao Sidera", "Você está só experimentando: nada muda no computador. Para instalar, use o primeiro botão da barra, à direita."])
+		cat > /usr/libexec/sidera/live-sessao <<-'EOF'
+		#!/usr/bin/bash
+		# Só na live: prepara a conta, põe "Instalar o Sidera" na barra e abre o desktop.
+		# O botão entra no arquivo antes de o Noctalia abrir: num PC lento, pedir a ele falha.
+		L="$HOME/.local/state"; mkdir -p "$L/sidera"
+		/usr/bin/sidera-preparar --se-preciso >>"$L/sidera/preparar.log" 2>&1 || true
+		S="$L/noctalia/settings.toml"
+		if [ -f "$S" ] && ! grep -q sidera_instalar "$S"; then
+		    sed -i '0,/^end = \[ /s//end = [ "sidera_instalar", /' "$S"
+		    printf '\n[widget.sidera_instalar]\nglyph = "device-desktop-down"\ntooltip = "Instalar o Sidera neste computador"\ntype = "custom_button"\n\n[widget.sidera_instalar.actions]\nleft = "exec liveinst"\n' >> "$S"
+		fi
+		( for _ in $(seq 60); do sleep 5; notify-send -a Sidera "Bem-vindo ao Sidera" "Você está só experimentando: nada muda no computador. Para instalar, use o primeiro botão do lado direito da barra." && break; done ) &
+		exec /usr/libexec/sidera/sessao
 		EOF
+		chmod 755 /usr/libexec/sidera/live-sessao
 	fi
 fi
