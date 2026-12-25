@@ -15,6 +15,7 @@ Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no termin
 - [Sidera Galeria](#sidera-galeria)
 - [Arquivos (Luciole)](#arquivos-luciole)
 - [Vésper, a mascote](#vésper-a-mascote)
+- [Bloqueio Constelação](#bloqueio-constelação)
 - [Perfis por notebook](#perfis-por-notebook)
 - [Desfazer e recuperar](#desfazer-e-recuperar)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
@@ -46,7 +47,7 @@ sumir da barra: App → Barra e dock → Botão do Sidera → Pôr na barra.
 | Seção | O que dá para fazer |
 |---|---|
 | Papel de parede | Clicar numa miniatura aplica. Importar imagem: recortar, preencher, ajustar ou usar como está; o original não muda. Transição, encaixe e troca automática. |
-| Tela de bloqueio | Fundo com prévia, editor, aparência (desfoque, escurecer) e bloquear, apagar ou suspender sozinho. |
+| Tela de bloqueio | Estilo (Meu atual ou Constelação, com ou sem a Vésper e os botões de energia), fundo com prévia, editor, aparência (desfoque, escurecer) e bloquear, apagar ou suspender sozinho. |
 | Banner do launcher | Imagem, posição e zoom do banner do topo do launcher. |
 | Aparência | Estilos prontos (Sidera, Vidro, Macio, Foco, Leve), paleta e estilo das áreas. |
 | Tela e escala | Escala da tela e tamanho da interface, com prévia; luz noturna. |
@@ -222,9 +223,22 @@ As preferências ficam em **App → Arquivos e mídia → Sidera Galeria**.
 
 ## Vésper, a mascote
 
-A Vésper tem 18 papéis de parede em **App → Papel de parede → Vésper, a mascote** (e em Tela de bloqueio):
-um por roupa, cabelo curto, jovem, madura, Yandere, chibi e o elenco todo. A companheira de tela é um
-pacote à parte e opcional.
+A Vésper tem 50 papéis de parede em **App → Papel de parede**, nos grupos Vésper, Natal e Yandere. Mais dois
+fundos feitos para o bloqueio aparecem só em **Tela de bloqueio**. A companheira de tela é um pacote à parte e opcional.
+
+## Bloqueio Constelação
+
+**App → Tela de bloqueio → Estilo** (no menu do terminal, "Tela de bloqueio: estilo, Vésper e botões").
+
+- **Constelação:** relógio, planeta, sua foto com o nome, a marca do Sidera e a música, quando houver.
+- **Mostrar a Vésper:** com ela ou só o céu.
+- **Botões de energia:** Suspender, Reiniciar e Desligar. Funcionam sem senha; desligue se outras pessoas ficam perto do PC.
+- **Meu atual:** volta ao bloqueio que você tinha, inteiro. O que você mudar na Constelação pelo editor se perde ao trocar de estilo.
+
+O Noctalia 5.8 não tem senha em estrelas: ela aparece em círculos ou ícones (Configurações do Noctalia → Estilo da Senha).
+
+Se a tela não destravar: `Ctrl+Alt+F3`, entre com a sua conta e rode `loginctl list-sessions`, depois
+`loginctl unlock-session <número da sessão com seat0>`.
 
 Para outro computador: `ferramentas/pacotes-galeria/gerar.sh` gera o `.rpm` (`sudo dnf install ./arquivo.rpm`)
 e a AppImage em `~/.local/opt/sidera-galeria`. A AppImage usa o GTK 4, o GStreamer e o glycin do sistema e

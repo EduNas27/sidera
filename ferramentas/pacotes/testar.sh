@@ -21,7 +21,7 @@ ok "sem as boas-vindas do Noctalia" '[ -e "$HOME/.local/state/noctalia/.setup-co
 ok "umbriel aceita" 'umbriel config validate >/dev/null 2>&1'
 ok "noctalia aceita" 'noctalia config validate >/dev/null 2>&1'
 ok "histórico com 1 commit, sem remoto" '[ "$(git -C "$H" rev-list --count HEAD)" = 1 ] && [ -z "$(git -C "$H" remote)" ]'
-ok "papéis da Vésper" '[ "$(find "$(xdg-user-dir PICTURES)/Wallpapers/Vesper" -name "*.jpg" | wc -l)" = 18 ]'
+ok "papéis da Vésper" '[ "$(find "$(xdg-user-dir PICTURES)/Wallpapers/Vesper" -name "*.jpg" | wc -l)" = 52 ]'
 ok "fonte Outfit" 'fc-list | grep -i outfit >/dev/null'
 ok "segunda vez não refaz" 'sidera-preparar | grep "Já configurado" >/dev/null'
 ok "app acha guias, página e ajudante" 'sc "assert sc.pasta_docs().is_relative_to(\"/usr/share/sidera\"); assert sc.digital_ajudante_situacao()==\"ok\", sc.digital_ajudante_situacao(); assert sc.nova_aba_autoconfig()==\"ok\", sc.nova_aba_autoconfig(); assert sc.PACOTE.exists()"'

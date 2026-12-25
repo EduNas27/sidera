@@ -49,7 +49,7 @@ zsh + starship e um **app próprio** (com versão de terminal) para ajustar tudo
 ### ✦ Vésper, a mascote
 
 **Vésper** é o rosto do Sidera: cabelo de noite, mecha de luar e a estrela de quatro pontas da marca. Ela vem em
-**18 papéis de parede** (2560×1440), prontos em *App → Papel de parede* e *Tela de bloqueio*.
+**50 papéis de parede** (2560×1440), por roupa, cenário e data, prontos em *App → Papel de parede* e *Tela de bloqueio*.
 
 | Vestido | Natal |
 |---|---|
@@ -57,7 +57,7 @@ zsh + starship e um **app próprio** (com versão de terminal) para ajustar tudo
 | **Cabelo curto** | **Yandere** |
 | ![Vésper de cabelo curto](docs/prints/2026-12-25-vesper-cabelo-curto.webp) | ![Vésper Yandere](docs/prints/2026-12-25-vesper-yandere.webp) |
 
-<details><summary><b>Ver os 18 papéis de parede</b></summary>
+<details><summary><b>Ver os papéis de parede do elenco</b></summary>
 
 ![Os 18 papéis de parede da Vésper](assets/readme/vesper-papeis.webp)
 
@@ -401,6 +401,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 25/12/2026 | Bloqueio no estilo Constelação e 32 papéis novos da Vésper, em grupos | App → Tela de bloqueio → Estilo; Papel de parede | Estilo → Meu atual | 6e83261 | [bloqueio](docs/prints/2026-12-25-bloqueio-constelacao.webp), [roupas](docs/prints/2026-12-25-papeis-roupas.webp) |
 | 25/12/2026 | Sidera em pacotes RPM, com sessão própria na tela de login e configuração na primeira entrada ([detalhes](docs/pacotes-rpm.md)) | Tela de login → Sidera; comando `sidera-preparar` | `sudo dnf remove sidera` e o backup em `~/backup-sidera-<data>` | b800130 | — |
 | 25/12/2026 | Vésper como mascote: 18 papéis de parede e README; avaliação da ISO ([documento](docs/avaliacao-iso.md)) | App → Papel de parede, Tela de bloqueio | `git revert` do commit | 09a669e | `docs/prints/2026-12-25-vesper-*` |
 | 25/12/2026 | Arquivos e mídia: Luciole, aplicativos padrão, vídeo destacado e moldura; Sidera Galeria com zoom, áudio e editor ([detalhes](docs/melhorias-arquivos-galeria.md)) | App → Arquivos e mídia, Janelas; Sidera Galeria → lápis | ↶ no grupo ou `git revert` do commit | f8d32ac | `docs/prints/2026-12-25-galeria-*` |

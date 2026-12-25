@@ -84,7 +84,7 @@ Summary:        Papéis de parede da Vésper, a mascote do Sidera
 License:        LicenseRef-EduNasc-Todos-os-direitos-reservados
 Requires:       %{name} = %{version}-%{release}
 %description papeis
-18 papéis de parede em 2560x1440: roupas, datas, Yandere, chibi e o elenco.
+Papéis de parede em 2560x1440 (roupas, datas, Yandere, chibi e o elenco) e fundos de bloqueio.
 
 %package firefox
 Summary:        Página inicial do Sidera na nova aba do Firefox

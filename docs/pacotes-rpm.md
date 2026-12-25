@@ -7,7 +7,7 @@ Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escol
 | Pacote | O que traz | Precisa? |
 |---|---|---|
 | `sidera` | Tudo: app, menu do terminal, configurações, fonte, sessão e as dependências | Sim |
-| `sidera-papeis` | Os 18 papéis de parede da Vésper | Vem junto; pode tirar |
+| `sidera-papeis` | Os papéis de parede da Vésper | Vem junto; pode tirar |
 | `sidera-firefox` | A ligação da página inicial com o Firefox | Opcional |
 | `sidera-snapshots` | Snapshot antes e depois de cada `dnf` | Só com Btrfs e snapper prontos |
 

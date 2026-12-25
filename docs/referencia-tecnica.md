@@ -171,6 +171,9 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 - **Leitor e cadastro:** fprintd (+ `fprintd-pam`); o app chama `fprintd-enroll`/`fprintd-verify`
   e traduz as mensagens (`sc.DIGITAL_MSG`). Dedos de outra conta: o fprintd pede a senha de
   administrador. Contas novas: `useradd` + `chpasswd` pelo ajudante.
+- **Estilo do bloqueio:** `sc.bloqueio_estilo` (estados em `~/.config/sidera/bloqueio.json`, com o bloqueio anterior inteiro em
+  `guardado`). A Constelação usa só widgets nativos `constelacao_*`; foto, nome e marca são PNGs em `~/.local/share/sidera/bloqueio`
+  (o nome nunca entra na configuração). Falha no meio volta ao que estava.
 - **Bloqueio:** `lockscreen.fingerprint` do Noctalia, que fala direto com o fprintd (sem PAM): dedo
   e senha ao mesmo tempo. O aviso do dedo aparece na faixa acima da senha (`show_unlock_hint` de cada caixa
   `lockscreen-login-box@<tela>`), que o app liga junto com a chave; só texto, nas cores da paleta (o Noctalia 5.8
