@@ -3800,7 +3800,26 @@ def _lista_toml(txt: str) -> list[str]:
 
 
 def barra_widgets() -> dict[str, list[str]]:
-    return {lado: _lista_toml(cfg_get(f"bar.default.{lado}") or "[]") for lado, _ in LADOS_BARRA}
+    """Itens de cada lado. Se o Noctalia não responder (PC lento), lê dos arquivos: quem chama grava
+    a lista de volta, e uma lista vazia por falha de leitura apagaria a barra."""
+    lados = {}
+    for lado, _ in LADOS_BARRA:
+        ok, out = nmsg("config-get", f"bar.default.{lado}")
+        lados[lado] = _lista_toml(out) if ok and out.lstrip().startswith("[") else _barra_dos_arquivos(lado)
+    return lados
+
+
+def _barra_dos_arquivos(lado: str) -> list[str]:
+    home = Path.home()
+    estado = Path(os.environ.get("XDG_STATE_HOME") or home / ".local/state") / "noctalia/settings.toml"
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "noctalia"
+    for arq in [estado, *sorted(config.glob("*.toml"), reverse=True)]:   # a interface vence; depois, o último arquivo
+        try:
+            v = tomllib.loads(arq.read_text(encoding="utf-8"))["bar"]["default"][lado]
+        except (OSError, KeyError, TypeError, tomllib.TOMLDecodeError):
+            continue
+        return [str(w) for w in v]
+    return []
 
 
 def barra_disponiveis() -> list[str]:
