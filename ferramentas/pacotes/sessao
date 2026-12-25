@@ -1,0 +1,6 @@
+#!/usr/bin/bash
+# Sidera — sessão da tela de login: configura a pessoa na primeira vez e abre o Umbriel.
+# Uma falha aqui nunca impede de entrar.
+L="${XDG_STATE_HOME:-$HOME/.local/state}/sidera"
+mkdir -p "$L" && /usr/bin/sidera-preparar --se-preciso >>"$L/preparar.log" 2>&1 || true
+exec start-umbriel "$@"

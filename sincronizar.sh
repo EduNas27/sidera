@@ -11,8 +11,9 @@
 # @DOCUMENTOS@ e @SAIDA@ (o instalar.sh troca pelos valores detectados). Imagens
 # importadas, avatar e player escolhido são pessoais e não vêm para cá.
 set -euo pipefail
-R="$(cd "$(dirname "$0")" && pwd)"
+R="${1:-$(cd "$(dirname "$0")" && pwd)}"          # instalado por RPM, o app passa a pasta do histórico
 C="${XDG_CONFIG_HOME:-$HOME/.config}"
+mkdir -p "$R/estado" "$R/documentos"
 cp_if() { if [ -e "$1" ]; then mkdir -p "$(dirname "$2")"; cp -a "$1" "$2"; fi; }
 
 # Valores desta máquina (gravados pelo instalar.sh; senão, os padrões)

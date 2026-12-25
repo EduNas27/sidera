@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Sidera
+Comment=Sidera: Umbriel e Noctalia, prontos para usar
+Exec=/usr/libexec/sidera/sessao
+Type=Application
+DesktopNames=Umbriel

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Prova dos RPMs como uma pessoa nova. Roda DENTRO de um Fedora de teste com os pacotes instalados,
+# como usuário comum: testar.sh. Muda a configuração de quem roda; nunca use na sua conta.
+set -uo pipefail
+if [ ! -e /run/.containerenv ]; then echo "só dentro de um contêiner de teste" >&2; exit 2; fi
+falhas=0
+ok() { if eval "$2"; then echo "ok    $1"; else echo "FALHA $1"; falhas=$((falhas + 1)); fi; }
+# shellcheck disable=SC2034  # usada dentro das provas (eval)
+H="$HOME/.local/share/sidera/historico"
+export PYTHONPATH=/usr/share/sidera/bin PYTHONDONTWRITEBYTECODE=1
+sc() { python3 -c "import sidera_comum as sc; $1"; }
+
+echo "alias meu=ls" > "$HOME/.zshrc"
+sidera-preparar --dry-run >/dev/null 2>&1; ok "dry-run não muda nada" '[ ! -e "$HOME/.config/sidera/instalacao.conf" ]'
+sidera-preparar >"$HOME/preparar.log" 2>&1; ok "sidera-preparar termina bem" "[ $? = 0 ]"
+ok "guardou o .zshrc antigo" 'grep -q "alias meu" "$HOME"/backup-sidera-*/.zshrc'
+ok "nenhum marcador sobrou" '! grep -rIlE "@(HOME|IMAGENS|DOCUMENTOS|SAIDA)@" "$HOME/.config" "$HOME/.local/state"'
+ok "ferramentas ligadas ao pacote" '[ "$(readlink "$HOME/.local/bin/sidera-app")" = /usr/share/sidera/bin/sidera-app ]'
+ok "nenhum link quebrado" '[ -z "$(find "$HOME/.local" "$HOME/.config" -xtype l)" ]'
+ok "sem as boas-vindas do Noctalia" '[ -e "$HOME/.local/state/noctalia/.setup-complete" ]'
+ok "umbriel aceita" 'umbriel config validate >/dev/null 2>&1'
+ok "noctalia aceita" 'noctalia config validate >/dev/null 2>&1'
+ok "histórico com 1 commit, sem remoto" '[ "$(git -C "$H" rev-list --count HEAD)" = 1 ] && [ -z "$(git -C "$H" remote)" ]'
+ok "papéis da Vésper" '[ "$(find "$(xdg-user-dir PICTURES)/Wallpapers/Vesper" -name "*.jpg" | wc -l)" = 18 ]'
+ok "fonte Outfit" 'fc-list | grep -i outfit >/dev/null'
+ok "segunda vez não refaz" 'sidera-preparar | grep "Já configurado" >/dev/null'
+ok "app acha guias, página e ajudante" 'sc "assert sc.pasta_docs().is_relative_to(\"/usr/share/sidera\"); assert sc.digital_ajudante_situacao()==\"ok\", sc.digital_ajudante_situacao(); assert sc.nova_aba_autoconfig()==\"ok\", sc.nova_aba_autoconfig(); assert sc.PACOTE.exists()"'
+ok "ajuste grava e vira commit" 'sc "ok,m=sc.aplicar_ajustes(\"terminal\",{\"tam_kitty\":15} if any(i[0]==\"tam_kitty\" for i in sc.AJUSTES[\"terminal\"][\"itens\"]) else {next(i[0] for i in sc.AJUSTES[\"terminal\"][\"itens\"] if i[2]==\"int\"):15}); print(m); assert ok and \"commit\" in m, m"'
+ok "histórico só tem configurações" '[ -z "$(git -C "$H" status --porcelain)" ] && [ ! -e "$H/bin" ]'
+ok "voltar ao último que funcionou" 'sc "
+sc._ULTIMO_OK.write_text(sc.run(\"git\",\"-C\",str(sc.REPO),\"rev-parse\",\"--short\",\"HEAD~1\")[1].strip()+chr(10))
+antes=sc.KITTY_CONF.read_text(); r=sc.restaurar_ultimo_funcionando(); print(r); assert r[0], r; assert sc.KITTY_CONF.read_text()!=antes
+assert sc._instalacao()[\"REPO\"]==str(sc.REPO)"'
+ok "refazer" 'sidera-preparar --refazer >/dev/null 2>&1'
+mkdir -p "$HOME/clone/bin"; cp "$HOME/.config/sidera/instalacao.conf" "$HOME/ic"; sed -i "s|^REPO=.*|REPO=\"$HOME/clone\"|" "$HOME/.config/sidera/instalacao.conf"
+ok "não mexe em quem usa o repositório" 'sidera-preparar --refazer | grep "Não mudei nada" >/dev/null'
+cp "$HOME/ic" "$HOME/.config/sidera/instalacao.conf"
+echo "$falhas falhas"; [ "$falhas" = 0 ]

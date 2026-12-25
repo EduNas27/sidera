@@ -1,6 +1,6 @@
 # O Sidera como sistema instalável (avaliação, 25/12/2026)
 
-**Dá para fazer, e o caminho é uma ISO live baseada no Fedora, com nome próprio.** O que falta é principalmente empacotar o Sidera em RPM. Nada foi construído ainda: isto é só a avaliação.
+**Dá para fazer, e o caminho é uma ISO live baseada no Fedora, com nome próprio.** O próximo passo é a ISO de teste. A etapa 1 (pacotes) já foi feita; a ISO ainda não.
 
 ## Nome e regras
 
@@ -21,14 +21,14 @@ Simulei a lista de pacotes no Fedora 45, sem instalar: **1.159 pacotes, cerca de
 | Ferramenta que monta a ISO | [KIWI](https://forge.fedoraproject.org/releng/kiwi-descriptions), a mesma das ISOs oficiais |
 | Instalador | `anaconda-live`, o do Fedora. Falta testar dentro do Umbriel |
 | Secure Boot | Deve funcionar, porque o kernel e o carregador são os do Fedora. Falta testar |
-| Sidera em RPM | **Falta.** Hoje só a Galeria tem. O resto é instalado por script a partir de um repositório privado |
-| Configuração de cada pessoa | **Falta.** O script troca marcadores (pasta, tela, nome) na instalação; na ISO isso precisa acontecer no primeiro login |
+| Sidera em RPM | [Pronto para testar](pacotes-rpm.md): quatro pacotes gerados neste PC, ainda não publicados |
+| Configuração de cada pessoa | Pronto: a sessão Sidera configura a conta na primeira entrada |
 | Atualizações | **Falta.** Um repositório próprio (COPR, por exemplo) para o Sidera chegar pelo `dnf` |
 | Marca do sistema | **Falta.** Nome, logo, tela de início e identidade em RPM |
 
 ## Etapas
 
-1. **Sidera em RPM**, com configuração no primeiro login. Já vale sozinha: instalar em outro PC vira um comando.
+1. **Sidera em RPM**, com configuração no primeiro login. Feito em 25/12/2026.
 2. **ISO de teste** para uso próprio, com a descrição do KIWI.
 3. **Testes** em máquina virtual e em um PC de verdade, por pendrive, incluindo o instalador.
 4. **Identidade e boas-vindas**, com a Vésper apresentando o sistema.
@@ -45,4 +45,4 @@ Simulei a lista de pacotes no Fedora 45, sem instalar: **1.159 pacotes, cerca de
 
 ## Recomendação
 
-Começar pela etapa 1. Ela resolve o trabalho mais pesado, melhora a instalação atual e não obriga a publicar nada.
+Testar os pacotes em um PC ou SSD de verdade antes de montar a ISO: é onde aparecem problemas de tela, som e login que o contêiner não mostra.

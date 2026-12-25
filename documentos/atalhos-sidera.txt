@@ -152,6 +152,7 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
   Arquivos (Luciole) .......... App → Arquivos e mídia (visão, cliques, cores, barra lateral)
                                 botão direito → Scripts → Editar na Galeria
   Aplicativos padrão .......... App → Arquivos e mídia
+  Outro PC, por pacotes ....... docs/pacotes-rpm.md; comando sidera-preparar
   Papéis da Vésper ............ App → Papel de parede → Vésper, a mascote
   Perfis, versões, validar .... App → Sobre e diagnóstico (perfil por notebook,
                                 exportar/importar, restaurar último funcionando)

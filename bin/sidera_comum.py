@@ -65,6 +65,10 @@ def curto(p: Path) -> str:
 _INST = _instalacao()
 REPO = Path(_INST["REPO"]) if _INST.get("REPO") else next(
     (p for p in (HOME / "sidera", HOME / "sidera-dotfiles") if (p / ".git").exists()), HOME / "sidera")
+# De onde vêm o código, os guias e as páginas. No repositório clonado é o próprio REPO; instalado por RPM é
+# /usr/share/sidera (só leitura) e o REPO vira o histórico das configurações desta pessoa.
+DADOS = next((p for p in (Path(__file__).resolve().parent.parent,) if (p / "paginas").is_dir()), REPO)
+PACOTE = DADOS / "VERSAO"                             # só existe no RPM
 IMAGENS = Path(_INST.get("IMAGENS") or _pasta_xdg("PICTURES", "Imagens"))
 DOCUMENTOS = Path(_INST.get("DOCUMENTOS") or _pasta_xdg("DOCUMENTS", "Documentos"))
 
@@ -215,7 +219,7 @@ def commit(msg: str) -> str:
         return f"repositório {curto(REPO)} não encontrado (sem commit)"
     with _commit_lock:
         antes = _config_pendente()
-        run(str(REPO / "sincronizar.sh"), timeout=120)
+        run(str(DADOS / "sincronizar.sh"), str(REPO), timeout=120)
         depois = _config_pendente()
         mudou = sorted(p for p, h in depois.items() if antes.get(p) != h)
         codigo = codigo_pendente()
@@ -3656,6 +3660,7 @@ def versoes() -> list[tuple[str, str]]:
             ("rofi", v("rofi", "-version")), ("Kitty", v("kitty", "--version")),
             ("Python", platform.python_version()), ("Sistema", _os_nome()), ("Kernel", platform.release()),
             ("Notebook", modelo_notebook() or "desconhecido"),
+            *([("Sidera (pacote)", PACOTE.read_text().strip())] if PACOTE.exists() else []),
             ("Sidera (repo)", run("git", "-C", str(REPO), "log", "-1", "--format=%h %cs %s")[1][:70])]
 
 
@@ -4203,7 +4208,7 @@ def firefox_rodando() -> bool:
 
 
 def _ff_pares(pasta: Path) -> list[tuple[Path, Path]]:
-    r = REPO / "sistema" / "firefox"
+    r = DADOS / "sistema" / "firefox"
     return [(r / "sidera-nova-aba.js", pasta / FF_PREF), (r / FF_CFG, pasta / FF_CFG)]
 
 
@@ -4365,7 +4370,7 @@ def _rel(p: Path) -> str:
 def nova_aba_preparar() -> Resultado:
     """Coloca a página no lugar (links para o repositório) e cria dados/config.js se faltar.
     Também renova a cópia do avatar do sistema se ele mudou."""
-    origem = REPO / "paginas" / "nova-aba"
+    origem = DADOS / "paginas" / "nova-aba"
     if not (origem / "index.html").is_file():
         return False, f"Não achei a página no repositório ({curto(origem)})."
     NOVA_ABA_DADOS.mkdir(parents=True, exist_ok=True)
@@ -4810,7 +4815,10 @@ def restaurar_ultimo_funcionando() -> Resultado:
     inst = CFG / "sidera" / "instalacao.conf"
     guardado = inst.read_text() if inst.exists() else None
     try:
-        ok, out = run(str(tmp / "instalar.sh"), "--so-configs", "--sim", timeout=300)
+        if (tmp / "instalar.sh").exists():
+            ok, out = run(str(tmp / "instalar.sh"), "--so-configs", "--sim", timeout=300)
+        else:                                         # RPM: o histórico só tem configurações
+            ok, out = run(str(DADOS / "instalar.sh"), "--so-configs", "--sim", "--configs", str(tmp), timeout=300)
     finally:
         if guardado is not None:                      # o instalar.sh gravaria REPO = pasta temporária
             inst.write_text(guardado)
@@ -5315,7 +5323,8 @@ def grupo_de(ident: str) -> str:
 # ------------------------------------------------------------------ digital (fprintd)
 # Lógica da seção Digital (app e TUI). Leitura: arquivos legíveis por todos (/etc/pam.d) e fprintd.
 # Escrita no sistema: só pelo ajudante root fixo (pkexec), que só liga/desliga as linhas do Sidera.
-DIGITAL_AJUDANTE = "/usr/local/libexec/sidera-digital-root"
+DIGITAL_AJUDANTE = next((p for p in ("/usr/libexec/sidera/sidera-digital-root",) if Path(p).exists()),      # do RPM
+                        "/usr/local/libexec/sidera-digital-root")
 DIGITAL_POLICY = "/usr/share/polkit-1/actions/org.sidera.digital.policy"
 DEDOS = [  # (nome do fprintd, rótulo, mão)
     ("left-little-finger", "Mínimo esquerdo", "esq"), ("left-ring-finger", "Anelar esquerdo", "esq"),
@@ -5463,8 +5472,8 @@ def digital_estado() -> dict:
 
 def _ajudante_pares() -> list[tuple[Path, Path]]:
     """(cópia no repositório, lugar instalado) do ajudante e da regra do polkit."""
-    return [(REPO / "sistema" / "sidera-digital-root", Path(DIGITAL_AJUDANTE)),
-            (REPO / "sistema" / "org.sidera.digital.policy", Path(DIGITAL_POLICY))]
+    return [(DADOS / "sistema" / "sidera-digital-root", Path(DIGITAL_AJUDANTE)),
+            (DADOS / "sistema" / "org.sidera.digital.policy", Path(DIGITAL_POLICY))]
 
 
 def digital_ajudante_situacao() -> str:
@@ -5827,7 +5836,7 @@ GUIAS = [("guia-rapido", "Guia rápido"), ("guia-de-uso", "Guia de uso"), ("refe
 
 
 def pasta_docs() -> Path:
-    for p in (REPO / "docs", HOME / ".local/share/sidera/docs"):
+    for p in (DADOS / "docs", REPO / "docs", HOME / ".local/share/sidera/docs"):
         if (p / "guia-rapido.md").exists():
             return p
     return REPO / "docs"

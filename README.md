@@ -125,6 +125,7 @@ O mesmo texto em Markdown está aqui (pasta [`docs/`](docs/)) e na **Ajuda** do 
 |---|---|
 | [Guia rápido](docs/guia-rapido.md) | Uma página: atalhos principais e as tarefas mais comuns |
 | [Guia de uso](docs/guia-de-uso.md) | Como usar e ajustar tudo pela interface; desfazer e recuperar |
+| [O Sidera em pacotes (RPM)](docs/pacotes-rpm.md) | Gerar, instalar em outro Fedora e como funciona |
 | [Avaliação da ISO](docs/avaliacao-iso.md) | O que falta para o Sidera virar um sistema instalável |
 | [Todas as opções](docs/opcoes.md) | As 391 opções do app, com valores e padrão |
 | [Melhorias de 25/12/2026](docs/melhorias-2026-12-25.md) | Análise da interface, o que mudou e o que foi testado |
@@ -167,6 +168,10 @@ e pergunta de qual puxar (0 = pular); nada externo é habilitado sem você escol
 vídeo da gravação de tela entra assim: AMD → `mesa-va-drivers-freeworld` (RPM Fusion free),
 Intel → `intel-media-driver` (RPM Fusion nonfree; troca o pacote em conflito só se você aceitar).
 Para só saber onde um pacote existe, sem mudar nada: `./instalar.sh --procurar <pacote…>`.
+
+**Por pacotes (RPM):** `ferramentas/pacotes/gerar.sh` monta os pacotes `sidera`, `sidera-papeis`, `sidera-firefox` e
+`sidera-snapshots`. Instalou, é só escolher **Sidera** na tela de login. Passo a passo em
+[O Sidera em pacotes](docs/pacotes-rpm.md). Ainda não estão publicados.
 
 ### Arch Linux (e derivados)
 
@@ -396,6 +401,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 25/12/2026 | Sidera em pacotes RPM, com sessão própria na tela de login e configuração na primeira entrada ([detalhes](docs/pacotes-rpm.md)) | Tela de login → Sidera; comando `sidera-preparar` | `sudo dnf remove sidera` e o backup em `~/backup-sidera-<data>` | @C1@ | — |
 | 25/12/2026 | Vésper como mascote: 18 papéis de parede e README; avaliação da ISO ([documento](docs/avaliacao-iso.md)) | App → Papel de parede, Tela de bloqueio | `git revert` do commit | 09a669e | `docs/prints/2026-12-25-vesper-*` |
 | 25/12/2026 | Arquivos e mídia: Luciole, aplicativos padrão, vídeo destacado e moldura; Sidera Galeria com zoom, áudio e editor ([detalhes](docs/melhorias-arquivos-galeria.md)) | App → Arquivos e mídia, Janelas; Sidera Galeria → lápis | ↶ no grupo ou `git revert` do commit | f8d32ac | `docs/prints/2026-12-25-galeria-*` |
 | 25/12/2026 | Interface: de 114 para 293 opções, estilos prontos, voltar ao padrão, controles de arrastar, busca sem acento, seções em quatro grupos; Picture-in-Picture pequeno no canto, moldura vermelha ao compartilhar, ponteiro some ao digitar; 4 defeitos corrigidos ([detalhes](docs/melhorias-2026-12-25.md)) | App e TUI, todas as seções | ↶ no grupo ou `git revert` do commit | 960fa0d | `docs/prints/2026-12-25-ajustes-*` |

@@ -4,6 +4,8 @@
 # Uso:  ./instalar.sh               tudo (pacotes, ajustes do sistema e configs)
 #       ./instalar.sh --dry-run     só mostra o que faria; não muda nada
 #       ./instalar.sh --so-configs  só copia as configs (sem pacotes, sem sudo, sem as ferramentas)
+#       ./instalar.sh --pessoa      instalado por RPM: configura só esta pessoa (é o sidera-preparar)
+#       ./instalar.sh --configs <pasta>  usa as configurações de outra pasta (o app usa ao restaurar)
 #       ./instalar.sh --ferramentas  só liga ~/.local/bin às ferramentas deste repositório
 #       ./instalar.sh --sim         responde "sim" às perguntas (paru, zsh)
 #       ./instalar.sh --externos    Fedora: aceita repositórios externos sem perguntar
@@ -28,9 +30,13 @@ R="$(cd "$(dirname "$0")" && pwd)"
 C="${XDG_CONFIG_HOME:-$HOME/.config}"
 BK="$HOME/backup-sidera-$(date +%Y-%m-%d-%H%M%S)"
 DRY=false; SO_CONFIGS=false; SO_FERRAMENTAS=false; SIM=false; EXTERNOS=perguntar; GREETER=perguntar; PROCURAR=(); FIREFOX=perguntar
+K="$R"; PESSOA=false; LENDO_CONFIGS=false          # K = de onde vêm config/, estado/ e documentos/
 for a in "$@"; do
     if [ "${#PROCURAR[@]}" -gt 0 ] || [ "${PROCURANDO:-}" = 1 ]; then PROCURAR+=("$a"); continue; fi
+    if $LENDO_CONFIGS; then K="$(cd "$a" && pwd)"; LENDO_CONFIGS=false; continue; fi
     case "$a" in
+        --pessoa)                PESSOA=true ;;
+        --configs)               LENDO_CONFIGS=true ;;
         --externos)              EXTERNOS=sim ;;
         --sem-externos)          EXTERNOS=nao ;;
         --greeter)               GREETER=sim ;;
@@ -41,7 +47,7 @@ for a in "$@"; do
         --so-configs|--sem-sudo) SO_CONFIGS=true ;;
         --ferramentas)           SO_FERRAMENTAS=true ;;
         --sim|-y)                SIM=true ;;
-        -h|--help)               sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)               sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "opção desconhecida: $a (veja --help)" >&2; exit 2 ;;
     esac
 done
@@ -153,6 +159,7 @@ BTRFS="$(detecta_btrfs)"
 GPU="$(detecta_gpu)"
 IMAGENS="$(pasta_xdg PICTURES Imagens)"
 DOCUMENTOS="$(pasta_xdg DOCUMENTS Documentos)"
+if [ -e "$R/VERSAO" ]; then REPO_PESSOA="${XDG_DATA_HOME:-$HOME/.local/share}/sidera/historico"; else REPO_PESSOA="$R"; fi
 
 aviso "Sidera — instalação$($DRY && echo ' (dry-run: nada será alterado)')"
 info "distro: $DISTRO · tela: $SAIDA (escala $ESCALA) · bateria: $BATERIA · digital: $DIGITAL · Btrfs: $BTRFS · vídeo: $GPU"
@@ -584,7 +591,8 @@ tela_de_login() {
 # coloca <origem no repo> <destino>: backup do destino e cópia; arquivos de texto têm os
 # marcadores @HOME@ @IMAGENS@ @DOCUMENTOS@ @SAIDA@ trocados pelos valores detectados.
 coloca() {
-    local o="$R/$1" d="$2"
+    local o="$K/$1" d="$2"
+    case "$1" in aplicativos/*) o="$R/$1" ;; esac
     [ -e "$o" ] || return 0
     if $DRY; then info "[dry-run] $1 → $d"; return; fi
     if [ -e "$d" ] || [ -L "$d" ]; then
@@ -638,11 +646,13 @@ instala_ferramentas() {
 instala_configs() {
     aviso "Arquivos do tema (backup do que existir em $BK)"
     local f
-    for f in "$R"/config/noctalia/*.toml; do coloca "config/noctalia/${f##*/}" "$C/noctalia/${f##*/}"; done
-    for f in "$R"/config/noctalia/palettes/* "$R"/config/noctalia/templates/*; do
-        coloca "${f#"$R"/}" "$C/noctalia/${f#"$R"/config/noctalia/}"
+    for f in "$K"/config/noctalia/*.toml; do coloca "config/noctalia/${f##*/}" "$C/noctalia/${f##*/}"; done
+    for f in "$K"/config/noctalia/palettes/* "$K"/config/noctalia/templates/*; do
+        coloca "${f#"$K"/}" "$C/noctalia/${f#"$K"/config/noctalia/}"
     done
     coloca estado/noctalia-settings.toml        "$HOME/.local/state/noctalia/settings.toml"
+    # o tema já vem escolhido: sem as boas-vindas do Noctalia por cima (o próprio Noctalia cria este arquivo no fim delas)
+    [ -e "${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/.setup-complete" ] || faz touch "${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/.setup-complete"
     for f in config.toml sidera.toml; do coloca "config/umbriel/$f" "$C/umbriel/$f"; done
     if [ "$ESCALA" != 1 ] && ! $DRY; then      # escala detectada na tela principal
         sed -i "/^\[output\.$(esc_re "$SAIDA")\]/a scale = $ESCALA   # sidera: detectada" "$C/umbriel/sidera.toml"
@@ -675,7 +685,7 @@ instala_configs() {
     if $DRY; then info "[dry-run] $C/sidera/instalacao.conf (REPO, SAIDA, IMAGENS, DOCUMENTOS)"; else
         mkdir -p "$C/sidera"
         printf '# Gerado pelo instalar.sh do Sidera em %s\nREPO="%s"\nSAIDA="%s"\nIMAGENS="%s"\nDOCUMENTOS="%s"\n' \
-            "$(date +%F)" "$R" "$SAIDA" "$IMAGENS" "$DOCUMENTOS" > "$C/sidera/instalacao.conf"
+            "$(date +%F)" "$REPO_PESSOA" "$SAIDA" "$IMAGENS" "$DOCUMENTOS" > "$C/sidera/instalacao.conf"
     fi
 
     aviso "Aparência GTK (escuro, cores originais) e ícones"
@@ -688,6 +698,21 @@ instala_configs() {
     else
         info "gsettings não encontrado: pulei o tema GTK"
     fi
+}
+
+# Instalado por RPM: o código é do sistema (só leitura). O app grava cada mudança num repositório git só
+# desta pessoa, sem remoto, para o Desfazer e o "último funcionando".
+historico_pessoa() {
+    aviso "Histórico das suas configurações: $REPO_PESSOA"
+    if $DRY; then info "[dry-run] criaria o repositório local"; return; fi
+    mkdir -p "$REPO_PESSOA"
+    cp -R "$K/config" "$K/estado" "$K/documentos" "$REPO_PESSOA/"
+    chmod -R u+rwX "$REPO_PESSOA"
+    [ -d "$REPO_PESSOA/.git" ] || git -C "$REPO_PESSOA" init -q -b main
+    git -C "$REPO_PESSOA" config user.name Sidera
+    git -C "$REPO_PESSOA" config user.email sidera@localhost
+    git -C "$REPO_PESSOA" add -A
+    git -C "$REPO_PESSOA" diff --cached --quiet || git -C "$REPO_PESSOA" commit -qm "Configurações do Sidera $(cat "$R/VERSAO" 2>/dev/null)"
 }
 
 recarrega() {
@@ -719,6 +744,15 @@ fi
 if $SO_FERRAMENTAS; then
     instala_ferramentas
     [ -d "$BK" ] && info "Backup do que foi substituído: $BK"
+    exit 0
+fi
+if $PESSOA; then
+    instala_configs
+    historico_pessoa
+    instala_ferramentas
+    recarrega
+    [ -d "$BK" ] && info "Backup do que foi substituído: $BK"
+    aviso "Pronto. Entre na sessão Sidera."
     exit 0
 fi
 if ! $SO_CONFIGS; then

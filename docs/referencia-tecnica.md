@@ -281,6 +281,11 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 
 ## Instalação
 
+**Por RPM** ([detalhes](pacotes-rpm.md)): `sc.DADOS` = onde estão código, guias e páginas (`/usr/share/sidera`); `sc.REPO` = histórico
+git da pessoa (`~/.local/share/sidera/historico`, só configurações). Num clone, os dois são a mesma pasta. `sidera-preparar` chama
+`instalar.sh --pessoa`; a sessão `sidera.desktop` faz isso na primeira entrada e abre o Umbriel. O ajudante root fica em
+`/usr/libexec/sidera/`.
+
 `./instalar.sh` detecta a distro (Fedora e Arch principais; Debian/Ubuntu e openSUSE como
 tentativa), a tela e a escala, a bateria, o leitor de digital, o Btrfs e as pastas do usuário.
 Opções: `--dry-run`, `--so-configs` (só configs), `--ferramentas` (só os links de `~/.local/bin`
