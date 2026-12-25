@@ -12,9 +12,11 @@ if [ -z "${JALIGADA:-}" ]; then
 fi
 $V tecla "$nome" down down end; TECLADO=us $V texto "$nome" ' 3 console=tty0 console=ttyS0 loglevel=6 systemd.log_target=kmsg'; $V tecla "$nome" ctrl+x
 espera() { for _ in $(seq "$2"); do grep -aqE "$1" "$S" && return 0; sleep 5; done; echo "não apareceu: $1"; $V foto "$nome" "$PWD/saida/respostas/$nome.png"; return 1; }
-espera "login:" 200; echo "login $(date +%T)"; sleep 20
-$V texto "$nome" $'liveuser\n'; sleep "${CALMA:-60}"
-TECLADO=${TECLADO_LIVE:-br} $V texto "$nome" "curl -s 10.0.2.2:8045/instalar.sh -o /tmp/l; sudo bash /tmp/l $nome $cifrar"$'\n'
+espera "login:|plymouth-quit" 200; echo "login $(date +%T)"; sleep 90
+# tty3 e não tty1: abre na hora, já com o teclado certo
+$V tecla "$nome" ctrl+alt+f3; sleep 20
+$V texto "$nome" $'liveuser\n'; sleep "${CALMA:-45}"
+$V texto "$nome" "curl -s 10.0.2.2:8045/instalar.sh -o /tmp/l; sudo bash /tmp/l $nome $cifrar"$'\n'
 for _ in $(seq 360); do
     [ -s "saida/respostas/instalar-$nome.txt" ] && { head -12 "saida/respostas/instalar-$nome.txt"; grep -q '^rc 0' "saida/respostas/instalar-$nome.txt"; exit; }
     sleep 10

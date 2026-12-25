@@ -44,6 +44,8 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 		user = "liveuser"
 		CONF
 		usermod -s /usr/bin/zsh liveuser
+		# o terminal de texto do 1º boot abre antes de o serviço de idioma responder: fixa o layout (só na live)
+		printf 'xkb-layout=br\nxkb-model=abnt2\n' > /etc/kmscon/kmscon.conf
 		sed -i -e 's/NoDisplay=true/NoDisplay=false/' /usr/share/applications/liveinst.desktop
 		# chaveiro sem senha: a live não tem senha, e sem isto apareceria um pedido em inglês
 		install -d -m 700 /home/liveuser/.local/share/keyrings
