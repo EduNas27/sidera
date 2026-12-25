@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Roda um comando no contêiner das ferramentas da ISO, na conta de quem chama (sem administrador do PC).
-# Uso: conteiner.sh <comando…>   A obra fica no volume "sidera-iso-obra" (/obra); o projeto em /projeto (só leitura).
+# Uso: conteiner.sh <comando…>   SIDERA_MEMORIA=3g limita a memória (com VMs abertas).   A obra fica no volume "sidera-iso-obra" (/obra); o projeto em /projeto (só leitura).
 set -euo pipefail
 IMAGEM=localhost/sidera-iso-ferramentas:45
 raiz="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$raiz/saida"
-exec podman run --rm --cap-add=all --security-opt label=disable --security-opt seccomp=unconfined \
+exec podman run --rm ${SIDERA_MEMORIA:+--memory "$SIDERA_MEMORIA" --memory-swap "$SIDERA_MEMORIA"} --cap-add=all --security-opt label=disable --security-opt seccomp=unconfined \
     --security-opt unmask=ALL -v sidera-iso-obra:/obra -v "$raiz:/projeto:ro" -v "$raiz/saida:/saida" \
     ${SIDERA_MONTAR:+-v "$SIDERA_MONTAR"} "$IMAGEM" "$@"
