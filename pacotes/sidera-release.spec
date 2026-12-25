@@ -59,6 +59,8 @@ cat > $L/rpm/macros.d/macros.dist <<'F'
 F
 printf '[main]\ndistribution = fedora\nreleasever = 45\n' > %{buildroot}/usr/share/dnf/plugins/copr.vendor.conf
 printf '[main]\nbest=False\npkg_gpgcheck=True\nskip_if_unavailable=True\n' > %{buildroot}/usr/share/dnf5/libdnf.conf.d/20-sidera-defaults.conf
+install -d $L/systemd/system-preset
+printf '# Sidera: no primeiro boot o systemd reaplica as listas; sem isto a tela de login ficaria desligada\nenable greetd.service\n' > $L/systemd/system-preset/80-sidera.preset
 cat > %{buildroot}/etc/anaconda/profile.d/sidera.conf <<'F'
 # Instalador do Sidera: tudo do Fedora, com Btrfs, e a criação da conta no próprio instalador (etapa 1).
 [Profile]
@@ -93,5 +95,6 @@ F
 /usr/lib/issue
 /usr/lib/issue.net
 /usr/lib/rpm/macros.d/macros.dist
+/usr/lib/systemd/system-preset/80-sidera.preset
 /usr/share/dnf/plugins/copr.vendor.conf
 /usr/share/dnf5/libdnf.conf.d/20-sidera-defaults.conf

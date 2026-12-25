@@ -20,6 +20,7 @@
 		<!-- base do Fedora: SELinux, plymouth, auditoria, firmware -->
 		<namedCollection name="core"/>
 		<package name="redhat-systemd-presets-desktop"/>
+		<package name="plymouth-system-theme"/>
 		<package name="bolt"/>
 		<package name="pavucontrol"/>
 		<package name="terra-release"/>

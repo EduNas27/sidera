@@ -24,6 +24,8 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 	# loja: Flathub completo; o Bazaar entra pelo Flatpak
 	install -d /etc/flatpak/remotes.d
 	curl -fsSL --retry 3 -o /etc/flatpak/remotes.d/flathub.flatpakrepo https://dl.flathub.org/repo/flathub.flatpakrepo
+	flatpak install --system --noninteractive -y flathub io.github.kolunmi.Bazaar
+	flatpak list --system --columns=application,branch,size
 
 	if [[ "$kiwi_profiles" == *"Live"* ]]; then
 		echo 'livesys_session="sidera"' > /etc/sysconfig/livesys

@@ -18,6 +18,8 @@ def manda(c, **a):
 f.readline(); manda("qmp_capabilities")
 def teclas(*ks): manda("send-key", keys=[{"type": "qcode", "data": k} for k in ks]); time.sleep(.12)
 MAPA = {" ": ["spc"], "-": ["minus"], ".": ["dot"], ",": ["comma"], "=": ["equal"], "\n": ["ret"], "/": ["slash"], ";": ["semicolon"], "_": ["shift", "minus"], ":": ["shift", "semicolon"]}
+import os
+if os.environ.get("TECLADO", "br") == "br": MAPA.update({"/": ["ro"], ";": ["slash"], ":": ["shift", "slash"]})
 o, *r = sys.argv[2:]
 if o == "foto": manda("screendump", filename=r[0], format="png"); time.sleep(.5)
 elif o == "tecla":
