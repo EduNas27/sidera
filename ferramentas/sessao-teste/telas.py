@@ -58,7 +58,7 @@ def app(pasta):
             confere(f"seção {chave}", chave in j.secoes, f"{time.monotonic() - t:.2f} s")
         except Exception as e:                           # noqa: BLE001
             confere(f"seção {chave}", False, repr(e))
-        if pasta and chave in ("janelas", "animacoes", "barra", "paineis", "ponteiro", "tela"):
+        if pasta and chave in ("janelas", "animacoes", "barra", "paineis", "ponteiro", "tela", "arquivos"):
             foto(chave)
     for g in sc.AJUSTES:
         confere(f"grupo {g} tem seção", bool(j.secao_do_grupo(g)))
@@ -98,6 +98,16 @@ def app(pasta):
     confere("estilo pronto", sc.estilo_atual() == "macio", sc.estilo_atual())
     confere("outras seções relidas", "janelas" not in j.secoes)
     foto("estilo-macio")
+    j.ir_para("arquivos", "arq_visao")
+    girar(.5)
+    r = j.secoes["arquivos"].linhas["arquivos"]["arq_visao"]
+    r.set_selected(0)
+    girar(2.5)
+    confere("Luciole grava", sc.luciole_conf().get("view_mode") == "list", sc.luciole_conf())
+    c = next(c for c in sc.padroes_apps() if c["id"] == "fotos")
+    novo = next(a for a, _ in c["opcoes"] if a != c["atual"])
+    confere("troca o app padrão", sc.padrao_app_definir("fotos", novo)[0] and next(
+        x for x in sc.padroes_apps() if x["id"] == "fotos")["atual"] == novo, novo)
 
 
 async def tui():

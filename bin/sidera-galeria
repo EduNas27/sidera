@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Sidera Galeria: fotos, GIFs e vídeos da pasta num rolo só, como a galeria do celular.
+"""Sidera Galeria: fotos, GIFs, vídeos e áudios da pasta num rolo só, com zoom e editor.
 
-sidera-galeria [pasta | arquivo]
-  pasta    abre a grade com tudo o que há nela
-  arquivo  abre direto nele; deslizando, passa pelos vizinhos da mesma pasta
+sidera-galeria [--editar] [pasta | arquivo]
+  pasta     abre a grade com tudo o que há nela
+  arquivo   abre direto nele; deslizando, passa pelos vizinhos da mesma pasta
+  --editar  abre o arquivo já no editor (salva sempre uma cópia: o original não muda)
 """
 import json
 import os
 import queue
+import shutil
+import subprocess
 import sys
+import tempfile
 import threading
 from collections import OrderedDict
 from pathlib import Path
@@ -25,14 +29,16 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gly, GlyGtk4, GnomeDesktop, GObje
 
 APP_ID = "local.sidera.Galeria"
 CONF = Path(GLib.get_user_config_dir()) / "sidera" / "galeria.json"
-PADROES = {"pasta": "", "subpastas": True, "mudo": False, "volume": 1.0, "segundos": 4, "aba": "fotos"}
-FOTO, GIF, VIDEO = "foto", "gif", "video"
+PADROES = {"pasta": "", "subpastas": True, "mudo": False, "volume": 1.0, "segundos": 4, "aba": "fotos", "lado": 170,
+           "zoom": "real", "foto": "igual", "video": "mp4", "audio": "igual", "qualidade": "boa"}
+FOTO, GIF, VIDEO, AUDIO = "foto", "gif", "video", "audio"
 TIPOS = {
     **dict.fromkeys("jpg jpeg jfif png webp heic heif avif bmp tif tiff jxl svg".split(), FOTO),
     "gif": GIF,
     **dict.fromkeys("mp4 m4v mov mkv webm avi 3gp mpg mpeg".split(), VIDEO),
+    **dict.fromkeys("mp3 m4a aac ogg oga opus flac wav".split(), AUDIO),
 }
-LADO = 170
+TAMANHO = {"lado": 170}
 CSS = """
 .rolo { padding: 6px; }
 .rolo > child { padding: 3px; border-radius: 12px; }
@@ -40,6 +46,8 @@ CSS = """
         margin: 7px; font-size: 11px; font-weight: 600; }
 .visor { background: black; }
 .barra-video { background: rgba(0,0,0,.62); border-radius: 14px; padding: 4px 10px; margin: 14px; }
+.nota { color: white; }
+.faixa { border-radius: 10px; background: rgba(140,150,180,.14); }
 """
 
 
@@ -186,7 +194,7 @@ class Quadrado(Gtk.Widget):
         return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
 
     def do_measure(self, orientacao, para):
-        lado = max(para, LADO) if orientacao == Gtk.Orientation.VERTICAL else LADO
+        lado = max(para, TAMANHO["lado"]) if orientacao == Gtk.Orientation.VERTICAL else TAMANHO["lado"]
         return lado, lado, -1, -1
 
     def do_snapshot(self, s):
@@ -212,12 +220,14 @@ class Celula(Gtk.Overlay):
         self.item = None
         self.quadro = Quadrado()
         self.set_child(self.quadro)
-        self.selo = Gtk.Label(halign=Gtk.Align.END, valign=Gtk.Align.END, css_classes=["selo"])
+        self.selo = Gtk.Label(halign=Gtk.Align.END, valign=Gtk.Align.END, css_classes=["selo"],
+                              ellipsize=Pango.EllipsizeMode.MIDDLE)
         self.add_overlay(self.selo)
 
     def ligar(self, item: Item, minis: Miniaturas) -> None:
         self.item = item
-        self.selo.set_label({VIDEO: "▶ Vídeo", GIF: "GIF"}.get(item.tipo, ""))
+        nome = os.path.basename(item.caminho)
+        self.selo.set_label({VIDEO: "▶ Vídeo", GIF: "GIF", AUDIO: f"♪ {nome}"}.get(item.tipo, ""))
         self.selo.set_visible(item.tipo != FOTO)
         self.set_tooltip_text(os.path.basename(item.caminho))
         self.quadro.definir(None)
@@ -252,13 +262,18 @@ class CelulaAlbum(Gtk.Box):
         self.quadro.definir(None)
 
 
-def fazer_grade(modelo, celula, minis: Miniaturas, ao_abrir) -> Gtk.GridView:
+def fabrica_de(celula, minis: Miniaturas) -> Gtk.SignalListItemFactory:
     fabrica = Gtk.SignalListItemFactory()
     fabrica.connect("setup", lambda _, li: li.set_child(celula()))
     fabrica.connect("bind", lambda _, li: li.get_child().ligar(li.get_item(), minis))
     fabrica.connect("unbind", lambda _, li: li.get_child().soltar())
-    grade = Gtk.GridView(model=Gtk.SingleSelection(model=modelo), factory=fabrica, max_columns=40, min_columns=2,
+    return fabrica
+
+
+def fazer_grade(modelo, celula, minis: Miniaturas, ao_abrir) -> Gtk.GridView:
+    grade = Gtk.GridView(model=Gtk.SingleSelection(model=modelo), factory=fabrica_de(celula, minis), max_columns=40, min_columns=2,
                          single_click_activate=True, css_classes=["rolo"])
+    grade.celula = celula
     grade.connect("activate", lambda _, i: ao_abrir(i))
     return grade
 
@@ -277,7 +292,7 @@ class Rolo(Gtk.Box):
         self.modelo = Gio.ListStore(item_type=Item)
         self.grade = fazer_grade(self.modelo, Celula, janela.minis, lambda i: janela.ver(self, i))
         self.filtros = Adw.ToggleGroup()
-        for nome, rotulo in (("tudo", "Tudo"), (FOTO, "Fotos"), (VIDEO, "Vídeos"), (GIF, "GIFs")):
+        for nome, rotulo in (("tudo", "Tudo"), (FOTO, "Fotos"), (VIDEO, "Vídeos"), (GIF, "GIFs"), (AUDIO, "Áudios")):
             self.filtros.add(Adw.Toggle(name=nome, label=rotulo))
         self.filtros.set_active_name("tudo")
         self.filtros.connect("notify::active-name", lambda *_: self.filtrar())
@@ -288,15 +303,17 @@ class Rolo(Gtk.Box):
         self.pilha.add_named(vazio(), "vazio")
         self.append(self.pilha)
 
-    def definir(self, itens: list[Item], limpar_filtro: bool = False) -> None:
+    def definir(self, itens: list[Item], limpar_filtro: bool = False, tipo: str = "") -> None:
+        """`tipo` = o do arquivo que vai abrir: os áudios só aparecem no filtro deles."""
         self.itens = itens
-        if limpar_filtro:
-            self.filtros.set_active_name("tudo")
+        so_audio = bool(itens) and all(i.tipo == AUDIO for i in itens)
+        if limpar_filtro or so_audio:
+            self.filtros.set_active_name(AUDIO if tipo == AUDIO or so_audio else "tudo")
         self.filtrar()
 
     def filtrar(self) -> None:
         f = self.filtros.get_active_name()
-        vis = [i for i in self.itens if f == "tudo" or i.tipo == f]
+        vis = [i for i in self.itens if (i.tipo != AUDIO if f == "tudo" else i.tipo == f)]
         self.modelo.splice(0, self.modelo.get_n_items(), vis)
         self.total.set_label(contar(len(vis)))
         self.pilha.set_visible_child_name("grade" if vis else "vazio")
@@ -311,8 +328,10 @@ class Rolo(Gtk.Box):
 class Tocador(Gtk.Box):
     """O vídeo da página ativa e a barra dele. Um só para o app inteiro: nunca tocam dois juntos."""
 
-    def __init__(self, conf: dict, ao_acabar, ao_falhar):
+    def __init__(self, conf: dict, ao_acabar, ao_falhar, exato: bool = False):
         super().__init__(spacing=8, valign=Gtk.Align.END, visible=False, css_classes=["barra-video"])
+        self.taxa, self.ganho = 1.0, 1.0
+        self.busca = Gst.SeekFlags.FLUSH | (Gst.SeekFlags.ACCURATE if exato else Gst.SeekFlags.KEY_UNIT)
         self.conf, self.ao_acabar, self.ao_falhar = conf, ao_acabar, ao_falhar
         self.ligado = self.tocando = self.repetir = False
         self.relogio = 0
@@ -321,12 +340,13 @@ class Tocador(Gtk.Box):
         # Sem playbin3: o playsink dele derruba o app se for parado enquanto monta o vídeo (gst 1.28).
         self.play = Gst.Pipeline.new("galeria")
         self.fonte = Gst.ElementFactory.make("uridecodebin3")
-        tela = Gst.ElementFactory.make("gtk4paintablesink")
+        tela = self.tela = Gst.ElementFactory.make("gtk4paintablesink")
         self.conversor = Gst.ElementFactory.make("videoconvert")
         self.pintura = tela.get_property("paintable")
         for e in (self.fonte, self.conversor, tela):
             self.play.add(e)
         self.conversor.link(tela)
+        self.com_imagem = True
         self.fonte.connect("pad-added", self._ligar_faixa)
         barramento = self.play.get_bus()
         barramento.add_signal_watch()
@@ -346,13 +366,28 @@ class Tocador(Gtk.Box):
             self.append(w)
         self._som()
 
-    def abrir(self, uri: str, repetir: bool) -> None:
+    def _imagem(self, ligar: bool) -> None:
+        """Áudio puro: sem a saída de vídeo no caminho, que ficaria esperando um quadro para sempre."""
+        if ligar == self.com_imagem:
+            return
+        self.com_imagem = ligar
+        if ligar:
+            self.play.add(self.conversor)
+            self.play.add(self.tela)
+            self.conversor.link(self.tela)
+        else:
+            for e in (self.conversor, self.tela):
+                e.set_state(Gst.State.NULL)
+                self.play.remove(e)
+
+    def abrir(self, uri: str, repetir: bool, imagem: bool = True, tocar: bool = True) -> None:
         self.parar()
+        self._imagem(imagem)
         self.ligado, self.repetir = True, repetir
         self.fonte.set_property("uri", uri)
         self.relogio = GLib.timeout_add(200, self._atualizar)
         self.partida = GLib.timeout_add(90, self._partir)  # passando rápido, nem chega a abrir o vídeo
-        self._estado(True)
+        self._estado(tocar)
         self._atualizar()
 
     def _partir(self) -> bool:
@@ -363,14 +398,14 @@ class Tocador(Gtk.Box):
     def _ligar_faixa(self, _, pad) -> None:
         """Roda na thread do GStreamer: imagem na tela, som na saída, o resto (legenda) descartado."""
         nome = pad.get_name()
-        if nome.startswith("video") and not self.conversor.get_static_pad("sink").is_linked():
+        if nome.startswith("video") and self.com_imagem and not self.conversor.get_static_pad("sink").is_linked():
             pad.link(self.conversor.get_static_pad("sink"))
             return
         ramo = None
         if nome.startswith("audio"):
             try:
                 ramo = Gst.parse_bin_from_description(
-                    "queue ! audioconvert ! audioresample ! volume name=som ! autoaudiosink", True)
+                    "queue ! audioconvert ! scaletempo ! audioconvert ! audioresample ! volume name=som ! autoaudiosink", True)
             except GLib.Error:
                 pass
         ramo = ramo or Gst.parse_bin_from_description("fakesink sync=false async=false", True)
@@ -382,7 +417,7 @@ class Tocador(Gtk.Box):
 
     def _som_no_ramo(self, ramo) -> None:
         if som := ramo.get_by_name("som"):
-            som.set_property("volume", self.v[0])
+            som.set_property("volume", min(10.0, self.v[0] * self.ganho))
             som.set_property("mute", self.v[1])
 
     def parar(self) -> None:
@@ -426,7 +461,7 @@ class Tocador(Gtk.Box):
         total = self.posicao()[1]
         if self.ligado and total:
             alvo = int(min(max(0.0, segundos), max(0.0, total - 0.05)) * Gst.SECOND)
-            self.play.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.KEY_UNIT, alvo)
+            self.play.seek(self.taxa, Gst.Format.TIME, self.busca, Gst.SeekType.SET, alvo, Gst.SeekType.NONE, 0)
 
     def _arrastou(self, _, __, valor) -> bool:
         self.ir_para(valor)
@@ -467,13 +502,134 @@ class Tocador(Gtk.Box):
             return
         if m.type == Gst.MessageType.EOS:
             if self.repetir:
-                self.play.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.KEY_UNIT, 0)
+                self.ir_para(0)
             else:
                 self.ao_acabar()
         elif m.type == Gst.MessageType.ERROR:
             motivo = m.parse_error()[0].message
             self.parar()
             self.ao_falhar(motivo)
+
+
+class Quadro(Gtk.Widget):
+    """Desenha a foto ou o quadro do vídeo com zoom, giro, espelho e cor, tudo na placa de vídeo."""
+
+    def __init__(self, ampliar: bool = False):
+        super().__init__(hexpand=True, vexpand=True, overflow=Gtk.Overflow.HIDDEN)
+        self.ampliar = ampliar  # vídeo enche a tela; foto pequena fica no tamanho dela
+        self.pintura = None
+        self.sinais: list[int] = []
+        self.zoom, self.dx, self.dy = 1.0, 0.0, 0.0
+        self.giro, self.espelhos, self.cor = 0, (False, False), None
+        self.ponteiro = (0.0, 0.0)
+        self.ao_mudar = lambda: None
+        pinca = Gtk.GestureZoom()
+        pinca.connect("begin", lambda *_: setattr(self, "zoom_inicial", self.zoom))
+        pinca.connect("scale-changed", self._pinca)
+        self.add_controller(pinca)
+        arrasto = Gtk.GestureDrag()
+        arrasto.connect("drag-begin", self._pegou)
+        arrasto.connect("drag-update", self._arrastou)
+        self.add_controller(arrasto)
+        mouse = Gtk.EventControllerMotion()
+        mouse.connect("motion", lambda _, x, y: setattr(self, "ponteiro", (x, y)))
+        self.add_controller(mouse)
+
+    def set_paintable(self, pintura) -> None:
+        if pintura is self.pintura:
+            return
+        for s in self.sinais:
+            self.pintura.disconnect(s)
+        self.pintura = pintura
+        self.sinais = [pintura.connect("invalidate-contents", lambda *_: self.queue_draw()),
+                       pintura.connect("invalidate-size", lambda *_: self.queue_draw())] if pintura else []
+        self.queue_draw()
+        self.ao_mudar()
+
+    def _medida(self) -> tuple[float, float]:
+        """Tamanho da imagem, já girada."""
+        if not self.pintura:
+            return 1.0, 1.0
+        w, h = self.pintura.get_intrinsic_width(), self.pintura.get_intrinsic_height()
+        w, h = (w or 1), (h or 1)
+        if (r := self.pintura.get_intrinsic_aspect_ratio()) > 0:
+            w = h * r
+        return (h, w) if self.giro % 2 else (w, h)
+
+    def _base(self) -> float:
+        w, h = self._medida()
+        k = min(max(1, self.get_width()) / w, max(1, self.get_height()) / h)
+        return k if self.ampliar else min(1.0, k)
+
+    def zoom_real(self) -> float:
+        """O zoom em que um ponto da imagem ocupa um ponto da tela."""
+        nativo = self.get_native()
+        superficie = nativo.get_surface() if nativo else None
+        return 1 / (self._base() * (superficie.get_scale() if superficie else 1.0))
+
+    def area(self) -> tuple[float, float, float, float]:
+        """Onde a imagem está dentro do widget: x, y, largura e altura."""
+        w, h = self._medida()
+        k = self._base() * self.zoom
+        w, h = w * k, h * k
+        fx, fy = max(0.0, (w - self.get_width()) / 2), max(0.0, (h - self.get_height()) / 2)
+        self.dx, self.dy = min(fx, max(-fx, self.dx)), min(fy, max(-fy, self.dy))
+        return (self.get_width() - w) / 2 + self.dx, (self.get_height() - h) / 2 + self.dy, w, h
+
+    def definir_zoom(self, z: float, x: float | None = None, y: float | None = None) -> None:
+        """Aproxima mantendo parado o ponto (x, y); sem ele, o centro."""
+        z = min(max(8.0, 8 * self.zoom_real()), max(1.0, z))
+        cx = 0.0 if x is None else x - self.get_width() / 2
+        cy = 0.0 if y is None else y - self.get_height() / 2
+        r = z / self.zoom
+        self.dx, self.dy, self.zoom = cx - (cx - self.dx) * r, cy - (cy - self.dy) * r, z
+        self.queue_draw()
+        self.ao_mudar()
+
+    def _pinca(self, g, k) -> None:
+        ok, x, y = g.get_bounding_box_center()
+        self.definir_zoom(self.zoom_inicial * k, *((x, y) if ok else ()))
+
+    def _pegou(self, g, *_) -> None:
+        if self.zoom <= 1.01:
+            g.set_state(Gtk.EventSequenceState.DENIED)
+        self.inicio = (self.dx, self.dy)
+
+    def _arrastou(self, g, x, y) -> None:
+        if abs(x) + abs(y) > 8:
+            g.set_state(Gtk.EventSequenceState.CLAIMED)
+        self.dx, self.dy = self.inicio[0] + x, self.inicio[1] + y
+        self.queue_draw()
+
+    def roda(self, c, dx: float, dy: float) -> bool:
+        if c.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK:
+            self.definir_zoom(self.zoom * 1.18 ** -max(-3.0, min(3.0, dy)), *self.ponteiro)
+            return True
+        if self.zoom > 1.01:
+            passo = 60 if c.get_unit() == Gdk.ScrollUnit.WHEEL else 1
+            self.dx, self.dy = self.dx - dx * passo, self.dy - dy * passo
+            self.queue_draw()
+            return True
+        return False
+
+    def do_snapshot(self, s):
+        if not self.pintura or not self.get_width():
+            return
+        x, y, w, h = self.area()
+        s.save()
+        s.translate(Graphene.Point().init(x + w / 2, y + h / 2))
+        s.rotate(90 * self.giro)
+        s.scale(-1 if self.espelhos[0] else 1, -1 if self.espelhos[1] else 1)
+        if self.giro % 2:
+            w, h = h, w
+        s.translate(Graphene.Point().init(-w / 2, -h / 2))
+        if self.cor:
+            s.push_color_matrix(*self.cor)
+        self.pintura.snapshot(s, w, h)
+        if self.cor:
+            s.pop()
+        s.restore()
+
 
 
 class Pagina(Gtk.Overlay):
@@ -484,15 +640,17 @@ class Pagina(Gtk.Overlay):
         self.visor, self.indice, self.item = visor, indice, item
         self.ativa = self.fechada = False
         self.capa = None
-        self.zoom = 1.0
         self.geracao = 0
         self.quadros = None
-        self.imagem = Gtk.Picture(content_fit=Gtk.ContentFit.SCALE_DOWN if item.tipo != VIDEO else
-                                  Gtk.ContentFit.CONTAIN, can_shrink=True, hexpand=True, vexpand=True)
-        self.rolagem = Gtk.ScrolledWindow(child=self.imagem, hexpand=True, vexpand=True,
-                                          hscrollbar_policy=Gtk.PolicyType.NEVER,
-                                          vscrollbar_policy=Gtk.PolicyType.NEVER)
-        self.set_child(self.rolagem)
+        self.espera_quadro = 0
+        self.imagem = Quadro(ampliar=item.tipo == VIDEO)
+        self.imagem.ao_mudar = self._zoom_mudou
+        self.set_child(self.imagem)
+        if item.tipo == AUDIO:
+            nota = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, valign=Gtk.Align.CENTER, css_classes=["nota"])
+            nota.append(Gtk.Image(icon_name="audio-x-generic-symbolic", pixel_size=112))
+            nota.append(Gtk.Label(label=Path(item.caminho).stem, wrap=True, justify=Gtk.Justification.CENTER, css_classes=["title-2"]))
+            self.add_overlay(nota)
         self.aviso = Gtk.Label(visible=False, wrap=True, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER,
                                css_classes=["selo"])
         self.add_overlay(self.aviso)
@@ -502,11 +660,7 @@ class Pagina(Gtk.Overlay):
         self.imagem.add_controller(clique)
         if item.tipo == VIDEO:
             visor.minis.pedir(item, self._capa, lambda: not self.fechada)
-        else:
-            pinca = Gtk.GestureZoom()
-            pinca.connect("begin", lambda *_: setattr(self, "zoom_inicial", self.zoom))
-            pinca.connect("scale-changed", lambda _, k: self.definir_zoom(self.zoom_inicial * k))
-            self.add_controller(pinca)
+        elif item.tipo != AUDIO:
             threading.Thread(target=self._carregar, daemon=True).start()
 
     # --- foto e GIF
@@ -564,30 +718,22 @@ class Pagina(Gtk.Overlay):
         threading.Thread(target=decodificar, daemon=True).start()
         GLib.timeout_add(max(20, self.espera // 1000), trocar)
 
-    def definir_zoom(self, z: float) -> None:
-        if self.item.tipo == VIDEO:
-            return
-        z = min(8.0, max(1.0, z))
-        h, v = self.rolagem.get_hadjustment(), self.rolagem.get_vadjustment()
-        cx = (h.get_value() + h.get_page_size() / 2) / max(1, h.get_upper())
-        cy = (v.get_value() + v.get_page_size() / 2) / max(1, v.get_upper())
-        self.zoom = z
-        perto = z > 1.01
-        politica = Gtk.PolicyType.AUTOMATIC if perto else Gtk.PolicyType.NEVER
-        self.rolagem.set_policy(politica, politica)
-        self.imagem.set_content_fit(Gtk.ContentFit.CONTAIN if perto else Gtk.ContentFit.SCALE_DOWN)
-        if perto:
-            self.imagem.set_size_request(int(self.get_width() * z), int(self.get_height() * z))
-        else:
-            self.imagem.set_size_request(-1, -1)
-        if self.ativa:
-            self.visor.carrossel.set_interactive(not perto)
+    @property
+    def zoom(self) -> float:
+        return self.imagem.zoom
 
-        def centrar():
-            h.set_value(cx * h.get_upper() - h.get_page_size() / 2)
-            v.set_value(cy * v.get_upper() - v.get_page_size() / 2)
-            return GLib.SOURCE_REMOVE
-        GLib.timeout_add(20, centrar)
+    def _zoom_mudou(self) -> None:
+        if self.ativa:
+            self.visor.carrossel.set_interactive(self.zoom <= 1.01)  # de perto, arrastar move a imagem
+            self.visor.mostrar_zoom()
+
+    def alternar_zoom(self, x: float | None = None, y: float | None = None) -> None:
+        q = self.imagem
+        if q.zoom > 1.01:
+            q.definir_zoom(1.0)
+        else:
+            alvo = q.zoom_real() if self.visor.conf["zoom"] == "real" else float(self.visor.conf["zoom"])
+            q.definir_zoom(alvo if alvo > 1.05 else 2.0, x, y)
 
     # --- vídeo
     def _capa(self, textura) -> None:
@@ -598,7 +744,9 @@ class Pagina(Gtk.Overlay):
     def _tocar_video(self) -> None:
         # A capa fica até o primeiro quadro chegar, para não piscar preto.
         t = self.visor.tocador
-        t.abrir(self.item.uri, not self.visor.tocando_tudo)
+        t.abrir(self.item.uri, not self.visor.tocando_tudo, imagem=self.item.tipo == VIDEO)
+        if self.item.tipo == AUDIO:
+            return
         self.espera_quadro = t.pintura.connect("invalidate-contents", self._quadro)
 
     def _quadro(self, pintura) -> None:
@@ -618,18 +766,19 @@ class Pagina(Gtk.Overlay):
         return GLib.SOURCE_REMOVE
 
     def _clicou(self, gesto, vezes, x, y) -> None:
-        if self.item.tipo == VIDEO:
+        if self.item.tipo in (VIDEO, AUDIO):
             if vezes == 2:
                 self.visor.tela_cheia()
             self.visor.pausar()
         elif vezes == 2:
-            self.definir_zoom(1.0 if self.zoom > 1.01 else 2.5)
+            self.alternar_zoom(x, y)
 
     def ativar(self) -> None:
         if self.ativa:
             return
         self.ativa = True
-        if self.item.tipo == VIDEO:
+        self._zoom_mudou()
+        if self.item.tipo in (VIDEO, AUDIO):
             self._tocar_video()
         elif self.quadros:
             self._animar()
@@ -639,13 +788,14 @@ class Pagina(Gtk.Overlay):
             return
         self.ativa = False
         self.geracao += 1
-        if self.item.tipo == VIDEO:
+        if self.item.tipo in (VIDEO, AUDIO):
             if self.espera_quadro:
                 self.visor.tocador.pintura.disconnect(self.espera_quadro)
+                self.espera_quadro = 0
             self.imagem.set_paintable(self.capa)
             self.visor.tocador.parar()
         if self.zoom > 1:
-            self.definir_zoom(1.0)
+            self.imagem.definir_zoom(1.0)
             self.visor.carrossel.set_interactive(True)
 
     def fechar(self) -> None:
@@ -672,9 +822,9 @@ class Visor(Adw.NavigationPage):
                                                 lambda motivo: self.paginas[self.atual]._falhou(motivo))
         fundo = Gtk.Overlay(child=self.carrossel, css_classes=["visor"])
         fundo.add_overlay(self.controles)
-        roda = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL)
+        roda = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.BOTH_AXES)
         roda.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        roda.connect("scroll", self._roda)
+        roda.connect("scroll", lambda c, dx, dy: self._roda(c, dx, dy))
         fundo.add_controller(roda)
         mouse = Gtk.EventControllerMotion()
         mouse.connect("motion", self._mexeu)
@@ -687,13 +837,74 @@ class Visor(Adw.NavigationPage):
         self.botao_tudo.connect("toggled", lambda b: self.reproduzir_tudo(b.get_active()))
         cheia = Gtk.Button(icon_name="view-fullscreen-symbolic", tooltip_text="Tela cheia (F)")
         cheia.connect("clicked", lambda *_: self.tela_cheia())
+        self.botao_editar = Gtk.Button(icon_name="document-edit-symbolic", tooltip_text="Editar uma cópia (D)")
+        self.botao_editar.connect("clicked", lambda *_: self.editar())
         topo.pack_end(cheia)
         topo.pack_end(self.botao_tudo)
+        topo.pack_end(self.botao_editar)
+        topo.pack_start(self._botoes_zoom())
         self.barras = Adw.ToolbarView(content=fundo, extend_content_to_top_edge=True,
                                       top_bar_style=Adw.ToolbarStyle.RAISED)
         self.barras.add_top_bar(topo)
         self.set_child(self.barras)
-        self.connect("hidden", lambda *_: self.fechar())
+        self.connect("hidden", lambda *_: self._saiu())
+        self.connect("showing", lambda *_: self.paginas and self._ativar())
+
+    def _saiu(self) -> None:
+        if self.janela.nav.get_visible_page() is self:  # já reabriu com outro arquivo antes de a animação acabar
+            return
+        if self.janela.nav.get_visible_page() is self.janela.editor:  # volta para cá depois: guarda as páginas
+            self.reproduzir_tudo(False)
+            if self.atual in self.paginas:
+                self.paginas[self.atual].desativar()
+        else:
+            self.fechar()
+
+    # --- zoom
+    def _botoes_zoom(self) -> Gtk.Box:
+        self.nivel_zoom = Gtk.MenuButton(tooltip_text="Zoom: ajustar (0), tamanho real (1)", css_classes=["flat", "numeric"], width_request=78)
+        lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        for rotulo, fator in (("Ajustar à janela", 0), ("Tamanho real (100%)", 1), ("200%", 2), ("400%", 4)):
+            b = Gtk.Button(label=rotulo, css_classes=["flat"])
+            b.connect("clicked", lambda _, f=fator: (self.nivel_zoom.popdown(), self.zoom_em(f)))
+            lista.append(b)
+        self.nivel_zoom.set_popover(Gtk.Popover(child=lista))
+        self.caixa_zoom = Gtk.Box(css_classes=["linked"])
+        for icone, dica, k in (("zoom-out-symbolic", "Diminuir (A)", 1 / 1.25), ("", "", 0), ("zoom-in-symbolic", "Aumentar (S)", 1.25)):
+            if not icone:
+                self.caixa_zoom.append(self.nivel_zoom)
+                continue
+            b = Gtk.Button(icon_name=icone, tooltip_text=dica, css_classes=["flat"])
+            b.connect("clicked", lambda _, k=k: self.aproximar(k))
+            self.caixa_zoom.append(b)
+        return self.caixa_zoom
+
+    def mostrar_zoom(self) -> None:
+        p = self.paginas.get(self.atual)
+        if p:
+            self.nivel_zoom.set_label(f"{100 * p.zoom / p.imagem.zoom_real():.0f}%" if p.imagem.pintura else "—")
+
+    def aproximar(self, k: float) -> None:
+        if p := self.paginas.get(self.atual):
+            p.imagem.definir_zoom(p.zoom * k)
+            self.mostrar_barras()
+
+    def zoom_em(self, fator: float) -> None:
+        """0 = caber na janela; 1 = um ponto da foto em cada ponto da tela."""
+        if p := self.paginas.get(self.atual):
+            p.imagem.definir_zoom(p.imagem.zoom_real() * fator if fator else 1.0)
+            self.mostrar_barras()
+
+    # --- editor
+    def editar(self) -> None:
+        p = self.paginas.get(self.atual)
+        if p and FFMPEG:
+            self.janela.editar(p.item)
+
+    def mostrar_novo(self, item: Item) -> None:
+        """A cópia editada entra logo depois da original."""
+        self.modelo.insert(self.atual + 1, item)
+        self.montar(self.atual + 1)
 
     # --- navegação
     def abrir(self, modelo, indice: int) -> None:
@@ -774,6 +985,10 @@ class Visor(Adw.NavigationPage):
         self.carrossel.set_interactive(True)
         self.titulo.set_title(os.path.basename(p.item.caminho))
         self.titulo.set_subtitle(f"{self.atual + 1} de {self.modelo.get_n_items()}")
+        self.caixa_zoom.set_visible(p.item.tipo != AUDIO)
+        self.botao_editar.set_sensitive(bool(FFMPEG))
+        if not FFMPEG:
+            self.botao_editar.set_tooltip_text("Para editar, instale o ffmpeg")
         p.ativar()
         self.mostrar_barras()
         self.agendar_proximo(p)
@@ -807,7 +1022,7 @@ class Visor(Adw.NavigationPage):
         if self.relogio:
             GLib.source_remove(self.relogio)
             self.relogio = 0
-        if self.tocando_tudo and p.ativa and (p.item.tipo != VIDEO or p.aviso.get_visible()):
+        if self.tocando_tudo and p.ativa and (p.item.tipo not in (VIDEO, AUDIO) or p.aviso.get_visible()):
             self.relogio = GLib.timeout_add(self.conf["segundos"] * 1000, self._tempo, p)
 
     def _tempo(self, p) -> bool:
@@ -866,12 +1081,9 @@ class Visor(Adw.NavigationPage):
             self.set_cursor(Gdk.Cursor.new_from_name("none"))
         return GLib.SOURCE_REMOVE
 
-    def _roda(self, c, _, dy) -> bool:
+    def _roda(self, c, dx, dy) -> bool:
         p = self.paginas.get(self.atual)
-        if p and c.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK:
-            p.definir_zoom(p.zoom * (0.85 if dy > 0 else 1.18))
-            return True
-        return False
+        return bool(p) and p.imagem.roda(c, dx, dy)
 
     def tecla(self, tecla: int, ctrl: bool) -> bool:
         p = self.paginas.get(self.atual)
@@ -881,7 +1093,10 @@ class Visor(Adw.NavigationPage):
             "space": self.pausar, "comma": lambda: self.pular(-5), "period": lambda: self.pular(5),
             "c": lambda: self.volume(-0.1), "v": lambda: self.volume(0.1), "x": self.mudo,
             "b": lambda: self.reproduzir_tudo(not self.tocando_tudo),
-            "z": lambda: p and p.definir_zoom(1.0 if p.zoom > 1.01 else 2.5),
+            "z": lambda: p and p.alternar_zoom(), "a": lambda: self.aproximar(1 / 1.25), "s": lambda: self.aproximar(1.25),
+            "minus": lambda: self.aproximar(1 / 1.25), "plus": lambda: self.aproximar(1.25), "equal": lambda: self.aproximar(1.25),
+            "KP_Subtract": lambda: self.aproximar(1 / 1.25), "KP_Add": lambda: self.aproximar(1.25),
+            "0": lambda: self.zoom_em(0), "1": lambda: self.zoom_em(1), "d": self.editar, "e": self.editar,
             "f": self.tela_cheia, "F11": self.tela_cheia,
             "Escape": self._voltar,
         }
@@ -914,15 +1129,902 @@ class Visor(Adw.NavigationPage):
         self.janela.voltou(self.atual)
 
 
+# ================================================================ editor (ffmpeg; sempre salva uma cópia)
+FFMPEG, FFPROBE = shutil.which("ffmpeg"), shutil.which("ffprobe")
+NEUTRO = {"inicio": 0.0, "fim": 0.0, "tirar": False, "giro": 0, "eh": False, "ev": False, "recorte": None, "brilho": 0.0,
+          "contraste": 1.0, "saturacao": 1.0, "velocidade": 1.0, "volume": 1.0, "mudo": False, "normalizar": False, "ruido": False,
+          "entrada": 0.0, "saida": 0.0, "sem_reconverter": False, "formato": "igual", "qualidade": "boa", "altura": 0}
+LUMA = (0.2126, 0.7152, 0.0722)
+CODECS_AUDIO = {"mp3": ["-c:a", "libmp3lame", "-q:a", "2"], "m4a": ["-c:a", "aac", "-b:a", "192k"], "opus": ["-c:a", "libopus", "-b:a", "128k"],
+                "flac": ["-c:a", "flac"], "wav": ["-c:a", "pcm_s16le"]}
+IGUAIS = {"jpeg": "jpg", "jfif": "jpg", "aac": "m4a", "ogg": "opus", "oga": "opus"}
+
+
+def ler_midia(caminho: str) -> dict:
+    """Duração, tamanho e se tem som, pelo ffprobe."""
+    r = subprocess.run([FFPROBE, "-v", "error", "-show_format", "-show_streams", "-of", "json", caminho],
+                       capture_output=True, text=True, timeout=30)
+    try:
+        d = json.loads(r.stdout)
+    except ValueError:
+        d = {}
+    faixas = d.get("streams", [])
+    v = next((f for f in faixas if f.get("codec_type") == "video" and not f.get("disposition", {}).get("attached_pic")), {})
+    try:
+        duracao = float(d.get("format", {}).get("duration") or v.get("duration") or 0)
+    except ValueError:
+        duracao = 0.0
+    return {"duracao": duracao, "som": any(f.get("codec_type") == "audio" for f in faixas), "imagem": bool(v)}
+
+
+def extensao(tipo: str, caminho: str, formato: str) -> str:
+    ext = Path(caminho).suffix[1:].lower()
+    if formato != "igual":
+        return formato
+    ext = IGUAIS.get(ext, ext)
+    if tipo == FOTO:
+        return ext if ext in ("jpg", "png", "webp") else "jpg"
+    if tipo == GIF:
+        return "gif"
+    if tipo == AUDIO:
+        return ext if ext in CODECS_AUDIO else "m4a"
+    return "mp4"
+
+
+def so_corte(e: dict) -> bool:
+    """Verdadeiro quando nada além do trecho mudou: dá para cortar sem reconverter."""
+    fora = ("inicio", "fim", "sem_reconverter", "formato", "qualidade")
+    return not e["tirar"] and e["formato"] not in ("gif", "mp3", "m4a") and all(e[k] == v for k, v in NEUTRO.items() if k not in fora)
+
+
+def duracao_final(e: dict, total: float) -> float:
+    trecho = max(0.0, e["fim"] - e["inicio"])
+    return max(0.05, (total - trecho if e["tirar"] else trecho) / e["velocidade"])
+
+
+def _codec_video(qualidade: str) -> list[str]:
+    global _CODECS
+    if not _CODECS:
+        _CODECS = subprocess.run([FFMPEG, "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=20).stdout
+    if " libx264 " in _CODECS:
+        return ["-c:v", "libx264", "-preset", "fast", "-crf", {"alta": "17", "boa": "21", "menor": "28"}[qualidade]]
+    taxa = {"alta": "12M", "boa": "6M", "menor": "2M"}[qualidade]
+    return ["-c:v", "libopenh264" if " libopenh264 " in _CODECS else "mpeg4", "-b:v", taxa]
+
+
+_CODECS = ""
+
+
+def filtros_imagem(e: dict, tipo: str) -> list[str]:
+    """Na ordem da prévia: espelhar, girar, recortar, cor. O tamanho vem por último."""
+    f = [n for n, ligado in (("hflip", e["eh"]), ("vflip", e["ev"])) if ligado]
+    f += {0: [], 1: ["transpose=clock"], 2: ["hflip", "vflip"], 3: ["transpose=cclock"]}[e["giro"]]
+    par = tipo == VIDEO
+    if e["recorte"]:
+        x, y, w, h = e["recorte"]
+        lado = (lambda n, k: f"trunc({n}*{k:.5f}/2)*2") if par else (lambda n, k: f"max(1,trunc({n}*{k:.5f}))")
+        f.append(f"crop={lado('iw', w)}:{lado('ih', h)}:iw*{x:.5f}:ih*{y:.5f}".replace("max(1,", r"max(1\,"))
+    if (e["brilho"], e["contraste"], e["saturacao"]) != (0.0, 1.0, 1.0):
+        s, c, b = e["saturacao"], e["contraste"], e["brilho"]
+        m = [f"{a}{o}={(1 - s) * LUMA['rgb'.index(o)] + (s if a == o else 0):.5f}" for a in "rgb" for o in "rgb"]
+        conta = f"clip((val-127.5)*{c:.4f}+127.5+{255 * b:.3f}\\,0\\,255)"
+        f += ["format=rgba" if tipo != VIDEO else "format=gbrp", "colorchannelmixer=" + ":".join(m),
+              f"lutrgb=r={conta}:g={conta}:b={conta}"]
+    if e["altura"]:
+        n = e["altura"]
+        f.append(f"scale=w=if(gt(iw\\,ih)\\,-2\\,min(iw\\,{n})):h=if(gt(iw\\,ih)\\,min(ih\\,{n})\\,-2)")
+    return f
+
+
+def comando(tipo: str, origem: str, destino: str, e: dict, info: dict) -> list[str]:
+    """A linha do ffmpeg para as escolhas do editor. `destino` já tem a extensão do formato."""
+    cmd = [FFMPEG, "-hide_banner", "-nostdin", "-y", "-v", "error", "-progress", "pipe:1", "-nostats"]
+    ext = Path(destino).suffix[1:]
+    if tipo == FOTO:
+        fim = {"jpg": ["-q:v", "2", "-pix_fmt", "yuvj420p"], "webp": ["-quality", "90"]}.get(ext, [])
+        f = filtros_imagem(e, tipo)
+        return cmd + ["-i", origem] + (["-vf", ",".join(f)] if f else []) + ["-frames:v", "1", "-update", "1"] + fim + [destino]
+    a, b, total = e["inicio"], e["fim"], info["duracao"]
+    corta = a > 0.01 or b < total - 0.01
+    if corta and not e["tirar"]:
+        cmd += ["-ss", f"{a:.3f}", "-t", f"{b - a:.3f}"]
+    cmd += ["-i", origem]
+    if e["sem_reconverter"] and so_corte(e):
+        return cmd + ["-map", "0:v?", "-map", "0:a?", "-c", "copy", "-avoid_negative_ts", "make_zero", destino]
+    fv, fa = [], []
+    if corta and e["tirar"]:
+        fora, puxa = f"not(gte(t\\,{a:.3f})*lt(t\\,{b:.3f}))", f"PTS-gte(T\\,{b:.3f})*{b - a:.3f}/TB"
+        fv += [f"select={fora}", f"setpts={puxa}"]
+        fa += [f"aselect={fora}", f"asetpts={puxa}"]
+    fv += filtros_imagem(e, tipo)
+    if e["ruido"]:
+        fa.append("afftdn=nr=18:nf=-30:tn=1")
+    if e["velocidade"] != 1:
+        fv.append(f"setpts=PTS/{e['velocidade']}")
+        v = e["velocidade"]
+        while v < 0.5:
+            fa.append("atempo=0.5")
+            v /= 0.5
+        fa.append(f"atempo={v}")
+    if e["normalizar"]:
+        fa += ["loudnorm=I=-16:TP=-1.5:LRA=11", "aresample=48000"]
+    if e["volume"] != 1:
+        fa.append(f"volume={e['volume']:.3f}")
+    dur = duracao_final(e, total)
+    if e["entrada"]:
+        fv.append(f"fade=t=in:st=0:d={e['entrada']}")
+        fa.append(f"afade=t=in:st=0:d={e['entrada']}")
+    if e["saida"]:
+        st = max(0.0, dur - e["saida"])
+        fv.append(f"fade=t=out:st={st:.3f}:d={e['saida']}")
+        fa.append(f"afade=t=out:st={st:.3f}:d={e['saida']}")
+    som = info["som"] and not e["mudo"]
+    if ext in CODECS_AUDIO:
+        return cmd + ["-map", "0:a:0", "-vn"] + (["-af", ",".join(fa)] if fa else []) + CODECS_AUDIO[ext] + [destino]
+    if ext == "gif":
+        fv += ["fps=15"] + ([] if e["altura"] or tipo == GIF else ["scale=min(iw\\,640):-2"])
+        fv.append("split[a][b];[a]palettegen[p];[b][p]paletteuse")
+        return cmd + ["-map", "0:v:0", "-an", "-vf", ",".join(fv), destino]
+    if tipo == GIF:
+        fv.append("scale=trunc(iw/2)*2:trunc(ih/2)*2")
+    cmd += ["-map", "0:V:0"] + (["-map", "0:a:0"] if som else ["-an"])
+    cmd += (["-vf", ",".join(fv)] if fv else []) + _codec_video(e["qualidade"]) + ["-pix_fmt", "yuv420p"]
+    if som:
+        cmd += (["-af", ",".join(fa)] if fa else []) + ["-c:a", "aac", "-b:a", "192k"]
+    return cmd + ["-movflags", "+faststart", destino]
+
+
+def pasta_de_saida(origem: str) -> Path:
+    p = Path(origem).parent
+    if os.access(p, os.W_OK):
+        return p
+    d = {VIDEO: GLib.UserDirectory.DIRECTORY_VIDEOS, AUDIO: GLib.UserDirectory.DIRECTORY_MUSIC}
+    return Path(GLib.get_user_special_dir(d.get(tipo_de(origem), GLib.UserDirectory.DIRECTORY_PICTURES)) or Path.home())
+
+
+def guardar(parcial: str, pasta: Path, nome: str, ext: str) -> str:
+    """Dá o nome final sem nunca passar por cima de um arquivo."""
+    n = 1
+    while True:
+        alvo = pasta / f"{nome} (editado{f' {n}' if n > 1 else ''}).{ext}"
+        try:
+            os.close(os.open(alvo, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+        except FileExistsError:
+            n += 1
+            continue
+        os.replace(parcial, alvo)
+        os.chmod(alvo, 0o644)
+        return str(alvo)
+
+
+class Corte(Gtk.Widget):
+    """Linha do tempo: quadros, onda do som, as duas alças do trecho e a posição."""
+
+    def __init__(self, ao_cortar, ao_buscar):
+        super().__init__(hexpand=True, css_classes=["faixa"], overflow=Gtk.Overflow.HIDDEN, height_request=64)
+        self.ao_cortar, self.ao_buscar = ao_cortar, ao_buscar
+        self.limpar(0)
+        g = Gtk.GestureDrag()
+        g.connect("drag-begin", self._pegou)
+        g.connect("drag-update", lambda g, x, _: self._levou(g.get_start_point()[1] + x))
+        g.connect("drag-end", lambda *_: setattr(self, "alca", ""))
+        self.add_controller(g)
+        mouse = Gtk.EventControllerMotion()
+        mouse.connect("motion", lambda _, x, __: self.set_cursor_from_name("col-resize" if self._perto(x) else "pointer"))
+        self.add_controller(mouse)
+
+    def limpar(self, total: float) -> None:
+        self.total, self.inicio, self.fim, self.agora, self.tirar = total, 0.0, total, 0.0, False
+        self.quadros: dict[int, Gdk.Texture] = {}
+        self.vagas = 1
+        self.onda = None
+        self.alca = ""
+        self.queue_draw()
+
+    def _x(self, t: float) -> float:
+        return 8 + (self.get_width() - 16) * (t / self.total if self.total else 0)
+
+    def _perto(self, x: float) -> str:
+        d = {"inicio": abs(x - self._x(self.inicio)), "fim": abs(x - self._x(self.fim))}
+        k = min(d, key=d.get)
+        return k if d[k] < 14 else ""
+
+    def _pegou(self, _, x, __) -> None:
+        self.alca = self._perto(x) or "agora"
+        self._levou(x)
+
+    def _levou(self, x: float) -> None:
+        t = min(self.total, max(0.0, (x - 8) / max(1, self.get_width() - 16) * self.total))
+        if self.alca == "agora":
+            self.ao_buscar(t)
+        elif self.alca:
+            self.ao_cortar(self.alca, t)
+
+    def do_snapshot(self, s):
+        w, h = self.get_width(), self.get_height()
+
+        def cor(txt, x, y, larg, alt):
+            c = Gdk.RGBA()
+            c.parse(txt)
+            s.append_color(c, Graphene.Rect().init(x, y, max(0, larg), alt))
+        a, b = self._x(self.inicio), self._x(self.fim)
+        alt_q = h if not self.onda else h * .62 if self.quadros else 0
+        larg = (w - 16) / self.vagas
+        for i, tx in self.quadros.items():
+            r = Graphene.Rect().init(8 + i * larg, 0, larg, alt_q)
+            k = max(larg / tx.get_width(), alt_q / tx.get_height())
+            tw, th = tx.get_width() * k, tx.get_height() * k
+            s.push_clip(r)
+            s.append_texture(tx, Graphene.Rect().init(8 + i * larg + (larg - tw) / 2, (alt_q - th) / 2, tw, th))
+            s.pop()
+        if self.onda:
+            s.append_texture(self.onda, Graphene.Rect().init(8, alt_q, w - 16, h - alt_q))
+        escuro = "rgba(5,8,18,.72)"
+        if self.tirar:
+            cor(escuro, a, 0, b - a, h)
+        else:
+            cor(escuro, 0, 0, a, h)
+            cor(escuro, b, 0, w - b, h)
+        azul = "#ff5c7a" if self.tirar else "#4f8cff"
+        for x in (a, b):
+            cor(azul, x - 3, 0, 6, h)
+            cor("white", x - .75, h / 2 - 8, 1.5, 16)
+        for y in (0, h - 2):
+            cor(azul, a, y, b - a, 2)
+        cor("white", self._x(self.agora) - 1, 0, 2, h)
+
+
+class Recorte(Gtk.Widget):
+    """O retângulo do recorte por cima da imagem. Guarda frações da imagem já girada."""
+
+    def __init__(self, quadro: Quadro, ao_mudar):
+        super().__init__(hexpand=True, vexpand=True, visible=False)
+        self.quadro, self.ao_mudar = quadro, ao_mudar
+        self.r = (0.0, 0.0, 1.0, 1.0)
+        self.proporcao = 0.0  # largura/altura em pontos; 0 = livre
+        self.pega = ""
+        g = Gtk.GestureDrag()
+        g.connect("drag-begin", self._pegou)
+        g.connect("drag-update", self._levou)
+        self.add_controller(g)
+        mouse = Gtk.EventControllerMotion()
+        mouse.connect("motion", self._cursor)
+        self.add_controller(mouse)
+
+    def _px(self) -> tuple[float, float, float, float]:
+        ax, ay, aw, ah = self.quadro.area()
+        x, y, w, h = self.r
+        return ax + x * aw, ay + y * ah, w * aw, h * ah
+
+    def _qual(self, x: float, y: float) -> str:
+        rx, ry, rw, rh = self._px()
+        if not (rx - 14 < x < rx + rw + 14 and ry - 14 < y < ry + rh + 14):
+            return ""
+        v = "n" if abs(y - ry) < 14 else "s" if abs(y - ry - rh) < 14 else ""
+        h = "w" if abs(x - rx) < 14 else "e" if abs(x - rx - rw) < 14 else ""
+        if self.proporcao and len(v + h) == 1:  # com proporção fixa, só os cantos
+            return "move"
+        return v + h or "move"
+
+    def _cursor(self, _, x, y) -> None:
+        q = self._qual(x, y)
+        self.set_cursor_from_name(f"{q}-resize" if q and q != "move" else q or None)
+
+    def _pegou(self, g, x, y) -> None:
+        self.pega, self.antes = self._qual(x, y), self.r
+        if not self.pega:
+            g.set_state(Gtk.EventSequenceState.DENIED)
+
+    def _levou(self, _, dx, dy) -> None:
+        _, _, aw, ah = self.quadro.area()
+        dx, dy = dx / aw, dy / ah
+        x, y, w, h = self.antes
+        if self.pega == "move":
+            self.r = (min(1 - w, max(0, x + dx)), min(1 - h, max(0, y + dy)), w, h)
+        else:
+            x2, y2 = x + w, y + h
+            if "w" in self.pega:
+                x = min(x2 - .04, max(0, x + dx))
+            if "e" in self.pega:
+                x2 = max(x + .04, min(1, x2 + dx))
+            if "n" in self.pega:
+                y = min(y2 - .04, max(0, y + dy))
+            if "s" in self.pega:
+                y2 = max(y + .04, min(1, y2 + dy))
+            w, h = x2 - x, y2 - y
+            if self.proporcao:
+                k = self._fracao()
+                w, h = (w, w / k) if w / k <= h else (h * k, h)
+                x = x2 - w if "w" in self.pega else x
+                y = y2 - h if "n" in self.pega else y
+            self.r = (x, y, w, h)
+        self.queue_draw()
+        self.ao_mudar(self.r)
+
+    def _fracao(self) -> float:
+        iw, ih = self.quadro._medida()
+        return self.proporcao * ih / iw
+
+    def usar(self, proporcao: float) -> None:
+        """Maior retângulo dessa proporção, no centro (0 = livre, começa em 80%)."""
+        self.proporcao = proporcao
+        if proporcao:
+            k = self._fracao()
+            w, h = (1.0, 1 / k) if k >= 1 else (k, 1.0)
+        else:
+            w = h = .8
+        self.r = ((1 - w) / 2, (1 - h) / 2, w, h)
+        self.queue_draw()
+        self.ao_mudar(self.r)
+
+    def do_snapshot(self, s):
+        W, H = self.get_width(), self.get_height()
+        x, y, w, h = self._px()
+
+        def cor(txt, *r):
+            c = Gdk.RGBA()
+            c.parse(txt)
+            s.append_color(c, Graphene.Rect().init(*r))
+        for r in ((0, 0, W, max(0, y)), (0, y + h, W, max(0, H - y - h)), (0, y, max(0, x), h), (x + w, y, max(0, W - x - w), h)):
+            cor("rgba(0,0,0,.66)", *r)
+        for i in (1, 2):
+            cor("rgba(255,255,255,.35)", x + w * i / 3, y, 1, h)
+            cor("rgba(255,255,255,.35)", x, y + h * i / 3, w, 1)
+        for r in ((x, y, w, 1.5), (x, y + h - 1.5, w, 1.5), (x, y, 1.5, h), (x + w - 1.5, y, 1.5, h)):
+            cor("white", *r)
+        for cx in (x, x + w):
+            for cy in (y, y + h):
+                cor("#4f8cff", cx - 5, cy - 5, 10, 10)
+
+
+class Editor(Adw.NavigationPage):
+    """Edita uma foto, GIF, vídeo ou áudio. A prévia é ao vivo; o ffmpeg faz a cópia final."""
+
+    def __init__(self, janela):
+        super().__init__(title="Editar", tag="editor")
+        self.janela = janela
+        self.item, self.e, self.info = None, dict(NEUTRO), {}
+        self.processo = None
+        self.cancelado = self.montando = False
+        self.vez = self.relogio = self.espera_quadro = 0
+        self.temporario = ""
+        self.tocador = Tocador(janela.conf, self._acabou, self._falhou_previa, exato=True)
+
+        self.titulo = Adw.WindowTitle(title="Editar")
+        topo = Adw.HeaderBar(title_widget=self.titulo)
+        self.salvar_b = Gtk.Button(label="Salvar cópia", css_classes=["suggested-action"], tooltip_text="Ctrl+S; o original não muda")
+        self.salvar_b.connect("clicked", lambda *_: self.salvar())
+        zerar = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text="Desfazer todas as mudanças")
+        zerar.connect("clicked", lambda *_: self.abrir(self.item))
+        self.zerar = zerar
+        topo.pack_end(self.salvar_b)
+        topo.pack_end(zerar)
+
+        self.quadro = Quadro()
+        self.recorte = Recorte(self.quadro, lambda r: self.mudar("recorte", r))
+        self.quadro.ao_mudar = self.recorte.queue_draw
+        self.nota = Gtk.Image(icon_name="audio-x-generic-symbolic", pixel_size=96, css_classes=["nota"])
+        palco = Gtk.Overlay(child=self.quadro, css_classes=["visor"], vexpand=True)
+        for w in (self.nota, self.recorte):
+            palco.add_overlay(w)
+        roda = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.BOTH_AXES)
+        roda.connect("scroll", lambda c, dx, dy: self.quadro.roda(c, dx, dy))
+        palco.add_controller(roda)
+        clique = Gtk.GestureClick()
+        clique.connect("released", lambda *_: self.tocador.alternar())
+        self.quadro.add_controller(clique)
+
+        self.corte = Corte(self._cortar, self._buscar)
+        self.tocar_b = self.tocador.botao
+        self.tocador.remove(self.tocar_b)
+        self.tempo = Gtk.Label(css_classes=["numeric"], width_chars=22, xalign=0)
+        self.marca_a = Gtk.Button(label="Começa aqui", tooltip_text="O trecho começa na posição atual (N)", css_classes=["flat"])
+        self.marca_b = Gtk.Button(label="Termina aqui", tooltip_text="O trecho termina na posição atual (M)", css_classes=["flat"])
+        self.marca_a.connect("clicked", lambda *_: self._cortar("inicio", self.tocador.posicao()[0]))
+        self.marca_b.connect("clicked", lambda *_: self._cortar("fim", self.tocador.posicao()[0]))
+        linha = Gtk.Box(spacing=8)
+        for w in (self.tocar_b, self.tempo, Gtk.Box(hexpand=True), self.marca_a, self.marca_b):
+            linha.append(w)
+        self.tira = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=10, margin_bottom=10, margin_start=14, margin_end=14)
+        self.tira.append(self.corte)
+        self.tira.append(linha)
+        esquerda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        esquerda.append(palco)
+        esquerda.append(self.tira)
+
+        self.painel = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, width_request=350, hexpand=False)
+        corpo = Gtk.Box()
+        corpo.append(esquerda)
+        corpo.append(self.painel)
+
+        self.barra = Gtk.ProgressBar(hexpand=True, valign=Gtk.Align.CENTER, show_text=True)
+        parar = Gtk.Button(label="Cancelar")
+        parar.connect("clicked", lambda *_: self.cancelar())
+        self.andamento = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=14, margin_end=14)
+        self.andamento.append(self.barra)
+        self.andamento.append(parar)
+        self.barras = Adw.ToolbarView(content=corpo, reveal_bottom_bars=False)
+        self.barras.add_top_bar(topo)
+        self.barras.add_bottom_bar(self.andamento)
+        self.set_child(self.barras)
+        self.connect("hidden", lambda *_: janela.nav.get_visible_page() is self or self.fechar())
+
+    # --- abrir e fechar
+    def abrir(self, item: Item) -> None:
+        self.fechar()
+        self.vez += 1
+        self.item = item
+        self.e = dict(NEUTRO, qualidade=self._padrao("qualidade", ("alta", "boa", "menor")))
+        if item.tipo in (FOTO, VIDEO, AUDIO):
+            self.e["formato"] = self._padrao(item.tipo, [v for _, v in self._formatos()])
+        self.info = {"duracao": 0.0, "som": False, "imagem": item.tipo != AUDIO}
+        self.titulo.set_subtitle(os.path.basename(item.caminho))
+        self.quadro.ampliar = item.tipo == VIDEO
+        self.quadro.set_paintable(None)
+        self.quadro.definir_zoom(1.0)
+        self.recorte.set_visible(False)
+        self.nota.set_visible(item.tipo == AUDIO)
+        self.tira.set_visible(item.tipo in (VIDEO, AUDIO))
+        self.corte.set_size_request(-1, 130 if item.tipo == AUDIO else 64)
+        self.corte.limpar(0)
+        self.salvar_b.set_sensitive(False)
+        self.painel.set_child(None)
+        self.aplicar_previa()
+        threading.Thread(target=self._ler, args=(self.vez, item), daemon=True).start()
+
+    def _padrao(self, chave: str, validos) -> str:
+        v = self.janela.conf[chave]
+        return v if v in validos else NEUTRO.get(chave, "igual")
+
+    def _ler(self, vez: int, item: Item) -> None:
+        erro, textura, info = "", None, dict(self.info)
+        try:
+            if item.tipo in (FOTO, GIF):
+                textura = GlyGtk4.frame_get_texture(Gly.Loader.new(Gio.File.new_for_path(item.caminho)).load().next_frame())
+            if item.tipo != FOTO:
+                info = ler_midia(item.caminho)
+                if info["duracao"] <= 0:
+                    erro = "não deu para ler a duração deste arquivo"
+        except (GLib.Error, subprocess.SubprocessError, OSError) as x:
+            erro = getattr(x, "message", "") or str(x)
+        GLib.idle_add(self._leu, vez, info, textura, erro)
+
+    def _leu(self, vez: int, info: dict, textura, erro: str) -> bool:
+        if vez != self.vez or not self.item:
+            return GLib.SOURCE_REMOVE
+        if erro:
+            self.avisar(f"Não dá para editar: {erro}")
+            return GLib.SOURCE_REMOVE
+        self.info = info
+        self.textura = textura
+        self.e["fim"] = info["duracao"]
+        if textura:
+            self.quadro.set_paintable(textura)
+        self.montar_painel()
+        self.salvar_b.set_sensitive(True)
+        if self.item.tipo in (VIDEO, AUDIO):
+            self.corte.limpar(info["duracao"])
+            if self.item.tipo == VIDEO:
+                self.espera_quadro = self.tocador.pintura.connect("invalidate-contents", self._primeiro_quadro)
+            self.tocador.abrir(self.item.uri, False, imagem=self.item.tipo == VIDEO, tocar=False)
+            self.relogio = GLib.timeout_add(50, self._andar)
+            threading.Thread(target=self._desenhar_tira, args=(vez, self.item, info), daemon=True).start()
+        return GLib.SOURCE_REMOVE
+
+    def _primeiro_quadro(self, pintura) -> None:
+        if pintura.get_intrinsic_width() > 0:
+            pintura.disconnect(self.espera_quadro)
+            self.espera_quadro = 0
+            self.quadro.set_paintable(pintura)
+
+    def _desenhar_tira(self, vez: int, item: Item, info: dict) -> None:
+        def textura(*args):
+            r = subprocess.run(["nice", "-n", "10", FFMPEG, "-v", "error", "-nostdin", *args, "-frames:v", "1", "-f", "image2pipe",
+                                "-c:v", "png", "-"], capture_output=True, timeout=120)
+            return Gdk.Texture.new_from_bytes(GLib.Bytes.new(r.stdout)) if r.stdout else None
+
+        def por(campo, i, tx):
+            if vez == self.vez and tx:
+                if campo == "onda":
+                    self.corte.onda = tx
+                else:
+                    self.corte.vagas = 10
+                    self.corte.quadros[i] = tx
+                self.corte.queue_draw()
+        try:
+            for i in range(10 if item.tipo == VIDEO else 0):
+                if vez != self.vez:
+                    return
+                t = info["duracao"] * (i + .5) / 10
+                GLib.idle_add(por, "quadro", i, textura("-ss", f"{t:.2f}", "-i", item.caminho, "-vf", "scale=-2:96"))
+            if info["som"] and vez == self.vez:
+                GLib.idle_add(por, "onda", 0, textura("-i", item.caminho, "-filter_complex",
+                              "[0:a:0]aformat=channel_layouts=mono,showwavespic=s=1400x160:colors=#8fb4ff:scale=sqrt"))
+        except (subprocess.SubprocessError, OSError, GLib.Error):
+            pass
+
+    def fechar(self) -> None:
+        self.cancelar()
+        self.vez += 1
+        if self.relogio:
+            GLib.source_remove(self.relogio)
+            self.relogio = 0
+        if self.espera_quadro:
+            self.tocador.pintura.disconnect(self.espera_quadro)
+            self.espera_quadro = 0
+        self.tocador.parar()
+
+    # --- painel
+    def _formatos(self) -> list[tuple[str, str]]:
+        return {FOTO: [("Igual ao original", "igual"), ("JPG", "jpg"), ("PNG", "png"), ("WebP", "webp")],
+                GIF: [("GIF", "igual"), ("Vídeo MP4", "mp4")],
+                VIDEO: [("Vídeo MP4", "mp4"), ("GIF animado", "gif"), ("Só o som, MP3", "mp3"), ("Só o som, M4A", "m4a")],
+                AUDIO: [("Igual ao original", "igual"), ("MP3", "mp3"), ("M4A (AAC)", "m4a"), ("Opus", "opus"), ("FLAC", "flac"),
+                        ("WAV", "wav")]}[self.item.tipo]
+
+    def montar_painel(self) -> None:
+        self.montando = True
+        tipo, som = self.item.tipo, self.info["som"]
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=14, margin_bottom=18, margin_start=14, margin_end=14)
+        self.linhas: dict[str, Gtk.Widget] = {}
+
+        def grupo(titulo, *linhas, dica=""):
+            g = Adw.PreferencesGroup(title=titulo, description=dica)
+            for r in linhas:
+                g.add(r)
+            caixa.append(g)
+
+        def chave(k, titulo, dica=""):
+            r = Adw.SwitchRow(title=titulo, subtitle=dica, active=self.e[k])
+            r.connect("notify::active", lambda r, _: self.mudar(k, r.get_active()))
+            self.linhas[k] = r
+            return r
+
+        def numero(k, titulo, a, b, passo, casas=1, dica=""):
+            r = Adw.SpinRow.new_with_range(a, b, passo)
+            r.set_digits(casas)
+            r.set_title(titulo)
+            r.set_subtitle(dica)
+            r.set_value(self.e[k])
+            r.connect("notify::value", lambda r, _: self.mudar(k, round(r.get_value(), 3)))
+            self.linhas[k] = r
+            return r
+
+        def deslizar(k, titulo, a, b, marco):
+            r = Adw.ActionRow(title=titulo)
+            esc = Gtk.Scale(hexpand=True, width_request=140, draw_value=False, valign=Gtk.Align.CENTER,
+                            adjustment=Gtk.Adjustment(lower=a, upper=b, value=self.e[k], step_increment=.05))
+            esc.add_mark(marco, Gtk.PositionType.BOTTOM, None)
+            num = Gtk.Label(css_classes=["numeric", "dim-label"], width_chars=5, xalign=1)
+
+            def mudou(s):
+                v = round(s.get_value(), 2)
+                num.set_label(f"{(v if marco else 1 + v) * 100:.0f}%")
+                self.mudar(k, v)
+            esc.connect("value-changed", mudou)
+            num.set_label("100%")
+            r.add_suffix(esc)
+            r.add_suffix(num)
+            self.linhas[k] = esc
+            return r
+
+        def escolha(k, titulo, opcoes, dica=""):
+            r = Adw.ComboRow(title=titulo, subtitle=dica, model=Gtk.StringList.new([n for n, _ in opcoes]))
+            vs = [v for _, v in opcoes]
+            r.set_selected(vs.index(self.e[k]) if self.e[k] in vs else 0)
+            r.connect("notify::selected", lambda r, _: self.mudar(k, vs[r.get_selected()]))
+            self.linhas[k] = r
+            return r
+
+        if tipo in (VIDEO, AUDIO, GIF):
+            d = self.info["duracao"]
+            grupo("Trecho", numero("inicio", "Começa em (s)", 0, d, .1, 2), numero("fim", "Termina em (s)", 0, d, .1, 2),
+                  chave("tirar", "Tirar este trecho", "Remove o pedaço marcado e junta o resto"),
+                  *([chave("sem_reconverter", "Cortar sem reconverter", "Rápido e sem perda; o corte pode começar um pouco antes")]
+                    if tipo != GIF and Path(self.item.caminho).suffix.lower() not in (".flac", ".wav") else []))
+        if tipo != AUDIO:
+            giros = Adw.ActionRow(title="Girar e espelhar")
+            for icone, dica, f in (("object-rotate-left-symbolic", "Girar para a esquerda", lambda: self.girar(-1)),
+                                   ("object-rotate-right-symbolic", "Girar para a direita", lambda: self.girar(1)),
+                                   ("object-flip-horizontal-symbolic", "Espelhar na horizontal", lambda: self.espelhar(0)),
+                                   ("object-flip-vertical-symbolic", "Espelhar na vertical", lambda: self.espelhar(1))):
+                b = Gtk.Button(icon_name=icone, tooltip_text=dica, css_classes=["flat"], valign=Gtk.Align.CENTER)
+                b.connect("clicked", lambda _, f=f: f())
+                giros.add_suffix(b)
+            ops = [("Sem recorte", None), ("Livre", 0.0), ("Quadrado 1:1", 1.0), ("Paisagem 16:9", 16 / 9), ("Em pé 9:16", 9 / 16),
+                   ("4:3", 4 / 3), ("3:4", 3 / 4)]
+            rec = Adw.ComboRow(title="Recortar", subtitle="Arraste os cantos na imagem", model=Gtk.StringList.new([n for n, _ in ops]))
+            rec.connect("notify::selected", lambda r, _: self._recortar(ops[r.get_selected()][1]))
+            self.linhas["recorte"] = rec
+            grupo("Enquadrar", giros, rec)
+            grupo("Luz e cor", deslizar("brilho", "Brilho", -.5, .5, 0), deslizar("contraste", "Contraste", .4, 1.8, 1),
+                  deslizar("saturacao", "Cor", 0, 2, 1))
+        if tipo in (VIDEO, AUDIO, GIF):
+            grupo("Velocidade", escolha("velocidade", "Velocidade", [(f"{v:g}×".replace(".", ","), v) for v in
+                                                                      (1.0, .25, .5, .75, 1.25, 1.5, 2.0, 3.0, 4.0)]))
+        if som:
+            grupo("Som", *([chave("mudo", "Tirar o som")] if tipo == VIDEO else []), deslizar("volume", "Volume", 0, 3, 1),
+                  chave("normalizar", "Igualar o volume", "Deixa a altura da fala e da música no padrão da internet"),
+                  chave("ruido", "Diminuir o chiado", "Ruído constante, como ventilador"),
+                  dica="Igualar e diminuir o chiado só aparecem no arquivo salvo.")
+        if tipo in (VIDEO, AUDIO):
+            m = min(10.0, self.info["duracao"] / 2)
+            grupo("Começo e fim suaves", numero("entrada", "Surgir (s)", 0, m, .5), numero("saida", "Sumir (s)", 0, m, .5),
+                  dica="Só aparecem no arquivo salvo.")
+        alturas = [("Original", 0), ("1080p", 1080), ("720p", 720), ("480p", 480)]
+        if tipo == FOTO:
+            alturas = [("Original", 0), ("2160 px", 2160), ("1440 px", 1440), ("1080 px", 1080), ("720 px", 720)]
+        grupo("Salvar como", escolha("formato", "Formato", self._formatos()),
+              *([escolha("altura", "Tamanho", alturas, "Lado menor da imagem; nunca aumenta")] if tipo != AUDIO else []),
+              *([escolha("qualidade", "Qualidade", [("Alta", "alta"), ("Boa", "boa"), ("Arquivo menor", "menor")])] if tipo == VIDEO else []),
+              dica="A cópia de uma foto sai sem os dados da câmera e do local." if tipo == FOTO else "")
+        if tipo == VIDEO:
+            b = Gtk.Button(label="Salvar o quadro atual como foto", halign=Gtk.Align.CENTER)
+            b.connect("clicked", lambda *_: self.salvar_quadro())
+            caixa.append(b)
+        self.painel.set_child(caixa)
+        self.montando = False
+        self._sensibilidade()
+
+    def mudar(self, k: str, v) -> None:
+        if self.montando or self.e[k] == v:
+            return
+        self.e[k] = v
+        if k in ("inicio", "fim"):
+            self._acertar_trecho(k)
+        self.aplicar_previa()
+        self._sensibilidade()
+
+    def _sensibilidade(self) -> None:
+        if (r := self.linhas.get("sem_reconverter")) is not None:
+            r.set_sensitive(so_corte(self.e))
+        so_som = self.e["formato"] in CODECS_AUDIO and self.item.tipo == VIDEO
+        for k, ok in (("volume", not self.e["mudo"]), ("normalizar", not self.e["mudo"]), ("ruido", not self.e["mudo"]),
+                      ("mudo", not so_som), ("altura", not so_som), ("qualidade", self.e["formato"] == "mp4")):
+            if (r := self.linhas.get(k)) is not None:
+                r.set_sensitive(ok)
+
+    def aplicar_previa(self) -> None:
+        e = self.e
+        self.quadro.giro, self.quadro.espelhos, self.quadro.cor = e["giro"], (e["eh"], e["ev"]), None
+        if (e["brilho"], e["contraste"], e["saturacao"]) != (0.0, 1.0, 1.0):
+            s, c = e["saturacao"], e["contraste"]
+            m = []
+            for i in range(3):  # linha = canal de entrada; coluna = canal de saída
+                m += [c * ((1 - s) * LUMA[i] + (s if i == j else 0)) for j in range(3)] + [0.0]
+            d = .5 - .5 * c + e["brilho"]
+            self.quadro.cor = (Graphene.Matrix().init_from_float(m + [0.0, 0.0, 0.0, 1.0]), Graphene.Vec4().init(d, d, d, 0))
+        self.quadro.queue_draw()
+        self.recorte.queue_draw()
+        self.corte.inicio, self.corte.fim, self.corte.tirar = e["inicio"], e["fim"], e["tirar"]
+        self.corte.queue_draw()
+        ganho = 0.0 if e["mudo"] else e["volume"]
+        if ganho != self.tocador.ganho:
+            self.tocador.ganho = ganho
+            self.tocador._som()
+        if e["velocidade"] != self.tocador.taxa:
+            self.tocador.taxa = e["velocidade"]
+            self.tocador.ir_para(self.tocador.posicao()[0])
+
+    # --- enquadrar
+    def girar(self, passo: int) -> None:
+        self.e["giro"] = (self.e["giro"] + passo) % 4
+        if self.e["recorte"]:
+            x, y, w, h = self.recorte.r
+            self.e["recorte"] = self.recorte.r = (1 - y - h, x, h, w) if passo > 0 else (y, 1 - x - w, h, w)
+            self.recorte.proporcao = 1 / self.recorte.proporcao if self.recorte.proporcao else 0.0
+        self.aplicar_previa()
+        self._sensibilidade()
+
+    def espelhar(self, eixo: int) -> None:
+        if self.e["recorte"]:
+            x, y, w, h = self.recorte.r
+            self.e["recorte"] = self.recorte.r = (x, 1 - y - h, w, h) if eixo else (1 - x - w, y, w, h)
+        k = ("eh", "ev")[eixo ^ (self.e["giro"] % 2)]  # deitada, a horizontal da tela é a vertical da imagem
+        self.e[k] = not self.e[k]
+        self.aplicar_previa()
+        self._sensibilidade()
+
+    def _recortar(self, proporcao: float | None) -> None:
+        if self.montando:
+            return
+        self.recorte.set_visible(proporcao is not None)
+        if proporcao is None:
+            self.mudar("recorte", None)
+        else:
+            self.recorte.usar(proporcao)
+
+    # --- trecho
+    def _acertar_trecho(self, mexeu: str) -> None:
+        e, total = self.e, self.info["duracao"]
+        minimo = min(.1, total)
+        if mexeu == "inicio":
+            e["inicio"] = min(max(0.0, e["inicio"]), total - minimo)
+            e["fim"] = max(e["fim"], e["inicio"] + minimo)
+        else:
+            e["fim"] = min(max(minimo, e["fim"]), total)
+            e["inicio"] = min(e["inicio"], e["fim"] - minimo)
+        self.montando = True
+        for k in ("inicio", "fim"):
+            self.linhas[k].set_value(e[k])
+        self.montando = False
+
+    def _cortar(self, alca: str, t: float) -> None:
+        self.mudar(alca, round(t, 3))
+        self._buscar(self.e[alca])
+
+    def _buscar(self, t: float) -> None:
+        self.tocador.ir_para(t)
+        self.corte.agora = t
+        self.corte.queue_draw()
+
+    def _andar(self) -> bool:
+        """Toca só o que vai ficar: volta ao começo do trecho, ou pula o pedaço tirado."""
+        agora, total = self.tocador.posicao()
+        e = self.e
+        if self.tocador.tocando and total:
+            if e["tirar"] and e["inicio"] <= agora < e["fim"] - .05:
+                if e["fim"] < total - .1:
+                    self.tocador.ir_para(e["fim"])
+                else:
+                    self._acabou()
+            elif not e["tirar"] and agora >= e["fim"] - .02 and e["fim"] < total - .1:
+                self.tocador.ir_para(e["inicio"])
+            elif not e["tirar"] and agora < e["inicio"] - .3:
+                self.tocador.ir_para(e["inicio"])
+        if abs(agora - self.corte.agora) > .01 and not self.corte.alca:
+            self.corte.agora = agora
+            self.corte.queue_draw()
+        hms = Tocador._hms
+        self.tempo.set_label(f"{hms(agora)},{int(agora * 10) % 10} · fica com {hms(duracao_final(e, self.info['duracao']))}")
+        return GLib.SOURCE_CONTINUE
+
+    def _acabou(self) -> None:
+        self.tocador.ir_para(0 if self.e["tirar"] else self.e["inicio"])
+
+    def _falhou_previa(self, motivo: str) -> None:
+        self.avisar(f"Sem prévia deste arquivo ({motivo}); ainda dá para salvar")
+
+    # --- salvar
+    def avisar(self, texto: str) -> None:
+        self.janela.avisos.add_toast(Adw.Toast(title=GLib.markup_escape_text(texto)))
+
+    def salvar_quadro(self) -> None:
+        """Um JPG do ponto em que o vídeo está, com o enquadramento e a cor escolhidos."""
+        t = self.tocador.posicao()[0]
+        self._exportar(dict(self.e, formato="jpg"), quadro=t)
+
+    def salvar(self) -> None:
+        if self.item and self.salvar_b.get_sensitive():
+            self._exportar(dict(self.e))
+
+    def _exportar(self, e: dict, quadro: float | None = None) -> None:
+        if self.processo or self.barras.get_reveal_bottom_bars():
+            return
+        if self.tocador.tocando:
+            self.tocador.alternar()
+        self.cancelado = False
+        self.salvar_b.set_sensitive(False)
+        self.painel.set_sensitive(False)
+        self.zerar.set_sensitive(False)
+        self.barra.set_fraction(0)
+        self.barra.set_text("Salvando…")
+        self.barras.set_reveal_bottom_bars(True)
+        textura = self.textura if self.item.tipo == FOTO else None
+        threading.Thread(target=self._trabalhar, args=(self.item, e, dict(self.info), textura, quadro), daemon=True).start()
+
+    def _trabalhar(self, item: Item, e: dict, info: dict, textura, quadro) -> None:
+        pasta = pasta_de_saida(item.caminho)
+        ext = extensao(FOTO if quadro is not None else item.tipo, item.caminho, e["formato"])
+        if e["sem_reconverter"] and so_corte(e) and quadro is None:
+            ext = Path(item.caminho).suffix[1:]
+        parcial = entrada = ""
+        salvo, erro = "", ""
+        try:
+            fd, parcial = tempfile.mkstemp(prefix=".sidera-galeria-", suffix=f".{ext}", dir=pasta)
+            os.close(fd)
+            self.temporario = parcial
+            origem = item.caminho
+            if textura:  # o ffmpeg recebe a foto já aberta: vale para HEIC, AVIF, JXL e SVG, e na posição certa
+                fd, entrada = tempfile.mkstemp(suffix=".png")
+                os.close(fd)
+                textura.save_to_png(entrada)
+                origem = entrada
+            if quadro is not None:
+                cmd = comando(FOTO, origem, parcial, e, info)
+                i = cmd.index("-i")
+                cmd[i:i] = ["-ss", f"{quadro:.3f}"]
+            else:
+                cmd = comando(item.tipo, origem, parcial, e, info)
+            with tempfile.TemporaryFile("w+") as falhas:
+                p = subprocess.Popen(["nice", "-n", "10", *cmd], stdout=subprocess.PIPE, stderr=falhas, text=True)
+                self.processo = p
+                if self.cancelado:
+                    p.terminate()
+                fim = duracao_final(e, info["duracao"])
+                for linha in p.stdout:
+                    if linha.startswith("out_time_us=") and linha[12:].strip().isdigit() and item.tipo != FOTO:
+                        GLib.idle_add(self._progresso, min(1.0, int(linha[12:]) / 1e6 / fim))
+                rc = p.wait()
+                falhas.seek(0)
+                texto = falhas.read().strip()
+            if self.cancelado:
+                erro = "cancelado"
+            elif rc or not os.path.getsize(parcial):
+                erro = (texto.splitlines() or ["o ffmpeg não gerou nada"])[-1][:160]
+            else:
+                salvo = guardar(parcial, pasta, Path(item.caminho).stem, ext)
+        except (OSError, GLib.Error) as x:
+            erro = str(x)
+        finally:
+            self.processo = None
+            self.temporario = ""
+            for t in (parcial, entrada):
+                if t:
+                    Path(t).unlink(missing_ok=True)
+        GLib.idle_add(self._terminou, item, salvo, erro, quadro is not None)
+
+    def _progresso(self, f: float) -> bool:
+        self.barra.set_fraction(f)
+        self.barra.set_text(f"Salvando… {f * 100:.0f}%")
+        return GLib.SOURCE_REMOVE
+
+    def _terminou(self, item: Item, salvo: str, erro: str, quadro: bool) -> bool:
+        self.barras.set_reveal_bottom_bars(False)
+        self.painel.set_sensitive(True)
+        self.zerar.set_sensitive(True)
+        self.salvar_b.set_sensitive(True)
+        if salvo and quadro:
+            self.avisar(f"Quadro salvo: {os.path.basename(salvo)}")
+        elif salvo:
+            self.janela.salvou(salvo)
+        elif erro != "cancelado":
+            self.avisar(f"Não salvou: {erro}")
+        return GLib.SOURCE_REMOVE
+
+    def cancelar(self) -> None:
+        self.cancelado = True
+        if p := self.processo:
+            p.terminate()
+
+    # --- teclado
+    def tecla(self, tecla: int, ctrl: bool, shift: bool) -> bool:
+        nome = (Gdk.keyval_name(Gdk.keyval_to_lower(tecla)) or "").lower()
+        if ctrl:
+            if nome == "s":
+                self.salvar()
+            return nome == "s"
+        if nome == "escape":
+            self.janela.nav.pop()
+            return True
+        foco = self.janela.get_focus()
+        if isinstance(foco, Gtk.Editable) or not self.salvar_b.get_sensitive():  # digitando um número
+            return False
+        t = self.tocador
+        passo = .04 if shift else 1
+        acoes = {"n": lambda: self._cortar("inicio", t.posicao()[0]), "m": lambda: self._cortar("fim", t.posicao()[0]),
+                 "space": t.alternar, "comma": lambda: self._buscar(max(0, t.posicao()[0] - passo)),
+                 "period": lambda: self._buscar(t.posicao()[0] + passo),
+                 "less": lambda: self._buscar(max(0, t.posicao()[0] - .04)), "greater": lambda: self._buscar(t.posicao()[0] + .04)}
+        if self.item.tipo not in (VIDEO, AUDIO) or nome not in acoes:
+            return False
+        acoes[nome]()
+        return True
+
+
+
 class Janela(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Galeria", default_width=1120, default_height=740)
         self.conf = ler_conf()
+        self.salvo = dict(self.conf)
+        TAMANHO["lado"] = min(400, max(90, self.conf["lado"]))
         self.minis = Miniaturas()
         self.itens: list[Item] = []
         self.parar = threading.Event()
         self.pasta = ""
         self.abrir_em = None
+        self.editar_ao_abrir = False
 
         # Aba Fotos (tudo junto) e aba Álbuns (uma pasta = um álbum)
         self.rolo = self.rolo_aberto = Rolo(self)
@@ -948,6 +2050,10 @@ class Janela(Adw.ApplicationWindow):
         topo.pack_start(abrir)
         topo.pack_end(self._opcoes())
         topo.pack_end(self._botao_tocar())
+        roda = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL)
+        roda.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        roda.connect("scroll", self._roda)
+        self.pilha.add_controller(roda)
         barras = Adw.ToolbarView(content=self.pilha)
         barras.add_top_bar(topo)
 
@@ -964,7 +2070,10 @@ class Janela(Adw.ApplicationWindow):
         self.nav.add(self.pagina_album)
         self.visor = Visor(self)
         self.nav.add(self.visor)
-        self.set_content(self.nav)
+        self.editor = Editor(self)
+        self.nav.add(self.editor)
+        self.avisos = Adw.ToastOverlay(child=self.nav)
+        self.set_content(self.avisos)
 
         teclas = Gtk.EventControllerKey()
         teclas.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
@@ -989,9 +2098,30 @@ class Janela(Adw.ApplicationWindow):
         seg.set_subtitle("No “Reproduzir tudo”")
         seg.set_value(self.conf["segundos"])
         seg.connect("notify::value", lambda r, _: self.conf.update(segundos=int(r.get_value())))
-        lista.append(sub)
-        lista.append(seg)
+        lado = Adw.SpinRow.new_with_range(90, 400, 10)
+        lado.set_title("Tamanho das miniaturas")
+        lado.set_subtitle("Ou Ctrl e a roda do mouse")
+        lado.set_value(TAMANHO["lado"])
+        lado.connect("notify::value", lambda r, _: self.tamanho(int(r.get_value())))
+        self.linha_lado = lado
+        for r in (sub, seg, lado):
+            lista.append(r)
         return Gtk.MenuButton(icon_name="open-menu-symbolic", tooltip_text="Opções", popover=Gtk.Popover(child=lista))
+
+    def tamanho(self, lado: int) -> None:
+        lado = min(400, max(90, lado))
+        if lado == TAMANHO["lado"]:
+            return
+        self.conf["lado"] = TAMANHO["lado"] = lado
+        self.linha_lado.set_value(lado)
+        for grade in (self.rolo.grade, self.rolo_album.grade, self.grade_albuns):
+            grade.set_factory(fabrica_de(grade.celula, self.minis))
+
+    def _roda(self, c, _, dy) -> bool:
+        if c.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK:
+            self.tamanho(TAMANHO["lado"] + (-20 if dy > 0 else 20))
+            return True
+        return False
 
     def _subpastas(self, ligar: bool) -> None:
         self.conf["subpastas"] = ligar
@@ -1011,11 +2141,12 @@ class Janela(Adw.ApplicationWindow):
         self.nav.push_by_tag("album")
 
     # --- pasta
-    def abrir(self, arquivo: Gio.File) -> bool:
+    def abrir(self, arquivo: Gio.File, editar: bool = False) -> bool:
         caminho = arquivo.get_path()
         if not caminho:
             return False
         caminho = os.path.abspath(caminho)
+        self.editar_ao_abrir = editar
         self.nav.pop_to_tag("grade")
         if os.path.isdir(caminho):
             self.conf["pasta"] = caminho
@@ -1039,7 +2170,7 @@ class Janela(Adw.ApplicationWindow):
 
     def _leu(self, itens: list[Item]) -> None:
         self.itens = itens
-        self.albuns.splice(0, self.albuns.get_n_items(), separar_albuns(itens))
+        self.albuns.splice(0, self.albuns.get_n_items(), separar_albuns([i for i in itens if i.tipo != AUDIO]))
         self._mostrar_fotos(limpar_filtro=bool(self.abrir_em))
         self.pilha.set_visible_child_name(self.conf["aba"] if itens else "vazio")
         if self.abrir_em:
@@ -1047,12 +2178,14 @@ class Janela(Adw.ApplicationWindow):
             for i in range(modelo.get_n_items()):
                 if modelo.get_item(i).caminho == self.abrir_em:
                     self.ver(self.rolo, i)
+                    if self.editar_ao_abrir:
+                        self.visor.editar()
                     break
             self.abrir_em = None
 
     def _mostrar_fotos(self, limpar_filtro: bool = False) -> None:
         self.rolo.definir([i for i in self.itens if self.conf["subpastas"] or os.path.dirname(i.caminho) == self.pasta],
-                          limpar_filtro)
+                          limpar_filtro, tipo_de(self.abrir_em) if self.abrir_em else "")
 
     def escolher(self) -> None:
         d = Gtk.FileDialog(title="Escolher pasta", initial_folder=Gio.File.new_for_path(self.pasta or pasta_imagens()))
@@ -1076,6 +2209,19 @@ class Janela(Adw.ApplicationWindow):
             self.ver(rolo, 0)
             self.visor.reproduzir_tudo(True)
 
+    def editar(self, item: Item) -> None:
+        self.nav.push_by_tag("editor")
+        self.editor.abrir(item)
+
+    def salvou(self, caminho: str) -> None:
+        """Uma cópia editada ficou pronta: entra na galeria e aparece no visor."""
+        item = Item(caminho, tipo_de(caminho), int(os.stat(caminho).st_mtime))
+        self.itens.insert(0, item)
+        if self.nav.get_visible_page() is self.editor:
+            self.nav.pop()
+            self.visor.mostrar_novo(item)
+        self.avisos.add_toast(Adw.Toast(title=GLib.markup_escape_text(f"Salvo: {os.path.basename(caminho)}")))
+
     def voltou(self, i: int) -> None:
         self.rolo_aberto.focar(i)
 
@@ -1083,6 +2229,8 @@ class Janela(Adw.ApplicationWindow):
         ctrl = bool(estado & Gdk.ModifierType.CONTROL_MASK)
         if self.nav.get_visible_page() is self.visor:
             return self.visor.tecla(tecla, ctrl)
+        if self.nav.get_visible_page() is self.editor:
+            return self.editor.tecla(tecla, ctrl, bool(estado & Gdk.ModifierType.SHIFT_MASK))
         nome = (Gdk.keyval_name(Gdk.keyval_to_lower(tecla)) or "").lower()
         if ctrl and nome == "o":
             self.escolher()
@@ -1091,6 +2239,8 @@ class Janela(Adw.ApplicationWindow):
             self.ler(self.pasta)
         elif not ctrl and nome == "b":
             self.reproduzir()
+        elif not ctrl and nome in ("a", "s"):
+            self.tamanho(TAMANHO["lado"] + (20 if nome == "s" else -20))
         elif not ctrl and nome in ("n", "m") and self.nav.get_visible_page() is not self.pagina_album:
             self.abas.set_active_name("fotos" if nome == "n" else "albuns")
         else:
@@ -1099,14 +2249,19 @@ class Janela(Adw.ApplicationWindow):
 
     def _fechar(self, *_) -> bool:
         self.parar.set()
+        self.editor.fechar()
         self.visor.tocador.encerrar()
-        gravar_conf(self.conf)
+        if self.editor.temporario:
+            Path(self.editor.temporario).unlink(missing_ok=True)
+        self.editor.tocador.encerrar()
+        # Só o que mudou aqui: o app Sidera pode ter mexido no resto com a galeria aberta.
+        gravar_conf({**ler_conf(), **{k: v for k, v in self.conf.items() if v != self.salvo[k]}})
         return False
 
 
 class App(Adw.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         GLib.set_application_name("Galeria")
         Gst.init(None)
 
@@ -1128,10 +2283,16 @@ class App(Adw.Application):
             j.ler(guardada if os.path.isdir(guardada) else pasta_imagens())
         j.present()
 
-    def do_open(self, arquivos, _n, _dica):
+    def do_command_line(self, linha) -> int:
+        args = linha.get_arguments()[1:]
+        alvos = [a for a in args if not a.startswith("--")]
+        if not alvos:
+            self.activate()
+            return 0
         j = self._janela()
-        j.abrir(arquivos[0])
+        j.abrir(linha.create_file_for_arg(alvos[0]), editar="--editar" in args)
         j.present()
+        return 0
 
 
 if __name__ == "__main__":

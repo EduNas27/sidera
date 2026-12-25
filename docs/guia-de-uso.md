@@ -13,6 +13,8 @@ Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no termin
 - [Digital](#digital)
 - [Página inicial do Firefox](#página-inicial-do-firefox)
 - [Sidera Galeria](#sidera-galeria)
+- [Arquivos (Luciole)](#arquivos-luciole)
+- [Vésper, a mascote](#vésper-a-mascote)
 - [Perfis por notebook](#perfis-por-notebook)
 - [Desfazer e recuperar](#desfazer-e-recuperar)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
@@ -61,7 +63,8 @@ sumir da barra: App → Barra e dock → Botão do Sidera → Pôr na barra.
 | Digital | Desenho das duas mãos: clicar num dedo cadastra (anel com os toques) ou testa; apagar um dedo ou todos; outras pessoas em contas próprias; onde a digital vale (bloqueio, login, sudo, janelas de administrador). |
 | Atalhos | Adicionar atalho (abrir um app, rodar um comando ou uma ação do sistema, com nome opcional); ✎ edita nome, ação e tecla ou remove (com Desfazer); clicar na tecla só troca a combinação (prévia de 15 s), inclusive Fn e mídia; conflitos são avisados. |
 | Navegador | Página inicial do Sidera no Firefox (nova aba e janela nova): ligar/desligar, instalar a ligação com o Firefox (senha uma vez), fundo (imagem, papel de parede atual ou nenhum, com as cores tiradas dela), avatar (do sistema, imagem ou nenhum) e abrir as configurações da página. |
-| Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais (passo e aviso na tela do brilho), sons, bateria, miniaturas de arquivos do Luciole (ligar/desligar, limite, limpar cache, corrigir vídeos), enviar para o celular pelo KDE Connect (botão direito no Luciole → Scripts → Enviar para o aparelho; Atualizar aparelhos depois de parear outro), backup. |
+| Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais (passo e aviso na tela do brilho), sons, bateria, foto do perfil, backup. |
+| Arquivos e mídia | Gerenciador de arquivos (Luciole), Sidera Galeria, aplicativos padrão, miniaturas (limite, limpar cache, corrigir vídeos) e enviar para o celular pelo KDE Connect. |
 | Sobre e diagnóstico | Versões, validar tudo, registros, relatório sem dados pessoais, restaurar o último funcionando, perfis. |
 | Ajuda | Este guia, o guia rápido, a referência técnica e o que cada opção faz. |
 
@@ -168,7 +171,7 @@ imagem de fundo e um céu estrelado discreto.
 
 ## Sidera Galeria
 
-Fotos, GIFs e vídeos da pasta num rolo só, como a galeria do celular. Abra **Sidera Galeria** no
+Fotos, GIFs, vídeos e áudios da pasta num rolo só, como a galeria do celular, com zoom e editor. Abra **Sidera Galeria** no
 launcher; a pasta 🗀 escolhe outro lugar (fica lembrado) e Tudo, Fotos, Vídeos e GIFs filtram.
 A aba **Álbuns** mostra cada pasta como um álbum, com capa, nome e quantidade; o álbum aberto tem os
 mesmos filtros e o mesmo ▶. Clique numa miniatura e deslize: vídeo e GIF já saem tocando. **Reproduzir tudo** (▶ na grade)
@@ -181,9 +184,47 @@ passa a pasta inteira sozinho e recomeça no fim. O menu ☰ tem *Incluir subpas
 | `,` / `.` | Voltar / avançar 5 s |
 | `C` / `V`, `X` | Volume − / +, mudo |
 | `B` | Reproduzir tudo |
-| `Z` ou dois cliques, `Ctrl`+roda | Zoom na foto |
+| `A` / `S`, roda com `Ctrl`, pinça | Zoom − / +, em fotos e vídeos (na grade, muda o tamanho das miniaturas) |
+| `Z` ou dois cliques, `0`, `1` | Aproximar ou voltar, ajustar à janela, tamanho real |
+| `D` ou `E` | Editar |
 | `F` ou `F11`, `Esc` | Tela cheia, voltar |
 | `F5` | Reler a pasta |
+
+Com a imagem aproximada, arraste para andar por ela. **Áudios** têm filtro próprio na grade.
+
+### Editar
+
+Abra o arquivo e clique no lápis, ou use o botão direito no Luciole → **Scripts → Editar na Galeria**.
+O original nunca muda: **Salvar cópia** (`Ctrl+S`) cria "nome (editado)" na mesma pasta.
+
+| Arquivo | O que dá para fazer |
+|---|---|
+| Foto | Girar, espelhar, recortar (livre ou em proporção), brilho, contraste, cor, tamanho e formato (JPG, PNG, WebP) |
+| Vídeo | Tudo da foto, mais: ficar com um trecho ou tirar um pedaço, velocidade, som (volume, igualar, diminuir chiado, sem som), começo e fim suaves, salvar como GIF ou só o som, guardar um quadro como foto |
+| Áudio | Trecho, velocidade, volume, igualar, diminuir chiado, começo e fim suaves e formato (MP3, M4A, Opus, FLAC, WAV) |
+
+No editor: `N` e `M` marcam começo e fim, `Espaço` toca, `,` e `.` andam um pouco, `Esc` sai. *Cortar sem
+reconverter* é rápido e não perde qualidade, mas o corte pode começar um pouco antes. A cópia de uma foto
+sai sem os dados da câmera e do local. Precisa do `ffmpeg`.
+
+As preferências ficam em **App → Arquivos e mídia → Sidera Galeria**.
+
+## Arquivos (Luciole)
+
+**App → Arquivos e mídia** reúne o gerenciador de arquivos:
+
+- **Exibição:** lista, grade ou colunas, tamanho dos ícones, ordem, ocultos, prévia, datas.
+- **Uso:** um ou dois cliques, o que acontece ao digitar e ao arrastar, confirmações, abas.
+- **Aparência:** cores da paleta do Sidera, opacidade, barra lateral e botões.
+- **Colunas** da lista e a **janela de escolher arquivo** dos programas.
+- **Aplicativos padrão:** qual programa abre fotos, vídeos, músicas, PDF, texto, compactados e links.
+- **Miniaturas** e **Enviar para o celular**.
+
+## Vésper, a mascote
+
+A Vésper tem 18 papéis de parede em **App → Papel de parede → Vésper, a mascote** (e em Tela de bloqueio):
+um por roupa, cabelo curto, jovem, madura, Yandere, chibi e o elenco todo. A companheira de tela é um
+pacote à parte e opcional.
 
 Para outro computador: `ferramentas/pacotes-galeria/gerar.sh` gera o `.rpm` (`sudo dnf install ./arquivo.rpm`)
 e a AppImage em `~/.local/opt/sidera-galeria`. A AppImage usa o GTK 4, o GStreamer e o glycin do sistema e
@@ -204,7 +245,7 @@ perfil deste notebook, exportar (um arquivo `.json` em Documentos) e importar.
 | Atualizei o sistema e algo quebrou | Notificação do login → Restaurar último funcionando, ou App → Sobre e diagnóstico. |
 | Quero voltar o sistema inteiro | App → Sistema → Backup: pontos do snapper e Btrfs Assistant. |
 | Brilho sumiu da Central | App → Notificações e Central → Central: abas → ligue a aba Monitor (o slider de brilho só existe nela). As teclas Fn de brilho funcionam sempre. |
-| Vídeos sem miniatura no Luciole | App → Sistema → Miniaturas: se aparecer "Vídeo H.264: NÃO", clique em Corrigir (troca o ffmpeg-free pelo ffmpeg do RPM Fusion, pede a senha); depois Limpar cache e reabra a pasta. |
+| Vídeos sem miniatura no Luciole | App → Arquivos e mídia → Miniaturas: se aparecer "Vídeo H.264: NÃO", clique em Corrigir (troca o ffmpeg-free pelo ffmpeg do RPM Fusion, pede a senha); depois Limpar cache e reabra a pasta. |
 | A digital parou no sudo, no login ou nas janelas de administrador | App → Digital: se houver aviso, clique em Reaplicar (e em Atualizar ajudante, se aparecer). A senha sempre funciona. Para desligar, use as chaves de "Onde a digital vale". |
 | Gravação aparece como indisponível | Falta o driver de vídeo do RPM Fusion: veja [Instalação](referencia-tecnica.md#instalação). |
 | Microfone chiando ou estourado na gravação | Baixe o volume de entrada no painel de áudio do Noctalia (uns 35%). |

@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=Sidera Galeria
-GenericName=Galeria de fotos e vídeos
-Comment=Fotos, GIFs e vídeos da pasta num rolo só
+GenericName=Galeria e editor de fotos, vídeos e áudios
+Comment=Fotos, GIFs, vídeos e áudios da pasta, com zoom e edição
 Exec=sh -c "exec \\$HOME/.local/bin/sidera-galeria \\"\\$@\\"" sidera-galeria %f
 Icon=multimedia-photo-viewer
 Terminal=false
 StartupWMClass=local.sidera.Galeria
 Categories=Graphics;Viewer;
-Keywords=galeria;fotos;vídeos;gif;mp4;imagens;rolo;sidera;
+Keywords=galeria;fotos;vídeos;áudio;gif;mp4;mp3;imagens;rolo;editar;cortar;recortar;zoom;sidera;
 MimeType=image/jpeg;image/png;image/webp;image/gif;image/heic;image/heif;image/avif;image/bmp;image/tiff;image/jxl;video/mp4;video/quicktime;video/x-matroska;video/webm;video/x-msvideo;video/3gpp;video/mpeg;

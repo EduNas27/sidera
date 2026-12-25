@@ -1,6 +1,6 @@
 # Todas as opções do Sidera
 
-São 293 opções em 34 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
+São 391 opções em 41 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
 
 O sinal + marca o que fica em **Mais opções** no app. No terminal (`sidera`) aparece tudo.
 
@@ -387,6 +387,152 @@ Os botões redondos da aba Início, na ordem (até seis). Nenhum = vaga vazia.
 |  | Atalho 5 | Nenhum, Wi-Fi, Bluetooth, Áudio, Microfone (mudo), Mídia, Não perturbe, Perfil de energia, Luz noturna, Cafeína (não deixa dormir), Modo escuro/claro, Layout do teclado, Área de transferência, Papel de parede, Tempo de tela, Sistema, Clima, Sessão (desligar, sair) | do aparelho | Botão 5 da aba Início. |
 |  | Atalho 6 | Nenhum, Wi-Fi, Bluetooth, Áudio, Microfone (mudo), Mídia, Não perturbe, Perfil de energia, Luz noturna, Cafeína (não deixa dormir), Modo escuro/claro, Layout do teclado, Área de transferência, Papel de parede, Tempo de tela, Sistema, Clima, Sessão (desligar, sair) | do aparelho | Botão 6 da aba Início. |
 
+## Vídeo destacado e tela compartilhada
+
+Picture-in-Picture do navegador e a moldura de quem está sendo gravado. Vale para as próximas janelas.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Canto do vídeo destacado | Embaixo, à direita, Embaixo, à esquerda, Em cima, à direita, Em cima, à esquerda | Embaixo, à direita | Onde o vídeo do navegador aparece ao ser destacado. |
+|  | Tamanho do vídeo destacado | 15% a 60% | 28% | Parte da tela que o vídeo destacado ocupa ao abrir. |
+|  | Em todas as áreas | liga ou desliga | ligado | O vídeo destacado acompanha você ao trocar de área. |
+|  | Ir para o vídeo ao abrir | liga ou desliga | desligado | Desligado, ele abre sem tirar você do que está digitando. |
+|  | Moldura da janela compartilhada | Sem moldura, Vermelha, Laranja, Verde, Roxa | Vermelha | Cor em volta da janela que está sendo compartilhada ou gravada. Só você vê. |
+
+## Arquivos: exibição
+
+Como as pastas aparecem no Luciole. Vale para as próximas pastas abertas.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Ver as pastas em | Lista, Grade, Colunas | Grade | Lista com detalhes, grade de ícones ou colunas lado a lado. |
+|  | Tamanho dos ícones na grade | 32 px, 48 px, 64 px, 80 px, 96 px, 128 px, 160 px, 192 px, 256 px | 96 px | Tamanho inicial; Ctrl e a roda do mouse mudam na hora. |
+|  | Ordenar por | Nome, Data, Tamanho, Tipo, Criação, Último acesso | Nome | Ordem inicial dos arquivos. |
+|  | Ordem invertida | liga ou desliga | desligado | Do maior para o menor, ou do mais novo para o mais antigo. |
+|  | Mostrar arquivos ocultos | liga ou desliga | ligado | Os que começam com ponto. Ctrl+H alterna na hora. |
+|  | Prévia ao lado | liga ou desliga | ligado | Painel com a imagem e os dados do arquivo selecionado. |
+|  | Espaço entre as linhas | Compacto, Confortável | Compacto | Confortável deixa as linhas mais altas. |
+|  | Agrupar por | Não agrupar, Tipo, Data | Não agrupar | Separa os arquivos com títulos. |
+|  | Pastas primeiro | liga ou desliga | ligado | Pastas antes dos arquivos. |
+| + | Lembrar a visão de cada pasta | liga ou desliga | desligado | Cada pasta guarda a própria ordem e o próprio modo. |
+| + | Ocultos no fim | liga ou desliga | desligado | Os ocultos ficam depois dos outros. |
+| + | Mostrar cópias de segurança | liga ou desliga | ligado | Arquivos que terminam com ~. |
+| + | Largura da prévia (px) | 208 a 800 | 320 | Largura do painel de prévia. |
+| + | Ícones na lista | Automático, 16 px, 20 px, 24 px, 28 px, 32 px, 40 px, 48 px, 64 px | Automático | Tamanho dos ícones no modo lista. |
+| + | Ícones nas colunas | Automático, 16 px, 20 px, 24 px, 28 px, 32 px, 40 px, 48 px, 64 px | Automático | Tamanho dos ícones no modo colunas. |
+| + | Largura das colunas (px) | 180 a 800 | 260 | Largura de cada coluna no modo colunas. |
+| + | Abrir pastas dentro da lista | liga ou desliga | desligado | Uma seta abre a pasta ali mesmo, no modo lista. |
+| + | Nome comprido | Corta o meio, Corta o fim | Corta o meio | Cortar o meio deixa à vista o começo e a extensão. |
+| + | Datas | 2026-12-25 14:30, Hoje, 14:30, Há 5 minutos | 2026-12-25 14:30 | Jeito de escrever as datas nas listas. |
+| + | Relógio | 24 horas, 12 horas | 24 horas | Formato da hora dos arquivos. |
+| + | Tamanho embaixo do nome | liga ou desliga | desligado | Só no modo grade. |
+| + | Tipo embaixo do nome | liga ou desliga | desligado | Só no modo grade. |
+| + | Data embaixo do nome | liga ou desliga | desligado | Só no modo grade. |
+| + | Emblemas nos ícones | liga ou desliga | ligado | Sinais de atalho, sem permissão e outros. |
+| + | Espaço entre os selecionados | liga ou desliga | ligado | Desligado, a seleção vira um bloco só. |
+
+## Arquivos: uso
+
+O que os cliques, o teclado e o arrastar fazem no Luciole. Vale na hora.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Abrir com | Dois cliques, Um clique | Dois cliques | Quantos cliques abrem um arquivo ou uma pasta. |
+|  | Ao digitar na pasta | Buscar em tudo, Filtrar esta pasta, Pular para o nome | Buscar em tudo | Buscar em tudo olha também as subpastas. |
+|  | Ao arrastar e soltar | Perguntar, Copiar, Mover | Perguntar | Ctrl, Shift e Alt continuam escolhendo na hora. |
+|  | Abrir zip como pasta | liga ou desliga | ligado | Desligado, abre no programa de compactados. |
+|  | Confirmar antes de apagar de vez | liga ou desliga | ligado | Pergunta antes de apagar sem passar pela lixeira. |
+|  | Confirmar antes de ejetar | liga ou desliga | ligado | Pergunta antes de desmontar pendrive ou disco. |
+|  | Reabrir as últimas abas | liga ou desliga | desligado | Volta com as abas da última janela fechada. |
+|  | Uma janela só | liga ou desliga | desligado | Tudo abre em abas da mesma janela. |
+| + | Ir para a aba nova | liga ou desliga | ligado | Ao abrir uma pasta em outra aba, já muda para ela. |
+| + | Mostrar “Apagar de vez” no menu | liga ou desliga | desligado | Aparece junto de “Mover para a lixeira”. |
+| + | Lembrar os arquivos recentes | liga ou desliga | ligado | Guarda o que você abriu na lista Recentes. |
+| + | Calcular o tamanho das pastas | liga ou desliga | ligado | Desligar poupa disco em pastas enormes. |
+| + | Limite por pasta | 10 mil itens, 100 mil, 1 milhão, 10 milhões, Sem limite | 1 milhão | Acima disso o tamanho aparece parcial, com ≥. |
+| + | Editar o caminho com um clique | liga ou desliga | desligado | Clique no caminho lá em cima para digitar. |
+
+## Arquivos: aparência
+
+Cores, barra de cima e barra lateral do Luciole. Vale na hora.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Cores do Sidera | liga ou desliga | ligado | O Luciole acompanha a paleta escolhida em Aparência. Desligado, usa as cores próprias dele. |
+|  | Opacidade da janela | 30% a 100% | 100% | Com menos de 100%, aparece o vidro das janelas do Sidera. |
+|  | Cantos arredondados por dentro | 0 a 2 | 1 | 0 = retos; 1 = normal; 2 = bem redondos. |
+|  | Barra lateral | liga ou desliga | ligado | Lugares, pastas fixadas e discos. |
+|  | Largura da barra lateral (px) | 160 a 400 | 206 | Largura da barra lateral. |
+|  | Árvore de pastas na lateral | liga ou desliga | desligado | Mostra as pastas em forma de árvore. |
+| + | Discos na lateral | liga ou desliga | ligado | Discos, pendrives e pastas de rede. |
+| + | Rede na lateral | liga ou desliga | ligado | O item Rede. |
+| + | Recentes na lateral | liga ou desliga | ligado | O item Recentes. |
+| + | Barra de baixo sempre à vista | liga ou desliga | desligado | Quantidade de itens e espaço livre. |
+| + | Abas sempre à vista | liga ou desliga | ligado | Mostra a barra de abas mesmo com uma aba só. |
+| + | Abas no meio | liga ou desliga | desligado | Centraliza as abas. |
+| + | Caminho completo | liga ou desliga | desligado | Mostra o endereço inteiro da pasta, pronto para copiar. |
+| + | Botão da barra lateral | liga ou desliga | ligado | Na barra de cima. |
+| + | Botão da pasta de cima | liga ou desliga | ligado | Na barra de cima. Alt+↑ continua valendo. |
+| + | Campo de busca | liga ou desliga | ligado | Na barra de cima. Ctrl+F continua valendo. |
+| + | Botão Nova pasta | liga ou desliga | ligado | Na barra de cima. Ctrl+Shift+N continua valendo. |
+| + | Botão Ordenar | liga ou desliga | ligado | Na barra de cima. |
+| + | Botões de visão | liga ou desliga | ligado | Lista, grade e colunas. Ctrl+1, 2 e 3 continuam valendo. |
+| + | Botão de cópias em andamento | Sempre, Só quando copia, Nunca | Sempre | Mostra as cópias e as mudanças de lugar. |
+| + | Menus compactos | liga ou desliga | ligado | Linhas mais baixas no botão direito. |
+| + | Ícones nos menus | liga ou desliga | ligado | Desenhos ao lado das ações do botão direito. |
+| + | Botões de fechar | liga ou desliga | ligado | O ✕ das abas, painéis e janelas internas. |
+| + | Nome da pasta no título | liga ou desliga | ligado | Ajuda a achar a janela no Alt+Tab. |
+| + | Moldura do Umbriel | liga ou desliga | ligado | Desligado, o próprio Luciole desenha a moldura. |
+| + | Menos animações | liga ou desliga | desligado | Tira os efeitos de abrir pasta e de rolar. |
+
+## Arquivos: colunas da lista
+
+Quais dados aparecem no modo lista. O nome aparece sempre.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Tipo | liga ou desliga | ligado | Coluna tipo no modo lista. |
+|  | Tamanho | liga ou desliga | ligado | Coluna tamanho no modo lista. |
+|  | Data | liga ou desliga | ligado | Coluna data no modo lista. |
+| + | Criação | liga ou desliga | desligado | Coluna criação no modo lista. |
+| + | Último acesso | liga ou desliga | desligado | Coluna último acesso no modo lista. |
+| + | Dono | liga ou desliga | desligado | Coluna dono no modo lista. |
+| + | Grupo | liga ou desliga | desligado | Coluna grupo no modo lista. |
+| + | Permissões | liga ou desliga | desligado | Coluna permissões no modo lista. |
+| + | Local | liga ou desliga | desligado | Coluna local no modo lista. |
+| + | Itens | liga ou desliga | desligado | Coluna itens no modo lista. |
+
+## Janela de escolher arquivo
+
+A que abre quando um programa pede um arquivo ou uma pasta.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Ver em | Lista, Grade, Colunas | Lista | Separado da visão normal do Luciole. |
+|  | Prévia ao lado | liga ou desliga | desligado | Ajuda a escolher a foto certa. |
+|  | Começar em | Pasta pessoal, Última pasta usada | Pasta pessoal | Só quando o programa não indica uma pasta. |
+|  | Ordenar por | Nome, Data, Tamanho, Tipo, Criação, Último acesso | Nome | Ordem dos arquivos nesta janela. |
+| + | Ordem invertida | liga ou desliga | desligado | Com Data, os mais novos ficam em cima. |
+| + | Mostrar arquivos ocultos | liga ou desliga | desligado | Só nesta janela. |
+| + | Tamanho dos ícones na grade | 32 px, 48 px, 64 px, 80 px, 96 px, 128 px, 160 px, 192 px, 256 px | 96 px | Só nesta janela. |
+
+## Sidera Galeria
+
+Fotos, GIFs, vídeos e áudios, com zoom e editor. Vale na próxima vez que ela abrir.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | “Editar na Galeria” no botão direito | liga ou desliga | ligado | No Luciole: botão direito → Scripts → Editar na Galeria. |
+|  | Dois cliques aproximam | Tamanho real, 1,5×, 2×, 3×, 4× | Tamanho real | Quanto aproximar com dois cliques ou com a tecla Z. |
+|  | Tamanho das miniaturas (px) | 90 a 400 | 170 | Na grade da Galeria. Lá dentro, Ctrl e a roda do mouse também mudam. |
+|  | Incluir subpastas | liga ou desliga | ligado | A aba Fotos mostra também o que está nas pastas de dentro. |
+|  | Segundos por foto | 1 a 60 | 4 | Tempo de cada foto em “Reproduzir tudo”. |
+| + | Vídeos começam sem som | liga ou desliga | desligado | Vídeos e áudios abrem no mudo; X liga o som. |
+|  | Editor: salvar foto em | Igual ao original, JPG, PNG, WebP | Igual ao original | Formato já escolhido ao editar uma foto. Dá para trocar na hora. |
+|  | Editor: salvar vídeo em | Vídeo MP4, GIF animado, Só o som, MP3, Só o som, M4A | Vídeo MP4 | Formato já escolhido ao editar um vídeo. Dá para trocar na hora. |
+|  | Editor: salvar áudio em | Igual ao original, MP3, M4A (AAC), Opus, FLAC, WAV | Igual ao original | Formato já escolhido ao editar um áudio. Dá para trocar na hora. |
+|  | Editor: qualidade do vídeo | Alta, Boa, Arquivo menor | Boa | Alta gera arquivos grandes; Menor serve para mandar por mensagem. |
+
 ## Miniaturas de arquivos (Luciole)
 
 Prévias de fotos, vídeos e PDFs no gerenciador de arquivos. Vale ao reabrir a pasta.
@@ -395,6 +541,7 @@ Prévias de fotos, vídeos e PDFs no gerenciador de arquivos. Vale ao reabrir a 
 |---|---|---|---|---|
 |  | Miniaturas | Ligadas (inclui pastas de rede), Só neste computador, Desligadas | do aparelho | Prévia de fotos, vídeos e PDFs no Luciole. Desligadas = só ícones (mais leve). |
 |  | Tamanho máximo de foto ou PDF (MiB) | 1 a 1024 | 64 | Fotos e PDFs maiores que isto ficam sem miniatura. Vídeo e áudio não têm limite. |
+| + | Espaço para guardar miniaturas (MiB) | 16 a 8192 | 1024 | Passou disso, as miniaturas mais antigas são apagadas. |
 
 ## Shell (zsh)
 

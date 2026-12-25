@@ -267,11 +267,20 @@ class Secao(Gtk.ScrolledWindow):
             if atual and p.resolve() == atual.resolve():
                 pic.add_css_class("atual")
             item.append(pic)
-            item.append(rotulo(p.name, "dica", xalign=0.5))
+            item.append(rotulo(sc.nome_imagem(p), "dica", xalign=0.5))
             item.caminho = p
             fb.append(item)
         fb.connect("child-activated", lambda _fb, ch: ao_escolher(ch.get_child().caminho))
         return fb
+
+    def grades(self, atual, ao_escolher, **tam):
+        """Os papéis de parede da pessoa e, à parte, os da Vésper (a mascote)."""
+        todas = sc.imagens()
+        dela = [p for p in todas if p.parent == sc.PAPEIS_VESPER]
+        self.corpo.append(self.grade_imagens([p for p in todas if p not in dela], atual, ao_escolher, **tam))
+        if dela:
+            self.corpo.append(rotulo("Vésper, a mascote", "heading"))
+            self.corpo.append(self.grade_imagens(dela, atual, ao_escolher, **tam))
 
     def escolher_arquivo(self, titulo: str, mimes: list[str], ao_escolher):
         filtro = Gtk.FileFilter(name="Imagens")
@@ -767,7 +776,7 @@ class Papel(Secao):
     DICA = f"Clique numa imagem para aplicar. Pasta: {sc.curto(sc.WALLS)}"
 
     def construir(self):
-        self.corpo.append(self.grade_imagens(sc.imagens(), sc.papel_atual(), self.aplicar))
+        self.grades(sc.papel_atual(), self.aplicar)
         self.corpo.append(botao("Importar imagem…", lambda: self.importar("papel", lambda _p: self.montar()), "pill"))
         self.corpo.append(self.grupo_ajustes("papel_troca"))
 
@@ -798,7 +807,7 @@ class Bloqueio(Secao):
         self.corpo.append(ov)
         self.nome = rotulo(f"Prévia: {self.escolhida.name if self.escolhida else '—'}", "dica", xalign=0.5)
         self.corpo.append(self.nome)
-        self.corpo.append(self.grade_imagens(sc.imagens(), sc.bloqueio_atual(), self.ver, w=160, h=90))
+        self.grades(sc.bloqueio_atual(), self.ver, w=160, h=90)
         bts = caixa(False, halign=Gtk.Align.CENTER)
         bts.append(botao("Usar esta", self.usar, "suggested-action", "pill"))
         bts.append(botao("Importar imagem…", lambda: self.importar("bloqueio", self.importada), "pill"))
@@ -1126,7 +1135,7 @@ class Atalhos(Secao):
 
 class Janelas(Secao):
     TITULO, ICONE = "Janelas", "window-new-symbolic"
-    GRUPOS = ("janelas", "brilho", "vidro", "foco", "encaixe")
+    GRUPOS = ("janelas", "brilho", "vidro", "foco", "destaque", "encaixe")
     DICA = ("Bordas, brilho, vidro, sombra, foco e encaixe. Tudo é do próprio Umbriel, vale na hora e é "
             "conferido antes de ficar.")
 
@@ -1408,7 +1417,7 @@ class AreaDeTrabalho(Secao):
 
 class Sistema(Secao):
     TITULO, ICONE = "Sistema", "emblem-system-symbolic"
-    GRUPOS = ("teclado", "teclas", "sons", "layouts", "teclados", "miniaturas", "celular", "avatar")
+    GRUPOS = ("teclado", "teclas", "sons", "layouts", "teclados", "avatar")
 
     def construir(self):
         self.corpo.append(self.grupo_avatar())
@@ -1439,9 +1448,6 @@ class Sistema(Secao):
         if info["tipo"] and not info.get("gravavel"):
             g2.add(Adw.ActionRow(title="Sem permissão", subtitle="falta a regra udev do Sidera (rode o instalar.sh)"))
         self.corpo.append(g2)
-        self.corpo.append(self.grupo_ajustes("miniaturas"))
-        self.corpo.append(self.grupo_miniaturas())
-        self.corpo.append(self.grupo_celular())
 
         g3 = Adw.PreferencesGroup(title="Backup e restauração",
                                   description=f"Snapshot do snapper (root e home) + commit em {sc.curto(sc.REPO)}.")
@@ -1492,38 +1498,6 @@ class Sistema(Secao):
             self.aviso("Aplicando a foto do perfil…")
             em_thread(sc.avatar_aplicar, p, pronto=pronto)
         self.escolher_arquivo("Foto do perfil", MIMES_IMAGEM, aplicar)
-
-    def grupo_miniaturas(self) -> Adw.PreferencesGroup:
-        """Diagnóstico das miniaturas, limpar o cache e trocar o ffmpeg (vídeo H.264/HEVC)."""
-        s = sc.miniaturas_status()
-        g = Adw.PreferencesGroup(description=sc.miniaturas_resumo(s))
-        g.add(linha_botao("Limpar cache de miniaturas", "apaga as prévias e as falhas guardadas; tudo é gerado de novo",
-                          botao("Limpar", lambda: self.executar(sc.miniaturas_limpar_cache,
-                                                                depois=lambda ok: self.montar()), "flat")))
-        if not (s["h264"] and s["hevc"]):
-            g.add(linha_botao("Vídeos sem miniatura (H.264/HEVC)",
-                              "troca o ffmpeg-free pelo ffmpeg do RPM Fusion; pede a senha",
-                              botao("Corrigir", lambda: self.executar(
-                                  sc.miniaturas_corrigir_video, depois=lambda ok: self.montar(),
-                                  ocupado="Instalando o ffmpeg do RPM Fusion (pode pedir a senha)…"), "flat")))
-        return g
-
-    def grupo_celular(self) -> Adw.PreferencesGroup:
-        """KDE Connect no menu Scripts do Luciole: um item "Enviar para <aparelho>" por aparelho pareado."""
-        s = sc.kdeconnect_status()
-        g = Adw.PreferencesGroup(title="Enviar para o celular (KDE Connect)", description=GLib.markup_escape_text(sc.kdeconnect_resumo(s)))
-        self.ancoras["celular"] = g
-        r = Adw.SwitchRow(title="Aparelhos no botão direito do Luciole",
-                          subtitle="Scripts → Enviar para (nome do aparelho); só arquivos, pastas não",
-                          active=s["ligado"])
-        r.set_sensitive(s["instalado"] and (bool(s["pareados"]) or s["ligado"]))
-        r.connect("notify::active", lambda row, _p: self.executar(
-            sc.kdeconnect_aplicar, row.get_active(), depois=lambda ok: self.montar()))
-        g.add(r)
-        b = botao("Atualizar", lambda: self.executar(sc.kdeconnect_aplicar, True, depois=lambda ok: self.montar()), "flat")
-        b.set_sensitive(s["ligado"])
-        g.add(linha_botao("Atualizar aparelhos", "refaz a lista depois de parear ou renomear um aparelho", b))
-        return g
 
     def grupo_teclados(self) -> Adw.PreferencesGroup:
         """Teclados conhecidos: layout de cada um (lembrado pelo nome), esquecer e a pergunta automática."""
@@ -2298,6 +2272,81 @@ class Notificacoes(Secao):
                            botao("Abrir", lambda: sc.nmsg("panel-open", "control-center", "monitor"), "flat")))
         self.corpo.append(g2)
         self.corpo.append(self.grupo_ajustes("central_atalhos"))
+
+
+class Arquivos(Secao):
+    TITULO, ICONE = "Arquivos e mídia", "folder-symbolic"
+    GRUPOS = (*sc.ARQUIVOS, "miniaturas", "galeria", "padroes", "celular")
+    DICA = "O gerenciador de arquivos (Luciole), a Sidera Galeria e qual programa abre cada tipo de arquivo."
+
+    def construir(self):
+        for g in ("arquivos", "arquivos_uso", "arquivos_visual", "arquivos_colunas", "arquivos_escolher"):
+            self.corpo.append(self.grupo_ajustes(g))
+        self.corpo.append(self.grupo_ajustes("galeria"))
+        self.corpo.append(self.grupo_padroes())
+        self.corpo.append(self.grupo_ajustes("miniaturas"))
+        self.corpo.append(self.grupo_miniaturas())
+        self.corpo.append(self.grupo_celular())
+
+    def grupo_padroes(self) -> Adw.PreferencesGroup:
+        g = Adw.PreferencesGroup(title="Aplicativos padrão", description="Qual programa abre cada tipo de arquivo.")
+        self.ancoras["padroes"] = g
+        for c in sc.padroes_apps():
+            ids = [a for a, _ in c["opcoes"]]
+            r = Adw.ComboRow(title=c["nome"], model=Gtk.StringList.new([n for _, n in c["opcoes"]] or ["Nenhum instalado"]))
+            r.set_sensitive(len(ids) > 1 or bool(ids and not c["atual"]))
+            r.set_selected(ids.index(c["atual"]) if c["atual"] in ids else Gtk.INVALID_LIST_POSITION)
+            r.atual = c["atual"]
+            r.connect("notify::selected", self.trocar_padrao, c["id"], ids)
+            g.add(r)
+        return g
+
+    def trocar_padrao(self, r, _p, ident: str, ids: list[str]):
+        n = r.get_selected()
+        if n >= len(ids) or ids[n] == r.atual:
+            return
+        antes, r.atual = r.atual, ids[n]
+
+        def voltar():
+            if antes in ids:
+                r.atual = antes
+                r.set_selected(ids.index(antes))
+                self.executar(sc.padrao_app_definir, ident, antes)
+        if antes in ids:
+            self.janela.desfazer_depois(voltar)
+        self.executar(sc.padrao_app_definir, ident, ids[n])
+
+    def grupo_miniaturas(self) -> Adw.PreferencesGroup:
+        """Diagnóstico das miniaturas, limpar o cache e trocar o ffmpeg (vídeo H.264/HEVC)."""
+        s = sc.miniaturas_status()
+        g = Adw.PreferencesGroup(description=sc.miniaturas_resumo(s))
+        g.add(linha_botao("Limpar cache de miniaturas", "apaga as prévias e as falhas guardadas; tudo é gerado de novo",
+                          botao("Limpar", lambda: self.executar(sc.miniaturas_limpar_cache,
+                                                                depois=lambda ok: self.montar()), "flat")))
+        if not (s["h264"] and s["hevc"]):
+            g.add(linha_botao("Vídeos sem miniatura (H.264/HEVC)",
+                              "troca o ffmpeg-free pelo ffmpeg do RPM Fusion; pede a senha",
+                              botao("Corrigir", lambda: self.executar(
+                                  sc.miniaturas_corrigir_video, depois=lambda ok: self.montar(),
+                                  ocupado="Instalando o ffmpeg do RPM Fusion (pode pedir a senha)…"), "flat")))
+        return g
+
+    def grupo_celular(self) -> Adw.PreferencesGroup:
+        """KDE Connect no menu Scripts do Luciole: um item "Enviar para <aparelho>" por aparelho pareado."""
+        s = sc.kdeconnect_status()
+        g = Adw.PreferencesGroup(title="Enviar para o celular (KDE Connect)", description=GLib.markup_escape_text(sc.kdeconnect_resumo(s)))
+        self.ancoras["celular"] = g
+        r = Adw.SwitchRow(title="Aparelhos no botão direito do Luciole",
+                          subtitle="Scripts → Enviar para (nome do aparelho); só arquivos, pastas não",
+                          active=s["ligado"])
+        r.set_sensitive(s["instalado"] and (bool(s["pareados"]) or s["ligado"]))
+        r.connect("notify::active", lambda row, _p: self.executar(
+            sc.kdeconnect_aplicar, row.get_active(), depois=lambda ok: self.montar()))
+        g.add(r)
+        b = botao("Atualizar", lambda: self.executar(sc.kdeconnect_aplicar, True, depois=lambda ok: self.montar()), "flat")
+        b.set_sensitive(s["ligado"])
+        g.add(linha_botao("Atualizar aparelhos", "refaz a lista depois de parear ou renomear um aparelho", b))
+        return g
 
 
 class Terminal(Secao):
@@ -3097,14 +3146,15 @@ class JanelaSobre(Adw.ApplicationWindow):
 
 MENU = [("Visual", [("aparencia", Aparencia), ("papel", Papel), ("janelas", Janelas), ("animacoes", Movimento), ("barra", Barra),
                     ("paineis", Paineis), ("widgets", AreaDeTrabalho), ("launcher", Launcher), ("banner", Banner)]),
-        ("Uso", [("ponteiro", Ponteiro), ("atalhos", Atalhos), ("captura", Captura), ("notificacoes", Notificacoes),
+        ("Uso", [("arquivos", Arquivos), ("ponteiro", Ponteiro), ("atalhos", Atalhos), ("captura", Captura), ("notificacoes", Notificacoes),
                  ("terminal", Terminal), ("navegador", Navegador)]),
         ("Computador", [("tela", Tela), ("bloqueio", Bloqueio), ("digital", Digital), ("sistema", Sistema),
                         ("sobre_sistema", SobreSistema)]),
         ("Sidera", [("sobre", Sobre), ("ajuda", Ajuda)])]
 SECOES = [x for _, xs in MENU for x in xs]
 APELIDOS = {"hardware": "sobre_sistema", "area": "widgets", "central": "notificacoes", "shell": "terminal", "diagnostico": "sobre",
-            "estilos": "aparencia", "dock": "barra", "gestos": "ponteiro", "mouse": "ponteiro", "osd": "paineis"}
+            "estilos": "aparencia", "dock": "barra", "gestos": "ponteiro", "mouse": "ponteiro", "osd": "paineis", "miniaturas": "arquivos", "luciole": "arquivos",
+            "galeria": "arquivos"}
 
 
 # ================================================================ janela

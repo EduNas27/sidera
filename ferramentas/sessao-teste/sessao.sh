@@ -6,7 +6,9 @@ set -euo pipefail
 aqui="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}"; est="${XDG_STATE_HOME:-$HOME/.local/state}"
 d="$(mktemp -d /tmp/sidera-teste.XXXXXX)"; chmod 700 "$d"; mkdir -p "$d"/{cfg,est/noctalia,cache,rt}; chmod 700 "$d/rt"
-for p in "$cfg"/*; do n="$(basename "$p")"; case "$n" in umbriel|noctalia|rofi|kitty|sidera|luciole) cp -rL "$p" "$d/cfg/";; *) ln -s "$p" "$d/cfg/$n";; esac; done
+for p in "$cfg"/*; do n="$(basename "$p")"; case "$n" in umbriel|noctalia|rofi|kitty|sidera|luciole|mimeapps.list) cp -RL "$p" "$d/cfg/";; *) ln -s "$p" "$d/cfg/$n";; esac; done
+dados="${XDG_DATA_HOME:-$HOME/.local/share}"; mkdir "$d/dados"
+for p in "$dados"/*; do n="$(basename "$p")"; if [[ $n = luciole ]]; then cp -RL "$p" "$d/dados/"; else ln -s "$p" "$d/dados/$n"; fi; done
 cp -L "$est/noctalia/settings.toml" "$d/est/noctalia/" 2>/dev/null || true
 export SIDERA_TESTE="$d" SIDERA_SEM_COMMIT=1 PYTHONPATH="$aqui/bin" PYTHONDONTWRITEBYTECODE=1
 python3 - "$d" <<'P'
@@ -22,7 +24,7 @@ if s.exists():
     s.write_text(s.read_text().replace(f'"{nome}"', '"HEADLESS-1"').replace(f"@{nome}", "@HEADLESS-1"))
 P
 real="$XDG_RUNTIME_DIR"
-export XDG_CONFIG_HOME="$d/cfg" XDG_STATE_HOME="$d/est" XDG_CACHE_HOME="$d/cache" XDG_RUNTIME_DIR="$d/rt" PIPEWIRE_RUNTIME_DIR="$real"
+export XDG_CONFIG_HOME="$d/cfg" XDG_STATE_HOME="$d/est" XDG_CACHE_HOME="$d/cache" XDG_DATA_HOME="$d/dados" XDG_RUNTIME_DIR="$d/rt" PIPEWIRE_RUNTIME_DIR="$real"
 export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 GSETTINGS_BACKEND=memory GTK_A11Y=none
 unset WAYLAND_DISPLAY DISPLAY UMBRIEL_SOCKET
 cat > "$d/dentro.sh" <<'E2'

@@ -123,11 +123,11 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
   Launcher .................... App → Launcher (largura, fonte, modos e ordem)
   Notificações / Central ...... App → Notificações e Central (abas da Central,
                                 atalhos rápidos da Início; brilho = aba Monitor)
-  Miniaturas (Luciole) ........ App → Sistema → Miniaturas (ligar/desligar,
+  Miniaturas (Luciole) ........ App → Arquivos e mídia → Miniaturas (ligar/desligar,
                                 limpar cache, corrigir vídeos H.264/HEVC)
   Enviar para o celular ....... Luciole: botão direito no arquivo → Scripts →
                                 Enviar para <aparelho> (KDE Connect; só arquivos)
-                                ligar/atualizar: App → Sistema → Enviar para o celular
+                                ligar/atualizar: App → Arquivos e mídia
   Estilos prontos ............. App → Aparência (Sidera, Vidro, Macio, Foco, Leve)
                                 ou no menu "sidera" → Estilos prontos
   Voltar ao padrão ............ seta ↶ ao lado da opção, ou a do título do grupo
@@ -146,7 +146,13 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
   Sidera Galeria .............. launcher → Sidera Galeria (fotos, GIFs e vídeos num rolo só)
                                 N/M anterior/próximo · Espaço pausa · , . 5 s · C/V volume
                                 Abas Fotos e Álbuns (N/M na tela inicial) · F5 relê a pasta
-                                X mudo · B reproduzir tudo · Z zoom · F tela cheia · Esc volta
+                                X mudo · B reproduzir tudo · F tela cheia · Esc volta
+                                Zoom: A menos · S mais · Z alterna · 0 ajusta · 1 real · Ctrl+roda
+                                D edita · no editor: N/M começo e fim, Ctrl+S salva uma cópia
+  Arquivos (Luciole) .......... App → Arquivos e mídia (visão, cliques, cores, barra lateral)
+                                botão direito → Scripts → Editar na Galeria
+  Aplicativos padrão .......... App → Arquivos e mídia
+  Papéis da Vésper ............ App → Papel de parede → Vésper, a mascote
   Perfis, versões, validar .... App → Sobre e diagnóstico (perfil por notebook,
                                 exportar/importar, restaurar último funcionando)
   Menu "sidera": as mesmas telas; "/" busca. O resto: Configurações do Noctalia (Super+,).

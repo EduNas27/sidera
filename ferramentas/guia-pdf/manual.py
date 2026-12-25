@@ -22,7 +22,7 @@ R = AQUI.parents[1]
 M = R / "assets/marca"
 CAP = R / "capturas"
 
-VERSAO = "2.2"
+VERSAO = "2.3"
 DATA = "25/12/2026"
 CODIGO = "SID-MAN-001"
 PLATAFORMA = "Fedora 45 · Noctalia 5.8 · Umbriel 1.1"
@@ -100,7 +100,7 @@ azul-noite, configurações do shell **Noctalia** e do compositor Wayland **Umbr
 próprio de administração (GTK4/libadwaita) com equivalente em terminal (Textual), ferramentas de
 captura, widgets e um instalador que detecta distribuição e hardware.
 
-<div class="kpis">{kpi("293", "ajustes declarados<br>em 34 grupos")}{kpi("22", "seções no app,<br>espelhadas na TUI")}{kpi("15 s", "prévia com volta<br>automática")}{kpi("1 commit", "por alteração<br>feita pela interface")}</div>
+<div class="kpis">{kpi("391", "ajustes declarados<br>em 41 grupos")}{kpi("23", "seções no app,<br>espelhadas na TUI")}{kpi("15 s", "prévia com volta<br>automática")}{kpi("1 commit", "por alteração<br>feita pela interface")}</div>
 
 ### Princípios de projeto
 | Princípio | Como é garantido |
@@ -463,7 +463,7 @@ secao("12", "PARTE II · 12 · DIAGNÓSTICO", "Diagnóstico e solução de probl
 | Sintoma | Causa provável | Verificação · correção |
 |---|---|---|
 | Opção "Gravar" indisponível | Sem driver VA-API com H.264 | `gpu-screen-recorder --info` (`video_codecs` vazio) · AMD: `mesa-va-drivers-freeworld`; Intel: `intel-media-driver` (RPM Fusion) |
-| Miniaturas de vídeo não aparecem | `ffmpeg-free` não decodifica H.264/HEVC | App → Sistema → Miniaturas → Corrigir vídeos (`dnf swap` para o ffmpeg do RPM Fusion) |
+| Miniaturas de vídeo não aparecem | `ffmpeg-free` não decodifica H.264/HEVC | App → Arquivos e mídia → Miniaturas → Corrigir vídeos (`dnf swap` para o ffmpeg do RPM Fusion) |
 | Tecla / ? gera Ctrl | Scancode 0x9d no Lenovo ABNT2 | hwdb `61-sidera-teclado.hwdb`; `systemd-hwdb update && udevadm trigger -s input` |
 | Fastfetch não aparece no Kitty | Teste de shell errado | O Sidera reconhece o Kitty pelo processo pai; App → Terminal e shell |
 | Mudança no `.rasi` não aparece | rofi só lê ao abrir | Abrir o launcher de novo; `rofi -theme <arq> -dump-theme` |
@@ -707,6 +707,7 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 ### Histórico de revisões
 | Versão | Data | Descrição |
 |---|---|---|
+| 2.3 | 25/12/2026 | Arquivos e mídia, editor da Sidera Galeria, aplicativos padrão e a Vésper como mascote (391 opções) |
 | 2.2 | 25/12/2026 | Interface com 293 opções, estilos prontos e volta ao padrão |
 | 2.1 | 20/12/2026 | Página inicial do Firefox (seção Navegador, `--sem-firefox`, arquivos); Firefox e ferramentas de PDF como dependências do instalador |
 | 2.0 | 20/12/2026 | Manual unificado: guia rápido + referência técnica em padrão corporativo; tela de login pelo instalador; limitação do idioma no login registrada |

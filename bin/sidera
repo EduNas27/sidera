@@ -99,7 +99,7 @@ class Papel(Sub):
         self.lista = sc.imagens()
         atual = sc.papel_atual()
         yield Label(f"Pasta: {sc.WALLS}   •   atual: {atual.name if atual else '?'}", classes="dica")
-        yield ListView(*[ListItem(Label(p.name)) for p in self.lista], id="lista")
+        yield ListView(*[ListItem(Label(("Vésper: " if p.parent == sc.PAPEIS_VESPER else "") + sc.nome_imagem(p))) for p in self.lista], id="lista")
         with Horizontal(classes="botoes"):
             yield Button("Aplicar (fade)", id="aplicar", variant="primary")
             yield Button("Miniaturas", id="minis", disabled=not em_kitty(),
@@ -130,7 +130,7 @@ class Banner(Sub):
     def compose_corpo(self):
         self.lista = sc.imagens_banner()
         yield Label("Recorta a imagem em 2,4:1 e salva em launcher-banner.png.", classes="dica")
-        yield ListView(*[ListItem(Label(p.name)) for p in self.lista], id="lista")
+        yield ListView(*[ListItem(Label(("Vésper: " if p.parent == sc.PAPEIS_VESPER else "") + sc.nome_imagem(p))) for p in self.lista], id="lista")
         with Horizontal(classes="botoes"):
             yield Select([("Esquerda", 0.0), ("Centro", 0.5), ("Direita", 1.0)], value=1.0,
                          allow_blank=False, id="hx")
@@ -158,7 +158,7 @@ class Gif(Sub):
         self.lista = sc.gifs()
         atual = sc.gif_atual()
         yield Label(f"Atual: {atual.name if atual else '—'}   •   pasta {sc.GIFS}", classes="dica")
-        yield ListView(*[ListItem(Label(p.name)) for p in self.lista], id="lista")
+        yield ListView(*[ListItem(Label(("Vésper: " if p.parent == sc.PAPEIS_VESPER else "") + sc.nome_imagem(p))) for p in self.lista], id="lista")
         yield Button("Usar este", id="usar", variant="primary")
         yield Label("Adicionar GIF (caminho):")
         with Horizontal(classes="botoes"):
@@ -308,7 +308,7 @@ class Bloqueio(Sub):
         self.lista = sc.imagens()
         atual = sc.bloqueio_atual()
         yield Label(f"Atual: {atual.name if atual else 'o do desktop'}", classes="dica")
-        yield ListView(*[ListItem(Label(p.name)) for p in self.lista], id="lista")
+        yield ListView(*[ListItem(Label(("Vésper: " if p.parent == sc.PAPEIS_VESPER else "") + sc.nome_imagem(p))) for p in self.lista], id="lista")
         with Horizontal(classes="botoes"):
             yield Button("Usar esta", id="usar", variant="primary")
             yield Button("Prévia (editor)", id="previa")
@@ -921,6 +921,28 @@ class Miniaturas(Ajustes):
         self._fundo(sc.miniaturas_corrigir_video, "Instalando o ffmpeg do RPM Fusion (pede a senha numa janela)…")
 
 
+class Padroes(Sub):
+    """Qual programa abre cada tipo de arquivo."""
+    TITULO = "Aplicativos padrão"
+
+    def compose_corpo(self):
+        yield Static("Escolha o programa de cada tipo de arquivo. Vale na hora.", classes="dica")
+        for c in sc.padroes_apps():
+            if not c["opcoes"]:
+                continue
+            yield Label(c["nome"])
+            yield Select([(n, a) for a, n in c["opcoes"]], id=f"pad-{c['id']}", allow_blank=not c["atual"],
+                         **({"value": c["atual"]} if c["atual"] else {}))
+            self.atuais = {**getattr(self, "atuais", {}), c["id"]: c["atual"]}
+
+    @on(Select.Changed)
+    def trocar(self, ev: Select.Changed):
+        ident = (ev.select.id or "").removeprefix("pad-")
+        if isinstance(ev.value, str) and ident in self.atuais and ev.value != self.atuais[ident]:
+            self.atuais[ident] = ev.value
+            self.status(sc.padrao_app_definir(ident, ev.value))
+
+
 class Celular(Sub):
     """KDE Connect no menu Scripts do Luciole (um item por aparelho pareado)."""
     TITULO = "Enviar para o celular (KDE Connect)"
@@ -1220,7 +1242,7 @@ class FotoPerfil(Sub):
         self.status(resumo)
 
 
-_TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular, "navegador": Navegador,
+_TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular, "padroes": Padroes, "navegador": Navegador,
                                  "sobre_sistema": SobreSistema, "avatar": FotoPerfil}
 
 
@@ -1704,6 +1726,7 @@ ITENS = [
     ("brilho", "Janelas: brilho da borda", tela_ajustes("brilho")),
     ("vidro", "Janelas: vidro (desfoque) e sombra", tela_ajustes("vidro")),
     ("foco", "Janelas: foco com clique ou com o mouse", tela_ajustes("foco")),
+    ("destaque", "Janelas: vídeo destacado e tela compartilhada", tela_ajustes("destaque")),
     ("encaixe", "Janelas: encaixe ao arrastar (bordas e cantos)", tela_ajustes("encaixe")),
     ("encaixe_tecl", "Janelas: encaixe pelo teclado (metades, quartos, maximizar…)", EncaixeTeclado),
     ("animacoes", "Animações: velocidade, mola, abrir, fechar, áreas", tela_ajustes("animacoes")),
@@ -1722,6 +1745,16 @@ ITENS = [
     ("launcher_modos", "Launcher: modos e ordem", LauncherModos),
     ("player", "Player de música (launcher → Música)", Player),
     ("banner", "Banner do launcher", Banner),
+    ("", "Arquivos e mídia", None),
+    ("arquivos", "Arquivos (Luciole): visão, ordem, ícones, prévia", tela_ajustes("arquivos")),
+    ("arquivos_uso", "Arquivos: cliques, arrastar, busca, confirmações", tela_ajustes("arquivos_uso")),
+    ("arquivos_visual", "Arquivos: cores, opacidade, barra lateral, botões", tela_ajustes("arquivos_visual")),
+    ("arquivos_colunas", "Arquivos: colunas da lista", tela_ajustes("arquivos_colunas")),
+    ("arquivos_escolher", "Arquivos: janela de escolher arquivo", tela_ajustes("arquivos_escolher")),
+    ("galeria", "Sidera Galeria: zoom, miniaturas e formatos do editor", tela_ajustes("galeria")),
+    ("padroes", "Aplicativos padrão: fotos, vídeos, PDF, navegador…", Padroes),
+    ("miniaturas", "Miniaturas de arquivos (Luciole): ligar, limite, limpar cache", Miniaturas),
+    ("celular", "Enviar para o celular (KDE Connect no botão direito do Luciole)", Celular),
     ("", "Uso", None),
     ("ponteiro", "Touchpad e mouse", tela_ajustes("ponteiro")),
     ("gestos", "Gestos no touchpad: 3 e 4 dedos", tela_ajustes("gestos")),
@@ -1738,8 +1771,6 @@ ITENS = [
     ("central_atalhos", "Central: atalhos rápidos da aba Início", tela_ajustes("central_atalhos")),
     ("terminal", "Terminal (Kitty): fonte, tamanho, cursor, opacidade", tela_ajustes("terminal")),
     ("shell", "Shell: fastfetch, Ctrl+L e prompt", tela_ajustes("shell")),
-    ("miniaturas", "Miniaturas de arquivos (Luciole): ligar, limite, limpar cache", Miniaturas),
-    ("celular", "Enviar para o celular (KDE Connect no botão direito do Luciole)", Celular),
     ("navegador", "Navegador: página inicial do Firefox (fundo, avatar, ligar)", Navegador),
     ("", "Computador", None),
     ("tela", "Tela: escala e tamanho da interface (com prévia)", Tela),

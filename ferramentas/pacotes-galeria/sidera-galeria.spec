@@ -1,7 +1,7 @@
 Name:           sidera-galeria
 Version:        %{versao}
 Release:        1%{?dist}
-Summary:        Galeria de fotos, GIFs e vídeos num rolo só, com álbuns
+Summary:        Galeria e editor de fotos, vídeos e áudios
 License:        MIT
 URL:            https://github.com/EduNas27/sidera
 BuildArch:      noarch
@@ -19,6 +19,7 @@ Requires:       gstreamer1-plugins-bad-free
 Recommends:     gstreamer1-plugin-libav
 Recommends:     glycin-thumbnailer
 Recommends:     gst-thumbnailers
+Recommends:     (ffmpeg or ffmpeg-free)
 
 %description
 Mostra as fotos, os GIFs e os vídeos de uma pasta juntos, como a galeria do

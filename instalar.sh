@@ -631,6 +631,8 @@ instala_ferramentas() {
     if tem update-desktop-database; then faz update-desktop-database "$HOME/.local/share/applications" || true; fi
     # página inicial do Firefox: links para paginas/nova-aba + pasta dados/ (não liga nada no Firefox)
     if tem python3; then faz python3 "$R/bin/sidera_comum.py" nova-aba preparar >/dev/null || true; fi
+    # "Editar na Galeria" no botão direito do Luciole (desliga em App → Arquivos e mídia)
+    if tem python3; then faz env PYTHONPATH="$R/bin" python3 -B -c 'import sidera_comum as sc; sc.galeria_menu(True)' || true; fi
 }
 
 instala_configs() {

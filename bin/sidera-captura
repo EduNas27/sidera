@@ -58,6 +58,9 @@ AUDIOS = [("nenhum", "Sem áudio"), ("sistema", "Sistema"), ("microfone", "Micro
 
 
 # ================================================================ aviso depois da captura
+ESPERA_CLIQUE = 300                                        # segundos em que os botões do aviso funcionam
+
+
 def avisar(arq: str, video: bool = False) -> None:
     """Notificação com miniatura; espera o clique (processo à parte, não segura a captura)."""
     p = Path(arq)
@@ -72,8 +75,10 @@ def avisar(arq: str, video: bool = False) -> None:
         icone = ["-i", str(p), "-h", f"string:image-path:{p}"]
     corpo = sc.curto(p) if c["SALVAR"] == "1" or video else "copiada para a área de transferência"
     cmd = ["notify-send", "-a", "Sidera", *icone, "-w", *[f"--action={k}={n}" for k, n in acoes], titulo, corpo]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    escolha = r.stdout.strip()
+    try:                                                 # aviso ignorado: sem o limite, ficava um processo preso por captura
+        escolha = subprocess.run(cmd, capture_output=True, text=True, timeout=ESPERA_CLIQUE).stdout.strip()
+    except subprocess.TimeoutExpired:
+        return
     if escolha == "abrir":
         sc.abrir("xdg-open", str(p))
     elif escolha == "pasta":

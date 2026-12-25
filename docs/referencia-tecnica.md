@@ -28,7 +28,7 @@ ainda não muda pela interface.
 | `sidera-app` | App GTK4/libadwaita: só telas, chama o `sidera_comum`. |
 | `sidera` | Menu no terminal (Textual): só telas, a mesma lógica. |
 | Scripts | `sidera-launcher`, `sidera-rapido`, `sidera-captura`, `sidera-ajuda`, `sidera-widgets`, `sidera-rofi-*`. |
-| `sidera-galeria` | Galeria GTK4: miniaturas do cache do sistema (GnomeDesktop), fotos e GIFs pelo glycin, vídeo por GStreamer (`uridecodebin3` → `gtk4paintablesink`). Opções no menu ☰ dela, em `~/.config/sidera/galeria.json` (fora do repo). |
+| `sidera-galeria` | Galeria GTK4: miniaturas do cache do sistema (GnomeDesktop), fotos e GIFs pelo glycin, vídeo por GStreamer (`uridecodebin3` → `gtk4paintablesink`). Zoom no `Quadro` (desenho pela GPU); editor com `ffmpeg`, sempre em cópia; `--editar ARQUIVO` abre direto nele. Opções em `~/.config/sidera/galeria.json` (fora do repo), no app e na TUI. |
 
 Regra do projeto: toda configuração tem controle no app **e** no menu de terminal, ou está nas
 Configurações do Noctalia. Ajustes simples são declarados uma vez em `sc.AJUSTES` (com a
@@ -95,6 +95,14 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   tipos fixos. O `config-set` aceita id errado sem erro: o app só oferece a lista conhecida.
 - **Brilho:** as teclas Fn chamam `noctalia msg brightness-up/down <passo>`, que mostra o aviso na tela
   (`osd.kinds.brightness`) e grava no backlight (`amdgpu_bl1` no L14 AMD) pelo logind, sem root.
+- **Arquivos (Luciole):** a tabela `sc.ARQUIVOS` gera os grupos `arquivos*` a partir das chaves de `[browser]` do
+  `settings.toml`; o tipo gravado é o do valor padrão. Cores = modelo `luciole` em `theme.templates.builtin_ids` do Noctalia,
+  que escreve `~/.config/luciole/colors.toml`. "Editar na Galeria" = script marcado `# sidera: galeria`.
+- **Aplicativos padrão:** `sc.padroes_apps()` lê os `.desktop` e `sc.padrao_app_definir()` chama `xdg-mime default` só com
+  os tipos que o programa declara. A Galeria não declara áudio, para não virar o tocador de música sem ninguém pedir.
+- **Vídeo destacado e compartilhamento:** `sc.REGRAS`, `regra_valor()` e `regra_trocar()` editam só esses dois blocos
+  `[[window_rule]]` do `sidera.toml`, com a validação de sempre.
+- **Vésper (mascote):** papéis em `imagens/Wallpapers/Vesper/`, gerados por `ferramentas/papeis-vesper/gerar.py REPO_DA_VESPER`.
 - **Miniaturas (Luciole):** `~/.config/luciole/settings.toml` → `[browser] thumbnail_policy`
   (`never`/`local`/`all`) e `thumbnail_max_file_mib` (1–1024; vídeo e áudio não têm limite), validado
   com `luciole config validate`. Vídeo = FFmpeg do sistema: o `ffmpeg-free` do Fedora não decodifica
@@ -311,7 +319,7 @@ no armazenamento do Firefox até limpar os dados de sites. O resto do tema ainda
 |---|---|---|
 | Desligar um atalho que vem do pacote do Umbriel | O Umbriel 1.1 não tem "desligar atalho" | Esperar suporte no Umbriel |
 | Autostart e variáveis de ambiente do Umbriel | Erro aqui impede a sessão de abrir | Editor com validação e prévia |
-| Regras de janela por app e desfoque por camada | Opções avançadas, pouco usadas | Editor de regras |
+| Outras regras de janela por app e desfoque por camada | Opções avançadas, pouco usadas | Editor de regras |
 | TrackPoint | Depende do hardware | Controle quando for mexido |
 | Teclas do rofi | Mudam o layout do tema | Controle quando forem mexidas |
 | Aliases do zsh, conteúdo do starship e do fastfetch | Vêm de outro repositório do usuário | Ajustar lá; o Sidera só escolhe o prompt |

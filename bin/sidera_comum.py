@@ -234,11 +234,23 @@ def feito(ok: bool, msg_commit: str, erro: str = "") -> Resultado:
     return (True, commit(msg_commit)) if ok else (False, f"erro: {erro}" if erro else "erro")
 
 
+PAPEIS_VESPER = WALLS / "Vesper"                    # a mascote; ferramentas/papeis-vesper/gerar.py
+
+
+def nome_imagem(p: Path) -> str:
+    """Nome curto para as grades: "vesper-ano-novo.jpg" vira "Ano novo"."""
+    if p.parent != PAPEIS_VESPER:
+        return p.name
+    nome = p.stem.removeprefix("vesper-").replace("-", " ")
+    return {"aniversario": "Aniversário", "perolas": "Pérolas", "sueter": "Suéter", "ilustracao": "Ilustração"}.get(nome, nome.capitalize())
+
+
 def imagens(pasta: Path = WALLS) -> list[Path]:
     if not pasta.is_dir():
         return []
-    return sorted(p for p in pasta.iterdir()
-                  if p.suffix.lower() in IMG_EXT and p.name != BANNER.name)
+    achadas = sorted(p for p in pasta.iterdir()
+                     if p.suffix.lower() in IMG_EXT and p.name != BANNER.name)
+    return achadas + imagens(PAPEIS_VESPER) if pasta == WALLS else achadas
 
 
 def miniatura(p: Path, largura: int = 320, altura: int = 180) -> Path:
@@ -2010,6 +2022,125 @@ LINHA_KITTY_OPCOES = [("100%", "Normal"), ("110%", "Um pouco mais"), ("120%", "E
 # Cada item: id, rótulo, tipo (int|float|bool|pct), mín, máx, passo, onde (origem, caminho).
 # Origens: umbriel (sidera.toml, chave "seção.chave"), inativas (regra de janela sem foco),
 # kitty (kitty.conf), rofi (sidera.rasi). Telas (app e TUI) montam os controles desta lista.
+# Gerenciador de arquivos (Luciole 1.2): uma linha por opção de [browser]. O tipo sai do padrão.
+# (item, rótulo, valores, chave, padrão do Luciole, explicação); valores = lista de escolhas, (mín, máx, passo) ou None.
+_ORDENS = [("name", "Nome"), ("modified", "Data"), ("size", "Tamanho"), ("type", "Tipo"), ("created", "Criação"), ("accessed", "Último acesso")]
+_VISOES = [("list", "Lista"), ("grid", "Grade"), ("miller", "Colunas")]
+_LADOS_GRADE = [(str(n), f"{n} px") for n in (32, 48, 64, 80, 96, 128, 160, 192, 256)]
+_LADOS_LISTA = [("0", "Automático"), *((str(n), f"{n} px") for n in (16, 20, 24, 28, 32, 40, 48, 64))]
+_LIMITES = [("10000", "10 mil itens"), ("100000", "100 mil"), ("1000000", "1 milhão"), ("10000000", "10 milhões"), ("0", "Sem limite")]
+ARQUIVOS = {
+    "arquivos": ("Arquivos: exibição", "Como as pastas aparecem no Luciole. Vale para as próximas pastas abertas.", [
+        ("arq_visao", "Ver as pastas em", _VISOES, "view_mode", "list", "Lista com detalhes, grade de ícones ou colunas lado a lado."),
+        ("arq_lado", "Tamanho dos ícones na grade", _LADOS_GRADE, "grid_icon_size", 96, "Tamanho inicial; Ctrl e a roda do mouse mudam na hora."),
+        ("arq_ordem", "Ordenar por", _ORDENS, "sort_by", "name", "Ordem inicial dos arquivos."),
+        ("arq_inverter", "Ordem invertida", None, "sort_descending", False, "Do maior para o menor, ou do mais novo para o mais antigo."),
+        ("arq_ocultos", "Mostrar arquivos ocultos", None, "show_hidden", False, "Os que começam com ponto. Ctrl+H alterna na hora."),
+        ("arq_previa", "Prévia ao lado", None, "show_preview", True, "Painel com a imagem e os dados do arquivo selecionado."),
+        ("arq_densidade", "Espaço entre as linhas", [("compact", "Compacto"), ("comfortable", "Confortável")], "density", "compact",
+         "Confortável deixa as linhas mais altas."),
+        ("arq_grupo", "Agrupar por", [("none", "Não agrupar"), ("type", "Tipo"), ("modified", "Data")], "group_by", "none", "Separa os arquivos com títulos."),
+        ("arq_pastas", "Pastas primeiro", None, "directories_first", True, "Pastas antes dos arquivos."),
+        ("arq_lembrar", "Lembrar a visão de cada pasta", None, "remember_folder_views", False, "Cada pasta guarda a própria ordem e o próprio modo."),
+        ("arq_ocultos_fim", "Ocultos no fim", None, "hidden_last", False, "Os ocultos ficam depois dos outros."),
+        ("arq_reserva", "Mostrar cópias de segurança", None, "show_backups", True, "Arquivos que terminam com ~."),
+        ("arq_previa_larg", "Largura da prévia (px)", (208, 800, 10), "preview_width", 320, "Largura do painel de prévia."),
+        ("arq_lado_lista", "Ícones na lista", _LADOS_LISTA, "list_icon_size", 0, "Tamanho dos ícones no modo lista."),
+        ("arq_lado_col", "Ícones nas colunas", _LADOS_LISTA, "miller_icon_size", 0, "Tamanho dos ícones no modo colunas."),
+        ("arq_col_larg", "Largura das colunas (px)", (180, 800, 10), "miller_column_width", 260, "Largura de cada coluna no modo colunas."),
+        ("arq_expandir", "Abrir pastas dentro da lista", None, "expandable_folders", False, "Uma seta abre a pasta ali mesmo, no modo lista."),
+        ("arq_nome", "Nome comprido", [("middle", "Corta o meio"), ("end", "Corta o fim")], "filename_truncation", "middle",
+         "Cortar o meio deixa à vista o começo e a extensão."),
+        ("arq_data", "Datas", [("iso", "2026-12-25 14:30"), ("friendly", "Hoje, 14:30"), ("relative", "Há 5 minutos")], "date_format", "iso",
+         "Jeito de escrever as datas nas listas."),
+        ("arq_hora", "Relógio", [("24h", "24 horas"), ("12h", "12 horas")], "time_format", "24h", "Formato da hora dos arquivos."),
+        ("arq_leg_tam", "Tamanho embaixo do nome", None, "show_size_caption", False, "Só no modo grade."),
+        ("arq_leg_tipo", "Tipo embaixo do nome", None, "show_type_caption", False, "Só no modo grade."),
+        ("arq_leg_data", "Data embaixo do nome", None, "show_modified_caption", False, "Só no modo grade."),
+        ("arq_emblemas", "Emblemas nos ícones", None, "show_emblems", True, "Sinais de atalho, sem permissão e outros."),
+        ("arq_vaos", "Espaço entre os selecionados", None, "selection_gutters", True, "Desligado, a seleção vira um bloco só."),
+    ]),
+    "arquivos_uso": ("Arquivos: uso", "O que os cliques, o teclado e o arrastar fazem no Luciole. Vale na hora.", [
+        ("arq_clique", "Abrir com", [("double_click", "Dois cliques"), ("single_click", "Um clique")], "activation_mode", "double_click",
+         "Quantos cliques abrem um arquivo ou uma pasta."),
+        ("arq_digitar", "Ao digitar na pasta", [("search", "Buscar em tudo"), ("filter", "Filtrar esta pasta"), ("typeahead", "Pular para o nome")],
+         "typing_mode", "search", "Buscar em tudo olha também as subpastas."),
+        ("arq_soltar", "Ao arrastar e soltar", [("menu", "Perguntar"), ("copy", "Copiar"), ("move", "Mover")], "drop_action", "menu",
+         "Ctrl, Shift e Alt continuam escolhendo na hora."),
+        ("arq_zip", "Abrir zip como pasta", None, "browse_archives", True, "Desligado, abre no programa de compactados."),
+        ("arq_conf_apagar", "Confirmar antes de apagar de vez", None, "confirm_permanent_deletion", True, "Pergunta antes de apagar sem passar pela lixeira."),
+        ("arq_conf_disco", "Confirmar antes de ejetar", None, "confirm_drive_removal", True, "Pergunta antes de desmontar pendrive ou disco."),
+        ("arq_restaurar", "Reabrir as últimas abas", None, "restore_last_window", False, "Volta com as abas da última janela fechada."),
+        ("arq_uma", "Uma janela só", None, "single_window", False, "Tudo abre em abas da mesma janela."),
+        ("arq_ir_aba", "Ir para a aba nova", None, "switch_to_new_tab", True, "Ao abrir uma pasta em outra aba, já muda para ela."),
+        ("arq_apagar_menu", "Mostrar “Apagar de vez” no menu", None, "show_permanent_deletion", False, "Aparece junto de “Mover para a lixeira”."),
+        ("arq_recentes", "Lembrar os arquivos recentes", None, "remember_recent", True, "Guarda o que você abriu na lista Recentes."),
+        ("arq_medir", "Calcular o tamanho das pastas", None, "calculate_folder_sizes", True, "Desligar poupa disco em pastas enormes."),
+        ("arq_medir_max", "Limite por pasta", _LIMITES, "folder_size_limit", 1000000, "Acima disso o tamanho aparece parcial, com ≥."),
+        ("arq_caminho1", "Editar o caminho com um clique", None, "single_click_location_edit", False, "Clique no caminho lá em cima para digitar."),
+    ]),
+    "arquivos_visual": ("Arquivos: aparência", "Cores, barra de cima e barra lateral do Luciole. Vale na hora.", [
+        ("arq_opacidade", "Opacidade da janela", (0.3, 1, 0.05, "pct"), "background_opacity", 1.0, "Com menos de 100%, aparece o vidro das janelas do Sidera."),
+        ("arq_cantos", "Cantos arredondados por dentro", (0, 2, 0.1), "corner_radius_scale", 1.0, "0 = retos; 1 = normal; 2 = bem redondos."),
+        ("arq_lateral", "Barra lateral", None, "show_sidebar", True, "Lugares, pastas fixadas e discos."),
+        ("arq_lateral_larg", "Largura da barra lateral (px)", (160, 400, 2), "sidebar_width", 206, "Largura da barra lateral."),
+        ("arq_arvore", "Árvore de pastas na lateral", None, "sidebar_tree", False, "Mostra as pastas em forma de árvore."),
+        ("arq_discos", "Discos na lateral", None, "show_drives", True, "Discos, pendrives e pastas de rede."),
+        ("arq_rede", "Rede na lateral", None, "show_network", True, "O item Rede."),
+        ("arq_recente", "Recentes na lateral", None, "show_recent", True, "O item Recentes."),
+        ("arq_status", "Barra de baixo sempre à vista", None, "always_show_status_bar", False, "Quantidade de itens e espaço livre."),
+        ("arq_abas", "Abas sempre à vista", None, "always_show_tab_bar", True, "Mostra a barra de abas mesmo com uma aba só."),
+        ("arq_abas_meio", "Abas no meio", None, "center_tabs", False, "Centraliza as abas."),
+        ("arq_caminho", "Caminho completo", None, "always_show_full_path", False, "Mostra o endereço inteiro da pasta, pronto para copiar."),
+        ("arq_b_lateral", "Botão da barra lateral", None, "show_sidebar_button", True, "Na barra de cima."),
+        ("arq_b_acima", "Botão da pasta de cima", None, "show_parent_button", True, "Na barra de cima. Alt+↑ continua valendo."),
+        ("arq_b_busca", "Campo de busca", None, "show_search_field", True, "Na barra de cima. Ctrl+F continua valendo."),
+        ("arq_b_nova", "Botão Nova pasta", None, "show_new_folder_button", True, "Na barra de cima. Ctrl+Shift+N continua valendo."),
+        ("arq_b_ordem", "Botão Ordenar", None, "show_sort_button", True, "Na barra de cima."),
+        ("arq_b_visao", "Botões de visão", None, "show_view_switch", True, "Lista, grade e colunas. Ctrl+1, 2 e 3 continuam valendo."),
+        ("arq_b_tarefas", "Botão de cópias em andamento", [("always", "Sempre"), ("busy", "Só quando copia"), ("never", "Nunca")], "operations_button",
+         "always", "Mostra as cópias e as mudanças de lugar."),
+        ("arq_menu_curto", "Menus compactos", None, "compact_menus", True, "Linhas mais baixas no botão direito."),
+        ("arq_menu_icones", "Ícones nos menus", None, "context_menu_icons", True, "Desenhos ao lado das ações do botão direito."),
+        ("arq_fechar", "Botões de fechar", None, "show_close_buttons", True, "O ✕ das abas, painéis e janelas internas."),
+        ("arq_titulo", "Nome da pasta no título", None, "show_folder_in_title", True, "Ajuda a achar a janela no Alt+Tab."),
+        ("arq_ssd", "Moldura do Umbriel", None, "use_ssd", True, "Desligado, o próprio Luciole desenha a moldura."),
+        ("arq_parado", "Menos animações", None, "reduce_animations", False, "Tira os efeitos de abrir pasta e de rolar."),
+    ]),
+    "arquivos_colunas": ("Arquivos: colunas da lista", "Quais dados aparecem no modo lista. O nome aparece sempre.", [
+        (f"arq_c_{c}", r, None, f"show_{c}_column", c in ("type", "size", "modified"), f"Coluna {r.lower()} no modo lista.")
+        for c, r in (("type", "Tipo"), ("size", "Tamanho"), ("modified", "Data"), ("created", "Criação"), ("accessed", "Último acesso"),
+                     ("owner", "Dono"), ("group", "Grupo"), ("permissions", "Permissões"), ("location", "Local"), ("items", "Itens"))]),
+    "arquivos_escolher": ("Janela de escolher arquivo", "A que abre quando um programa pede um arquivo ou uma pasta.", [
+        ("esc_visao", "Ver em", _VISOES, "chooser_view_mode", "list", "Separado da visão normal do Luciole."),
+        ("esc_previa", "Prévia ao lado", None, "chooser_show_preview", False, "Ajuda a escolher a foto certa."),
+        ("esc_pasta", "Começar em", [("home", "Pasta pessoal"), ("last", "Última pasta usada")], "chooser_start_folder", "home",
+         "Só quando o programa não indica uma pasta."),
+        ("esc_ordem", "Ordenar por", _ORDENS, "chooser_sort_by", "name", "Ordem dos arquivos nesta janela."),
+        ("esc_inverter", "Ordem invertida", None, "chooser_sort_descending", False, "Com Data, os mais novos ficam em cima."),
+        ("esc_ocultos", "Mostrar arquivos ocultos", None, "chooser_show_hidden", False, "Só nesta janela."),
+        ("esc_lado", "Tamanho dos ícones na grade", _LADOS_GRADE, "chooser_grid_icon_size", 96, "Só nesta janela."),
+    ]),
+}
+LUCIOLE_PADROES = {"thumbnail_policy": "local", "thumbnail_max_file_mib": 64, "thumbnail_cache_mib": 1024,
+                   **{i[3]: i[4] for _, _, itens in ARQUIVOS.values() for i in itens}}
+
+
+def _item_arquivo(ident, rotulo, valores, chave, padrao, _explica) -> tuple:
+    onde = ("luciole", f"browser.{chave}")
+    if valores is None:
+        return ident, rotulo, "bool", 0, 1, 1, onde
+    if isinstance(valores, list):
+        return ident, rotulo, "escolha", valores, None, None, onde
+    tipo = valores[3] if len(valores) > 3 else "float" if isinstance(padrao, float) else "int"
+    return ident, rotulo, tipo, *valores[:3], onde
+
+
+ITEM_CORES = ("arq_cores", "Cores do Sidera", "bool", 0, 1, 1, ("modelo_cor", "luciole"))
+GALERIA_ZOOM = [("real", "Tamanho real"), ("1.5", "1,5×"), ("2.0", "2×"), ("3.0", "3×"), ("4.0", "4×")]
+PIP_CANTOS = [("bottom_right", "Embaixo, à direita"), ("bottom_left", "Embaixo, à esquerda"), ("top_right", "Em cima, à direita"),
+              ("top_left", "Em cima, à esquerda")]
+CAST_CORES = [("", "Sem moldura"), ("#FF5C7AFF", "Vermelha"), ("#FFB454FF", "Laranja"), ("#5FE3A1FF", "Verde"), ("#C792EAFF", "Roxa")]
 AJUSTES: dict[str, dict] = {
     "janelas": {"titulo": "Janelas", "dica": "Bordas, cantos, espaço e transparência. Vale na hora.", "itens": [
         ("borda", "Espessura da borda (px)", "int", 0, 8, 1, ("umbriel", "appearance.border_width")),
@@ -2249,11 +2380,38 @@ AJUSTES: dict[str, dict] = {
                                                                     "ordem (até seis). Nenhum = vaga vazia.",
                         "itens": [(f"c_atalho_{n + 1}", f"Atalho {n + 1}", "escolha", CENTRAL_ATALHOS_OPCOES,
                                    None, None, ("atalho_cc", str(n))) for n in range(CENTRAL_ATALHOS_MAX)]},
+    "destaque": {"titulo": "Vídeo destacado e tela compartilhada", "dica": "Picture-in-Picture do navegador e a moldura de quem está sendo "
+                                                                         "gravado. Vale para as próximas janelas.", "itens": [
+        ("pip_canto", "Canto do vídeo destacado", "escolha", PIP_CANTOS, None, None, ("regra", "pip.canto")),
+        ("pip_tam", "Tamanho do vídeo destacado", "pct", 0.15, 0.6, 0.01, ("regra", "pip.tamanho")),
+        ("pip_areas", "Em todas as áreas", "bool", 0, 1, 1, ("regra", "pip.areas")),
+        ("pip_foco", "Ir para o vídeo ao abrir", "bool", 0, 1, 1, ("regra", "pip.foco")),
+        ("cast_cor", "Moldura da janela compartilhada", "escolha", CAST_CORES, None, None, ("regra", "cast.cor")),
+    ]},
+    **{g: {"titulo": titulo, "dica": dica, "itens": [*([ITEM_CORES] if g == "arquivos_visual" else []),
+                                                          *(_item_arquivo(*i) for i in itens)]} for g, (titulo, dica, itens) in ARQUIVOS.items()},
+    "galeria": {"titulo": "Sidera Galeria", "dica": "Fotos, GIFs, vídeos e áudios, com zoom e editor. Vale na próxima vez que ela abrir.", "itens": [
+        ("gal_menu", "“Editar na Galeria” no botão direito", "bool", 0, 1, 1, ("galeria_menu", "")),
+        ("gal_zoom", "Dois cliques aproximam", "escolha", GALERIA_ZOOM, None, None, ("galeria", "zoom")),
+        ("gal_lado", "Tamanho das miniaturas (px)", "int", 90, 400, 10, ("galeria", "lado")),
+        ("gal_sub", "Incluir subpastas", "bool", 0, 1, 1, ("galeria", "subpastas")),
+        ("gal_seg", "Segundos por foto", "int", 1, 60, 1, ("galeria", "segundos")),
+        ("gal_mudo", "Vídeos começam sem som", "bool", 0, 1, 1, ("galeria", "mudo")),
+        ("gal_foto", "Editor: salvar foto em", "escolha", [("igual", "Igual ao original"), ("jpg", "JPG"), ("png", "PNG"), ("webp", "WebP")],
+         None, None, ("galeria", "foto")),
+        ("gal_video", "Editor: salvar vídeo em", "escolha", [("mp4", "Vídeo MP4"), ("gif", "GIF animado"), ("mp3", "Só o som, MP3"),
+                                                               ("m4a", "Só o som, M4A")], None, None, ("galeria", "video")),
+        ("gal_audio", "Editor: salvar áudio em", "escolha", [("igual", "Igual ao original"), ("mp3", "MP3"), ("m4a", "M4A (AAC)"), ("opus", "Opus"),
+                                                               ("flac", "FLAC"), ("wav", "WAV")], None, None, ("galeria", "audio")),
+        ("gal_qualidade", "Editor: qualidade do vídeo", "escolha", [("alta", "Alta"), ("boa", "Boa"), ("menor", "Arquivo menor")],
+         None, None, ("galeria", "qualidade")),
+    ]},
     "miniaturas": {"titulo": "Miniaturas de arquivos (Luciole)",
                    "dica": "Prévias de fotos, vídeos e PDFs no gerenciador de arquivos. Vale ao reabrir a pasta.",
                    "itens": [
         ("m_politica", "Miniaturas", "escolha", MINIATURAS_OPCOES, None, None, ("luciole", "browser.thumbnail_policy")),
         ("m_limite", "Tamanho máximo de foto ou PDF (MiB)", "int", 1, 1024, 1, ("luciole", "browser.thumbnail_max_file_mib")),
+        ("m_cache", "Espaço para guardar miniaturas (MiB)", "int", 16, 8192, 64, ("luciole", "browser.thumbnail_cache_mib")),
     ]},
     "shell": {"titulo": "Shell (zsh)", "dica": "Vale no próximo terminal aberto. Só no Kitty interativo: nada muda em "
                                              "ssh, scripts, terminal do VS Code ou zsh dentro de zsh.", "itens": [
@@ -2555,6 +2713,14 @@ def ajustes_atuais(grupo: str) -> dict:
             v = (_WEST.setdefault("atalhos", central_atalhos()) + [""] * CENTRAL_ATALHOS_MAX)[int(alvo)]
         elif origem == "luciole":
             v = luciole_conf().get(alvo.split(".")[-1], LUCIOLE_PADROES[alvo.split(".")[-1]])
+        elif origem == "galeria":
+            v = galeria_conf()[alvo]
+        elif origem == "galeria_menu":
+            v = GALERIA_SCRIPT.is_file()
+        elif origem == "modelo_cor":
+            v = alvo in modelos_cor()
+        elif origem == "regra":
+            v = regra_valor(alvo)
         elif origem == "shellconf":
             v = shell_conf().get(alvo, "1") == "1"
         elif origem == "prompt":
@@ -2695,7 +2861,7 @@ def _aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
 
     linhas_novas = frozenset(BLOCO_BRILHO.splitlines())
     umb = [o for o in ("umbriel", "inativas", "umbriel_inv", "passo", "caps", "acao", "brilho", "mola", "canto",
-                      "mola_amort", "cursor_ef", "umbriel_s", "area_anim")
+                      "mola_amort", "cursor_ef", "umbriel_s", "area_anim", "regra")
            if por_origem.get(o)]
     if umb:
         txt = UMBRIEL_SIDERA.read_text()
@@ -2775,6 +2941,9 @@ def _aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
             if n != 1:
                 return False, "não achei a regra das janelas sem foco em sidera.toml"
             chaves.add("opacity")
+        for _, _, _, v, (_, alvo) in por_origem.get("regra", []):
+            txt, mudadas = regra_trocar(txt, alvo, v)
+            linhas_novas |= mudadas
         ok, out = _gravar_umbriel(txt, chaves, linhas_novas)
         if not ok:
             return False, out
@@ -2816,6 +2985,20 @@ def _aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
         ok, out = luciole_definir({alvo.split(".")[-1]: v for _, _, _, v, (_, alvo) in por_origem["luciole"]})
         if not ok:
             return False, out
+    if por_origem.get("galeria"):
+        galeria_definir({alvo: v for _, _, _, v, (_, alvo) in por_origem["galeria"]})
+    for _, _, _, v, _ in por_origem.get("galeria_menu", []):
+        ok, out = galeria_menu(v)
+        if not ok:
+            return False, out
+    for _, _, _, v, (_, alvo) in por_origem.get("modelo_cor", []):
+        ids = modelos_cor()
+        if not ids:                                    # nunca gravar por cima do que não deu para ler
+            return False, "não consegui ler os modelos de cores do Noctalia"
+        ids = [i for i in ids if i != alvo] + ([alvo] if v else [])
+        ok, out = nmsg("config-set", "theme.templates.builtin_ids", json.dumps(ids))
+        if not ok:
+            return False, f"erro no Noctalia: {out}"
     if por_origem.get("shellconf"):
         d = shell_conf()
         for _, _, _, v, (_, chave) in por_origem["shellconf"]:
@@ -3560,7 +3743,6 @@ def central_definir_atalhos(tipos: list[str]) -> Resultado:
 # para imagens) e, se falharem, os .thumbnailer instalados (bubblewrap). Cache = padrão
 # freedesktop em ~/.cache/thumbnails (normal, large, x-large, xx-large e fail).
 LUCIOLE_CONF = CFG / "luciole" / "settings.toml"
-LUCIOLE_PADROES = {"thumbnail_policy": "local", "thumbnail_max_file_mib": 64}
 CACHE_MINIATURAS = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "thumbnails"
 PASTAS_THUMBNAILERS = [Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "thumbnailers",
                        Path("/usr/local/share/thumbnailers"), Path("/usr/share/thumbnailers")]
@@ -3581,7 +3763,7 @@ def luciole_definir(valores: dict) -> Resultado:
         txt = "schema_version = 1\n\n[browser]\n"
     novo = txt
     for chave, v in valores.items():
-        novo = _toml_definir(novo, "browser", chave, literal_toml(int(v) if isinstance(v, float) else v))
+        novo = _toml_definir(novo, "browser", chave, literal_toml(type(LUCIOLE_PADROES[chave])(v)))
     if shutil.which("luciole"):
         tmp = Path(tempfile.mkstemp(suffix=".toml")[1])
         try:
@@ -3594,6 +3776,182 @@ def luciole_definir(valores: dict) -> Resultado:
     LUCIOLE_CONF.parent.mkdir(parents=True, exist_ok=True)
     LUCIOLE_CONF.write_text(novo if novo.endswith("\n") else novo + "\n")
     return True, "ok"
+
+
+def modelos_cor() -> list[str]:
+    """Programas que o Noctalia pinta com a paleta (Configurações → Templates)."""
+    ids = _lido("noctalia", _noctalia_tudo).get("theme", {}).get("templates", {}).get("builtin_ids")
+    return list(ids) if isinstance(ids, list) else []
+
+
+# ---------------------------------------------------------------- Sidera Galeria
+GALERIA_CONF = CFG / "sidera" / "galeria.json"
+GALERIA_PADROES = {"subpastas": True, "mudo": False, "segundos": 4, "lado": 170, "zoom": "real", "foto": "igual", "video": "mp4",
+                   "audio": "igual", "qualidade": "boa"}
+GALERIA_SCRIPT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "luciole" / "scripts" / "Editar na Galeria"
+
+
+def galeria_conf() -> dict:
+    try:
+        d = json.loads(GALERIA_CONF.read_text())
+    except (OSError, ValueError):
+        d = {}
+    return {k: d[k] if type(d.get(k)) is type(v) else v for k, v in GALERIA_PADROES.items()}
+
+
+def galeria_definir(valores: dict) -> None:
+    """Troca só essas chaves: o resto (pasta, volume, aba) é da própria Galeria."""
+    try:
+        d = json.loads(GALERIA_CONF.read_text())
+    except (OSError, ValueError):
+        d = {}
+    d.update(valores)
+    GALERIA_CONF.parent.mkdir(parents=True, exist_ok=True)
+    tmp = GALERIA_CONF.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1))
+    tmp.replace(GALERIA_CONF)
+
+
+def galeria_menu(ligar: bool) -> Resultado:
+    """Item no submenu Scripts do Luciole (o lugar nativo para ações próprias)."""
+    marca = "# sidera: galeria"
+    if GALERIA_SCRIPT.exists() and marca not in GALERIA_SCRIPT.read_text(errors="replace"):
+        return False, f"já existe outro script em {curto(GALERIA_SCRIPT)}; não mexi nele"
+    if not ligar:
+        GALERIA_SCRIPT.unlink(missing_ok=True)
+        return True, ""
+    GALERIA_SCRIPT.parent.mkdir(parents=True, exist_ok=True)
+    GALERIA_SCRIPT.write_text(f'#!/bin/sh\n{marca} (app Sidera → Arquivos)\n[ -n "$1" ] || exit 0\n'
+                              'exec "$HOME/.local/bin/sidera-galeria" --editar "$1"\n')
+    GALERIA_SCRIPT.chmod(0o755)
+    return True, ""
+
+
+# ---------------------------------------------------------------- aplicativos padrão
+PADROES_APPS = [  # (id, rótulo, tipos; o primeiro diz qual é o atual)
+    ("web", "Navegador", "x-scheme-handler/https x-scheme-handler/http text/html"),
+    ("pastas", "Pastas", "inode/directory"),
+    ("fotos", "Fotos", "image/jpeg image/png image/webp image/gif image/bmp image/tiff image/avif image/heif image/heic image/jxl image/svg+xml"),
+    ("videos", "Vídeos", "video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo video/mpeg video/ogg video/3gpp"),
+    ("musicas", "Músicas", "audio/mpeg audio/mp4 audio/flac audio/ogg audio/x-opus+ogg audio/x-vorbis+ogg audio/aac audio/x-wav audio/vnd.wave"),
+    ("pdf", "PDF", "application/pdf"),
+    ("texto", "Texto", "text/plain text/markdown application/json application/x-shellscript"),
+    ("zip", "Compactados", "application/zip application/x-7z-compressed application/vnd.rar application/x-tar application/gzip"),
+    ("email", "E-mail", "x-scheme-handler/mailto"),
+]
+
+
+def _apps_por_tipo() -> dict[str, tuple[str, set[str]]]:
+    """{id do .desktop: (nome, tipos que ele abre)}; o do usuário vence o do sistema."""
+    import configparser
+    lang = (os.environ.get("LANG") or "pt_BR").split(".")[0]
+    achados: dict[str, tuple[str, set[str]] | None] = {}
+    for pasta, _origem in reversed(APP_DIRS):
+        for f in sorted(pasta.glob("*.desktop")) if pasta.is_dir() else []:
+            if f.name in achados:
+                continue
+            cp = configparser.ConfigParser(interpolation=None, strict=False)
+            cp.optionxform = str
+            try:
+                cp.read(f, encoding="utf-8")
+                e = cp["Desktop Entry"]
+            except (configparser.Error, KeyError, UnicodeDecodeError):
+                continue
+            tipos = {m for m in e.get("MimeType", "").split(";") if m}
+            nome = e.get(f"Name[{lang}]") or e.get(f"Name[{lang[:2]}]") or e.get("Name", f.stem)
+            achados[f.name] = (nome, tipos) if tipos and e.get("Hidden", "").lower() != "true" else None
+    return {k: v for k, v in achados.items() if v}
+
+
+def padroes_apps() -> list[dict]:
+    """Uma linha por categoria: o app atual e os instalados que servem: [{id, nome, atual, opcoes}]."""
+    from concurrent.futures import ThreadPoolExecutor
+    apps, r = _apps_por_tipo(), []
+    with ThreadPoolExecutor(5) as ex:                  # cada consulta leva ~80 ms
+        atuais = list(ex.map(lambda c: run("xdg-mime", "query", "default", c[2].split()[0])[1].strip(), PADROES_APPS))
+    for (ident, nome, tipos), atual in zip(PADROES_APPS, atuais):
+        lista = tipos.split()
+        ops = sorted(((a, n) for a, (n, ts) in apps.items() if lista[0] in ts), key=lambda x: x[1].lower())
+        if atual and atual not in dict(ops):
+            ops.insert(0, (atual, apps[atual][0] if atual in apps else atual.removesuffix(".desktop")))
+        r.append({"id": ident, "nome": nome, "atual": atual, "opcoes": ops})
+    return r
+
+
+def padrao_app_definir(ident: str, app: str) -> Resultado:
+    """Torna `app` o padrão da categoria, só nos tipos que ele diz abrir."""
+    nome, tipos = next(((n, t.split()) for i, n, t in PADROES_APPS if i == ident), ("", []))
+    apps = _apps_por_tipo()
+    if app not in apps:
+        return False, "aplicativo não encontrado"
+    meus = [m for m in tipos if m in apps[app][1]]
+    if not meus:
+        return False, f"{apps[app][0]} não abre {nome.lower()}"
+    ok, out = run("xdg-mime", "default", app, *meus)
+    return feito(ok, f"Aplicativo padrão de {nome.lower()}: {apps[app][0]}", out)
+
+
+# ---------------------------------------------------------------- regras de janela com controle (sidera.toml)
+REGRAS = {
+    "pip": ('match.title = "^[Pp]icture[- ][Ii]n[- ][Pp]icture$"', "# Vídeo destacado (Picture-in-Picture)",
+            {"default_floating": "true", "default_pinned": "true", "default_focused": "false",
+             "default_floating_size": "{ width = 0.28, height = 0.28 }",
+             "default_position": '{ x = 20, y = 20, anchor = "bottom_right" }'}),
+    "cast": ("match.is_cast_target = true", "# Janela sendo compartilhada ou gravada: moldura que só você vê",
+             {"border_color_focused": '"#FF5C7AFF"', "border_color_unfocused": '"#FF5C7AFF"'}),
+}
+
+
+def _regra_bloco(linhas: list[str], nome: str) -> tuple[int, int] | None:
+    """Da linha do `match` até o fim do bloco."""
+    i = next((n for n, l in enumerate(linhas) if l.strip() == REGRAS[nome][0]), None)
+    if i is None:
+        return None
+    return i, next((n for n in range(i, len(linhas)) if not linhas[n].strip() or linhas[n].startswith("[")), len(linhas))
+
+
+def regra_valor(alvo: str):
+    nome, campo = alvo.split(".")
+    linhas = UMBRIEL_SIDERA.read_text().split("\n")
+    b = _regra_bloco(linhas, nome)
+    d = dict(re.findall(r"^(\w+)\s*=\s*(.+?)\s*$", "\n".join(linhas[b[0]:b[1]]), re.M)) if b else {}
+    if campo == "cor":
+        return d.get("border_color_focused", "").strip('"')
+    if campo == "canto":
+        m = re.search(r'anchor\s*=\s*"(\w+)"', d.get("default_position", ""))
+        return m.group(1) if m else "bottom_right"
+    if campo == "tamanho":
+        m = re.search(r"width\s*=\s*([\d.]+)", d.get("default_floating_size", ""))
+        return float(m.group(1)) if m else 0.28
+    return d.get({"areas": "default_pinned", "foco": "default_focused"}[campo]) == "true"
+
+
+def regra_trocar(txt: str, alvo: str, v) -> tuple[str, frozenset[str]]:
+    """Novo texto e as linhas que entraram ou saíram (para o _gravar_umbriel conferir)."""
+    nome, campo = alvo.split(".")
+    match, titulo, padrao = REGRAS[nome]
+    novas = {"cor": {k: json.dumps(v) if v else None for k in ("border_color_focused", "border_color_unfocused")},
+             "canto": {"default_position": f'{{ x = 20, y = 20, anchor = "{v}" }}'},
+             "tamanho": {"default_floating_size": f"{{ width = {v:g}, height = {v:g} }}"} if campo == "tamanho" else {},
+             "areas": {"default_pinned": literal_toml(bool(v))}, "foco": {"default_focused": literal_toml(bool(v))}}[campo]
+    mexidas: set[str] = set()
+    linhas = txt.split("\n")
+    if _regra_bloco(linhas, nome) is None:              # instalação antiga: cria a regra
+        bloco = ["", titulo, "[[window_rule]]", match, *(f"{k} = {x}" for k, x in padrao.items()), ""]
+        linhas = txt.rstrip("\n").split("\n") + bloco
+        mexidas |= set(bloco)
+    i, j = _regra_bloco(linhas, nome)
+    for chave, lit in novas.items():                    # None = linha comentada: a regra fica sem efeito
+        nova = f"{chave} = {lit}" if lit is not None else f"# {chave} = (sem moldura)"
+        n = next((n for n in range(i, j) if re.match(rf"^#?\s*{chave}\s*=", linhas[n])), None)
+        if n is None:
+            linhas.insert(j, nova)
+            j += 1
+        else:
+            mexidas.add(linhas[n])
+            linhas[n] = nova
+        mexidas.add(nova)
+    return "\n".join(linhas), frozenset(mexidas)
 
 
 def miniaturas_geradores() -> list[dict]:
@@ -3612,9 +3970,13 @@ def miniaturas_geradores() -> list[dict]:
     return lista
 
 
+def _decodificadores() -> str:
+    return _lido("decodificadores", lambda: run("ffmpeg", "-hide_banner", "-decoders", timeout=10)[1])
+
+
 def _decodifica(codec: str) -> bool:
-    ok, out = run("ffmpeg", "-hide_banner", "-decoders", timeout=10)
-    return ok and re.search(rf"^\s*V\S*\s+{codec}\s", out, re.M) is not None
+    out = _decodificadores()
+    return re.search(rf"^\s*V\S*\s+{codec}\s", out, re.M) is not None
 
 
 def miniaturas_status() -> dict:
@@ -4218,7 +4580,7 @@ def nova_aba_abrir_config() -> Resultado:
 # ================================================================ perfis por notebook + exportar/importar
 PERFIS = CFG / "sidera" / "perfis"
 _ESTADO_PERFIL = CFG / "sidera" / "perfil-estado.json"
-GRUPOS_PERFIL = ["janelas", "brilho", "vidro", "animacoes", "visao", "foco", "cantos_tela", "cursor", "gestos", "encaixe", "teclado",
+GRUPOS_PERFIL = [*ARQUIVOS, "galeria", "destaque", "janelas", "brilho", "vidro", "animacoes", "visao", "foco", "cantos_tela", "cursor", "gestos", "encaixe", "teclado",
                  "teclas", "ponteiro", "terminal", "launcher", "barra", "dock", "paineis", "osd", "alternador", "papel_troca", "luz",
                  "inatividade", "bloqueio", "sons", "notificacoes", "central", "central_abas", "central_atalhos", "miniaturas", "shell",
                  "captura", "gravacao", "widgets"]
@@ -4587,6 +4949,24 @@ EXPLICA = {
     "c_atalho_5": "Botão 5 da aba Início.",
     "c_atalho_6": "Botão 6 da aba Início.",
     "m_politica": "Prévia de fotos, vídeos e PDFs no Luciole. Desligadas = só ícones (mais leve).",
+    **{i[0]: i[5] for _, _, itens in ARQUIVOS.values() for i in itens},
+    "arq_cores": "O Luciole acompanha a paleta escolhida em Aparência. Desligado, usa as cores próprias dele.",
+    "pip_canto": "Onde o vídeo do navegador aparece ao ser destacado.",
+    "pip_tam": "Parte da tela que o vídeo destacado ocupa ao abrir.",
+    "pip_areas": "O vídeo destacado acompanha você ao trocar de área.",
+    "pip_foco": "Desligado, ele abre sem tirar você do que está digitando.",
+    "cast_cor": "Cor em volta da janela que está sendo compartilhada ou gravada. Só você vê.",
+    "gal_menu": "No Luciole: botão direito → Scripts → Editar na Galeria.",
+    "gal_zoom": "Quanto aproximar com dois cliques ou com a tecla Z.",
+    "gal_lado": "Na grade da Galeria. Lá dentro, Ctrl e a roda do mouse também mudam.",
+    "gal_sub": "A aba Fotos mostra também o que está nas pastas de dentro.",
+    "gal_seg": "Tempo de cada foto em “Reproduzir tudo”.",
+    "gal_mudo": "Vídeos e áudios abrem no mudo; X liga o som.",
+    "gal_foto": "Formato já escolhido ao editar uma foto. Dá para trocar na hora.",
+    "gal_video": "Formato já escolhido ao editar um vídeo. Dá para trocar na hora.",
+    "gal_audio": "Formato já escolhido ao editar um áudio. Dá para trocar na hora.",
+    "gal_qualidade": "Alta gera arquivos grandes; Menor serve para mandar por mensagem.",
+    "m_cache": "Passou disso, as miniaturas mais antigas são apagadas.",
     "m_limite": "Fotos e PDFs maiores que isto ficam sem miniatura. Vídeo e áudio não têm limite.",
     "osd_brilho": "Mostra a barrinha de brilho no topo da tela ao usar as teclas Fn de brilho.",
     "ff_abrir": "Mostra o fastfetch (logo e dados do sistema) ao abrir uma janela ou aba nova do Kitty.",
@@ -4863,6 +5243,11 @@ PADRAO = {
     "n_hist": 0, "n_x": 20, "n_y": 8, "c_largura": 600, "c_lateral": "compact", "c_sessao": True, "c_visual": True,
     "c_aba_media": True, "c_aba_audio": True, "c_aba_monitor": True, "c_aba_network": True, "c_aba_bluetooth": True,
     "c_aba_notifications": True, "c_aba_power": False, "c_aba_system": False, "c_aba_weather": False,
+    **{i[0]: str(i[4]) if isinstance(i[2], list) else i[4] for _, _, itens in ARQUIVOS.values() for i in itens},
+    "arq_visao": "grid", "arq_ocultos": True, "arq_cores": True, "m_cache": 1024,
+    "pip_canto": "bottom_right", "pip_tam": 0.28, "pip_areas": True, "pip_foco": False, "cast_cor": "#FF5C7AFF",
+    "gal_menu": True, "gal_zoom": "real", "gal_lado": 170, "gal_sub": True, "gal_seg": 4, "gal_mudo": False, "gal_foto": "igual",
+    "gal_video": "mp4", "gal_audio": "igual", "gal_qualidade": "boa",
     "c_aba_calendar": False, "c_aba_screen_time": False, "m_limite": 64, "ff_abrir": True, "ff_ctrl_l": True,
     "prompt": "sidera", "zonas": True, "z_top": "maximize", "z_left": "region", "z_right": "region", "z_bottom": "none",
     "z_top_left": "region", "z_top_right": "region", "z_bottom_left": "region", "z_bottom_right": "region",
@@ -4889,7 +5274,13 @@ MAIS = set("""borda_ext titulo titulo_alt titulo_lado brilho_alcance brilho_toda
     o_volume o_volume_input o_lock_keys o_keyboard_layout o_keyboard_backlight o_media o_wifi o_bluetooth o_power_profile o_nightlight o_dnd o_privacy
     at_nome at_icone at_conta w_ordem w_cheia lz_dia i_aviso bl_quieto bl_carencia bl_suspender s_teclas s_foto s_energia s_alem
     n_escala n_tempo_barra n_borda n_nova n_hist n_x n_y
-    pisca_kitty rastro_kitty linha_kitty apagar_kitty copiar_kitty fechar_kitty sino_kitty rofi_colunas rofi_icone rofi_cantos""".split())
+    pisca_kitty rastro_kitty linha_kitty apagar_kitty copiar_kitty fechar_kitty sino_kitty rofi_colunas rofi_icone rofi_cantos m_cache
+    arq_lembrar arq_ocultos_fim arq_reserva arq_previa_larg arq_lado_lista arq_lado_col arq_col_larg arq_expandir arq_nome arq_data arq_hora
+    arq_leg_tam arq_leg_tipo arq_leg_data arq_emblemas arq_vaos arq_ir_aba arq_apagar_menu arq_recentes arq_medir arq_medir_max arq_caminho1
+    arq_discos arq_rede arq_recente arq_status arq_abas arq_abas_meio arq_caminho arq_b_lateral arq_b_acima arq_b_busca arq_b_nova arq_b_ordem
+    arq_b_visao arq_b_tarefas arq_menu_curto arq_menu_icones arq_fechar arq_titulo arq_ssd arq_parado
+    arq_c_created arq_c_accessed arq_c_owner arq_c_group arq_c_permissions arq_c_location arq_c_items
+    esc_inverter esc_ocultos esc_lado gal_mudo""".split())
 DEPENDE = {**{k: "brilho" for k in ("brilho_int", "brilho_alcance", "brilho_todas")},
            **{k: "desfoque" for k in ("v_raio", "v_passes", "v_luz", "v_contraste", "v_cor", "v_grao")},
            **{k: "sombra" for k in ("sombra_tam", "sombra_y", "sombra_x")},
@@ -4899,7 +5290,9 @@ DEPENDE = {**{k: "brilho" for k in ("brilho_int", "brilho_alcance", "brilho_toda
            **{f"{k}_atraso": k for k in ("quente", "quente_top_right", "quente_bottom_left", "quente_bottom_right")},
            "b_esperta": "b_esconder", "b_raio": "b_fundo", "b_sombra": "b_fundo", "p_vel": "p_anim", "p_tela_raio": "p_tela",
            "w_minutos": "w_auto", "w_ordem": "w_auto", "w_cheia": "w_auto", "i_bloquear_min": "i_bloquear", "i_tela_min": "i_tela",
-           "i_suspender_min": "i_suspender", "bl_desfoque": "bl_janelas"}
+           "i_suspender_min": "i_suspender", "bl_desfoque": "bl_janelas",
+           "arq_previa_larg": "arq_previa", "arq_medir_max": "arq_medir",
+           **{k: "arq_lateral" for k in ("arq_lateral_larg", "arq_arvore", "arq_discos", "arq_rede", "arq_recente")}}
 DEPENDE |= {i[0]: AJUSTES[g]["itens"][0][0] for g in ("dock", "osd", "sons") for i in AJUSTES[g]["itens"][1:]}
 DEPENDE["d_escala"] = "d_ampliar"
 
@@ -5367,6 +5760,9 @@ EXTRAS_BUSCA = [
     ("estilos", "estilos", "Aparência → Estilos prontos",
      "estilo tema visual vidro macio foco leve bateria desempenho pronto aparencia",
      "Sidera, Vidro, Macio, Foco ou Leve: muda várias opções de uma vez, com Desfazer."),
+    ("padroes", "padroes", "Arquivos → Aplicativos padrão",
+     "app aplicativo programa padrão abrir com navegador pastas fotos vídeos músicas pdf texto zip compactados email",
+     "Qual programa abre cada tipo de arquivo."),
     ("navegador", "navegador", "Navegador → Página inicial do Firefox",
      "firefox navegador nova aba janela página inicial homepage início relógio busca atalhos tarefas notas",
      "Liga a página do Sidera na nova aba e na janela nova do Firefox; fundo, avatar e as configurações da página."),
