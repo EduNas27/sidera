@@ -13,6 +13,9 @@ sed -i -e "s|https://mirrors.fedoraproject.org/metalink?repo=fedora-\$releasever
     -e "s|https://mirrors.fedoraproject.org/metalink?repo=updates-released-f\$releasever&amp;arch=\$basearch|$ESPELHO/updates/45/Everything/x86_64/|" \
     -e 's| sourcetype="metalink"| sourcetype="baseurl"|' "$R/repositories/core.xml"
 sed -i -e 's|publisher="Fedora Project"|publisher="EduNasc"|; s|volid="Fedora_Linux" application_id="Fedora_Linux"|volid="Sidera-45" application_id="Sidera-45"|' "$R/components/liveinstall.xml"
+# um trabalhador por núcleo liberado (o padrão usa todos os do PC e gasta memória à toa)
+sed -i "s|fscreateoptions=\"-Efragments|fscreateoptions=\"--workers=$(nproc) -Efragments|" "$R/components/liveinstall.xml"
+grep -q -- "--workers=" "$R/components/liveinstall.xml" || { echo "a receita do Fedora mudou: reveja fscreateoptions" >&2; exit 1; }
 sed -i '/name="mediawriter"/d' "$R/components/desktops/common.xml"      # gravador do Fedora: não faz parte do Sidera
 sed -i 's/--class fedora/--class sidera/' "$R/grub-x86.cfg.iso-template"
 rm -rf /obra/sidera-iso; cd "$R"
