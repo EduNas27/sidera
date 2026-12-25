@@ -64,6 +64,9 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 - **Aplicar:** cada controle chama `aplicar_ajustes(grupo, {item: valor})`. Edições no
   `sidera.toml` trocam só a linha alvo; `_gravar_umbriel` confere que nada mais mudou, valida com
   `umbriel config validate` e desfaz se falhar. No Noctalia, `noctalia msg config-set`.
+- **Leitura:** `_lido()` guarda por 1,5 s o que veio em bloco (`umbriel config get <seção>` e `noctalia config export full`).
+- **Padrão, estilos e ajustes finos:** `sc.PADRAO`, `sc._ESTILO_OPCOES` (cada estilo parte do padrão), `sc.MAIS` (vai para
+  "Mais opções") e `sc.DEPENDE` (apaga o que não faz efeito). `aplicar_varios()` grava vários grupos com um commit só.
 - **Desfazer:** o app guarda o valor anterior e reaplica pelo mesmo caminho.
 - **Prévia:** escala, tamanho da interface e atalhos gravam `previa-<tipo>.json` e abrem um
   processo vigia; sem confirmação no prazo, o vigia volta. Confirmar e desfazer disputam o arquivo
@@ -308,10 +311,9 @@ no armazenamento do Firefox até limpar os dados de sites. O resto do tema ainda
 |---|---|---|
 | Desligar um atalho que vem do pacote do Umbriel | O Umbriel 1.1 não tem "desligar atalho" | Esperar suporte no Umbriel |
 | Autostart e variáveis de ambiente do Umbriel | Erro aqui impede a sessão de abrir | Editor com validação e prévia |
-| Regras de janela por app, desfoque por camada, detalhes de sombra e mola | Opções avançadas, pouco usadas | Controle quando forem mexidas |
-| Gestos de 3/4 dedos e TrackPoint | Dependem do hardware | Seção Sistema → Touchpad e mouse |
-| Teclas do rofi, altura do banner, ícones e cantos do launcher | Mudam o layout do tema | Controle quando forem mexidas |
-| Abas do Kitty | Pouco usadas | Controle quando forem mexidas |
+| Regras de janela por app e desfoque por camada | Opções avançadas, pouco usadas | Editor de regras |
+| TrackPoint | Depende do hardware | Controle quando for mexido |
+| Teclas do rofi | Mudam o layout do tema | Controle quando forem mexidas |
 | Aliases do zsh, conteúdo do starship e do fastfetch | Vêm de outro repositório do usuário | Ajustar lá; o Sidera só escolhe o prompt |
 | Aliases de fonte (fontconfig) e Qt (qt6ct) | Qt tem app próprio | Fica no qt6ct |
 | Regra udev da bateria, ações do snapper | Precisam de root | Ficam no instalador |

@@ -115,6 +115,12 @@ def css_da_paleta() -> str:
     .sobre-mini {{ background: #0A0E1A; border: 1px solid #4F8CFF; border-radius: 6px; color: #8FB8FF;
                   box-shadow: 0 0 8px alpha(#4F8CFF, 0.4); }}
     .avatar {{ border-radius: 999px; }}
+    .estilo {{ padding: 14px 16px; border-radius: 12px; }}
+    .estilo.atual {{ box-shadow: inset 0 0 0 2px {c['sd-primaria']}; }}
+    .estilo .nome {{ font-weight: 600; font-size: 12pt; }}
+    .estilo .dica {{ font-size: 9.5pt; font-weight: 400; }}
+    .grupo-lateral {{ color: {c['sd-texto2']}; font-size: 9pt; font-weight: 600; padding: 12px 14px 2px 14px; }}
+    .volta {{ color: {c['sd-secundaria']}; min-width: 28px; min-height: 28px; padding: 0; }}
     .destaque {{ outline: 2px solid {c['sd-primaria']}; outline-offset: 2px; border-radius: 12px; }}
     """
 
@@ -126,6 +132,26 @@ def rotulo(texto: str, *classes: str, wrap: bool = False, xalign: float = 0.0) -
     for c in classes:
         lb.add_css_class(c)
     return lb
+
+
+def deslizante(ajuste: Gtk.Adjustment, nome: str) -> Gtk.Scale:
+    """Controle de arrastar ligado ao mesmo número do − e +. A roda do mouse continua rolando a página."""
+    e = Gtk.Scale(adjustment=ajuste, draw_value=False, valign=Gtk.Align.CENTER, tooltip_text="Arraste ou use as setas do teclado")
+    e.set_size_request(150, -1)
+    e.update_property([Gtk.AccessibleProperty.LABEL], [nome])
+    for c in list(e.observe_controllers()):
+        if isinstance(c, Gtk.EventControllerScroll):
+            e.remove_controller(c)
+    return e
+
+
+def texto_do_valor(item: tuple, v) -> str:
+    _, _, tipo, lo, *_ = item
+    if tipo == "escolha":
+        return dict(lo).get(v, str(v))
+    if tipo == "bool":
+        return "ligado" if v else "desligado"
+    return f"{v * 100:.0f}%" if tipo == "pct" else f"{v:g}".replace(".", ",")
 
 
 def botao(texto: str, ao_clicar, *classes: str) -> Gtk.Button:
@@ -190,6 +216,8 @@ class Secao(Gtk.ScrolledWindow):
         w = self.ancoras.get(chave)
         if w is None:
             return
+        if getattr(w, "dentro", None) is not None:
+            w.dentro.set_expanded(True)
 
         def rolar():
             ok, pt = w.compute_point(self.corpo, Graphene.Point())
@@ -200,7 +228,7 @@ class Secao(Gtk.ScrolledWindow):
             if w.get_focusable():
                 w.grab_focus()
             return False
-        GLib.timeout_add(120, rolar)
+        GLib.timeout_add(400 if getattr(w, "dentro", None) is not None else 120, rolar)
 
     def montar(self):
         self.limpar()
@@ -269,36 +297,104 @@ class Secao(Gtk.ScrolledWindow):
         """Controles de um grupo de sc.AJUSTES. Cada mudança vale na hora (com "Desfazer" no aviso)."""
         g = sc.AJUSTES[chave]
         grupo = Adw.PreferencesGroup(title=g["titulo"], description=g["dica"])
-        grupo.set_header_suffix(self.saiba_mais(chave))
+        cab = caixa(False, espaco=2, valign=Gtk.Align.CENTER)
+        volta = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text="Voltar este grupo ao padrão do Sidera")
+        volta.add_css_class("flat")
+        volta.connect("clicked", lambda *_: self.restaurar(chave))
+        cab.append(volta)
+        cab.append(self.saiba_mais(chave))
+        grupo.set_header_suffix(cab)
         self.ancoras[chave] = grupo
         atuais = sc.ajustes_atuais(chave)
-        for ident, rot, tipo, lo, hi, passo, _ in g["itens"]:
-            if tipo == "bool":
-                r = Adw.SwitchRow(title=rot, active=bool(atuais[ident]))
-            elif tipo == "escolha":
-                r = Adw.ComboRow(title=rot, model=Gtk.StringList.new([n for _, n in lo]))
-                r.set_selected(next((i for i, (v, _) in enumerate(lo) if v == atuais[ident]), 0))
-                r.opcoes = lo
-            elif tipo == "texto":
-                r = Adw.EntryRow(title=rot, show_apply_button=True)
-                r.set_text(atuais[ident])
-            else:
-                k = 100 if tipo == "pct" else 1
-                r = Adw.SpinRow.new_with_range(lo * k, hi * k, passo * k)
-                r.set_title(rot + (" (%)" if tipo == "pct" else ""))
-                r.set_digits(0 if tipo in ("int", "pct") else (1 if passo >= 0.1 else 2))
-                r.set_value(atuais[ident] * k)
-            r.tipo, r.valor, r.timer, r.carregando = tipo, self.valor_de_tipo(r, tipo), 0, False
-            if tipo != "texto":
-                r.set_subtitle(sc.explicacao(ident))
-                r.set_subtitle_lines(2)
-            else:
-                r.set_tooltip_text(sc.explicacao(ident))
-            sinal = {"bool": "notify::active", "escolha": "notify::selected", "texto": "apply"}.get(tipo, "notify::value")
-            r.connect(sinal, lambda w, *_a, c=chave, i=ident: self.mudou(c, i, w))
-            self.ancoras[ident] = r
-            grupo.add(r)
+        self.linhas = getattr(self, "linhas", {})
+        self.linhas[chave] = {}
+        self.voltas = getattr(self, "voltas", {})
+        self.voltas[chave] = volta
+        mais = None
+        for item in g["itens"]:
+            r = self.linha_ajuste(chave, item, atuais[item[0]])
+            self.linhas[chave][item[0]] = self.ancoras[item[0]] = r
+            if item[0] not in sc.MAIS:
+                grupo.add(r)
+                continue
+            if mais is None:
+                mais = Adw.ExpanderRow(title="Mais opções")
+                mais.add_css_class("mais-opcoes")
+            mais.add_row(r)
+            r.dentro = mais
+        if mais is not None:
+            n = sum(i[0] in sc.MAIS for i in g["itens"])
+            mais.set_subtitle(f"{n} ajuste{'s' if n > 1 else ''} fino{'s' if n > 1 else ''}")
+            grupo.add(mais)
+        self.conferir(chave)
         return grupo
+
+    def linha_ajuste(self, chave: str, item: tuple, atual):
+        ident, rot, tipo, lo, hi, passo, _ = item
+        if tipo == "bool":
+            r = Adw.SwitchRow(title=rot, active=bool(atual))
+        elif tipo == "escolha":
+            opcoes = lo if any(v == atual for v, _ in lo) else [*lo, (atual, f"Outro: {atual}")]   # valor escrito à mão
+            r = Adw.ComboRow(title=rot, model=Gtk.StringList.new([n for _, n in opcoes]))
+            r.set_selected(next(i for i, (v, _) in enumerate(opcoes) if v == atual))
+            r.opcoes = opcoes
+        elif tipo == "texto":
+            r = Adw.EntryRow(title=rot, show_apply_button=True)
+            r.set_text(atual)
+        else:
+            k = 100 if tipo == "pct" else 1
+            r = Adw.SpinRow.new_with_range(lo * k, hi * k, passo * k)
+            r.set_title(rot + (" (%)" if tipo == "pct" else ""))
+            r.set_digits(0 if tipo in ("int", "pct") else (1 if round(passo * 10, 6) % 1 == 0 else 2))
+            r.set_value(atual * k)
+            r.add_suffix(deslizante(r.get_adjustment(), rot))
+        r.tipo, r.valor, r.timer, r.carregando, r.dentro = tipo, self.valor_de_tipo(r, tipo), 0, False, None
+        if tipo != "texto":
+            r.set_subtitle(sc.explicacao(ident))
+            r.set_subtitle_lines(2)
+        else:
+            r.set_tooltip_text(sc.explicacao(ident))
+        r.volta = None
+        if ident in sc.PADRAO:
+            b = Gtk.Button(icon_name="edit-undo-symbolic", valign=Gtk.Align.CENTER, tooltip_text="Voltar ao padrão: " + texto_do_valor(item, sc.PADRAO[ident]))
+            b.add_css_class("flat")
+            b.add_css_class("volta")
+            b.connect("clicked", lambda *_: self.ao_padrao(chave, ident, r))
+            (r.add_prefix if tipo == "texto" else r.add_suffix)(b)
+            r.volta = b
+        sinal = {"bool": "notify::active", "escolha": "notify::selected", "texto": "apply"}.get(tipo, "notify::value")
+        r.connect(sinal, lambda w, *_a, c=chave, i=ident: self.mudou(c, i, w))
+        return r
+
+    def conferir(self, chave: str):
+        """Mostra o "voltar ao padrão" só no que mudou e apaga o que não faz efeito agora."""
+        linhas = self.linhas.get(chave, {})
+        valores = {k: r.valor for k, r in linhas.items()}
+        mudou = False
+        for ident, r in linhas.items():
+            r.set_sensitive(sc.vale(ident, valores))
+            if r.volta is not None:
+                dif = r.valor != sc.PADRAO[ident]
+                r.volta.set_opacity(1 if dif else 0)
+                r.volta.set_sensitive(dif)
+                mudou = mudou or dif
+        self.voltas[chave].set_visible(mudou)
+
+    def ao_padrao(self, chave: str, ident: str, r):
+        antigo, novo = r.valor, sc.PADRAO[ident]
+        self.por_valor(r, novo)
+        r.valor = antigo                                 # aplicar_um compara com o que está valendo
+        self.aplicar_um(chave, ident, r)
+
+    def restaurar(self, chave: str):
+        antes = {k: r.valor for k, r in self.linhas[chave].items() if k in sc.PADRAO}
+
+        def recarregar(_ok=True):
+            for k, v in sc.ajustes_atuais(chave).items():
+                self.por_valor(self.linhas[chave][k], v)
+            self.conferir(chave)
+        self.janela.desfazer_depois(lambda: self.executar(sc.aplicar_ajustes, chave, antes, depois=recarregar, ocupado="Desfazendo…"))
+        self.executar(sc.restaurar_grupo, chave, depois=recarregar)
 
     def saiba_mais(self, chave: str) -> Gtk.Button:
         b = Gtk.Button(icon_name="help-about-symbolic", tooltip_text="Saiba mais (Ajuda)", valign=Gtk.Align.CENTER)
@@ -351,6 +447,7 @@ class Secao(Gtk.ScrolledWindow):
             ok, msg = res
             if ok:
                 r.valor = novo
+                self.conferir(chave)
                 self.janela.aviso_desfazer(msg, lambda: self.desfazer_um(chave, ident, r, antigo))
             else:
                 self.aviso(f"⚠ {msg}")
@@ -360,6 +457,7 @@ class Secao(Gtk.ScrolledWindow):
 
     def desfazer_um(self, chave: str, ident: str, r, antigo):
         self.por_valor(r, antigo)
+        self.conferir(chave)
         self.executar(sc.aplicar_ajustes, chave, {ident: antigo}, ocupado="Desfazendo…")
 
     def testar_previa(self, tipo: str, valor: float, depois=None):
@@ -665,11 +763,13 @@ class ConfirmarPrevia(Adw.AlertDialog):
 # ================================================================ seções
 class Papel(Secao):
     TITULO, ICONE = "Papel de parede", "preferences-desktop-wallpaper-symbolic"
-    DICA = f"Clique numa imagem para aplicar (transição em fade). Pasta: {sc.curto(sc.WALLS)}"
+    GRUPOS = ("papel_troca",)
+    DICA = f"Clique numa imagem para aplicar. Pasta: {sc.curto(sc.WALLS)}"
 
     def construir(self):
         self.corpo.append(self.grade_imagens(sc.imagens(), sc.papel_atual(), self.aplicar))
         self.corpo.append(botao("Importar imagem…", lambda: self.importar("papel", lambda _p: self.montar()), "pill"))
+        self.corpo.append(self.grupo_ajustes("papel_troca"))
 
     def aplicar(self, p: Path):
         antes = sc.papel_atual()
@@ -680,7 +780,8 @@ class Papel(Secao):
 
 class Bloqueio(Secao):
     TITULO, ICONE = "Tela de bloqueio", "system-lock-screen-symbolic"
-    DICA = "Escolha o fundo e veja a prévia; \"Usar esta\" aplica."
+    GRUPOS = ("bloqueio", "inatividade")
+    DICA = "Fundo, aparência e quando bloquear. Escolha a imagem, veja a prévia e clique em \"Usar esta\"."
 
     def construir(self):
         self.escolhida = sc.bloqueio_atual() or sc.papel_atual()
@@ -704,6 +805,8 @@ class Bloqueio(Secao):
         bts.append(botao("Abrir editor do bloqueio", lambda: (sc.editor_bloqueio(),
                                                               self.aviso("Editor aberto — Pronto para sair.")), "pill"))
         self.corpo.append(bts)
+        self.corpo.append(self.grupo_ajustes("bloqueio"))
+        self.corpo.append(self.grupo_ajustes("inatividade"))
 
     def ver(self, p: Path):
         self.escolhida = p
@@ -1023,13 +1126,13 @@ class Atalhos(Secao):
 
 class Janelas(Secao):
     TITULO, ICONE = "Janelas", "window-new-symbolic"
-    GRUPOS = ("janelas", "encaixe")
-    DICA = ("Bordas, brilho, cantos, espaço, transparência, desfoque, animações e encaixe. Tudo é do próprio "
-            "Umbriel, vale na hora e é validado antes de ficar. Os apps abrem na área e na tela onde você está.")
+    GRUPOS = ("janelas", "brilho", "vidro", "foco", "encaixe")
+    DICA = ("Bordas, brilho, vidro, sombra, foco e encaixe. Tudo é do próprio Umbriel, vale na hora e é "
+            "conferido antes de ficar.")
 
     def construir(self):
-        self.corpo.append(self.grupo_ajustes("janelas"))
-        self.corpo.append(self.grupo_ajustes("encaixe"))
+        for g in self.GRUPOS:
+            self.corpo.append(self.grupo_ajustes(g))
         g = Adw.PreferencesGroup(
             title="Encaixe pelo teclado",
             description="Ligue cada encaixe e clique na tecla para trocar. Desligar tira o atalho do Sidera; "
@@ -1066,12 +1169,49 @@ class Janelas(Secao):
                           ocupado="Validando com o Umbriel…")
 
 
+class Movimento(Secao):
+    TITULO, ICONE = "Animações", "media-playback-start-symbolic"
+    GRUPOS = ("animacoes", "visao")
+    DICA = "Como as janelas se mexem e como a visão geral aparece."
+
+    def construir(self):
+        for g in self.GRUPOS:
+            self.corpo.append(self.grupo_ajustes(g))
+
+
+class Ponteiro(Secao):
+    TITULO, ICONE = "Mouse e gestos", "input-mouse-symbolic"
+    GRUPOS = ("ponteiro", "gestos", "cursor", "cantos_tela")
+    DICA = "Touchpad, mouse, gestos, cursor e cantos da tela."
+
+    def construir(self):
+        for g in self.GRUPOS:
+            self.corpo.append(self.grupo_ajustes(g))
+
+
+class Paineis(Secao):
+    TITULO, ICONE = "Painéis e avisos", "view-grid-symbolic"
+    GRUPOS = ("paineis", "osd", "alternador")
+    DICA = "Janelas do Noctalia, avisos de volume e brilho e o Alt+Tab."
+
+    def construir(self):
+        self.corpo.append(self.grupo_ajustes("paineis"))
+        self.corpo.append(self.grupo_ajustes("osd"))
+        g = Adw.PreferencesGroup()
+        g.add(linha_botao("Testar", "mostra o aviso de brilho sem mudar o brilho",
+                          botao("Mostrar", lambda: sc.nmsg("brightness-osd", "60"), "flat")))
+        self.corpo.append(g)
+        self.corpo.append(self.grupo_ajustes("alternador"))
+
+
 class Aparencia(Secao):
     TITULO, ICONE = "Aparência", "applications-graphics-symbolic"
-    DICA = ("Paleta e estilo das áreas. Bordas do Umbriel, Kitty, launcher e este app acompanham a paleta; "
+    GRUPOS = ("estilos",)
+    DICA = ("Estilos prontos, paleta e estilo das áreas. Bordas do Umbriel, Kitty, launcher e este app acompanham a paleta; "
             "GTK/Qt ficam com as cores originais.")
 
     def construir(self):
+        self.corpo.append(self.grupo_estilos())
         atual = sc.paleta_atual()
         g = Adw.PreferencesGroup(title="Paleta")
         primeiro = None
@@ -1114,6 +1254,41 @@ class Aparencia(Secao):
         self.corpo.append(self.mostra)
         self.corpo.append(botao("Aplicar estilo das áreas", self.aplicar_areas, "suggested-action", "pill"))
         self.previa()
+
+    def grupo_estilos(self) -> Adw.PreferencesGroup:
+        g = Adw.PreferencesGroup(title="Estilos prontos", description="Um clique muda janelas, vidro, animações, barra e terminal. "
+                                 "Depois ajuste o que quiser em cada seção.")
+        self.ancoras["estilos"] = g
+        fb = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, min_children_per_line=2, max_children_per_line=3,
+                         homogeneous=True, row_spacing=10, column_spacing=10)
+        atual = sc.estilo_atual()
+        for chave, (nome, dica) in sc.ESTILOS.items():
+            c = caixa(espaco=4)
+            t = caixa(False, espaco=6)
+            t.append(rotulo(nome, "nome"))
+            if chave == atual:
+                t.append(Gtk.Image.new_from_icon_name("object-select-symbolic"))
+            c.append(t)
+            c.append(rotulo(dica, "dica", wrap=True))
+            b = Gtk.Button(child=c, valign=Gtk.Align.FILL)
+            b.add_css_class("estilo")
+            if chave == atual:
+                b.add_css_class("atual")
+            b.connect("clicked", lambda _b, k=chave: self.usar_estilo(k))
+            fb.append(b)
+        g.add(fb)
+        if not atual:
+            g.add(rotulo("Em uso: personalizado.", "dica"))
+        return g
+
+    def usar_estilo(self, chave: str):
+        antes = sc.valores_de(sc.estilo_valores(chave))
+
+        def fim(_ok):                                    # as outras seções mostram os mesmos valores: refaz ao abrir
+            self.janela.esquecer(self)
+            self.montar()
+        self.janela.desfazer_depois(lambda: self.executar(sc.aplicar_varios, antes, "Estilo anterior de volta", depois=fim))
+        self.executar(sc.estilo_aplicar, chave, depois=fim, ocupado=f"Aplicando {sc.ESTILOS[chave][0]}…")
 
     def simbolos(self) -> list[str]:
         i = self.combo.get_selected()
@@ -1233,7 +1408,7 @@ class AreaDeTrabalho(Secao):
 
 class Sistema(Secao):
     TITULO, ICONE = "Sistema", "emblem-system-symbolic"
-    GRUPOS = ("teclado", "teclas", "ponteiro", "layouts", "teclados", "miniaturas", "celular", "avatar")
+    GRUPOS = ("teclado", "teclas", "sons", "layouts", "teclados", "miniaturas", "celular", "avatar")
 
     def construir(self):
         self.corpo.append(self.grupo_avatar())
@@ -1253,7 +1428,7 @@ class Sistema(Secao):
         self.corpo.append(self.grupo_teclados())
         self.corpo.append(self.grupo_ajustes("teclado"))
         self.corpo.append(self.grupo_ajustes("teclas"))
-        self.corpo.append(self.grupo_ajustes("ponteiro"))
+        self.corpo.append(self.grupo_ajustes("sons"))
 
         info = sc.bateria_info()
         g2 = Adw.PreferencesGroup(title="Bateria", description=sc.bateria_descricao(info))
@@ -1419,12 +1594,13 @@ class Sistema(Secao):
 
 class Tela(Secao):
     TITULO, ICONE = "Tela e escala", "video-display-symbolic"
-    GRUPOS = ("escala",)
-    DICA = "Escala da tela e tamanho da interface. Valem na hora como prévia e voltam sozinhos em 15 s sem confirmação."
+    GRUPOS = ("escala", "luz")
+    DICA = "Escala, tamanho da interface e luz noturna. A escala é uma prévia: volta sozinha em 15 s sem confirmação."
 
     def construir(self):
         self.corpo.append(self.grupo_tela())
         self.ancoras["escala"] = self.ancoras["interface"] = self.corpo.get_last_child()
+        self.corpo.append(self.grupo_ajustes("luz"))
 
     def grupo_tela(self) -> Adw.PreferencesGroup:
         g = Adw.PreferencesGroup(
@@ -1462,9 +1638,9 @@ class Tela(Secao):
 
 
 class Barra(Secao):
-    TITULO, ICONE = "Barra", "view-continuous-symbolic"
-    GRUPOS = ("barra",)
-    DICA = "Itens, ordem e tamanho da barra do Noctalia. Tudo vale na hora."
+    TITULO, ICONE = "Barra e dock", "view-continuous-symbolic"
+    GRUPOS = ("barra", "dock")
+    DICA = "Tamanho, itens e ordem da barra, e a dock opcional. Tudo vale na hora."
 
     def construir(self):
         self.corpo.append(self.grupo_ajustes("barra"))
@@ -1505,6 +1681,7 @@ class Barra(Secao):
         g.add(linha_botao("Botão do Sidera", "clique: ações rápidas (papel, paleta, escala, widgets); "
                                              "clique direito: este app", bb))
         self.corpo.append(g)
+        self.corpo.append(self.grupo_ajustes("dock"))
 
     def mover(self, w: str, acao: str):
         antes = sc.barra_widgets()
@@ -2918,17 +3095,22 @@ class JanelaSobre(Adw.ApplicationWindow):
         sc.abrir(sys.argv[0], "ajuda")
 
 
-SECOES = [("papel", Papel), ("bloqueio", Bloqueio), ("banner", Banner), ("aparencia", Aparencia),
-          ("tela", Tela), ("barra", Barra), ("launcher", Launcher), ("janelas", Janelas),
-          ("widgets", AreaDeTrabalho), ("notificacoes", Notificacoes), ("terminal", Terminal),
-          ("captura", Captura), ("digital", Digital), ("atalhos", Atalhos), ("navegador", Navegador), ("sistema", Sistema), ("sobre_sistema", SobreSistema), ("sobre", Sobre), ("ajuda", Ajuda)]
-APELIDOS = {"hardware": "sobre_sistema", "area": "widgets", "central": "notificacoes", "shell": "terminal", "diagnostico": "sobre"}
+MENU = [("Visual", [("aparencia", Aparencia), ("papel", Papel), ("janelas", Janelas), ("animacoes", Movimento), ("barra", Barra),
+                    ("paineis", Paineis), ("widgets", AreaDeTrabalho), ("launcher", Launcher), ("banner", Banner)]),
+        ("Uso", [("ponteiro", Ponteiro), ("atalhos", Atalhos), ("captura", Captura), ("notificacoes", Notificacoes),
+                 ("terminal", Terminal), ("navegador", Navegador)]),
+        ("Computador", [("tela", Tela), ("bloqueio", Bloqueio), ("digital", Digital), ("sistema", Sistema),
+                        ("sobre_sistema", SobreSistema)]),
+        ("Sidera", [("sobre", Sobre), ("ajuda", Ajuda)])]
+SECOES = [x for _, xs in MENU for x in xs]
+APELIDOS = {"hardware": "sobre_sistema", "area": "widgets", "central": "notificacoes", "shell": "terminal", "diagnostico": "sobre",
+            "estilos": "aparencia", "dock": "barra", "gestos": "ponteiro", "mouse": "ponteiro", "osd": "paineis"}
 
 
 # ================================================================ janela
 class Janela(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application, inicial: str):
-        super().__init__(application=app, title="Sidera", default_width=960, default_height=620)
+        super().__init__(application=app, title="Sidera", default_width=1040, default_height=680)
         self.css = Gtk.CssProvider()
         self.recarregar_css()
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.css,
@@ -2947,6 +3129,8 @@ class Janela(Adw.ApplicationWindow):
             r.set_child(b)
             r.chave = chave
             lista.append(r)
+        titulos = {xs[0][0]: nome for nome, xs in MENU}
+        lista.set_header_func(lambda r, _antes: r.set_header(rotulo(titulos[r.chave], "grupo-lateral") if r.chave in titulos else None))
         lista.connect("row-selected", lambda _l, r: r and self.mostrar(r.chave))
 
         self.busca = Gtk.SearchEntry(placeholder_text="Buscar (Ctrl+F)", margin_start=8, margin_end=8,
@@ -2988,6 +3172,13 @@ class Janela(Adw.ApplicationWindow):
         alvo = next((i for i, (k, _) in enumerate(SECOES) if k == chave), 0)
         self.lista.select_row(self.lista.get_row_at_index(alvo))
 
+    def esquecer(self, menos: "Secao"):
+        """Descarta as seções já montadas (menos uma): na próxima visita elas leem os valores de novo."""
+        for k, sec in list(self.secoes.items()):
+            if sec is not menos and k != "ajuda":
+                self.stack.remove(sec)
+                del self.secoes[k]
+
     def mostrar(self, chave: str):
         if chave not in self.secoes:
             cls = dict(SECOES)[chave]
@@ -3012,9 +3203,9 @@ class Janela(Adw.ApplicationWindow):
             if self.stack.get_child_by_name(self.atual):
                 self.stack.set_visible_child_name(self.atual)
             return
-        t = termo.lower()
+        t = sc.simples(termo.strip())
         itens = [{"secao": k, "ancora": "", "rotulo": cls.TITULO, "texto": cls.DICA}
-                 for k, cls in SECOES if t in f"{cls.TITULO} {cls.DICA}".lower()]
+                 for k, cls in SECOES if t in sc.simples(f"{cls.TITULO} {cls.DICA}")]
         for r in sc.busca_global(termo):
             sec = self.secao_do_grupo(r["grupo"])
             if sec:

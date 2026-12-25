@@ -1,0 +1,536 @@
+# Todas as opções do Sidera
+
+São 293 opções em 34 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
+
+O sinal + marca o que fica em **Mais opções** no app. No terminal (`sidera`) aparece tudo.
+
+## Janelas
+
+Bordas, cantos, espaço e transparência. Vale na hora.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Espessura da borda (px) | 0 a 8 | 2 | Linha colorida em volta de cada janela; a da janela em foco usa a cor de destaque da paleta. |
+|  | Cantos arredondados (px) | 0 a 30 | 10 | Raio dos cantos das janelas. 0 = cantos retos. |
+|  | Espaço entre janelas (px) | 0 a 40 | 12 | Distância entre janelas lado a lado e até a borda da tela. |
+|  | Opacidade das janelas sem foco | 50% a 100% | 92% | Transparência das janelas fora de foco. 100% = todas opacas. |
+|  | Escurecer as janelas sem foco | 0% a 60% | 0% | Deixa as outras janelas mais escuras, para destacar a que você usa. 0 = desligado. |
+| + | Contorno externo (px) | 0 a 8 | 0 | Contorno fino por fora da borda, para separar janelas de fundo parecido. 0 = sem contorno. |
+| + | Barra de título | Sem barra, Nos apps que pedem, Em todas | Sem barra | Barra com nome e botões desenhada pelo Umbriel. Muitos apps já têm a própria: em todas, eles ficam com duas. |
+| + | Barra de título: altura (px) | 20 a 48 | 28 | Altura da barra de título do Umbriel. |
+| + | Barra de título: lado dos botões | Esquerda, Direita | Direita | De que lado ficam fechar, maximizar e minimizar. |
+
+## Brilho da borda
+
+Luz em volta da janela, na cor da paleta.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Brilho da borda | Desligado, Fixo, na cor do tema, Pulsante, na cor do tema | Desligado | Efeito de luz na borda da janela em foco: fixo ou pulsando devagar (shader do Umbriel). |
+|  | Intensidade do brilho | 0,2 a 3 | 1,2 | Quanto o brilho aparece. Baixo = discreto. |
+| + | Alcance do brilho (px) | 8 a 96 | 48 | Até onde a luz se espalha em volta da janela. |
+| + | Também nas janelas sem foco | liga ou desliga | desligado | Desligado, só a janela em foco brilha. Ligado, gasta mais GPU. |
+
+## Vidro e sombra
+
+Desfoque atrás do que é transparente e sombra das janelas.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Desfoque (vidro) | liga ou desliga | ligado | Fundo desfocado atrás de janelas e painéis transparentes (efeito vidro). Gasta um pouco de GPU. |
+|  | Força do desfoque | 1 a 16 | 5 | Quanto o fundo fica borrado atrás do vidro. |
+|  | Sombra | liga ou desliga | ligado | Sombra atrás das janelas. |
+|  | Tamanho da sombra (px) | 0 a 60 | 22 | Quanto a sombra se espalha. |
+| + | Suavidade do desfoque | 1 a 5 | 2 | Mais passes = borrado mais liso e mais trabalho para a GPU. |
+| + | Vidro: luminosidade | 0,5 a 1,5 | 0,9 | Abaixo de 1 escurece o vidro; acima, clareia. |
+| + | Vidro: contraste | 0,5 a 1,5 | 0,9 | Diferença entre claro e escuro atrás do vidro. |
+| + | Vidro: força das cores | 0 a 2 | 1,1 | Cores mais vivas ou mais apagadas atrás do vidro. 0 = cinza. |
+| + | Vidro: granulado | 0 a 0,1 | 0,02 | Textura fina, como vidro jateado. Evita faixas na cor. |
+| + | Sombra: deslocar para baixo (px) | -20 a 30 | 4 | Positivo joga a sombra para baixo, como luz vinda de cima. |
+| + | Sombra: deslocar para o lado (px) | -20 a 20 | 0 | Positivo joga a sombra para a direita. |
+
+## Animações
+
+Movimento das janelas, dos diálogos e das áreas.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Animações | liga ou desliga | ligado | Liga ou desliga todas as animações de janela e de área. |
+|  | Velocidade das animações | Lenta, Normal, Rápida, Muito rápida | Normal | Rapidez das animações (a mola do Umbriel). |
+|  | Firmeza da mola | 0,4 a 1,5 | 1 | Em 1 a janela chega e para. Menos que isso, passa um pouco e volta, como uma mola. |
+|  | Animação ao abrir | Surgir, Zoom, Deslizar, Esmaecer, Sem animação | Surgir | Como a janela aparece ao abrir. |
+|  | Animação ao fechar | Encolher, Zoom, Deslizar, Esmaecer | Encolher | Como a janela some ao fechar. |
+|  | Animação ao trocar de área | Deslizar (vertical), Revelar | Deslizar (vertical) | Movimento ao trocar de área de trabalho (vertical, como as áreas). |
+| + | Animar ao mover | liga ou desliga | ligado | Deslizar até o lugar novo ao encaixar ou mover pelo teclado. |
+| + | Animar ao mudar de tamanho | liga ou desliga | ligado | Crescer e encolher aos poucos. |
+| + | Animar ao minimizar | liga ou desliga | ligado | Movimento ao minimizar e restaurar. |
+| + | Animar a troca de área | liga ou desliga | ligado | Desligado, a área nova aparece de uma vez. |
+| + | Animar a visão geral | liga ou desliga | ligado | Movimento ao abrir e fechar a visão geral. |
+| + | Animar menus e launcher | liga ou desliga | desligado | Também anima o launcher e os painéis. O Noctalia já anima os dele: pode ficar duplicado. |
+| + | Janela elástica ao arrastar | liga ou desliga | desligado | A janela balança enquanto você arrasta, com uma física de mola. |
+| + | Escurecer a janela atrás de um diálogo | 0% a 80% | 30% | Destaca a janelinha de "Salvar como" e parecidas. |
+
+## Visão geral
+
+Super (janelas da área) e Super+Espaço (todas as áreas).
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Tamanho das áreas | 20% a 75% | 50% | Tamanho de cada área na visão geral. |
+|  | Mostrar o nome das janelas | liga ou desliga | ligado | Nome embaixo de cada janela na visão geral. |
+|  | Botão de fechar em cada janela | liga ou desliga | ligado | Dá para fechar janelas sem sair da visão geral. |
+| + | Faixa de áreas junto das janelas | liga ou desliga | ligado | No Super sozinho, mostra as áreas para pular ou soltar janelas. |
+| + | Papel de parede em cada área | liga ou desliga | ligado | Desligado, cada área fica com uma cor lisa. |
+| + | Desfocar o fundo | liga ou desliga | ligado | Papel de parede borrado atrás das áreas. |
+
+## Foco das janelas
+
+Qual janela recebe o que você digita.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Foco com o mouse | Só com clique, Ao passar o mouse, Sempre a janela sob o mouse | Só com clique | Clique é o jeito comum. Ao passar o mouse, o foco muda sem clicar. |
+|  | Trazer para a frente ao focar com o mouse | liga ou desliga | ligado | Só vale com o foco pelo mouse. |
+| + | Espera para trazer (ms) | 0 a 1500 | 0 | Evita que as janelas pulem para a frente enquanto o mouse só passa. |
+| + | Deixar apps puxarem o foco | liga ou desliga | desligado | Desligado, um app não rouba o teclado enquanto você digita em outro. |
+
+## Cantos quentes
+
+Encoste o mouse no canto da tela para fazer algo.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Superior esquerdo | Visão geral de todas as áreas, Janelas da área atual, Abrir o launcher, Central de controle, Desligado | Visão geral de todas as áreas | Canto superior esquerdo: encostar o mouse ali abre a visão geral de todas as áreas. |
+|  | Superior esquerdo: espera (ms) | 0 a 1500 | 200 | Tempo com o mouse no canto até abrir (evita abrir sem querer). |
+|  | Superior direito | Visão geral de todas as áreas, Janelas da área atual, Abrir o launcher, Central de controle, Desligado | Desligado | O que acontece ao encostar o mouse no canto superior direito. |
+| + | Superior direito: espera (ms) | 0 a 1500 | 500 | Tempo com o mouse no canto até acontecer. |
+|  | Inferior esquerdo | Visão geral de todas as áreas, Janelas da área atual, Abrir o launcher, Central de controle, Desligado | Desligado | O que acontece ao encostar o mouse no canto inferior esquerdo. |
+| + | Inferior esquerdo: espera (ms) | 0 a 1500 | 500 | Tempo com o mouse no canto até acontecer. |
+|  | Inferior direito | Visão geral de todas as áreas, Janelas da área atual, Abrir o launcher, Central de controle, Desligado | Desligado | O que acontece ao encostar o mouse no canto inferior direito. |
+| + | Inferior direito: espera (ms) | 0 a 1500 | 500 | Tempo com o mouse no canto até acontecer. |
+
+## Cursor
+
+Tamanho e comportamento do ponteiro.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Tamanho (px) | 16 a 64 | 24 | Tamanho do ponteiro. Apps já abertos podem precisar reabrir. |
+|  | Esconder enquanto digita | liga ou desliga | ligado | O ponteiro some ao digitar e volta ao mexer o mouse. |
+|  | Esconder depois de parado (s, 0 = nunca) | 0 a 30 | 0 | Some depois desse tempo sem mexer. |
+|  | Efeito | Desligado, Brilho em volta, Rastro curto, Rastro longo | Desligado | Efeito de luz do Umbriel no ponteiro. Gasta GPU enquanto ele se move. |
+| + | Levar o cursor até a janela focada | liga ou desliga | desligado | Ao trocar de janela pelo teclado, o ponteiro vai junto. |
+
+## Gestos no touchpad
+
+O que cada deslize faz, por dedos e direção.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | 3 dedos para cima | Trocar de área, Visão geral de todas as áreas, Janelas da área atual, Nada | Trocar de área | Deslizar 3 dedos para cima. |
+|  | 3 dedos para baixo | Trocar de área, Visão geral de todas as áreas, Janelas da área atual, Nada | Trocar de área | Deslizar 3 dedos para baixo. |
+|  | 3 dedos para a esquerda | Trocar de área, Visão geral de todas as áreas, Janelas da área atual, Nada | Trocar de área | Deslizar 3 dedos para a esquerda. |
+|  | 3 dedos para a direita | Trocar de área, Visão geral de todas as áreas, Janelas da área atual, Nada | Trocar de área | Deslizar 3 dedos para a direita. |
+|  | 4 dedos para cima | Trocar de área, Visão geral de todas as áreas, Janelas da área atual, Nada | Visão geral de todas as áreas | Deslizar 4 dedos para cima. |
+|  | 4 dedos para baixo | Trocar de área, Visão geral de todas as áreas, Janelas da área atual, Nada | Janelas da área atual | Deslizar 4 dedos para baixo. |
+|  | 4 dedos para a esquerda | Trocar de área, Visão geral de todas as áreas, Janelas da área atual, Nada | Nada | Deslizar 4 dedos para a esquerda. |
+|  | 4 dedos para a direita | Trocar de área, Visão geral de todas as áreas, Janelas da área atual, Nada | Nada | Deslizar 4 dedos para a direita. |
+
+## Widgets
+
+Cada widget liga e desliga, com estilo próprio. O comportamento com as janelas vale para todos.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Com as janelas | Atrás das janelas (sempre), Somem quando há janela maximizada, Só no Super+D (por cima de tudo) | Atrás das janelas (sempre) | O que os widgets fazem quando há janelas: ficar atrás, sumir com janela maximizada, ou só aparecer no Super+D. |
+|  | Sistema (CPU e memória) | liga ou desliga | desligado | Gráfico de CPU e memória na área de trabalho. |
+|  | Sistema: estilo | Vidro com desfoque, Fundo sólido, Sem fundo (só o conteúdo) | Vidro com desfoque | Vidro = fundo translúcido e desfocado; Sólido = fundo opaco; Só texto = sem fundo. |
+|  | Música | liga ou desliga | ligado | Mostra a música tocando, com capa e controles. |
+|  | Música: tamanho | Compacto, Médio, com a capa de fundo, Grande, vertical, com capa e visualizador | Médio, com a capa de fundo | Compacto (uma linha), médio (com capa) ou grande (capa e visualizador). |
+|  | Música: estilo | Vidro com desfoque, Fundo sólido, Sem fundo (só o conteúdo) | Vidro com desfoque | Vidro, sólido ou só texto. |
+|  | Frase | liga ou desliga | ligado | Uma frase e o autor na área de trabalho. |
+|  | Frase: estilo | Vidro com desfoque, Fundo sólido, Sem fundo (só o conteúdo) | Sem fundo (só o conteúdo) | Vidro, sólido ou só texto. |
+|  | GIF ou imagem | liga ou desliga | ligado | Um GIF ou imagem fixa na área de trabalho. |
+|  | GIF ou imagem: estilo | Vidro com desfoque, Fundo sólido, Sem fundo (só o conteúdo) | Sem fundo (só o conteúdo) | Vidro, sólido ou sem fundo. |
+
+## Barra
+
+Altura, posição e aparência da barra do Noctalia.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Altura (px) | 28 a 64 | 42 | Altura da barra do topo, em pixels. |
+|  | Tamanho do texto | 0,8 a 1,5 | 1 | Tamanho do texto da barra (1,0 = normal). |
+|  | Opacidade das cápsulas | 20% a 100% | 72% | Transparência das cápsulas que agrupam os itens da barra. |
+|  | Posição | Em cima, Embaixo | Em cima | Barra em cima ou embaixo. |
+|  | Esconder sozinha | liga ou desliga | desligado | A barra some e volta quando o mouse chega na borda. |
+|  | Relógio | sex 25 dez • 14:30, 14:30, 14:30:05, 25/12 • 14:30, sexta-feira, 25 de dezembro • 14:30 | sex 25 dez • 14:30 | O que o relógio da barra mostra. |
+|  | Distância da borda da tela (px) | 0 a 30 | 8 | 0 = barra encostada na borda. |
+|  | Distância das laterais (px) | 0 a 300 | 12 | Espaço vazio nas duas pontas da barra. |
+|  | Espaço entre itens (px) | 0 a 30 | 6 | Distância entre as cápsulas. |
+| + | Contorno das cápsulas (px) | 0 a 3 | 1 | Linha em volta de cada cápsula. 0 = sem linha. |
+| + | Altura das cápsulas | 50% a 100% | 86% | Quanto da altura da barra a cápsula ocupa. |
+| + | Opacidade do fundo da barra | 0% a 100% | 0% | 0% = só as cápsulas aparecem. |
+| + | Cantos do fundo da barra (px) | 0 a 40 | 0 | Só aparece com o fundo da barra visível. |
+| + | Sombra | liga ou desliga | desligado | Sombra embaixo da barra. Só aparece com o fundo visível. |
+| + | Peso da letra | Leve, Normal, Média, Seminegrito, Negrito | Média | Letra mais fina ou mais grossa. |
+| + | Dica ao parar o mouse | liga ou desliga | ligado | Mostra uma explicação ao deixar o mouse em cima do item. |
+| + | Realce ao passar o mouse | liga ou desliga | ligado | O item clareia ao passar o mouse. |
+| + | Esconder só quando uma janela encosta | liga ou desliga | desligado | Vale com Esconder sozinha: a barra fica visível enquanto nada encosta nela. |
+| + | Guardar o espaço da barra | liga ou desliga | ligado | Desligado, as janelas passam por baixo da barra. |
+
+## Dock
+
+Fila de ícones dos apps abertos. Clique direito num ícone fixa o app.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Mostrar a dock | liga ou desliga | desligado | Desligada no Sidera: a barra e o Super já mostram os apps. |
+|  | Posição | Embaixo, Esquerda, Direita, Em cima | Embaixo | Borda da tela onde a dock fica. |
+|  | Tamanho dos ícones (px) | 24 a 96 | 48 | Tamanho de cada ícone. |
+|  | Esconder sozinha | liga ou desliga | desligado | Some e volta quando o mouse chega na borda. |
+|  | Ampliar ao passar o mouse | liga ou desliga | ligado | Os ícones crescem perto do mouse. |
+|  | Quanto amplia | 1 a 2 | 1,45 | Tamanho do ícone ampliado (1 = não cresce). |
+|  | Opacidade do fundo | 0% a 100% | 88% | Transparência do fundo da dock. |
+| + | Cantos (px) | 0 a 40 | 16 | Arredondamento do fundo. |
+| + | Distância da borda (px) | 0 a 40 | 0 | 0 = encostada na borda. |
+| + | Espaço entre ícones (px) | 0 a 24 | 6 | Distância entre os ícones. |
+| + | Mostrar apps abertos | liga ou desliga | ligado | Desligado, só os fixados aparecem. |
+| + | Pontinhos dos apps abertos | liga ou desliga | desligado | Um ponto por janela aberta. |
+| + | Esconder só quando uma janela encosta | liga ou desliga | desligado | Vale com Esconder sozinha: só some se uma janela encostar. |
+| + | Guardar o espaço da dock | liga ou desliga | ligado | Desligado, as janelas passam por baixo. |
+| + | Botão do launcher | Sem botão, No começo, No fim | Sem botão | Ícone que abre o launcher do Noctalia (não o do Sidera). |
+
+## Painéis e menus
+
+Central, sessão, área de transferência e as outras janelas do Noctalia.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Fundo dos painéis | Vidro, Leve, Sólida | Vidro | Vidro mostra o fundo desfocado; sólida é a mais legível. |
+|  | Cantos arredondados | 0 a 2 | 1 | 1 = normal, 0 = retos. |
+|  | Animações dos painéis | liga ou desliga | ligado | Movimento ao abrir e fechar painéis. |
+|  | Velocidade dos painéis | 0,5 a 3 | 1,3 | 1 = velocidade original; mais = mais rápido. |
+|  | Tamanho do texto nos painéis | 0,8 a 1,5 | 1 | Só o texto dos painéis. O tamanho geral fica em Tela e escala. |
+|  | Onde a Central abre | Colado na barra, Flutuando | Colado na barra | Saindo da barra ou solta no meio da tela. |
+|  | Onde o menu de sessão abre | Colado na barra, Flutuando | Colado na barra | Saindo da barra ou solto no meio da tela. |
+| + | Contorno dos painéis | liga ou desliga | ligado | Linha fina em volta dos painéis. |
+| + | Força das sombras | 0% a 100% | 40% | Sombra de painéis e menus. |
+| + | Alto contraste | liga ou desliga | desligado | Textos e bordas mais fortes. |
+| + | Arredondar os cantos da tela | liga ou desliga | desligado | Cantos pretos arredondados nas pontas da tela. |
+| + | Cantos da tela: tamanho (px) | 8 a 64 | 32 | Tamanho desse arredondamento. |
+
+## Avisos de volume, brilho e teclas
+
+O cartãozinho que aparece ao mudar algo.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Mostrar esses avisos | liga ou desliga | ligado | Desligado, nenhum desses avisos aparece. |
+|  | Posição | Em cima, no meio, Em cima, à direita, Em cima, à esquerda, Embaixo, no meio, Embaixo, à direita, Embaixo, à esquerda | Em cima, no meio | Lugar da tela. |
+|  | Tempo na tela (s) | 0,5 a 5 | 1,4 | Segundos até sumir. |
+|  | Tamanho | 0,7 a 1,8 | 1 | 1 = normal. |
+|  | Opacidade | 30% a 100% | 97% | Transparência do cartão. |
+|  | Formato | Deitado, Em pé | Deitado | Barra deitada ou em pé. |
+| + | Avisar: volume | liga ou desliga | ligado | Mostra um aviso curto quando isso muda. |
+| + | Avisar: microfone | liga ou desliga | ligado | Mostra um aviso curto quando isso muda. |
+| + | Avisar: Caps Lock e Num Lock | liga ou desliga | ligado | Mostra um aviso curto quando isso muda. |
+| + | Avisar: layout do teclado | liga ou desliga | ligado | Mostra um aviso curto quando isso muda. |
+| + | Avisar: luz do teclado | liga ou desliga | ligado | Mostra um aviso curto quando isso muda. |
+| + | Avisar: música que começou | liga ou desliga | ligado | Mostra um aviso curto quando isso muda. |
+| + | Avisar: Wi-Fi | liga ou desliga | ligado | Mostra um aviso curto quando isso muda. |
+| + | Avisar: Bluetooth | liga ou desliga | ligado | Mostra um aviso curto quando isso muda. |
+| + | Avisar: perfil de energia | liga ou desliga | ligado | Mostra um aviso curto quando isso muda. |
+| + | Avisar: luz noturna | liga ou desliga | ligado | Mostra um aviso curto quando isso muda. |
+| + | Avisar: não perturbe | liga ou desliga | ligado | Mostra um aviso curto quando isso muda. |
+| + | Avisar: câmera, microfone e tela em uso | liga ou desliga | ligado | Mostra um aviso curto quando isso muda. |
+
+## Alt+Tab
+
+Aparência do alternador de janelas.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Estilo | Carrossel, Grade, Compacto, Só ícones | Carrossel | Carrossel, grade ou lista curta. |
+|  | Última janela usada primeiro | liga ou desliga | desligado | Um Alt+Tab rápido volta para a janela anterior. |
+| + | Mostrar o nome da janela | liga ou desliga | ligado | Título embaixo da janela. |
+| + | Mostrar o ícone do app | liga ou desliga | ligado | Ícone do app sobre a miniatura. |
+| + | Mostrar quantas janelas há | liga ou desliga | ligado | Número de janelas abertas. |
+
+## Troca do papel de parede
+
+Transição, encaixe e troca automática pela pasta de imagens.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Transição | Esmaecer, Varrer, Disco, Zoom, Pixel, Favo de mel, Listras, Diamante, Vórtice | Esmaecer | Efeito ao trocar de imagem. |
+|  | Duração da transição (s) | 0,2 a 5 | 0,9 | Quanto a transição demora. |
+|  | Como a imagem ocupa a tela | Cortar para preencher, Caber inteira, Esticar, Centralizar, Repetir | Cortar para preencher | Quando a imagem não tem o formato da tela. |
+|  | Trocar sozinho | liga ou desliga | desligado | Muda de imagem sozinho, usando a pasta de papéis de parede. |
+|  | Trocar a cada (min) | 1 a 720 | 30 | Tempo entre uma imagem e outra. |
+| + | Ordem | Aleatória, Alfabética | Aleatória | Sorteada ou pelo nome do arquivo. |
+| + | Pausar com app em tela cheia | liga ou desliga | desligado | Não troca durante jogos e vídeos. |
+
+## Luz noturna
+
+Deixa a tela mais quente. O botão rápido fica na Central.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Ligada agora | liga ou desliga | desligado | Liga a cor quente até você desligar. |
+|  | Cor à noite (K, menor = mais quente) | 1500 a 5000 | 4000 | 4000 é o normal. Perto de 2000 fica bem laranja. |
+| + | Cor de dia (K) | 5100 a 6500 | 6500 | 6500 é a cor natural da tela. |
+
+## Quando você fica parado
+
+Tudo desligado = a tela nunca apaga sozinha. Vídeo e a Cafeína seguram.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Bloquear sozinho | liga ou desliga | desligado | Pede a senha depois de um tempo sem uso. |
+|  | Bloquear depois de (min) | 1 a 120 | 5 | Minutos sem mexer até bloquear. |
+|  | Apagar a tela sozinho | liga ou desliga | desligado | Economiza bateria. Qualquer toque acende. |
+|  | Apagar a tela depois de (min) | 1 a 120 | 6 | Minutos sem mexer até apagar. |
+|  | Bloquear e suspender sozinho | liga ou desliga | desligado | Bloqueia e põe o computador para dormir. |
+|  | Suspender depois de (min) | 1 a 240 | 15 | Minutos sem mexer até dormir. |
+| + | Escurecer antes, como aviso (s) | 0 a 10 | 2 | A tela escurece aos poucos; mexer no mouse cancela. |
+
+## Aparência do bloqueio
+
+Vale no próximo bloqueio (Super+L).
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Usar suas janelas desfocadas como fundo | liga ou desliga | desligado | Mostra as janelas borradas no lugar da imagem. Formas e cores ainda dão para notar. |
+|  | Força do desfoque | 0% a 100% | 50% | Quanto o fundo fica borrado (com a opção acima). |
+|  | Escurecer o fundo | 0% a 90% | 0% | Escurece o fundo para o relógio aparecer melhor. |
+| + | Não perturbe enquanto bloqueado | liga ou desliga | desligado | Nada toca nem aparece enquanto está bloqueado. |
+| + | Voltar sem senha até (s) | 0 a 60 | 0 | Segundos em que mexer no mouse desbloqueia sem senha. 0 = sempre pede. |
+| + | Bloquear antes de suspender | liga ou desliga | ligado | Recomendado: a senha é pedida ao acordar. |
+
+## Sons do sistema
+
+Efeitos curtos do Noctalia. Não mexe na música.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Sons | liga ou desliga | ligado | Liga ou desliga todos os efeitos. |
+|  | Volume dos sons | 0% a 100% | 50% | Só dos efeitos, não do computador. |
+|  | Notificações | liga ou desliga | ligado | Som quando chega uma notificação. |
+| + | Teclas de volume | liga ou desliga | ligado | Um clique ao mudar o volume. |
+| + | Captura de tela | liga ou desliga | ligado | Som da câmera na captura do Noctalia. |
+| + | Ligar e tirar o carregador | liga ou desliga | ligado | Som ao conectar e tirar o carregador. |
+| + | Deixar o volume passar de 100% | liga ou desliga | desligado | Aumenta além do máximo. Pode distorcer o som. |
+
+## Notificações
+
+Onde aparecem, por quanto tempo e o que mostram.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Posição | Em cima, à direita, Em cima, no centro, Em cima, à esquerda, Embaixo, à direita, Embaixo, no centro, Embaixo, à esquerda | Em cima, à direita | Canto da tela onde aparecem as notificações. |
+|  | Tempo na tela (s) | 2 a 30 | 8 | Segundos até a notificação sumir sozinha (fica no histórico). |
+|  | Largura (px) | 280 a 500 | 360 | Largura do cartão da notificação. |
+|  | Quantas ao mesmo tempo (0 = sem limite) | 0 a 10 | 0 | Limite de notificações na tela ao mesmo tempo. |
+|  | Mostrar o nome do app | liga ou desliga | ligado | Mostra o nome do app que mandou a notificação. |
+|  | Mostrar os botões de ação | liga ou desliga | ligado | Mostra os botões que o app oferece (Responder, Abrir…). |
+|  | Tocar som | liga ou desliga | ligado | Toca um som a cada notificação. |
+|  | Opacidade | 30% a 100% | 72% | Transparência do cartão. |
+| + | Tamanho | 0,7 a 1,5 | 1 | 1 = normal. |
+|  | Juntar as do mesmo app | liga ou desliga | ligado | Várias do mesmo app viram uma pilha. |
+| + | Barra do tempo restante | liga ou desliga | ligado | Linha que mostra quanto falta para sumir. |
+| + | Contorno | liga ou desliga | ligado | Linha fina em volta do cartão. |
+| + | A mais nova perto da borda | liga ou desliga | desligado | Ligado, a mais nova entra perto da borda e empurra as outras. |
+| + | Apagar do histórico depois de (h, 0 = nunca) | 0 a 720 | 0 | Limpa sozinho o que é antigo na Central. |
+| + | Distância da lateral (px) | 0 a 200 | 20 | Afasta da lateral da tela. |
+| + | Distância de cima ou de baixo (px) | 0 a 200 | 8 | Afasta da borda de cima ou de baixo. |
+
+## Central de controle
+
+Super+A ou botão direito na barra.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Largura (px) | 600 a 900 | 600 | Largura do painel da Central de controle (600 px é o mínimo). |
+|  | Barra lateral | Só ícones, Ícones e nomes, Sem barra lateral | Só ícones | Barra lateral de abas da Central: só ícones, ícones e nomes, ou nenhuma. |
+|  | Botão de sessão (desligar, sair) | liga ou desliga | ligado | Botão de desligar/sair no topo da Central. |
+|  | Visualizador na aba Mídia | liga ou desliga | ligado | Barras animadas do áudio na aba de mídia. |
+
+## Central: abas
+
+Quais abas aparecem na barra lateral da Central. O brilho da tela fica na aba Monitor.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Aba Mídia | liga ou desliga | ligado | Música e vídeo tocando, com controles. |
+|  | Aba Áudio | liga ou desliga | ligado | Volume e saída/entrada de som por app. |
+|  | Aba Monitor (brilho da tela) | liga ou desliga | ligado | Slider do brilho da tela (e resolução). É o único lugar da Central com o brilho. |
+|  | Aba Rede | liga ou desliga | ligado | Wi-Fi, redes salvas e VPN. |
+|  | Aba Bluetooth | liga ou desliga | ligado | Aparelhos Bluetooth. |
+|  | Aba Notificações | liga ou desliga | ligado | Histórico de notificações. |
+|  | Aba Energia e bateria | liga ou desliga | desligado | Bateria, saúde da bateria e perfil de energia. |
+|  | Aba Sistema (CPU e memória) | liga ou desliga | desligado | Uso de CPU, memória e temperatura. |
+|  | Aba Clima | liga ou desliga | desligado | Previsão do tempo (precisa da localização nas Configurações do Noctalia). |
+|  | Aba Calendário | liga ou desliga | desligado | Calendário do mês e eventos. |
+|  | Aba Tempo de tela | liga ou desliga | desligado | Tempo de uso por app (só aparece com o Tempo de tela ligado nas Configurações do Noctalia). |
+
+## Central: atalhos rápidos
+
+Os botões redondos da aba Início, na ordem (até seis). Nenhum = vaga vazia.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Atalho 1 | Nenhum, Wi-Fi, Bluetooth, Áudio, Microfone (mudo), Mídia, Não perturbe, Perfil de energia, Luz noturna, Cafeína (não deixa dormir), Modo escuro/claro, Layout do teclado, Área de transferência, Papel de parede, Tempo de tela, Sistema, Clima, Sessão (desligar, sair) | do aparelho | Botão 1 da aba Início. |
+|  | Atalho 2 | Nenhum, Wi-Fi, Bluetooth, Áudio, Microfone (mudo), Mídia, Não perturbe, Perfil de energia, Luz noturna, Cafeína (não deixa dormir), Modo escuro/claro, Layout do teclado, Área de transferência, Papel de parede, Tempo de tela, Sistema, Clima, Sessão (desligar, sair) | do aparelho | Botão 2 da aba Início. |
+|  | Atalho 3 | Nenhum, Wi-Fi, Bluetooth, Áudio, Microfone (mudo), Mídia, Não perturbe, Perfil de energia, Luz noturna, Cafeína (não deixa dormir), Modo escuro/claro, Layout do teclado, Área de transferência, Papel de parede, Tempo de tela, Sistema, Clima, Sessão (desligar, sair) | do aparelho | Botão 3 da aba Início. |
+|  | Atalho 4 | Nenhum, Wi-Fi, Bluetooth, Áudio, Microfone (mudo), Mídia, Não perturbe, Perfil de energia, Luz noturna, Cafeína (não deixa dormir), Modo escuro/claro, Layout do teclado, Área de transferência, Papel de parede, Tempo de tela, Sistema, Clima, Sessão (desligar, sair) | do aparelho | Botão 4 da aba Início. |
+|  | Atalho 5 | Nenhum, Wi-Fi, Bluetooth, Áudio, Microfone (mudo), Mídia, Não perturbe, Perfil de energia, Luz noturna, Cafeína (não deixa dormir), Modo escuro/claro, Layout do teclado, Área de transferência, Papel de parede, Tempo de tela, Sistema, Clima, Sessão (desligar, sair) | do aparelho | Botão 5 da aba Início. |
+|  | Atalho 6 | Nenhum, Wi-Fi, Bluetooth, Áudio, Microfone (mudo), Mídia, Não perturbe, Perfil de energia, Luz noturna, Cafeína (não deixa dormir), Modo escuro/claro, Layout do teclado, Área de transferência, Papel de parede, Tempo de tela, Sistema, Clima, Sessão (desligar, sair) | do aparelho | Botão 6 da aba Início. |
+
+## Miniaturas de arquivos (Luciole)
+
+Prévias de fotos, vídeos e PDFs no gerenciador de arquivos. Vale ao reabrir a pasta.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Miniaturas | Ligadas (inclui pastas de rede), Só neste computador, Desligadas | do aparelho | Prévia de fotos, vídeos e PDFs no Luciole. Desligadas = só ícones (mais leve). |
+|  | Tamanho máximo de foto ou PDF (MiB) | 1 a 1024 | 64 | Fotos e PDFs maiores que isto ficam sem miniatura. Vídeo e áudio não têm limite. |
+
+## Shell (zsh)
+
+Vale no próximo terminal aberto. Só no Kitty interativo: nada muda em ssh, scripts, terminal do VS Code ou zsh dentro de zsh.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Fastfetch ao abrir janela ou aba | liga ou desliga | ligado | Mostra o fastfetch (logo e dados do sistema) ao abrir uma janela ou aba nova do Kitty. |
+|  | Ctrl+L limpa e mostra o fastfetch | liga ou desliga | ligado | Ctrl+L limpa o terminal e mostra o fastfetch; desligado, só limpa. |
+|  | Prompt (starship) | EDU BLUE (o seu, padrão do Sidera), Pure (mínimo), Só texto, Ícones Nerd Font, Tokyo Night, Pastel powerline, Gruvbox rainbow, Jetpack | EDU BLUE (o seu, padrão do Sidera) | Visual do prompt (starship). O seu EDU BLUE fica guardado; os outros são presets oficiais. |
+
+## Encaixe ao arrastar
+
+Arraste a janela até a borda ou o canto da tela. Cada zona pode encaixar, maximizar ou não fazer nada.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Encaixar ao arrastar até a borda | liga ou desliga | ligado | Arrastar uma janela até a borda ou o canto da tela a encaixa ali. |
+|  | Borda de cima | Encaixar (metade ou quarto), Maximizar, Nada | Maximizar | O que acontece ao soltar a janela na borda de cima. |
+|  | Borda esquerda | Encaixar (metade ou quarto), Maximizar, Nada | Encaixar (metade ou quarto) | O que acontece ao soltar a janela na borda esquerda. |
+|  | Borda direita | Encaixar (metade ou quarto), Maximizar, Nada | Encaixar (metade ou quarto) | O que acontece ao soltar a janela na borda direita. |
+|  | Borda de baixo | Encaixar (metade ou quarto), Maximizar, Nada | Nada | O que acontece ao soltar a janela na borda de baixo. |
+|  | Canto superior esquerdo | Encaixar (metade ou quarto), Maximizar, Nada | Encaixar (metade ou quarto) | O que acontece ao soltar a janela no canto superior esquerdo. |
+|  | Canto superior direito | Encaixar (metade ou quarto), Maximizar, Nada | Encaixar (metade ou quarto) | O que acontece ao soltar a janela no canto superior direito. |
+|  | Canto inferior esquerdo | Encaixar (metade ou quarto), Maximizar, Nada | Encaixar (metade ou quarto) | O que acontece ao soltar a janela no canto inferior esquerdo. |
+|  | Canto inferior direito | Encaixar (metade ou quarto), Maximizar, Nada | Encaixar (metade ou quarto) | O que acontece ao soltar a janela no canto inferior direito. |
+|  | Opacidade da janela sendo arrastada | 30% a 100% | 75% | Transparência da janela enquanto você arrasta. |
+
+## Teclado: modelo e repetição
+
+Modelo de todos os teclados (um externo diferente tem o seu em Teclados conhecidos), a tecla segurada e a luz pelo Scroll Lock.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Modelo do teclado | ABNT2 (brasileiro), Internacional (pc105), Americano (pc104) | do aparelho | Formato físico do teclado. ABNT2 é o brasileiro, com a tecla / ? ao lado do Shift direito. Vale para todos os teclados; um externo diferente ganha o seu em Teclados conhecidos. |
+|  | Atraso para repetir (ms) | 150 a 1000 | 400 | Tempo segurando uma tecla até ela começar a repetir. |
+|  | Repetições por segundo | 10 a 80 | 30 | Quantas vezes por segundo a tecla repete. |
+|  | Num Lock ligado ao entrar | liga ou desliga | ligado | Liga o Num Lock ao entrar na sessão. |
+|  | Luz do teclado pelo Scroll Lock | liga ou desliga | do aparelho | Para teclados cuja luz acende pela luz do Scroll Lock (comum nos teclados gamer USB). Ligado: a luz acende sozinha ao conectar e a tecla Scroll Lock liga e desliga. |
+
+## Touchpad e mouse
+
+Vale na hora.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Touchpad: tocar para clicar | liga ou desliga | ligado | Um toque no touchpad vale um clique. |
+|  | Touchpad: tocar e arrastar | liga ou desliga | ligado | Toque duplo e segurar arrasta. |
+|  | Touchpad: rolagem natural | liga ou desliga | ligado | Rolagem como no celular (o conteúdo segue o dedo). |
+|  | Touchpad: desligar enquanto digita | liga ou desliga | ligado | Ignora o touchpad enquanto você digita. |
+|  | Touchpad: velocidade (-1 a 1) | -1 a 1 | do aparelho | Velocidade do ponteiro no touchpad. |
+|  | Mouse: rolagem natural | liga ou desliga | desligado | Rolagem invertida também no mouse. |
+|  | Mouse: velocidade (-1 a 1) | -1 a 1 | do aparelho | Velocidade do ponteiro do mouse. |
+|  | Touchpad: velocidade da rolagem | 0,1 a 3 | 1 | 1 = normal. Menos = mais devagar. |
+|  | Mouse: velocidade da rolagem | 0,1 a 3 | 1 | 1 = normal. Quanto cada giro da roda anda. |
+| + | Touchpad: aceleração | Adaptável (mais rápido = mais longe), Constante | Adaptável (mais rápido = mais longe) | Constante: a mesma distância do dedo dá sempre a mesma distância na tela. |
+| + | Mouse: aceleração | Adaptável (mais rápido = mais longe), Constante | Adaptável (mais rápido = mais longe) | Constante é a preferida em jogos. |
+| + | Touchpad: botão direito e do meio | Pelo número de dedos, Pela região do touchpad | Pelo número de dedos | Dois dedos = botão direito, três = meio; ou cantos de baixo do touchpad. |
+| + | Touchpad: como rolar | Dois dedos, Pela borda, Desligada | Dois dedos | Com dois dedos, ou deslizando um dedo na borda direita. |
+| + | Touchpad: soltar o que está arrastando | Solta ao levantar o dedo, Espera um instante, Só solta com outro toque | Solta ao levantar o dedo | Se o arrasto termina ao tirar o dedo ou espera você continuar. |
+| + | Touchpad: desligar com mouse conectado | liga ou desliga | desligado | O touchpad para quando há um mouse conectado. |
+| + | Mouse: trocar os botões (canhoto) | liga ou desliga | desligado | O botão direito passa a ser o principal. |
+| + | Colar com o botão do meio | liga ou desliga | ligado | O botão do meio cola o último texto selecionado. |
+
+## Terminal (Kitty)
+
+Os terminais abertos recarregam na hora (a fonte nova vale em janelas novas).
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Tamanho da fonte (pt) | 8 a 20 | 12 | Tamanho do texto no terminal. |
+|  | Opacidade do fundo | 50% a 100% | 90% | Transparência do fundo do terminal. |
+|  | Fonte | fontes monoespaçadas instaladas | JetBrains Mono | Fonte do terminal (só fontes monoespaçadas). Vale em janelas novas. |
+|  | Espaço interno (px) | 0 a 30 | 14 | Espaço entre o texto e a borda da janela do terminal. |
+|  | Cursor | Bloco, Barra fina, Sublinhado | Barra fina | Formato do cursor de texto. |
+|  | Linhas de histórico | 1000 a 100000 | 20000 | Quantas linhas antigas dá para rolar para cima. |
+|  | Abas: estilo | Powerline, Separador, Inclinadas, Esmaecidas, Escondidas | Powerline | Desenho das abas do terminal. |
+|  | Abas: posição | Em cima, Embaixo | Em cima | Em cima ou embaixo da janela. |
+| + | Cursor piscando | Parado, Piscando | Parado | Cursor de texto parado ou piscando. |
+| + | Rastro do cursor | Desligado, Suave, Sempre | Desligado | O cursor deixa um rastro ao pular longe. |
+| + | Altura da linha | Normal, Um pouco mais, Espaçoso, Bem espaçoso | Normal | Mais espaço entre as linhas, mais fácil de ler. |
+| + | Texto dos painéis sem foco | 40% a 100% | 100% | Apaga o texto das divisões que você não está usando. |
+| + | Copiar ao selecionar | Não, Sim | Não | Selecionar com o mouse já copia. |
+| + | Perguntar ao fechar com algo rodando | Sim, Não | Não | Evita fechar sem querer um comando em andamento. |
+| + | Som de alerta | Não, Sim | Não | O bipe do terminal. |
+
+## Teclas especiais e comportamento
+
+Passo do volume/brilho nas teclas Fn, Caps Lock, Alt+Tab, Super sozinho e Super+D.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Passo do volume (%) | 1 a 25 | 5 | Quanto o volume muda a cada toque nas teclas de volume. |
+|  | Passo do brilho (%) | 1 a 25 | 5 | Quanto o brilho muda a cada toque nas teclas de brilho. |
+|  | Aviso na tela ao mudar o brilho | liga ou desliga | ligado | Mostra a barrinha de brilho no topo da tela ao usar as teclas Fn de brilho. |
+|  | Caps Lock | Normal (maiúsculas), Vira Esc, Vira Ctrl, Vira Backspace, Desligado | Normal (maiúsculas) | O que a tecla Caps Lock faz. |
+|  | Alt+Tab: só janelas da área atual | liga ou desliga | ligado | Alt+Tab mostra só as janelas da área atual. |
+|  | Super sozinho: só janelas da área atual | liga ou desliga | ligado | Super sozinho mostra só as janelas da área atual. |
+|  | Super+D faz | Mostrar a área de trabalho (minimiza as janelas), Mostrar/esconder os widgets, Área de trabalho e widgets juntos | Mostrar a área de trabalho (minimiza as janelas) | O que o Super+D faz: área de trabalho, widgets, ou os dois. |
+
+## Foto
+
+Onde a foto fica e o que acontece depois da captura. Vale na próxima captura.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Pasta das capturas | texto | do aparelho | Onde as capturas de tela são salvas. |
+|  | Formato | PNG (sem perda), JPG (arquivo menor) | PNG (sem perda) | PNG guarda a imagem sem perda; JPG faz arquivos menores. |
+|  | Qualidade do JPG (%) | 50 a 100 | 90 | Só para JPG: mais alto = melhor imagem e arquivo maior. |
+|  | Copiar para a área de transferência | liga ou desliga | ligado | Depois da captura, a imagem vai para a área de transferência (Ctrl+V cola). |
+|  | Salvar na pasta | liga ou desliga | ligado | Depois da captura, a imagem é salva na pasta das capturas. |
+|  | Avisar com miniatura (Abrir, Pasta, Editar) | liga ou desliga | ligado | Depois da captura, um aviso com miniatura e os botões Abrir, Pasta e Editar. |
+|  | Mostrar o cursor | liga ou desliga | desligado | Valor inicial do botão do cursor na barra da captura (fotos e vídeos). |
+|  | Usar o menu antigo do Print | liga ou desliga | desligado | Ligado: o Print volta a abrir a lista antiga (rofi) no lugar da tela de captura. |
+
+## Vídeo
+
+Em Vídeo, o círculo vermelho grava. Durante a gravação, o tempo aparece ao lado do relógio; Print de novo para.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Pasta das gravações | texto | do aparelho | Onde as gravações de tela são salvas. |
+|  | Áudio padrão | Sem áudio, Sistema, Microfone, Sistema + microfone | Sistema | O áudio que vem marcado ao trocar para Vídeo (a captura lembra a última escolha). |
+|  | Quadros por segundo | 30, 60 | 60 | Quadros por segundo das gravações. |
+|  | Qualidade | Média (arquivo menor), Alta, Muito alta | Alta | Qualidade do vídeo (mais alta = arquivo maior). |
+
+## Launcher (rofi)
+
+Vale na próxima vez que o launcher abrir.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Largura (% da tela) | 30 a 80 | 46 | Largura do launcher (Super sozinho → Ctrl+Espaço), em % da tela. |
+|  | Tamanho da fonte (pt) | 8 a 16 | 11 | Tamanho do texto no launcher. |
+|  | Itens visíveis | 3 a 14 | 6 | Quantos itens aparecem sem rolar. |
+|  | Altura do banner (px) | 140 a 320 | 200 | Altura da imagem do topo. |
+| + | Colunas | 1 a 4 | 1 | Uma lista ou várias colunas. |
+| + | Tamanho dos ícones (px) | 16 a 64 | 26 | Tamanho dos ícones dos apps. |
+| + | Cantos (px) | 0 a 40 | 16 | Arredondamento da janela do launcher. |

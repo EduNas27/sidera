@@ -789,7 +789,10 @@ class Ajustes(Sub):
                         yield Switch(value=bool(atuais[ident]), id=f"aj-{ident}")
                     elif tipo == "escolha":
                         yield Label(rot, classes="rot")
-                        yield Select([(n, v) for v, n in lo], value=atuais[ident], allow_blank=False,
+                        op = [(n, v) for v, n in lo]
+                        if atuais[ident] not in dict(lo):        # valor escrito à mão no arquivo
+                            op.append((f"Outro: {atuais[ident]}", atuais[ident]))
+                        yield Select(op, value=atuais[ident], allow_blank=False,
                                      id=f"aj-{ident}", classes="escolha")
                     elif tipo == "texto":
                         yield Label(rot, classes="rot")
@@ -805,6 +808,16 @@ class Ajustes(Sub):
         with Horizontal(classes="botoes"):
             yield Button("Aplicar", id="aplicar-ajustes", variant="primary")
             yield Button("Desfazer", id="desfazer-ajustes", disabled=True)
+            yield Button("Preencher com o padrão", id="padrao-ajustes")
+
+    @on(Button.Pressed, "#padrao-ajustes")
+    def preencher_padrao(self):
+        """Só preenche os campos; quem grava é o Aplicar."""
+        for ident, _, tipo, *_ in sc.AJUSTES[self.GRUPO]["itens"]:
+            if ident in sc.PADRAO:
+                v = sc.PADRAO[ident]
+                self.query_one(f"#aj-{ident}").value = v if tipo in ("bool", "escolha") else f"{v * (100 if tipo == 'pct' else 1):g}"
+        self.status("Campos com o padrão do Sidera. Use Aplicar para gravar.")
 
     @on(Button.Pressed, "#aplicar-ajustes")
     def aplicar(self):
@@ -837,6 +850,38 @@ class Ajustes(Sub):
                 w.value = v if tipo in ("bool", "escolha", "texto") else f"{v * (100 if tipo == 'pct' else 1):g}"
             self.anteriores = None
             self.query_one("#desfazer-ajustes", Button).disabled = True
+
+
+class Estilos(Sub):
+    """Estilos prontos: mudam janelas, vidro, animações, barra e terminal de uma vez."""
+    TITULO = "Estilos prontos"
+
+    def compose_corpo(self):
+        atual = sc.estilo_atual()
+        yield Label(f"Em uso: {sc.ESTILOS[atual][0] if atual else 'personalizado'}", classes="dica", id="estilo-atual")
+        self.antes = None
+        with Vertical(classes="opcoes"):
+            for k, (nome, dica) in sc.ESTILOS.items():
+                yield Button(f"{nome}: {dica}", id=f"estilo-{k}")
+        with Horizontal(classes="botoes"):
+            yield Button("Desfazer", id="estilo_desfazer", disabled=True)
+
+    @on(Button.Pressed)
+    def usar(self, ev: Button.Pressed):
+        i = ev.button.id or ""
+        if i == "estilo_desfazer" and self.antes:
+            r, self.antes = sc.aplicar_varios(self.antes, "Estilo anterior de volta"), None
+        elif i.startswith("estilo-"):
+            k = i.removeprefix("estilo-")
+            antes = sc.valores_de(sc.estilo_valores(k))
+            r = sc.estilo_aplicar(k)
+            self.antes = antes if r[0] else self.antes
+        else:
+            return
+        self.status(r)
+        atual = sc.estilo_atual()
+        self.query_one("#estilo-atual", Label).update(f"Em uso: {sc.ESTILOS[atual][0] if atual else 'personalizado'}")
+        self.query_one("#estilo_desfazer", Button).disabled = not self.antes
 
 
 def tela_ajustes(grupo: str) -> type:
@@ -1184,6 +1229,8 @@ def tela_do_grupo(grupo: str):
         return Atalhos
     if grupo == "escala":
         return Tela
+    if grupo == "estilos":
+        return Estilos
     if grupo in ("layouts", "teclados"):
         return Teclado
     if grupo == "digital":
@@ -1647,48 +1694,70 @@ class Ajuda(Sub):
 # ---------------------------------------------------------------- app
 ITENS = [
     ("busca", "Buscar uma opção…  (/)", Busca),
-    ("papel", "Papel de parede", Papel),
-    ("banner", "Banner do launcher", Banner),
-    ("gif", "GIF da área de trabalho", Gif),
+    ("", "Visual", None),
+    ("estilos", "Estilos prontos: Sidera, Vidro, Macio, Foco, Leve", Estilos),
     ("paleta", "Paleta: Sidera / Yuno / do papel de parede", Paleta),
-    ("citacao", "Texto da citação", Citacao),
     ("areas", "Estilo das áreas (pontos / números / símbolos)", Areas),
-    ("teclado", "Layouts de teclado", Teclado),
-    ("bloqueio", "Fundo da tela de bloqueio", Bloqueio),
-    ("backup", "Backup / restauração", Backup),
-    ("claude", "Pedir ao Claude", None),
-    ("player", "Player de música (launcher → Música)", Player),
-    ("colinha", "Colinha de atalhos", Colinha),
-    ("bateria", "Bateria: limite de carga", Bateria),
-    ("tela", "Tela: escala e tamanho da interface (com prévia)", Tela),
-    ("janelas", "Janelas: borda, brilho, cantos, espaço, transparência, desfoque, animações", tela_ajustes("janelas")),
+    ("papel", "Papel de parede", Papel),
+    ("papel_troca", "Papel de parede: transição e troca automática", tela_ajustes("papel_troca")),
+    ("janelas", "Janelas: borda, cantos, espaço, transparência, barra de título", tela_ajustes("janelas")),
+    ("brilho", "Janelas: brilho da borda", tela_ajustes("brilho")),
+    ("vidro", "Janelas: vidro (desfoque) e sombra", tela_ajustes("vidro")),
+    ("foco", "Janelas: foco com clique ou com o mouse", tela_ajustes("foco")),
     ("encaixe", "Janelas: encaixe ao arrastar (bordas e cantos)", tela_ajustes("encaixe")),
+    ("encaixe_tecl", "Janelas: encaixe pelo teclado (metades, quartos, maximizar…)", EncaixeTeclado),
+    ("animacoes", "Animações: velocidade, mola, abrir, fechar, áreas", tela_ajustes("animacoes")),
+    ("visao", "Animações: visão geral", tela_ajustes("visao")),
+    ("barra", "Barra: altura, texto, posição", tela_ajustes("barra")),
+    ("barra_itens", "Barra: itens e ordem (+ botão do Sidera)", BarraItens),
+    ("dock", "Dock: ligar, posição, tamanho, ampliar", tela_ajustes("dock")),
+    ("paineis", "Painéis: fundo, cantos, velocidade, texto", tela_ajustes("paineis")),
+    ("osd", "Avisos de volume, brilho e teclas", tela_ajustes("osd")),
+    ("alternador", "Alt+Tab: estilo e ordem", tela_ajustes("alternador")),
     ("widgets", "Widgets: ligar, estilo, tamanho da música, comportamento", tela_ajustes("widgets")),
     ("widgets_pos", "Widgets: editar posição e tamanho na tela", WidgetsPosicao),
-    ("encaixe_tecl", "Janelas: encaixe pelo teclado (metades, quartos, maximizar…)", EncaixeTeclado),
-    ("repeticao", "Teclado: repetição e Num Lock", tela_ajustes("teclado")),
+    ("gif", "GIF da área de trabalho", Gif),
+    ("citacao", "Texto da citação", Citacao),
+    ("launcher", "Launcher (rofi): largura e fonte", tela_ajustes("launcher")),
+    ("launcher_modos", "Launcher: modos e ordem", LauncherModos),
+    ("player", "Player de música (launcher → Música)", Player),
+    ("banner", "Banner do launcher", Banner),
+    ("", "Uso", None),
     ("ponteiro", "Touchpad e mouse", tela_ajustes("ponteiro")),
+    ("gestos", "Gestos no touchpad: 3 e 4 dedos", tela_ajustes("gestos")),
+    ("cursor", "Cursor: tamanho, esconder, efeito", tela_ajustes("cursor")),
+    ("cantos_tela", "Cantos quentes: os quatro cantos da tela", tela_ajustes("cantos_tela")),
+    ("atalhos", "Atalhos: adicionar, editar, remover e trocar teclas", Atalhos),
+    ("colinha", "Colinha de atalhos", Colinha),
     ("teclas", "Teclas especiais: volume/brilho, Caps Lock, Alt+Tab, Super, Super+D", tela_ajustes("teclas")),
     ("captura", "Captura: foto (pasta, formato, depois da captura, cursor)", tela_ajustes("captura")),
     ("gravacao", "Captura: vídeo (pasta, áudio, quadros, qualidade)", tela_ajustes("gravacao")),
-    ("digital", "Digital: cadastrar dedos, pessoas e onde vale", Digital),
-    ("atalhos", "Atalhos: adicionar, editar, remover e trocar teclas", Atalhos),
-    ("terminal", "Terminal (Kitty): fonte, tamanho, cursor, opacidade", tela_ajustes("terminal")),
-    ("shell", "Shell: fastfetch, Ctrl+L e prompt", tela_ajustes("shell")),
-    ("launcher", "Launcher (rofi): largura e fonte", tela_ajustes("launcher")),
-    ("launcher_modos", "Launcher: modos e ordem", LauncherModos),
-    ("barra", "Barra: altura, texto, posição", tela_ajustes("barra")),
-    ("barra_itens", "Barra: itens e ordem (+ botão do Sidera)", BarraItens),
     ("notificacoes", "Notificações: posição, tempo, som", tela_ajustes("notificacoes")),
     ("central", "Central de controle", tela_ajustes("central")),
     ("central_abas", "Central: abas (o brilho fica na aba Monitor)", tela_ajustes("central_abas")),
     ("central_atalhos", "Central: atalhos rápidos da aba Início", tela_ajustes("central_atalhos")),
+    ("terminal", "Terminal (Kitty): fonte, tamanho, cursor, opacidade", tela_ajustes("terminal")),
+    ("shell", "Shell: fastfetch, Ctrl+L e prompt", tela_ajustes("shell")),
     ("miniaturas", "Miniaturas de arquivos (Luciole): ligar, limite, limpar cache", Miniaturas),
     ("celular", "Enviar para o celular (KDE Connect no botão direito do Luciole)", Celular),
     ("navegador", "Navegador: página inicial do Firefox (fundo, avatar, ligar)", Navegador),
-    ("sobre_sistema", "Sobre o sistema: hardware, rede, uso agora (Simples / Com selos)", SobreSistema),
+    ("", "Computador", None),
+    ("tela", "Tela: escala e tamanho da interface (com prévia)", Tela),
+    ("luz", "Luz noturna", tela_ajustes("luz")),
+    ("bloqueio", "Fundo da tela de bloqueio", Bloqueio),
+    ("bloqueio_ap", "Tela de bloqueio: aparência", tela_ajustes("bloqueio")),
+    ("inatividade", "Tela de bloqueio: bloquear, apagar e suspender sozinho", tela_ajustes("inatividade")),
+    ("digital", "Digital: cadastrar dedos, pessoas e onde vale", Digital),
+    ("teclado", "Layouts de teclado", Teclado),
+    ("repeticao", "Teclado: repetição e Num Lock", tela_ajustes("teclado")),
+    ("sons", "Sons do sistema", tela_ajustes("sons")),
+    ("bateria", "Bateria: limite de carga", Bateria),
     ("avatar", "Sistema: foto do perfil (login, bloqueio, Noctalia, rofi, Firefox)", FotoPerfil),
+    ("sobre_sistema", "Sobre o sistema: hardware, rede, uso agora (Simples / Com selos)", SobreSistema),
+    ("", "Sidera", None),
     ("perfis", "Perfis por notebook (salvar, exportar, importar)", Perfis),
+    ("backup", "Backup / restauração", Backup),
+    ("claude", "Pedir ao Claude", None),
     ("sobre", "Sobre e diagnóstico (versões, validar, registros, restaurar)", Sobre),
     ("ajuda", "Ajuda: o que cada opção faz", Ajuda),
 ]
@@ -1716,6 +1785,7 @@ class Sidera(App):
     #log { height: 1fr; min-height: 8; border: round $panel; }
     #rolagem { border: round $panel; }
     .off { color: $text-disabled; }
+    .grupo { color: $secondary; text-style: bold; padding-top: 1; }
     #dialogo { width: 60; height: auto; padding: 1 2; background: $surface; border: round $primary; }
     ConfirmarPrevia, EditorAtalho { align: center middle; }
     EditorAtalho #dialogo { width: 76; }
@@ -1750,7 +1820,10 @@ class Sidera(App):
         with Vertical(id="menu"):
             yield Label("✦ Sidera — ajustes do tema", id="logo")
             itens = []
-            for chave, nome, _ in ITENS:
+            for n, (chave, nome, _) in enumerate(ITENS):
+                if not chave:                             # título de grupo: não dá para escolher
+                    itens.append(ListItem(Label(nome, classes="grupo"), id=f"grupo-{n}", disabled=True))
+                    continue
                 motivo = self.motivo_off(chave)
                 txt = f"{nome}" + (f"   (indisponível: {motivo})" if motivo else "")
                 it = ListItem(Label(txt, classes="off" if motivo else ""), id=chave)

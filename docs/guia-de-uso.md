@@ -22,6 +22,9 @@ Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no termin
 
 - **Vale na hora.** Cada ajuste é aplicado assim que você muda o controle (números esperam você
   parar de clicar). O aviso embaixo tem **Desfazer** por alguns segundos.
+- **Voltar ao padrão.** A seta ↶ aparece ao lado do que mudou; a do título do grupo volta tudo dele.
+- **Mais opções.** Os ajustes finos ficam recolhidos no fim de cada grupo. A lista completa está em
+  [Todas as opções](opcoes.md).
 - **Prévia de 15 s.** Escala da tela, tamanho da interface e atalhos perguntam "Manter?". Sem
   resposta, voltam sozinhos, mesmo que o app feche.
 - **Validado.** Antes de ficar, a configuração é conferida pelo Umbriel ou pelo Noctalia; se
@@ -34,20 +37,23 @@ Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no termin
 
 O ícone ⚙ ao lado do layout do teclado. Clique: ações rápidas (papel de parede, paleta, escala
 com prévia, editar e concluir os widgets, abrir o app, ajuda). Clique direito: abre o app. Se ele
-sumir da barra: App → Barra → Botão do Sidera → Pôr na barra.
+sumir da barra: App → Barra e dock → Botão do Sidera → Pôr na barra.
 
 ## Seções do app
 
 | Seção | O que dá para fazer |
 |---|---|
-| Papel de parede | Clicar numa miniatura aplica (com fade). Importar imagem: recortar, preencher, ajustar ou usar como está; o original não muda. |
-| Tela de bloqueio | Escolher o fundo com prévia; abrir o editor do bloqueio. |
+| Papel de parede | Clicar numa miniatura aplica. Importar imagem: recortar, preencher, ajustar ou usar como está; o original não muda. Transição, encaixe e troca automática. |
+| Tela de bloqueio | Fundo com prévia, editor, aparência (desfoque, escurecer) e bloquear, apagar ou suspender sozinho. |
 | Banner do launcher | Imagem, posição e zoom do banner do topo do launcher. |
-| Aparência | Paleta (Sidera, Yuno ou do papel de parede) e estilo das áreas (pontos, números, símbolos). |
-| Tela e escala | Escala da tela (100, 125, 150% ou personalizada) e tamanho da interface, com prévia. |
-| Barra | Altura, tamanho do texto, cápsulas, posição, esconder sozinha; itens de cada lado: ordem, trocar de lado, tirar, adicionar. |
-| Launcher | Largura e fonte; modos ligados e a ordem (o primeiro é o que abre); banner. |
-| Janelas | Borda, brilho, cantos, espaço, transparência sem foco, sombra, desfoque, animações, canto quente; encaixe ao arrastar (cada borda e canto) e pelo teclado. |
+| Aparência | Estilos prontos (Sidera, Vidro, Macio, Foco, Leve), paleta e estilo das áreas. |
+| Tela e escala | Escala da tela e tamanho da interface, com prévia; luz noturna. |
+| Barra e dock | Altura, texto, cápsulas, margens, relógio, posição, esconder sozinha; itens de cada lado; dock opcional. |
+| Launcher | Largura, fonte, itens visíveis, colunas, ícones, cantos e altura do banner; modos e ordem. |
+| Janelas | Borda, cantos, espaço, transparência, escurecer, barra de título, brilho, vidro, sombra, foco e encaixe (arrastando e pelo teclado). |
+| Animações | Velocidade, mola, abrir, fechar, trocar de área, cada movimento em separado e a visão geral. |
+| Painéis e avisos | Fundo, cantos e velocidade dos painéis; avisos de volume, brilho e teclas; Alt+Tab. |
+| Mouse e gestos | Touchpad, mouse, gestos de 3 e 4 dedos, cursor e cantos quentes. |
 | Widgets | Sistema, Música, Frase e GIF: ligar, estilo, tamanho, comportamento com as janelas, posição na tela; texto da frase, GIF e player do launcher. |
 | Notificações e Central | Posição, tempo, largura, limite, nome do app, botões, som; Central: largura, barra lateral, botão de sessão, visualizador, quais abas aparecem (o brilho da tela fica na aba Monitor) e os até seis atalhos rápidos da aba Início. |
 | Terminal e shell | Kitty (fonte, tamanho, opacidade, espaço interno, cursor, histórico) e zsh (fastfetch ao abrir, Ctrl+L, prompt). |
@@ -55,7 +61,7 @@ sumir da barra: App → Barra → Botão do Sidera → Pôr na barra.
 | Digital | Desenho das duas mãos: clicar num dedo cadastra (anel com os toques) ou testa; apagar um dedo ou todos; outras pessoas em contas próprias; onde a digital vale (bloqueio, login, sudo, janelas de administrador). |
 | Atalhos | Adicionar atalho (abrir um app, rodar um comando ou uma ação do sistema, com nome opcional); ✎ edita nome, ação e tecla ou remove (com Desfazer); clicar na tecla só troca a combinação (prévia de 15 s), inclusive Fn e mídia; conflitos são avisados. |
 | Navegador | Página inicial do Sidera no Firefox (nova aba e janela nova): ligar/desligar, instalar a ligação com o Firefox (senha uma vez), fundo (imagem, papel de parede atual ou nenhum, com as cores tiradas dela), avatar (do sistema, imagem ou nenhum) e abrir as configurações da página. |
-| Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais (passo e aviso na tela do brilho), touchpad e mouse, bateria, miniaturas de arquivos do Luciole (ligar/desligar, limite, limpar cache, corrigir vídeos), enviar para o celular pelo KDE Connect (botão direito no Luciole → Scripts → Enviar para o aparelho; Atualizar aparelhos depois de parear outro), backup. |
+| Sistema | Teclado (modelo, layouts, teclados conhecidos), repetição, Caps Lock, teclas especiais (passo e aviso na tela do brilho), sons, bateria, miniaturas de arquivos do Luciole (ligar/desligar, limite, limpar cache, corrigir vídeos), enviar para o celular pelo KDE Connect (botão direito no Luciole → Scripts → Enviar para o aparelho; Atualizar aparelhos depois de parear outro), backup. |
 | Sobre e diagnóstico | Versões, validar tudo, registros, relatório sem dados pessoais, restaurar o último funcionando, perfis. |
 | Ajuda | Este guia, o guia rápido, a referência técnica e o que cada opção faz. |
 
@@ -73,7 +79,7 @@ VS Code, em scripts ou num zsh dentro de outro.
 ## Menu no terminal
 
 `Super+Shift+Enter` (comando `sidera`): as mesmas opções em modo texto. `/` busca; cada tela de
-ajustes tem Aplicar e Desfazer. Como o terminal não recebe a tecla Super, atalhos são digitados
+ajustes tem Aplicar, Desfazer e Preencher com o padrão. Como o terminal não recebe a tecla Super, atalhos são digitados
 (por exemplo `Super+Shift+K`). Em "Atalhos": Adicionar…, Editar… e Remover (clique duas vezes para
 confirmar).
 

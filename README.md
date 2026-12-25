@@ -104,6 +104,8 @@ O mesmo texto em Markdown está aqui (pasta [`docs/`](docs/)) e na **Ajuda** do 
 |---|---|
 | [Guia rápido](docs/guia-rapido.md) | Uma página: atalhos principais e as tarefas mais comuns |
 | [Guia de uso](docs/guia-de-uso.md) | Como usar e ajustar tudo pela interface; desfazer e recuperar |
+| [Todas as opções](docs/opcoes.md) | As 293 opções do app, com valores e padrão |
+| [Melhorias de 25/12/2026](docs/melhorias-2026-12-25.md) | Análise da interface, o que mudou e o que foi testado |
 | [Referência técnica](docs/referencia-tecnica.md) | Arquitetura, arquivos, app e TUI, segurança e recuperação, instalação, o que não muda pela interface |
 
 [Telas](docs/telas.md): prints de cada tela (desktop, launcher em cada modo, visão geral, Central,
@@ -252,18 +254,21 @@ uma janela GTK4/libadwaita. **Cada ajuste vale na hora**, e o aviso embaixo tem 
 alguns segundos; escala, tamanho da interface e **atalhos** são prévias que **voltam sozinhas em
 15 s** sem confirmação. **`Ctrl+F`** busca qualquer opção (e atalho) em qualquer seção e leva até
 ela. Cada opção tem uma explicação curta, e o ícone ⓘ de cada grupo abre a **Ajuda** offline no
-ponto certo. Não há "modo avançado": tudo fica à vista.
+ponto certo. Os ajustes finos ficam em **Mais opções**, no fim de cada grupo, e a seta ↶ volta ao padrão.
 
 | Seção | O que ajusta |
 |---|---|
 | Papel de parede | Clique numa miniatura para aplicar (com fade). |
 | Tela de bloqueio | Fundo, com prévia. |
 | Banner do launcher | Imagem e recorte, com prévia no formato do banner. |
-| Aparência | Paleta (Sidera, Yuno ou gerada do papel de parede) e estilo das áreas. |
+| Aparência | Estilos prontos (Sidera, Vidro, Macio, Foco, Leve), paleta e estilo das áreas. |
 | Tela e escala | Escala da tela e tamanho da interface (prévia de 15 s). |
-| Barra | Altura, tamanho do texto, opacidade das cápsulas, posição, esconder sozinha; itens de cada lado, ordem, tirar e adicionar; botão do Sidera. |
-| Launcher | Largura e fonte; modos (Apps, Arquivos, Área de transferência, Música): ligar, desligar e ordem; atalho para o banner. |
-| Janelas | Borda (espessura, contorno, brilho fixo ou pulsante), cantos, espaço, transparência sem foco, sombra, desfoque, animações (velocidade e tipo ao abrir, fechar e trocar de área), canto quente; encaixe ao arrastar (cada borda e canto) e pelo teclado (metades, quartos, maximizar, centralizar, voltar), com a tecla editável. |
+| Barra e dock | Altura, texto, cápsulas, margens, relógio, posição, esconder sozinha; itens de cada lado; dock opcional. |
+| Animações | Velocidade, mola, abrir, fechar, trocar de área, cada movimento em separado e a visão geral. |
+| Painéis e avisos | Fundo, cantos e velocidade dos painéis; avisos de volume, brilho e teclas; Alt+Tab. |
+| Mouse e gestos | Touchpad, mouse, gestos de 3 e 4 dedos, cursor e cantos quentes. |
+| Launcher | Largura, fonte, itens visíveis, colunas, ícones, cantos e altura do banner; modos e ordem. |
+| Janelas | Borda, cantos, espaço, transparência, escurecer, barra de título, brilho, vidro, sombra, foco e encaixe (arrastando e pelo teclado). |
 | Widgets | Sistema (CPU e memória), Música, Frase e GIF: liga/desliga, estilo (vidro, sólido, sem fundo), tamanho da Música, comportamento com as janelas, posição e tamanho na tela; texto da frase, GIF e player do launcher. |
 | Notificações e Central | Posição, tempo na tela, largura, quantas ao mesmo tempo, nome do app, botões, som; Central de controle: largura, barra lateral, botão de sessão, visualizador. |
 | Terminal e shell | Kitty: fonte, tamanho, opacidade, espaço interno, cursor, histórico. zsh: fastfetch ao abrir janela ou aba, Ctrl+L com ou sem fastfetch, prompt (o EDU BLUE ou um preset do starship). |
@@ -369,6 +374,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 25/12/2026 | Interface: de 114 para 293 opções, estilos prontos, voltar ao padrão, controles de arrastar, busca sem acento, seções em quatro grupos; Picture-in-Picture pequeno no canto, moldura vermelha ao compartilhar, ponteiro some ao digitar; 4 defeitos corrigidos ([detalhes](docs/melhorias-2026-12-25.md)) | App e TUI, todas as seções | ↶ no grupo ou `git revert` do commit | @COMMIT@ | `docs/prints/2026-12-25-ajustes-*` |
 | 22/12/2026 | Sidera Galeria em .rpm (dnf) e AppImage | `ferramentas/pacotes-galeria/gerar.sh` → `~/.local/opt/sidera-galeria` | `sudo dnf remove sidera-galeria`; apagar a AppImage | df1a55a | — |
 | 22/12/2026 | Sidera Galeria: aba Álbuns, cada pasta com capa, nome e quantidade | Sidera Galeria → Álbuns | `git revert` do commit | 30cccd0 | — |
 | 22/12/2026 | Sidera Galeria: fotos, GIFs e vídeos da pasta num rolo só, com filtros e reproduzir tudo | Launcher → Sidera Galeria; opções no menu ☰ dela | `git revert` do commit e `./instalar.sh --ferramentas` | b75bad8 | — |

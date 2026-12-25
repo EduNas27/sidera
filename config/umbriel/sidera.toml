@@ -156,7 +156,6 @@ default_floating = true
 # Popups comuns que não declaram pai (navegadores, login OAuth, PiP, seletores de arquivo).
 [[window_rule]]
 match.title = [
-  "^[Pp]icture[- ][Ii]n[- ][Pp]icture$",
   "^([Aa]brir|[Ss]alvar|[Oo]pen|[Ss]ave)( |$)",
   "^([Ss]elecionar|[Ee]scolher|[Cc]hoose|[Ss]elect) ",
   "([Ss]ign [Ii]n|[Ll]og [Ii]n|[Ll]ogin|[Ee]ntrar|[Aa]utentica|[Aa]uthenticat)",
@@ -166,6 +165,21 @@ match.title = [
 ]
 default_floating = true
 default_floating_size = { width = 0.6, height = 0.7 }
+
+# Vídeo destacado (Picture-in-Picture): pequeno, no canto, em todas as áreas e sem roubar o teclado.
+[[window_rule]]
+match.title = "^[Pp]icture[- ][Ii]n[- ][Pp]icture$"
+default_floating = true
+default_pinned = true
+default_focused = false
+default_floating_size = { width = 0.28, height = 0.28 }
+default_position = { x = 20, y = 20, anchor = "bottom_right" }
+
+# Janela sendo compartilhada ou gravada: moldura vermelha, que só você vê.
+[[window_rule]]
+match.is_cast_target = true
+border_color_focused = "#FF5C7AFF"
+border_color_unfocused = "#FF5C7AFF"
 
 # Seletores de arquivo do portal e utilitários pequenos.
 [[window_rule]]
@@ -308,6 +322,10 @@ down  = "overview_spread"
 
 [input.mouse]
 natural_scroll = false
+
+# O ponteiro some enquanto você digita e volta ao mexer o mouse.
+[input.cursor]
+hide_when_typing = true
 
 # ThinkPad (L14 Gen 1): TrackPoint rola segurando o botão do meio. Nomes
 # exatos do libinput; no IdeaPad estes dispositivos não existem e a regra é ignorada.

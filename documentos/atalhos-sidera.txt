@@ -118,8 +118,8 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
                                 a tecla Scroll Lock liga/desliga a luz
   Touchpad e mouse ............ App → Sistema (toque, rolagem natural, velocidade)
   Janelas ..................... App → Janelas (borda, brilho, cantos, espaço, opacidade
-                                sem foco, sombra, desfoque, animações, canto quente)
-  Barra ....................... App → Barra (altura, texto, itens e ordem)
+                                sem foco, sombra, desfoque; animações na seção ao lado)
+  Barra ....................... App → Barra e dock (altura, texto, itens, ordem)
   Launcher .................... App → Launcher (largura, fonte, modos e ordem)
   Notificações / Central ...... App → Notificações e Central (abas da Central,
                                 atalhos rápidos da Início; brilho = aba Monitor)
@@ -128,6 +128,10 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
   Enviar para o celular ....... Luciole: botão direito no arquivo → Scripts →
                                 Enviar para <aparelho> (KDE Connect; só arquivos)
                                 ligar/atualizar: App → Sistema → Enviar para o celular
+  Estilos prontos ............. App → Aparência (Sidera, Vidro, Macio, Foco, Leve)
+                                ou no menu "sidera" → Estilos prontos
+  Voltar ao padrão ............ seta ↶ ao lado da opção, ou a do título do grupo
+  Mouse, gestos e cantos ...... App → Mouse e gestos
   Digital ..................... App → Digital (clique num dedo, encoste até fechar o anel)
                                 bloqueio: dedo ou senha · login e sudo: Enter vazio = dedo
                                 janela de administrador: dedo primeiro, senha após ~10 s

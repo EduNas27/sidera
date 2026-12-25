@@ -22,6 +22,7 @@ import tempfile
 import threading
 import time
 import tomllib
+import unicodedata
 from pathlib import Path
 
 HOME = Path.home()
@@ -1970,29 +1971,125 @@ BRILHO_OPCOES = [("", "Desligado"), ("fixo", "Fixo, na cor do tema"), ("pulsante
 BRILHO_PRESET = "sidera_brilho"                       # preset próprio com o shader "pulse" do pacote
 BRILHO_SECAO = f"effects.preset.{BRILHO_PRESET}"
 
+TITULO_JANELA_OPCOES = [("off", "Sem barra"), ("on", "Nos apps que pedem"), ("forced", "Em todas")]
+LADO_OPCOES = [("left", "Esquerda"), ("right", "Direita")]
+CURSOR_EF_OPCOES = [("", "Desligado"), ("glow", "Brilho em volta"), ("trail", "Rastro curto"), ("trail-path", "Rastro longo")]
+CURSOR_EF_RAIO = {"glow": 96, "trail": 24, "trail-path": 24}
+CURSOR_PRESET = "sidera_cursor"
+REVELAR_PRESET, REVELAR_PASTA = "sidera_revelar", "/usr/share/umbriel/effects/animation/workspace_wipe"
+CURSOR_SECAO = f"effects.preset.{CURSOR_PRESET}"
+FOCO_OPCOES = [("off", "Só com clique"), ("sloppy", "Ao passar o mouse"), ("always", "Sempre a janela sob o mouse")]
+GESTO_OPCOES = [("workspaces", "Trocar de área"), ("overview", "Visão geral de todas as áreas"),
+                ("overview_spread", "Janelas da área atual"), ("none", "Nada")]
+ACEL_OPCOES = [("adaptive", "Adaptável (mais rápido = mais longe)"), ("flat", "Constante")]
+CLIQUE_OPCOES = [("clickfinger", "Pelo número de dedos"), ("button_areas", "Pela região do touchpad")]
+ROLAR_OPCOES = [("two_finger", "Dois dedos"), ("edge", "Pela borda"), ("none", "Desligada")]
+TRAVA_OPCOES = [("off", "Solta ao levantar o dedo"), ("timeout", "Espera um instante"), ("sticky", "Só solta com outro toque")]
+TRANSP_OPCOES = [("glass", "Vidro"), ("soft", "Leve"), ("solid", "Sólida")]
+PAINEL_LUGAR_OPCOES = [("attached", "Colado na barra"), ("floating", "Flutuando")]
+CANTO_TELA_OPCOES = [("top_center", "Em cima, no meio"), ("top_right", "Em cima, à direita"), ("top_left", "Em cima, à esquerda"),
+                     ("bottom_center", "Embaixo, no meio"), ("bottom_right", "Embaixo, à direita"),
+                     ("bottom_left", "Embaixo, à esquerda")]
+OSD_FORMA_OPCOES = [("horizontal", "Deitado"), ("vertical", "Em pé")]
+ALTTAB_OPCOES = [("carousel", "Carrossel"), ("grid", "Grade"), ("compact", "Compacto"), ("icons", "Só ícones")]
+DOCK_POS_OPCOES = [("bottom", "Embaixo"), ("left", "Esquerda"), ("right", "Direita"), ("top", "Em cima")]
+DOCK_BOTAO_OPCOES = [("none", "Sem botão"), ("start", "No começo"), ("end", "No fim")]
+TROCA_PAPEL_OPCOES = [("fade", "Esmaecer"), ("wipe", "Varrer"), ("disc", "Disco"), ("zoom", "Zoom"), ("pixel", "Pixel"),
+                      ("honeycomb", "Favo de mel"), ("stripes", "Listras"), ("diamond", "Diamante"), ("vortex", "Vórtice")]
+PREENCHER_OPCOES = [("crop", "Cortar para preencher"), ("fit", "Caber inteira"), ("stretch", "Esticar"),
+                    ("center", "Centralizar"), ("repeat", "Repetir")]
+ORDEM_PAPEL_OPCOES = [("random", "Aleatória"), ("alphabetical", "Alfabética")]
+RELOGIO_OPCOES = [("{:%a %d %b • %H:%M}", "sex 25 dez • 14:30"), ("{:%H:%M}", "14:30"), ("{:%H:%M:%S}", "14:30:05"),
+                  ("{:%d/%m • %H:%M}", "25/12 • 14:30"), ("{:%A, %d de %B • %H:%M}", "sexta-feira, 25 de dezembro • 14:30")]
+PESO_OPCOES = [("300", "Leve"), ("400", "Normal"), ("500", "Média"), ("600", "Seminegrito"), ("700", "Negrito")]
+ABAS_KITTY_OPCOES = [("powerline", "Powerline"), ("separator", "Separador"), ("slant", "Inclinadas"), ("fade", "Esmaecidas"),
+                     ("hidden", "Escondidas")]
+RASTRO_KITTY_OPCOES = [("0", "Desligado"), ("3", "Suave"), ("1", "Sempre")]
+LINHA_KITTY_OPCOES = [("100%", "Normal"), ("110%", "Um pouco mais"), ("120%", "Espaçoso"), ("135%", "Bem espaçoso")]
+
 # Cada item: id, rótulo, tipo (int|float|bool|pct), mín, máx, passo, onde (origem, caminho).
 # Origens: umbriel (sidera.toml, chave "seção.chave"), inativas (regra de janela sem foco),
 # kitty (kitty.conf), rofi (sidera.rasi). Telas (app e TUI) montam os controles desta lista.
 AJUSTES: dict[str, dict] = {
-    "janelas": {"titulo": "Janelas", "dica": "Bordas, brilho, cantos, espaço, transparência, desfoque e animações. Vale na hora.",
-                "itens": [
+    "janelas": {"titulo": "Janelas", "dica": "Bordas, cantos, espaço e transparência. Vale na hora.", "itens": [
         ("borda", "Espessura da borda (px)", "int", 0, 8, 1, ("umbriel", "appearance.border_width")),
-        ("borda_ext", "Contorno externo (px)", "int", 0, 8, 1, ("umbriel", "appearance.outer_border_width")),
-        ("brilho", "Brilho da borda", "escolha", BRILHO_OPCOES, None, None, ("brilho", "")),
-        ("brilho_int", "Intensidade do brilho", "float", 0.2, 3.0, 0.1, ("umbriel", f"{BRILHO_SECAO}.light.intensity")),
         ("cantos", "Cantos arredondados (px)", "int", 0, 30, 1, ("umbriel", "appearance.corner_radius")),
         ("espaco", "Espaço entre janelas (px)", "int", 0, 40, 1, ("umbriel", "layout.gap")),
         ("inativas", "Opacidade das janelas sem foco", "pct", 0.5, 1.0, 0.02, ("inativas", "")),
+        ("escurecer", "Escurecer as janelas sem foco", "pct", 0.0, 0.6, 0.02, ("umbriel", "animation.dim_unfocused.dim")),
+        ("borda_ext", "Contorno externo (px)", "int", 0, 8, 1, ("umbriel", "appearance.outer_border_width")),
+        ("titulo", "Barra de título", "escolha", TITULO_JANELA_OPCOES, None, None, ("umbriel", "appearance.title_bar.mode")),
+        ("titulo_alt", "Barra de título: altura (px)", "int", 20, 48, 1, ("umbriel", "appearance.title_bar.height")),
+        ("titulo_lado", "Barra de título: lado dos botões", "escolha", LADO_OPCOES, None, None,
+         ("umbriel", "appearance.title_bar.button_position")),
+    ]},
+    "brilho": {"titulo": "Brilho da borda", "dica": "Luz em volta da janela, na cor da paleta.", "itens": [
+        ("brilho", "Brilho da borda", "escolha", BRILHO_OPCOES, None, None, ("brilho", "")),
+        ("brilho_int", "Intensidade do brilho", "float", 0.2, 3.0, 0.1, ("umbriel", f"{BRILHO_SECAO}.light.intensity")),
+        ("brilho_alcance", "Alcance do brilho (px)", "int", 8, 96, 4, ("umbriel", f"{BRILHO_SECAO}.light.spread")),
+        ("brilho_todas", "Também nas janelas sem foco", "bool", 0, 1, 1, ("umbriel", "effects.border_unfocused")),
+    ]},
+    "vidro": {"titulo": "Vidro e sombra", "dica": "Desfoque atrás do que é transparente e sombra das janelas.", "itens": [
+        ("desfoque", "Desfoque (vidro)", "bool", 0, 1, 1, ("umbriel", "appearance.blur.enabled")),
+        ("v_raio", "Força do desfoque", "int", 1, 16, 1, ("umbriel", "appearance.blur.radius")),
         ("sombra", "Sombra", "bool", 0, 1, 1, ("umbriel", "appearance.shadow.enabled")),
         ("sombra_tam", "Tamanho da sombra (px)", "int", 0, 60, 1, ("umbriel", "appearance.shadow.softness")),
-        ("desfoque", "Desfoque (vidro)", "bool", 0, 1, 1, ("umbriel", "appearance.blur.enabled")),
+        ("v_passes", "Suavidade do desfoque", "int", 1, 5, 1, ("umbriel", "appearance.blur.passes")),
+        ("v_luz", "Vidro: luminosidade", "float", 0.5, 1.5, 0.05, ("umbriel", "appearance.blur.brightness")),
+        ("v_contraste", "Vidro: contraste", "float", 0.5, 1.5, 0.05, ("umbriel", "appearance.blur.contrast")),
+        ("v_cor", "Vidro: força das cores", "float", 0.0, 2.0, 0.05, ("umbriel", "appearance.blur.saturation")),
+        ("v_grao", "Vidro: granulado", "float", 0.0, 0.1, 0.01, ("umbriel", "appearance.blur.noise")),
+        ("sombra_y", "Sombra: deslocar para baixo (px)", "int", -20, 30, 1, ("umbriel", "appearance.shadow.offset_y")),
+        ("sombra_x", "Sombra: deslocar para o lado (px)", "int", -20, 20, 1, ("umbriel", "appearance.shadow.offset_x")),
+    ]},
+    "animacoes": {"titulo": "Animações", "dica": "Movimento das janelas, dos diálogos e das áreas.", "itens": [
         ("animacoes", "Animações", "bool", 0, 1, 1, ("umbriel", "animation.enabled")),
         ("velocidade", "Velocidade das animações", "escolha", VELOCIDADE_OPCOES, None, None, ("mola", "")),
+        ("balanco", "Firmeza da mola", "float", 0.4, 1.5, 0.05, ("mola_amort", "")),
         ("abrir", "Animação ao abrir", "escolha", ABRIR_OPCOES, None, None, ("umbriel", "animation.windows_in.style")),
         ("fechar", "Animação ao fechar", "escolha", FECHAR_OPCOES, None, None, ("umbriel", "animation.windows_out.style")),
-        ("trocar_area", "Animação ao trocar de área", "escolha", AREAS_ANIM_OPCOES, None, None, ("umbriel", "animation.workspaces.style")),
-        ("quente", "Canto quente (superior esquerdo)", "escolha", CANTO_OPCOES, None, None, ("canto", "top_left")),
-        ("quente_atraso", "Canto quente: espera (ms)", "int", 0, 1500, 50, ("umbriel", "hot_corners.top_left.delay_ms")),
+        ("trocar_area", "Animação ao trocar de área", "escolha", AREAS_ANIM_OPCOES, None, None, ("area_anim", "")),
+        ("a_mover", "Animar ao mover", "bool", 0, 1, 1, ("umbriel", "animation.windows_move.enabled")),
+        ("a_tamanho", "Animar ao mudar de tamanho", "bool", 0, 1, 1, ("umbriel", "animation.windows_resize.enabled")),
+        ("a_minimizar", "Animar ao minimizar", "bool", 0, 1, 1, ("umbriel", "animation.windows_minimize.enabled")),
+        ("a_area", "Animar a troca de área", "bool", 0, 1, 1, ("umbriel", "animation.workspaces.enabled")),
+        ("a_visao", "Animar a visão geral", "bool", 0, 1, 1, ("umbriel", "animation.overview.enabled")),
+        ("a_menus", "Animar menus e launcher", "bool", 0, 1, 1, ("umbriel", "animation.layers.enabled")),
+        ("a_elastica", "Janela elástica ao arrastar", "bool", 0, 1, 1, ("umbriel", "animation.windows_drag.physics")),
+        ("a_dialogo", "Escurecer a janela atrás de um diálogo", "pct", 0.0, 0.8, 0.05, ("umbriel", "animation.dialogs.dim")),
+    ]},
+    "visao": {"titulo": "Visão geral", "dica": "Super (janelas da área) e Super+Espaço (todas as áreas).", "itens": [
+        ("vg_zoom", "Tamanho das áreas", "pct", 0.2, 0.75, 0.05, ("umbriel", "overview.zoom")),
+        ("vg_titulos", "Mostrar o nome das janelas", "bool", 0, 1, 1, ("umbriel", "overview.titles")),
+        ("vg_fechar", "Botão de fechar em cada janela", "bool", 0, 1, 1, ("umbriel", "overview.close_buttons")),
+        ("vg_faixa", "Faixa de áreas junto das janelas", "bool", 0, 1, 1, ("umbriel", "overview.spread.workspace_strip")),
+        ("vg_papel", "Papel de parede em cada área", "bool", 0, 1, 1, ("umbriel", "overview.workspace_wallpaper")),
+        ("vg_desfoque", "Desfocar o fundo", "bool", 0, 1, 1, ("umbriel", "overview.background_blur")),
+    ]},
+    "foco": {"titulo": "Foco das janelas", "dica": "Qual janela recebe o que você digita.", "itens": [
+        ("foco_mouse", "Foco com o mouse", "escolha", FOCO_OPCOES, None, None, ("umbriel", "input.focus.follows_mouse")),
+        ("foco_sobe", "Trazer para a frente ao focar com o mouse", "bool", 0, 1, 1, ("umbriel", "input.focus.hover_raises")),
+        ("foco_espera", "Espera para trazer (ms)", "int", 0, 1500, 50, ("umbriel", "input.focus.hover_raise_delay_ms")),
+        ("foco_pedido", "Deixar apps puxarem o foco", "bool", 0, 1, 1, ("umbriel", "general.focus_on_activate")),
+    ]},
+    "cantos_tela": {"titulo": "Cantos quentes", "dica": "Encoste o mouse no canto da tela para fazer algo.", "itens": [
+        ("quente", "Superior esquerdo", "escolha", CANTO_OPCOES, None, None, ("canto", "top_left")),
+        ("quente_atraso", "Superior esquerdo: espera (ms)", "int", 0, 1500, 50, ("umbriel", "hot_corners.top_left.delay_ms")),
+        *[x for c, n in (("top_right", "Superior direito"), ("bottom_left", "Inferior esquerdo"), ("bottom_right", "Inferior direito"))
+          for x in ((f"quente_{c}", n, "escolha", CANTO_OPCOES, None, None, ("canto", c)),
+                    (f"quente_{c}_atraso", f"{n}: espera (ms)", "int", 0, 1500, 50, ("umbriel", f"hot_corners.{c}.delay_ms")))],
+    ]},
+    "cursor": {"titulo": "Cursor", "dica": "Tamanho e comportamento do ponteiro.", "itens": [
+        ("cur_tam", "Tamanho (px)", "int", 16, 64, 4, ("umbriel", "input.cursor.size")),
+        ("cur_digitar", "Esconder enquanto digita", "bool", 0, 1, 1, ("umbriel", "input.cursor.hide_when_typing")),
+        ("cur_parado", "Esconder depois de parado (s, 0 = nunca)", "int", 0, 30, 1, ("umbriel_s", "input.cursor.hide_timeout_ms")),
+        ("cur_efeito", "Efeito", "escolha", CURSOR_EF_OPCOES, None, None, ("cursor_ef", "")),
+        ("cur_foco", "Levar o cursor até a janela focada", "bool", 0, 1, 1, ("umbriel", "input.cursor.follows_focus")),
+    ]},
+    "gestos": {"titulo": "Gestos no touchpad", "dica": "O que cada deslize faz, por dedos e direção.", "itens": [
+        (f"g{n}_{c}", f"{n} dedos para {d}", "escolha", GESTO_OPCOES, None, None, ("umbriel", f"input.touchpad.gestures.{f}.{c}"))
+        for n, f in ((3, "three_finger"), (4, "four_finger"))
+        for c, d in (("up", "cima"), ("down", "baixo"), ("left", "a esquerda"), ("right", "a direita"))
     ]},
     "widgets": {"titulo": "Widgets", "dica": "Cada widget liga e desliga, com estilo próprio. O comportamento com as "
                                          "janelas vale para todos.",
@@ -2011,18 +2108,132 @@ AJUSTES: dict[str, dict] = {
     "barra": {"titulo": "Barra", "dica": "Altura, posição e aparência da barra do Noctalia.", "itens": [
         ("b_altura", "Altura (px)", "int", 28, 64, 1, ("noctalia", "bar.default.thickness")),
         ("b_fonte", "Tamanho do texto", "float", 0.8, 1.5, 0.05, ("noctalia", "bar.default.font_scale")),
-        ("b_capsula", "Opacidade das cápsulas", "pct", 0.2, 1.0, 0.02, ("noctalia", "bar.default.capsule_opacity")),
+        ("b_capsula", "Opacidade das cápsulas", "pct", 0.2, 1.0, 0.02, ("capsula", "opacity")),
         ("b_pos", "Posição", "escolha", BARRA_POS_OPCOES, None, None, ("noctalia", "bar.default.position")),
         ("b_esconder", "Esconder sozinha", "bool", 0, 1, 1, ("noctalia", "bar.default.auto_hide")),
+        ("b_relogio", "Relógio", "escolha", RELOGIO_OPCOES, None, None, ("noctalia", "widget.clock.format")),
+        ("b_margem", "Distância da borda da tela (px)", "int", 0, 30, 1, ("noctalia", "bar.default.margin_edge")),
+        ("b_pontas", "Distância das laterais (px)", "int", 0, 300, 4, ("noctalia", "bar.default.margin_ends")),
+        ("b_esp", "Espaço entre itens (px)", "int", 0, 30, 1, ("noctalia", "bar.default.widget_spacing")),
+        ("b_contorno", "Contorno das cápsulas (px)", "float", 0.0, 3.0, 0.5, ("capsula", "border_width")),
+        ("b_cap_alt", "Altura das cápsulas", "pct", 0.5, 1.0, 0.02, ("noctalia", "bar.default.capsule_thickness")),
+        ("b_fundo", "Opacidade do fundo da barra", "pct", 0.0, 1.0, 0.05, ("noctalia", "bar.default.background_opacity")),
+        ("b_raio", "Cantos do fundo da barra (px)", "int", 0, 40, 2, ("noctalia", "bar.default.radius")),
+        ("b_sombra", "Sombra", "bool", 0, 1, 1, ("noctalia", "bar.default.shadow")),
+        ("b_peso", "Peso da letra", "escolha", PESO_OPCOES, None, None, ("noctalia_num", "bar.default.font_weight")),
+        ("b_dicas", "Dica ao parar o mouse", "bool", 0, 1, 1, ("noctalia", "bar.default.show_tooltip")),
+        ("b_realce", "Realce ao passar o mouse", "bool", 0, 1, 1, ("noctalia", "bar.default.hover_highlight")),
+        ("b_esperta", "Esconder só quando uma janela encosta", "bool", 0, 1, 1, ("noctalia", "bar.default.smart_auto_hide")),
+        ("b_reserva", "Guardar o espaço da barra", "bool", 0, 1, 1, ("noctalia", "bar.default.reserve_space")),
+    ]},
+    "dock": {"titulo": "Dock", "dica": "Fila de ícones dos apps abertos. Clique direito num ícone fixa o app.", "itens": [
+        ("d_ligada", "Mostrar a dock", "bool", 0, 1, 1, ("noctalia", "dock.enabled")),
+        ("d_pos", "Posição", "escolha", DOCK_POS_OPCOES, None, None, ("noctalia", "dock.position")),
+        ("d_icone", "Tamanho dos ícones (px)", "int", 24, 96, 2, ("noctalia", "dock.icon_size")),
+        ("d_esconder", "Esconder sozinha", "bool", 0, 1, 1, ("noctalia", "dock.auto_hide")),
+        ("d_ampliar", "Ampliar ao passar o mouse", "bool", 0, 1, 1, ("noctalia", "dock.magnification")),
+        ("d_escala", "Quanto amplia", "float", 1.0, 2.0, 0.05, ("noctalia", "dock.magnification_scale")),
+        ("d_fundo", "Opacidade do fundo", "pct", 0.0, 1.0, 0.05, ("noctalia", "dock.background_opacity")),
+        ("d_raio", "Cantos (px)", "int", 0, 40, 2, ("noctalia", "dock.radius")),
+        ("d_margem", "Distância da borda (px)", "int", 0, 40, 2, ("noctalia", "dock.margin_edge")),
+        ("d_esp", "Espaço entre ícones (px)", "int", 0, 24, 1, ("noctalia", "dock.item_spacing")),
+        ("d_abertos", "Mostrar apps abertos", "bool", 0, 1, 1, ("noctalia", "dock.show_running")),
+        ("d_pontos", "Pontinhos dos apps abertos", "bool", 0, 1, 1, ("noctalia", "dock.show_dots")),
+        ("d_esperta", "Esconder só quando uma janela encosta", "bool", 0, 1, 1, ("noctalia", "dock.smart_auto_hide")),
+        ("d_reserva", "Guardar o espaço da dock", "bool", 0, 1, 1, ("noctalia", "dock.reserve_space")),
+        ("d_botao", "Botão do launcher", "escolha", DOCK_BOTAO_OPCOES, None, None, ("noctalia", "dock.launcher_position")),
+    ]},
+    "paineis": {"titulo": "Painéis e menus", "dica": "Central, sessão, área de transferência e as outras janelas do Noctalia.", "itens": [
+        ("p_transp", "Fundo dos painéis", "escolha", TRANSP_OPCOES, None, None, ("noctalia", "shell.panel.transparency_mode")),
+        ("p_cantos", "Cantos arredondados", "float", 0.0, 2.0, 0.1, ("noctalia", "shell.corner_radius_scale")),
+        ("p_anim", "Animações dos painéis", "bool", 0, 1, 1, ("noctalia", "shell.animation.enabled")),
+        ("p_vel", "Velocidade dos painéis", "float", 0.5, 3.0, 0.1, ("noctalia", "shell.animation.speed")),
+        ("p_fonte", "Tamanho do texto nos painéis", "float", 0.8, 1.5, 0.05, ("noctalia", "accessibility.font_scale")),
+        ("p_central", "Onde a Central abre", "escolha", PAINEL_LUGAR_OPCOES, None, None, ("noctalia", "shell.panel.control_center_placement")),
+        ("p_sessao", "Onde o menu de sessão abre", "escolha", PAINEL_LUGAR_OPCOES, None, None, ("noctalia", "shell.panel.session_placement")),
+        ("p_bordas", "Contorno dos painéis", "bool", 0, 1, 1, ("noctalia", "shell.panel.borders")),
+        ("p_sombra", "Força das sombras", "pct", 0.0, 1.0, 0.05, ("noctalia", "shell.shadow.alpha")),
+        ("p_contraste", "Alto contraste", "bool", 0, 1, 1, ("noctalia", "accessibility.high_contrast")),
+        ("p_tela", "Arredondar os cantos da tela", "bool", 0, 1, 1, ("noctalia", "shell.screen_corners.enabled")),
+        ("p_tela_raio", "Cantos da tela: tamanho (px)", "int", 8, 64, 2, ("noctalia", "shell.screen_corners.size")),
+    ]},
+    "osd": {"titulo": "Avisos de volume, brilho e teclas", "dica": "O cartãozinho que aparece ao mudar algo.", "itens": [
+        ("o_ligado", "Mostrar esses avisos", "bool", 0, 1, 1, ("noctalia", "osd.enabled")),
+        ("o_pos", "Posição", "escolha", CANTO_TELA_OPCOES, None, None, ("noctalia", "osd.position")),
+        ("o_tempo", "Tempo na tela (s)", "float", 0.5, 5.0, 0.1, ("noctalia_s", "osd.hide_delay_ms")),
+        ("o_escala", "Tamanho", "float", 0.7, 1.8, 0.05, ("noctalia", "osd.scale")),
+        ("o_fundo", "Opacidade", "pct", 0.3, 1.0, 0.05, ("noctalia", "osd.background_opacity")),
+        ("o_forma", "Formato", "escolha", OSD_FORMA_OPCOES, None, None, ("noctalia", "osd.orientation")),
+        *[(f"o_{k}", f"Avisar: {n}", "bool", 0, 1, 1, ("noctalia", f"osd.kinds.{k}")) for k, n in (
+            ("volume", "volume"), ("volume_input", "microfone"), ("lock_keys", "Caps Lock e Num Lock"),
+            ("keyboard_layout", "layout do teclado"), ("keyboard_backlight", "luz do teclado"), ("media", "música que começou"),
+            ("wifi", "Wi-Fi"), ("bluetooth", "Bluetooth"), ("power_profile", "perfil de energia"), ("nightlight", "luz noturna"),
+            ("dnd", "não perturbe"), ("privacy", "câmera, microfone e tela em uso"))],
+    ]},
+    "alternador": {"titulo": "Alt+Tab", "dica": "Aparência do alternador de janelas.", "itens": [
+        ("at_estilo", "Estilo", "escolha", ALTTAB_OPCOES, None, None, ("noctalia", "shell.window_switcher.style")),
+        ("at_recente", "Última janela usada primeiro", "bool", 0, 1, 1, ("noctalia", "shell.window_switcher.mru")),
+        ("at_nome", "Mostrar o nome da janela", "bool", 0, 1, 1, ("noctalia", "shell.window_switcher.show_caption")),
+        ("at_icone", "Mostrar o ícone do app", "bool", 0, 1, 1, ("noctalia", "shell.window_switcher.show_app_icon")),
+        ("at_conta", "Mostrar quantas janelas há", "bool", 0, 1, 1, ("noctalia", "shell.window_switcher.show_count")),
+    ]},
+    "papel_troca": {"titulo": "Troca do papel de parede", "dica": "Transição, encaixe e troca automática pela pasta de imagens.", "itens": [
+        ("w_transicao", "Transição", "escolha", TROCA_PAPEL_OPCOES, None, None, ("noctalia_lista", "wallpaper.transition")),
+        ("w_duracao", "Duração da transição (s)", "float", 0.2, 5.0, 0.1, ("noctalia_s", "wallpaper.transition_duration")),
+        ("w_preencher", "Como a imagem ocupa a tela", "escolha", PREENCHER_OPCOES, None, None, ("noctalia", "wallpaper.fill_mode")),
+        ("w_auto", "Trocar sozinho", "bool", 0, 1, 1, ("noctalia", "wallpaper.automation.enabled")),
+        ("w_minutos", "Trocar a cada (min)", "int", 1, 720, 1, ("noctalia_min", "wallpaper.automation.interval_seconds")),
+        ("w_ordem", "Ordem", "escolha", ORDEM_PAPEL_OPCOES, None, None, ("noctalia", "wallpaper.automation.order")),
+        ("w_cheia", "Pausar com app em tela cheia", "bool", 0, 1, 1, ("noctalia", "wallpaper.automation.pause_on_fullscreen")),
+    ]},
+    "luz": {"titulo": "Luz noturna", "dica": "Deixa a tela mais quente. O botão rápido fica na Central.", "itens": [
+        ("lz_forcar", "Ligada agora", "bool", 0, 1, 1, ("noctalia", "nightlight.force")),
+        ("lz_noite", "Cor à noite (K, menor = mais quente)", "int", 1500, 5000, 100, ("noctalia", "nightlight.temperature_night")),
+        ("lz_dia", "Cor de dia (K)", "int", 5100, 6500, 100, ("noctalia", "nightlight.temperature_day")),
+    ]},
+    "inatividade": {"titulo": "Quando você fica parado", "dica": "Tudo desligado = a tela nunca apaga sozinha. Vídeo e a Cafeína seguram.", "itens": [
+        ("i_bloquear", "Bloquear sozinho", "bool", 0, 1, 1, ("noctalia", "idle.behavior.lock.enabled")),
+        ("i_bloquear_min", "Bloquear depois de (min)", "int", 1, 120, 1, ("noctalia_min", "idle.behavior.lock.timeout")),
+        ("i_tela", "Apagar a tela sozinho", "bool", 0, 1, 1, ("noctalia", "idle.behavior.screen-off.enabled")),
+        ("i_tela_min", "Apagar a tela depois de (min)", "int", 1, 120, 1, ("noctalia_min", "idle.behavior.screen-off.timeout")),
+        ("i_suspender", "Bloquear e suspender sozinho", "bool", 0, 1, 1, ("noctalia", "idle.behavior.lock-and-suspend.enabled")),
+        ("i_suspender_min", "Suspender depois de (min)", "int", 1, 240, 1, ("noctalia_min", "idle.behavior.lock-and-suspend.timeout")),
+        ("i_aviso", "Escurecer antes, como aviso (s)", "float", 0.0, 10.0, 0.5, ("noctalia", "idle.pre_action_fade_seconds")),
+    ]},
+    "bloqueio": {"titulo": "Aparência do bloqueio", "dica": "Vale no próximo bloqueio (Super+L).", "itens": [
+        ("bl_janelas", "Usar suas janelas desfocadas como fundo", "bool", 0, 1, 1, ("noctalia", "lockscreen.blurred_desktop")),
+        ("bl_desfoque", "Força do desfoque", "pct", 0.0, 1.0, 0.05, ("noctalia", "lockscreen.blur_intensity")),
+        ("bl_tinta", "Escurecer o fundo", "pct", 0.0, 0.9, 0.05, ("noctalia", "lockscreen.tint_intensity")),
+        ("bl_quieto", "Não perturbe enquanto bloqueado", "bool", 0, 1, 1, ("noctalia", "lockscreen.dnd")),
+        ("bl_carencia", "Voltar sem senha até (s)", "int", 0, 60, 1, ("noctalia", "lockscreen.grace_period_seconds")),
+        ("bl_suspender", "Bloquear antes de suspender", "bool", 0, 1, 1, ("noctalia", "lockscreen.lock_before_suspend")),
+    ]},
+    "sons": {"titulo": "Sons do sistema", "dica": "Efeitos curtos do Noctalia. Não mexe na música.", "itens": [
+        ("s_ligado", "Sons", "bool", 0, 1, 1, ("noctalia", "audio.enable_sounds")),
+        ("s_volume", "Volume dos sons", "pct", 0.0, 1.0, 0.05, ("noctalia", "audio.sound_volume")),
+        ("s_notif", "Notificações", "bool", 0, 1, 1, ("noctalia", "audio.enable_notification_sounds")),
+        ("s_teclas", "Teclas de volume", "bool", 0, 1, 1, ("noctalia", "audio.enable_volume_sounds")),
+        ("s_foto", "Captura de tela", "bool", 0, 1, 1, ("noctalia", "audio.enable_screenshot_sounds")),
+        ("s_energia", "Ligar e tirar o carregador", "bool", 0, 1, 1, ("noctalia", "audio.enable_power_sounds")),
+        ("s_alem", "Deixar o volume passar de 100%", "bool", 0, 1, 1, ("noctalia", "audio.enable_overdrive")),
     ]},
     "notificacoes": {"titulo": "Notificações", "dica": "Onde aparecem, por quanto tempo e o que mostram.", "itens": [
         ("n_pos", "Posição", "escolha", NOTIF_POS_OPCOES, None, None, ("noctalia", "notification.position")),
         ("n_tempo", "Tempo na tela (s)", "int", 2, 30, 1, ("noctalia_ms", "notification.filter.sidera_8s.override_duration")),
-        ("n_largura", "Largura (px)", "int", 280, 560, 10, ("noctalia", "notification.width")),
+        ("n_largura", "Largura (px)", "int", 280, 500, 10, ("noctalia", "notification.width")),
         ("n_max", "Quantas ao mesmo tempo (0 = sem limite)", "int", 0, 10, 1, ("noctalia", "notification.max_visible")),
         ("n_app", "Mostrar o nome do app", "bool", 0, 1, 1, ("noctalia", "notification.show_app_name")),
         ("n_acoes", "Mostrar os botões de ação", "bool", 0, 1, 1, ("noctalia", "notification.show_actions")),
         ("n_som", "Tocar som", "bool", 0, 1, 1, ("noctalia", "notification.filter.sidera_8s.play_sound")),
+        ("n_fundo", "Opacidade", "pct", 0.3, 1.0, 0.02, ("noctalia", "notification.background_opacity")),
+        ("n_escala", "Tamanho", "float", 0.7, 1.5, 0.05, ("noctalia", "notification.scale")),
+        ("n_juntar", "Juntar as do mesmo app", "bool", 0, 1, 1, ("noctalia", "notification.group_by_app")),
+        ("n_tempo_barra", "Barra do tempo restante", "bool", 0, 1, 1, ("noctalia", "notification.show_progress_bar")),
+        ("n_borda", "Contorno", "bool", 0, 1, 1, ("noctalia", "notification.border")),
+        ("n_nova", "A mais nova perto da borda", "bool", 0, 1, 1, ("noctalia", "notification.newest_on_edge")),
+        ("n_hist", "Apagar do histórico depois de (h, 0 = nunca)", "int", 0, 720, 1, ("noctalia", "notification.history_retention_hours")),
+        ("n_x", "Distância da lateral (px)", "int", 0, 200, 2, ("noctalia", "notification.offset_x")),
+        ("n_y", "Distância de cima ou de baixo (px)", "int", 0, 200, 2, ("noctalia", "notification.offset_y")),
     ]},
     "central": {"titulo": "Central de controle", "dica": "Super+A ou botão direito na barra.", "itens": [
         ("c_largura", "Largura (px)", "int", 600, 900, 10, ("noctalia", "control_center.width")),
@@ -2081,6 +2292,16 @@ AJUSTES: dict[str, dict] = {
         ("vel_tp", "Touchpad: velocidade (-1 a 1)", "float", -1.0, 1.0, 0.1, ("umbriel", "input.touchpad.sensitivity")),
         ("natural_mouse", "Mouse: rolagem natural", "bool", 0, 1, 1, ("umbriel", "input.mouse.natural_scroll")),
         ("vel_mouse", "Mouse: velocidade (-1 a 1)", "float", -1.0, 1.0, 0.1, ("umbriel", "input.mouse.sensitivity")),
+        ("rol_tp", "Touchpad: velocidade da rolagem", "float", 0.1, 3.0, 0.1, ("umbriel", "input.touchpad.scroll_factor.vertical")),
+        ("rol_mouse", "Mouse: velocidade da rolagem", "float", 0.1, 3.0, 0.1, ("umbriel", "input.mouse.scroll_factor.vertical")),
+        ("acel_tp", "Touchpad: aceleração", "escolha", ACEL_OPCOES, None, None, ("umbriel", "input.touchpad.accel_profile")),
+        ("acel_mouse", "Mouse: aceleração", "escolha", ACEL_OPCOES, None, None, ("umbriel", "input.mouse.accel_profile")),
+        ("tp_clique", "Touchpad: botão direito e do meio", "escolha", CLIQUE_OPCOES, None, None, ("umbriel", "input.touchpad.click_method")),
+        ("tp_rolar", "Touchpad: como rolar", "escolha", ROLAR_OPCOES, None, None, ("umbriel", "input.touchpad.scroll_method")),
+        ("tp_trava", "Touchpad: soltar o que está arrastando", "escolha", TRAVA_OPCOES, None, None, ("umbriel", "input.touchpad.drag_lock")),
+        ("tp_externo", "Touchpad: desligar com mouse conectado", "bool", 0, 1, 1, ("umbriel", "input.touchpad.disable_on_external_mouse")),
+        ("canhoto", "Mouse: trocar os botões (canhoto)", "bool", 0, 1, 1, ("umbriel", "input.mouse.left_handed")),
+        ("colar_meio", "Colar com o botão do meio", "bool", 0, 1, 1, ("umbriel", "input.middle_click_paste")),
     ]},
     "terminal": {"titulo": "Terminal (Kitty)", "dica": "Os terminais abertos recarregam na hora (a fonte nova vale em janelas novas).", "itens": [
         ("fonte_kitty", "Tamanho da fonte (pt)", "float", 8.0, 20.0, 0.5, ("kitty", "font_size")),
@@ -2089,6 +2310,16 @@ AJUSTES: dict[str, dict] = {
         ("margem_kitty", "Espaço interno (px)", "int", 0, 30, 1, ("kitty", "window_padding_width")),
         ("cursor_kitty", "Cursor", "escolha", CURSOR_OPCOES, None, None, ("kitty", "cursor_shape")),
         ("historico_kitty", "Linhas de histórico", "int", 1000, 100000, 1000, ("kitty", "scrollback_lines")),
+        ("abas_kitty", "Abas: estilo", "escolha", ABAS_KITTY_OPCOES, None, None, ("kitty", "tab_bar_style")),
+        ("abas_lado", "Abas: posição", "escolha", [("top", "Em cima"), ("bottom", "Embaixo")], None, None, ("kitty", "tab_bar_edge")),
+        ("pisca_kitty", "Cursor piscando", "escolha", [("0", "Parado"), ("-1", "Piscando")], None, None, ("kitty", "cursor_blink_interval")),
+        ("rastro_kitty", "Rastro do cursor", "escolha", RASTRO_KITTY_OPCOES, None, None, ("kitty", "cursor_trail")),
+        ("linha_kitty", "Altura da linha", "escolha", LINHA_KITTY_OPCOES, None, None, ("kitty", "modify_font cell_height")),
+        ("apagar_kitty", "Texto dos painéis sem foco", "pct", 0.4, 1.0, 0.05, ("kitty", "inactive_text_alpha")),
+        ("copiar_kitty", "Copiar ao selecionar", "escolha", [("no", "Não"), ("clipboard", "Sim")], None, None, ("kitty", "copy_on_select")),
+        ("fechar_kitty", "Perguntar ao fechar com algo rodando", "escolha", [("-1", "Sim"), ("0", "Não")], None, None,
+         ("kitty", "confirm_os_window_close")),
+        ("sino_kitty", "Som de alerta", "escolha", [("no", "Não"), ("yes", "Sim")], None, None, ("kitty", "enable_audio_bell")),
     ]},
     "teclas": {"titulo": "Teclas especiais e comportamento",
                "dica": "Passo do volume/brilho nas teclas Fn, Caps Lock, Alt+Tab, Super sozinho e Super+D.",
@@ -2130,6 +2361,11 @@ AJUSTES: dict[str, dict] = {
     "launcher": {"titulo": "Launcher (rofi)", "dica": "Vale na próxima vez que o launcher abrir.", "itens": [
         ("largura", "Largura (% da tela)", "int", 30, 80, 1, ("rofi", "largura")),
         ("fonte_rofi", "Tamanho da fonte (pt)", "int", 8, 16, 1, ("rofi", "fonte")),
+        ("rofi_linhas", "Itens visíveis", "int", 3, 14, 1, ("rofi", "linhas")),
+        ("rofi_banner", "Altura do banner (px)", "int", 140, 320, 10, ("rofi", "banner")),
+        ("rofi_colunas", "Colunas", "int", 1, 4, 1, ("rofi", "colunas")),
+        ("rofi_icone", "Tamanho dos ícones (px)", "int", 16, 64, 2, ("rofi", "icone")),
+        ("rofi_cantos", "Cantos (px)", "int", 0, 40, 1, ("rofi", "cantos")),
     ]},
 }
 
@@ -2143,7 +2379,9 @@ def _num(tipo: str, v):
 
 
 KITTY_PADROES = {"font_family": "monospace", "window_padding_width": 0, "cursor_shape": "block",
-                 "scrollback_lines": 2000}
+                 "scrollback_lines": 2000, "tab_bar_style": "fade", "tab_bar_edge": "bottom", "cursor_blink_interval": "-1",
+                 "cursor_trail": "0", "modify_font cell_height": "100%", "inactive_text_alpha": 1.0, "copy_on_select": "no",
+                 "confirm_os_window_close": "-1", "enable_audio_bell": "yes"}
 
 
 def _ler_kitty(chave: str) -> str:
@@ -2154,13 +2392,23 @@ def _ler_kitty(chave: str) -> str:
         return ""
 
 
+ROFI_MEDIDAS = {"largura": ("window", "width"), "cantos": ("window", "border-radius"), "linhas": ("listview", "lines"),
+                "colunas": ("listview", "columns"), "icone": ("element-icon", "size"), "banner": ("banner", "height")}
+
+
+def _rofi_rx(qual: str) -> str:
+    bloco, prop = ROFI_MEDIDAS[qual]
+    return rf"(^{re.escape(bloco)}\s*\{{[^}}]*?(?<![\w-]){re.escape(prop)}:\s*)(\d+)"
+
+
 def _ler_rofi(qual: str) -> str:
     try:
         txt = ROFI_RASI.read_text()
     except OSError:
         return ""
-    if qual == "largura":
-        m = re.search(r"^window\s*\{[^}]*?^\s*width:\s*(\d+)%;", txt, re.M | re.S)
+    if qual in ROFI_MEDIDAS:
+        m = re.search(_rofi_rx(qual), txt, re.M | re.S)
+        return m.group(2) if m else ""
     else:
         m = re.search(r'"Outfit (\d+)"', txt)
     return m.group(1) if m else ""
@@ -2172,6 +2420,10 @@ def _ler_inativas() -> str:
 
 
 PADROES_AJUSTE = {"input.touchpad.sensitivity": 0.0, "input.mouse.sensitivity": 0.0,
+                  "input.touchpad.scroll_factor.vertical": 1.0, "input.mouse.scroll_factor.vertical": 1.0,
+                  "input.touchpad.accel_profile": "adaptive", "input.mouse.accel_profile": "adaptive",
+                  "input.touchpad.drag_lock": "off", "input.touchpad.disable_on_external_mouse": False,
+                  "input.mouse.left_handed": False, f"{BRILHO_SECAO}.light.spread": 48,
                   "animation.windows_in.style": "popin", "animation.windows_out.style": "popin",
                   "animation.workspaces.style": "slide", "appearance.outer_border_width": 0,
                   "appearance.drag_opacity": 0.75, f"{BRILHO_SECAO}.light.intensity": 1.2,
@@ -2179,7 +2431,46 @@ PADROES_AJUSTE = {"input.touchpad.sensitivity": 0.0, "input.mouse.sensitivity": 
                      ("top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right")}}
 
 
+_LIDO: dict = {}                                       # leitura em bloco, por um instante (uma tela tem dezenas de opções)
+
+
+def _lido(chave: str, ler):
+    agora = time.monotonic()
+    if agora - _LIDO.get("t", 0) > 1.5:
+        _LIDO.clear()
+        _LIDO["t"] = agora
+    if chave not in _LIDO:
+        _LIDO[chave] = ler()
+    return _LIDO[chave]
+
+
+def _noctalia_tudo() -> dict:
+    try:                                               # só a saída normal: os avisos dele vão no canal de erro
+        p = subprocess.run(["noctalia", "config", "export", "full"], capture_output=True, text=True, timeout=10)
+        return tomllib.loads(p.stdout)
+    except (OSError, subprocess.TimeoutExpired, tomllib.TOMLDecodeError):
+        return {}
+
+
+def _noctalia_valor(path: str) -> str:
+    """Valor de uma opção do Noctalia, como texto, lendo todas de uma vez; sem ela, pergunta só essa."""
+    d = _lido("noctalia", _noctalia_tudo)
+    for p in path.split("."):
+        d = d.get(p) if isinstance(d, dict) else None
+    if d is None or isinstance(d, dict):
+        return cfg_get(path)
+    if isinstance(d, list):
+        return str(d[0]) if d else ""
+    return str(d).lower() if isinstance(d, bool) else str(d)
+
+
 def _umbriel_valor(alvo: str, padrao=None):
+    topo, *resto = alvo.split(".")
+    d = _lido(topo, lambda: _umbriel_topo(topo))
+    for p in resto:
+        d = d.get(p) if isinstance(d, dict) else None
+    if d is not None:
+        return d
     ok, out = run("umbriel", "config", "get", alvo)
     s = out.strip() if ok else ""
     if s in ("", "null"):
@@ -2204,6 +2495,21 @@ def _mola_atual() -> str:
         return "520"
 
 
+def _umbriel_topo(topo: str):
+    ok, out = run("umbriel", "config", "get", topo)
+    try:
+        return json.loads(out) if ok else None
+    except json.JSONDecodeError:
+        return None
+
+
+def _amortecimento() -> float:
+    try:
+        return round(float(_umbriel_valor("animation.springs.sidera.damping", 1.0) or 1.0), 2)
+    except (TypeError, ValueError):
+        return 1.0
+
+
 _WEST: dict = {}
 
 
@@ -2223,6 +2529,15 @@ def ajustes_atuais(grupo: str) -> dict:
             v = _brilho_atual()
         elif origem == "mola":
             v = _mola_atual()
+        elif origem == "area_anim":
+            v = _umbriel_valor("animation.workspaces.style", "slide")
+        elif origem == "mola_amort":
+            v = _amortecimento()
+        elif origem == "cursor_ef":
+            ligado = _umbriel_valor("effects.cursor", "") == CURSOR_PRESET
+            v = Path(str(_umbriel_valor(f"{CURSOR_SECAO}.shader", ""))).parent.name if ligado else ""
+        elif origem == "umbriel_s":
+            v = float(_umbriel_valor(alvo, 0) or 0) / 1000
         elif origem == "canto":
             c = _umbriel_valor(f"hot_corners.{alvo}") or {}
             v = (c.get("action") or "") if c.get("enabled") else ""
@@ -2247,7 +2562,13 @@ def ajustes_atuais(grupo: str) -> dict:
         elif origem == "rofi":
             v = _ler_rofi(alvo) or lo
         elif origem == "noctalia":
-            v = cfg_get(alvo) or "false"
+            v = _noctalia_valor(alvo) or ("false" if tipo == "bool" else lo if tipo not in ("escolha", "texto") else "")
+        elif origem in ("noctalia_num", "noctalia_lista"):
+            v = _noctalia_valor(alvo)
+        elif origem == "capsula":
+            v = _noctalia_valor(f"bar.default.capsule_{alvo}")
+        elif origem in FATOR_NOCTALIA:
+            v = round(float(_noctalia_valor(alvo) or 0) / FATOR_NOCTALIA[origem], 2)
         elif origem == "umbriel_inv":
             ok, out = run("umbriel", "config", "get", alvo)
             v = out.strip() != "true"
@@ -2316,8 +2637,34 @@ border = ""
 """
 
 
+FATOR_NOCTALIA = {"noctalia_s": 1000, "noctalia_min": 60}      # no arquivo: milissegundos e segundos
+
+
+def _barra_capsulas(campo: str, v) -> Resultado:
+    """A cápsula do Wi-Fi/volume/bateria é um grupo com valores próprios: acompanha as outras."""
+    ok, out = cfg_set(f"bar.default.capsule_{campo}", v)
+    if not ok:
+        return ok, out
+    grupos = _noctalia_tudo().get("bar", {}).get("default", {}).get("capsule_group", [])
+    if not grupos:
+        return True, ""
+
+    def lit(x):
+        return "[" + ", ".join(map(lit, x)) + "]" if isinstance(x, list) else literal_toml(x)
+    itens = ["{ " + ", ".join(f"{k} = {lit(x)}" for k, x in {**g, campo: v}.items()) + " }" for g in grupos]
+    return nmsg("config-set", "bar.default.capsule_group", "[" + ", ".join(itens) + "]")
+
+
 def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
     """Aplica os itens que mudaram, todos juntos; valida; desfaz se falhar; um commit."""
+    _LIDO.clear()
+    try:
+        return _aplicar_ajustes(grupo, novos)
+    finally:
+        _LIDO.clear()
+
+
+def _aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
     if grupo == "widgets":
         return widgets_aplicar(novos)
     g = AJUSTES[grupo]
@@ -2347,7 +2694,8 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
         por_origem.setdefault(m[4][0], []).append(m)
 
     linhas_novas = frozenset(BLOCO_BRILHO.splitlines())
-    umb = [o for o in ("umbriel", "inativas", "umbriel_inv", "passo", "caps", "acao", "brilho", "mola", "canto")
+    umb = [o for o in ("umbriel", "inativas", "umbriel_inv", "passo", "caps", "acao", "brilho", "mola", "canto",
+                      "mola_amort", "cursor_ef", "umbriel_s", "area_anim")
            if por_origem.get(o)]
     if umb:
         txt = UMBRIEL_SIDERA.read_text()
@@ -2392,11 +2740,30 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
             if v:
                 txt = _toml_definir(txt, f"hot_corners.{canto}", "action", json.dumps(v))
             chaves |= {"enabled", "action"}
-        for _, _, _, v, _ in por_origem.get("mola", []):
-            ok, out = run("umbriel", "config", "get", "animation.springs.sidera.damping")
-            amort = out.strip() if ok and out.strip() not in ("", "null") else "1.0"
-            txt = _toml_definir(txt, "animation.springs", "sidera", f"{{ damping = {amort}, stiffness = {v} }}")
+        if por_origem.get("mola") or por_origem.get("mola_amort"):
+            rigidez = next((m[3] for m in por_origem.get("mola", [])), _mola_atual())
+            amort = next((m[3] for m in por_origem.get("mola_amort", [])), _amortecimento())
+            txt = _toml_definir(txt, "animation.springs", "sidera", f"{{ damping = {amort}, stiffness = {rigidez} }}")
             chaves.add("sidera")
+        for _, _, _, v, _ in por_origem.get("cursor_ef", []):
+            txt = _garantir_brilho(txt)                   # é ele que cria a tabela [effects]
+            if v:
+                for chave, val in (("kind", "cursor"), ("shader", f"/usr/share/umbriel/effects/cursor/{v}/shader.glsl"),
+                                   ("palette", v == "glow"), ("radius", CURSOR_EF_RAIO[v])):
+                    txt = _toml_definir(txt, CURSOR_SECAO, chave, literal_toml(val))
+            txt = _toml_definir(txt, "effects", "cursor", json.dumps(CURSOR_PRESET if v else ""))
+            chaves |= {"cursor", "kind", "shader", "palette", "radius"}
+        for _, _, _, v, _ in por_origem.get("area_anim", []):
+            if v == "reveal":                             # "Revelar" só existe com um efeito de animação escolhido
+                for chave, val in (("kind", "animation"), ("shader", f"{REVELAR_PASTA}/shader.glsl")):
+                    txt = _toml_definir(txt, f"effects.preset.{REVELAR_PRESET}", chave, literal_toml(val))
+            txt = _toml_definir(txt, "animation.workspaces", "effect", json.dumps(REVELAR_PRESET if v == "reveal" else ""))
+            txt = _toml_definir(txt, "animation.workspaces", "style", json.dumps(v))
+            chaves |= {"kind", "shader", "effect", "style"}
+        for _, _, _, v, (_, alvo) in por_origem.get("umbriel_s", []):
+            secao, chave = alvo.rsplit(".", 1)
+            txt = _toml_definir(txt, secao, chave, str(int(v * 1000)))
+            chaves.add(chave)
         for _, _, tipo, v, (_, alvo) in por_origem.get("umbriel", []):
             if alvo.startswith(BRILHO_SECAO):
                 txt = _garantir_brilho(txt)
@@ -2416,6 +2783,16 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
         ok, out = cfg_set(alvo, v)
         if not ok:
             return False, f"erro no Noctalia: {out}"
+    for _, _, _, v, (_, campo) in por_origem.get("capsula", []):
+        ok, out = _barra_capsulas(campo, v)
+        if not ok:
+            return False, f"erro no Noctalia: {out}"
+    for o in ("noctalia_num", "noctalia_lista", *FATOR_NOCTALIA):
+        for _, _, _, v, (_, alvo) in por_origem.get(o, []):
+            lit = v if o == "noctalia_num" else json.dumps([v]) if o == "noctalia_lista" else str(round(v * FATOR_NOCTALIA[o]))
+            ok, out = nmsg("config-set", alvo, lit)
+            if not ok:
+                return False, f"erro no Noctalia: {out}"
     for _, _, _, v, (_, alvo) in por_origem.get("noctalia_ms", []):
         cfg_set(alvo, int(v) * 1000)
     for _, _, _, v, _ in por_origem.get("central_lateral", []):
@@ -2472,8 +2849,10 @@ def aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
         txt = ROFI_RASI.read_text()
         novo = txt
         for _, _, _, v, (_, qual) in por_origem["rofi"]:
-            if qual == "largura":
-                novo, n = re.subn(r"(^window\s*\{[^}]*?^\s*width:\s*)\d+%;", rf"\g<1>{v}%;", novo, count=1, flags=re.M | re.S)
+            if qual in ROFI_MEDIDAS:
+                novo, n = re.subn(_rofi_rx(qual), rf"\g<1>{v}", novo, count=1, flags=re.M | re.S)
+                if qual == "banner":                  # o vazio acima do avatar acompanha a altura
+                    novo = re.sub(r"(^banner-vazio1\s*\{\s*padding:\s*)\d+", rf"\g<1>{v - 80}", novo, count=1, flags=re.M)
             else:                                     # todas as fontes andam juntas (mantém a hierarquia)
                 delta = v - int(_ler_rofi("fonte") or v)
                 novo, n = re.subn(r'"Outfit (\d+)"', lambda m: f'"Outfit {max(6, int(m.group(1)) + delta)}"', novo)
@@ -2952,7 +3331,7 @@ def prompt_aplicar(nome: str) -> Resultado:
         if shutil.which("starship") is None:
             return False, "starship não instalado"
         STARSHIP_PRESET.parent.mkdir(parents=True, exist_ok=True)
-        ok, out = run("starship", "preset", nome, "-o", str(STARSHIP_PRESET))
+        ok, out = run("starship", "preset", nome, "--force", "-o", str(STARSHIP_PRESET))
         if not ok:
             return False, f"starship recusou o preset: {out}"
     d = shell_conf()
@@ -3839,9 +4218,10 @@ def nova_aba_abrir_config() -> Resultado:
 # ================================================================ perfis por notebook + exportar/importar
 PERFIS = CFG / "sidera" / "perfis"
 _ESTADO_PERFIL = CFG / "sidera" / "perfil-estado.json"
-GRUPOS_PERFIL = ["janelas", "encaixe", "teclado", "teclas", "ponteiro", "terminal", "launcher", "barra",
-                 "notificacoes", "central", "central_abas", "central_atalhos", "miniaturas", "shell", "captura",
-                 "gravacao", "widgets"]
+GRUPOS_PERFIL = ["janelas", "brilho", "vidro", "animacoes", "visao", "foco", "cantos_tela", "cursor", "gestos", "encaixe", "teclado",
+                 "teclas", "ponteiro", "terminal", "launcher", "barra", "dock", "paineis", "osd", "alternador", "papel_troca", "luz",
+                 "inatividade", "bloqueio", "sons", "notificacoes", "central", "central_abas", "central_atalhos", "miniaturas", "shell",
+                 "captura", "gravacao", "widgets"]
 
 
 def modelo_notebook() -> str:
@@ -3884,6 +4264,76 @@ def perfil_exportar() -> Resultado:
     return perfil_salvar(DOCUMENTOS / f"sidera-perfil-{_slug(modelo_notebook())}-{time.strftime('%Y%m%d')}.json")
 
 
+def _aplicar_itens(vals: dict) -> tuple[list[str], list[str]]:
+    """Aplica {id: valor} de vários grupos; devolve (grupos aplicados, erros)."""
+    grupos: dict[str, dict] = {}
+    for k, v in vals.items():
+        if g := grupo_de(k):
+            grupos.setdefault(g, {})[k] = v
+    feitos, erros = [], []
+    for g, itens in grupos.items():
+        ok, msg = aplicar_ajustes(g, itens)
+        (feitos if ok else erros).append(g if ok else f"{AJUSTES[g]['titulo']}: {msg}")
+    return feitos, erros
+
+
+def aplicar_varios(vals: dict, mensagem: str) -> Resultado:
+    """Vários grupos de uma vez, com um commit só. Se algum falhar, os que deram certo voltam ao que eram."""
+    antes, sem = valores_de(vals), os.environ.get("SIDERA_SEM_COMMIT")
+    os.environ["SIDERA_SEM_COMMIT"] = "1"
+    try:
+        _, erros = _aplicar_itens(vals)
+        if erros:
+            _aplicar_itens(antes)
+    finally:
+        os.environ.pop("SIDERA_SEM_COMMIT", None) if sem is None else os.environ.update(SIDERA_SEM_COMMIT=sem)
+    return (False, "nada mudou: " + "; ".join(erros)) if erros else (True, commit(mensagem))
+
+
+def valores_de(idents) -> dict:
+    """Valor de agora de cada opção pedida."""
+    idents = set(idents)
+    return {k: v for g in {grupo_de(i) for i in idents} - {""} for k, v in ajustes_atuais(g).items() if k in idents}
+
+
+def restaurar_grupo(grupo: str) -> Resultado:
+    """Volta o grupo ao padrão do Sidera (pastas e modelo do teclado ficam como estão)."""
+    return aplicar_ajustes(grupo, {i[0]: PADRAO[i[0]] for i in AJUSTES[grupo]["itens"] if i[0] in PADRAO})
+
+
+# ================================================================ estilos prontos
+# Cada estilo parte do padrão do Sidera nestas opções e muda só o que está escrito nele.
+_ESTILO_OPCOES = {
+    "sidera": ("Sidera", "O visual original: vidro leve, cantos suaves, movimento rápido.", {}),
+    "vidro": ("Vidro", "Mais transparência e desfoque em tudo. Gasta mais GPU.",
+              {"v_raio": 8, "v_passes": 3, "v_cor": 1.3, "inativas": 0.86, "b_capsula": 0.5, "n_fundo": 0.56, "opac_kitty": 0.8, "brilho": "fixo"}),
+    "macio": ("Macio", "Cantos redondos, sombras largas e movimento com um leve balanço.",
+              {"cantos": 18, "espaco": 16, "sombra_tam": 40, "sombra_y": 8, "balanco": 0.75, "abrir": "zoom", "fechar": "zoom", "p_cantos": 1.4,
+               "rofi_cantos": 26, "borda": 1}),
+    "foco": ("Foco", "A barra se esconde e as outras janelas escurecem. Uma notificação por vez.",
+             {"escurecer": 0.24, "inativas": 1.0, "espaco": 6, "b_esconder": True, "n_max": 1}),
+    "leve": ("Leve", "Sem desfoque, sombra nem animação de janelas. Para poupar bateria.",
+             {"desfoque": False, "sombra": False, "animacoes": False, "inativas": 1.0, "p_transp": "solid", "p_anim": False, "b_capsula": 0.96,
+              "n_fundo": 0.96, "opac_kitty": 1.0}),
+}
+ESTILOS = {k: (n, d) for k, (n, d, _) in _ESTILO_OPCOES.items()}
+_ESTILO_IDS = sorted({i for _, _, m in _ESTILO_OPCOES.values() for i in m})
+
+
+def estilo_valores(nome: str) -> dict:
+    return {i: PADRAO[i] for i in _ESTILO_IDS} | _ESTILO_OPCOES[nome][2]
+
+
+def estilo_atual(valores: dict | None = None) -> str:
+    """O estilo que bate com o que está em uso; vazio = personalizado."""
+    v = valores or valores_de(_ESTILO_IDS)
+    return next((n for n in ESTILOS if estilo_valores(n) == v), "")
+
+
+def estilo_aplicar(nome: str) -> Resultado:
+    return aplicar_varios(estilo_valores(nome), f"Estilo pronto: {ESTILOS[nome][0]}")
+
+
 def perfil_aplicar(arq: Path, com_escala: bool = True) -> Resultado:
     """Aplica um perfil (arquivo único). Cada grupo é validado como no app; um commit no fim."""
     try:
@@ -3894,13 +4344,8 @@ def perfil_aplicar(arq: Path, com_escala: bool = True) -> Resultado:
     antes = os.environ.get("SIDERA_SEM_COMMIT")
     os.environ["SIDERA_SEM_COMMIT"] = "1"             # um commit só, no fim
     feitos, erros = [], []
-    try:
-        for g, vals in p.get("ajustes", {}).items():
-            if g not in AJUSTES:
-                continue
-            validos = {k: v for k, v in vals.items() if any(i[0] == k for i in AJUSTES[g]["itens"])}
-            ok, msg = aplicar_ajustes(g, validos)
-            (feitos if ok else erros).append(f"{AJUSTES[g]['titulo']}: {msg}" if not ok else g)
+    try:                                              # pelo item, não pelo grupo: perfis antigos têm outra divisão
+        feitos, erros = _aplicar_itens({k: v for vals in p.get("ajustes", {}).values() for k, v in vals.items()})
         ativos = {a["acao"]: a["combo"] for a in atalhos_sidera(com_fn=True)}
         for acao, combo in p.get("atalhos", {}).items():
             if acao in ativos and normalizar(ativos[acao]) != normalizar(combo):
@@ -4199,7 +4644,270 @@ EXPLICA = {
     "fonte_rofi": "Tamanho do texto no launcher.",
     "quente": "Canto superior esquerdo: encostar o mouse ali abre a visão geral de todas as áreas.",
     "quente_atraso": "Tempo com o mouse no canto até abrir (evita abrir sem querer).",
+    "escurecer": "Deixa as outras janelas mais escuras, para destacar a que você usa. 0 = desligado.",
+    "titulo": "Barra com nome e botões desenhada pelo Umbriel. Muitos apps já têm a própria: em todas, eles ficam com duas.",
+    "titulo_alt": "Altura da barra de título do Umbriel.",
+    "titulo_lado": "De que lado ficam fechar, maximizar e minimizar.",
+    "brilho_alcance": "Até onde a luz se espalha em volta da janela.",
+    "brilho_todas": "Desligado, só a janela em foco brilha. Ligado, gasta mais GPU.",
+    "v_raio": "Quanto o fundo fica borrado atrás do vidro.",
+    "v_passes": "Mais passes = borrado mais liso e mais trabalho para a GPU.",
+    "v_luz": "Abaixo de 1 escurece o vidro; acima, clareia.",
+    "v_contraste": "Diferença entre claro e escuro atrás do vidro.",
+    "v_cor": "Cores mais vivas ou mais apagadas atrás do vidro. 0 = cinza.",
+    "v_grao": "Textura fina, como vidro jateado. Evita faixas na cor.",
+    "sombra_y": "Positivo joga a sombra para baixo, como luz vinda de cima.",
+    "sombra_x": "Positivo joga a sombra para a direita.",
+    "balanco": "Em 1 a janela chega e para. Menos que isso, passa um pouco e volta, como uma mola.",
+    "a_mover": "Deslizar até o lugar novo ao encaixar ou mover pelo teclado.",
+    "a_tamanho": "Crescer e encolher aos poucos.",
+    "a_minimizar": "Movimento ao minimizar e restaurar.",
+    "a_area": "Desligado, a área nova aparece de uma vez.",
+    "a_visao": "Movimento ao abrir e fechar a visão geral.",
+    "a_menus": "Também anima o launcher e os painéis. O Noctalia já anima os dele: pode ficar duplicado.",
+    "a_elastica": "A janela balança enquanto você arrasta, com uma física de mola.",
+    "a_dialogo": "Destaca a janelinha de \"Salvar como\" e parecidas.",
+    "vg_zoom": "Tamanho de cada área na visão geral.",
+    "vg_titulos": "Nome embaixo de cada janela na visão geral.",
+    "vg_fechar": "Dá para fechar janelas sem sair da visão geral.",
+    "vg_faixa": "No Super sozinho, mostra as áreas para pular ou soltar janelas.",
+    "vg_papel": "Desligado, cada área fica com uma cor lisa.",
+    "vg_desfoque": "Papel de parede borrado atrás das áreas.",
+    "foco_mouse": "Clique é o jeito comum. Ao passar o mouse, o foco muda sem clicar.",
+    "foco_sobe": "Só vale com o foco pelo mouse.",
+    "foco_espera": "Evita que as janelas pulem para a frente enquanto o mouse só passa.",
+    "foco_pedido": "Desligado, um app não rouba o teclado enquanto você digita em outro.",
+    "cur_tam": "Tamanho do ponteiro. Apps já abertos podem precisar reabrir.",
+    "cur_digitar": "O ponteiro some ao digitar e volta ao mexer o mouse.",
+    "cur_parado": "Some depois desse tempo sem mexer.",
+    "cur_efeito": "Efeito de luz do Umbriel no ponteiro. Gasta GPU enquanto ele se move.",
+    "cur_foco": "Ao trocar de janela pelo teclado, o ponteiro vai junto.",
+    "rol_tp": "1 = normal. Menos = mais devagar.",
+    "rol_mouse": "1 = normal. Quanto cada giro da roda anda.",
+    "acel_tp": "Constante: a mesma distância do dedo dá sempre a mesma distância na tela.",
+    "acel_mouse": "Constante é a preferida em jogos.",
+    "tp_clique": "Dois dedos = botão direito, três = meio; ou cantos de baixo do touchpad.",
+    "tp_rolar": "Com dois dedos, ou deslizando um dedo na borda direita.",
+    "tp_trava": "Se o arrasto termina ao tirar o dedo ou espera você continuar.",
+    "tp_externo": "O touchpad para quando há um mouse conectado.",
+    "canhoto": "O botão direito passa a ser o principal.",
+    "colar_meio": "O botão do meio cola o último texto selecionado.",
+    "b_relogio": "O que o relógio da barra mostra.",
+    "b_margem": "0 = barra encostada na borda.",
+    "b_pontas": "Espaço vazio nas duas pontas da barra.",
+    "b_esp": "Distância entre as cápsulas.",
+    "b_contorno": "Linha em volta de cada cápsula. 0 = sem linha.",
+    "b_cap_alt": "Quanto da altura da barra a cápsula ocupa.",
+    "b_fundo": "0% = só as cápsulas aparecem.",
+    "b_raio": "Só aparece com o fundo da barra visível.",
+    "b_sombra": "Sombra embaixo da barra. Só aparece com o fundo visível.",
+    "b_peso": "Letra mais fina ou mais grossa.",
+    "b_dicas": "Mostra uma explicação ao deixar o mouse em cima do item.",
+    "b_realce": "O item clareia ao passar o mouse.",
+    "b_esperta": "Vale com Esconder sozinha: a barra fica visível enquanto nada encosta nela.",
+    "b_reserva": "Desligado, as janelas passam por baixo da barra.",
+    "d_ligada": "Desligada no Sidera: a barra e o Super já mostram os apps.",
+    "d_pos": "Borda da tela onde a dock fica.",
+    "d_icone": "Tamanho de cada ícone.",
+    "d_esconder": "Some e volta quando o mouse chega na borda.",
+    "d_ampliar": "Os ícones crescem perto do mouse.",
+    "d_escala": "Tamanho do ícone ampliado (1 = não cresce).",
+    "d_fundo": "Transparência do fundo da dock.",
+    "d_raio": "Arredondamento do fundo.",
+    "d_margem": "0 = encostada na borda.",
+    "d_esp": "Distância entre os ícones.",
+    "d_abertos": "Desligado, só os fixados aparecem.",
+    "d_pontos": "Um ponto por janela aberta.",
+    "d_esperta": "Vale com Esconder sozinha: só some se uma janela encostar.",
+    "d_reserva": "Desligado, as janelas passam por baixo.",
+    "d_botao": "Ícone que abre o launcher do Noctalia (não o do Sidera).",
+    "p_transp": "Vidro mostra o fundo desfocado; sólida é a mais legível.",
+    "p_cantos": "1 = normal, 0 = retos.",
+    "p_anim": "Movimento ao abrir e fechar painéis.",
+    "p_vel": "1 = velocidade original; mais = mais rápido.",
+    "p_fonte": "Só o texto dos painéis. O tamanho geral fica em Tela e escala.",
+    "p_central": "Saindo da barra ou solta no meio da tela.",
+    "p_sessao": "Saindo da barra ou solto no meio da tela.",
+    "p_bordas": "Linha fina em volta dos painéis.",
+    "p_sombra": "Sombra de painéis e menus.",
+    "p_contraste": "Textos e bordas mais fortes.",
+    "p_tela": "Cantos pretos arredondados nas pontas da tela.",
+    "p_tela_raio": "Tamanho desse arredondamento.",
+    "o_ligado": "Desligado, nenhum desses avisos aparece.",
+    "o_pos": "Lugar da tela.",
+    "o_tempo": "Segundos até sumir.",
+    "o_escala": "1 = normal.",
+    "o_fundo": "Transparência do cartão.",
+    "o_forma": "Barra deitada ou em pé.",
+    "o_volume": "Mostra um aviso curto quando isso muda.",
+    "o_volume_input": "Mostra um aviso curto quando isso muda.",
+    "o_lock_keys": "Mostra um aviso curto quando isso muda.",
+    "o_keyboard_layout": "Mostra um aviso curto quando isso muda.",
+    "o_keyboard_backlight": "Mostra um aviso curto quando isso muda.",
+    "o_media": "Mostra um aviso curto quando isso muda.",
+    "o_wifi": "Mostra um aviso curto quando isso muda.",
+    "o_bluetooth": "Mostra um aviso curto quando isso muda.",
+    "o_power_profile": "Mostra um aviso curto quando isso muda.",
+    "o_nightlight": "Mostra um aviso curto quando isso muda.",
+    "o_dnd": "Mostra um aviso curto quando isso muda.",
+    "o_privacy": "Mostra um aviso curto quando isso muda.",
+    "at_estilo": "Carrossel, grade ou lista curta.",
+    "at_recente": "Um Alt+Tab rápido volta para a janela anterior.",
+    "at_nome": "Título embaixo da janela.",
+    "at_icone": "Ícone do app sobre a miniatura.",
+    "at_conta": "Número de janelas abertas.",
+    "w_transicao": "Efeito ao trocar de imagem.",
+    "w_duracao": "Quanto a transição demora.",
+    "w_preencher": "Quando a imagem não tem o formato da tela.",
+    "w_auto": "Muda de imagem sozinho, usando a pasta de papéis de parede.",
+    "w_minutos": "Tempo entre uma imagem e outra.",
+    "w_ordem": "Sorteada ou pelo nome do arquivo.",
+    "w_cheia": "Não troca durante jogos e vídeos.",
+    "lz_forcar": "Liga a cor quente até você desligar.",
+    "lz_noite": "4000 é o normal. Perto de 2000 fica bem laranja.",
+    "lz_dia": "6500 é a cor natural da tela.",
+    "i_bloquear": "Pede a senha depois de um tempo sem uso.",
+    "i_bloquear_min": "Minutos sem mexer até bloquear.",
+    "i_tela": "Economiza bateria. Qualquer toque acende.",
+    "i_tela_min": "Minutos sem mexer até apagar.",
+    "i_suspender": "Bloqueia e põe o computador para dormir.",
+    "i_suspender_min": "Minutos sem mexer até dormir.",
+    "i_aviso": "A tela escurece aos poucos; mexer no mouse cancela.",
+    "bl_janelas": "Mostra as janelas borradas no lugar da imagem. Formas e cores ainda dão para notar.",
+    "bl_desfoque": "Quanto o fundo fica borrado (com a opção acima).",
+    "bl_tinta": "Escurece o fundo para o relógio aparecer melhor.",
+    "bl_quieto": "Nada toca nem aparece enquanto está bloqueado.",
+    "bl_carencia": "Segundos em que mexer no mouse desbloqueia sem senha. 0 = sempre pede.",
+    "bl_suspender": "Recomendado: a senha é pedida ao acordar.",
+    "s_ligado": "Liga ou desliga todos os efeitos.",
+    "s_volume": "Só dos efeitos, não do computador.",
+    "s_notif": "Som quando chega uma notificação.",
+    "s_teclas": "Um clique ao mudar o volume.",
+    "s_foto": "Som da câmera na captura do Noctalia.",
+    "s_energia": "Som ao conectar e tirar o carregador.",
+    "s_alem": "Aumenta além do máximo. Pode distorcer o som.",
+    "n_fundo": "Transparência do cartão.",
+    "n_escala": "1 = normal.",
+    "n_juntar": "Várias do mesmo app viram uma pilha.",
+    "n_tempo_barra": "Linha que mostra quanto falta para sumir.",
+    "n_borda": "Linha fina em volta do cartão.",
+    "n_nova": "Ligado, a mais nova entra perto da borda e empurra as outras.",
+    "n_hist": "Limpa sozinho o que é antigo na Central.",
+    "n_x": "Afasta da lateral da tela.",
+    "n_y": "Afasta da borda de cima ou de baixo.",
+    "abas_kitty": "Desenho das abas do terminal.",
+    "abas_lado": "Em cima ou embaixo da janela.",
+    "pisca_kitty": "Cursor de texto parado ou piscando.",
+    "rastro_kitty": "O cursor deixa um rastro ao pular longe.",
+    "linha_kitty": "Mais espaço entre as linhas, mais fácil de ler.",
+    "apagar_kitty": "Apaga o texto das divisões que você não está usando.",
+    "copiar_kitty": "Selecionar com o mouse já copia.",
+    "fechar_kitty": "Evita fechar sem querer um comando em andamento.",
+    "sino_kitty": "O bipe do terminal.",
+    "rofi_linhas": "Quantos itens aparecem sem rolar.",
+    "rofi_banner": "Altura da imagem do topo.",
+    "rofi_colunas": "Uma lista ou várias colunas.",
+    "rofi_icone": "Tamanho dos ícones dos apps.",
+    "rofi_cantos": "Arredondamento da janela do launcher.",
+    "g3_up": "Deslizar 3 dedos para cima.",
+    "g3_down": "Deslizar 3 dedos para baixo.",
+    "g3_left": "Deslizar 3 dedos para a esquerda.",
+    "g3_right": "Deslizar 3 dedos para a direita.",
+    "g4_up": "Deslizar 4 dedos para cima.",
+    "g4_down": "Deslizar 4 dedos para baixo.",
+    "g4_left": "Deslizar 4 dedos para a esquerda.",
+    "g4_right": "Deslizar 4 dedos para a direita.",
+    "quente_top_right": "O que acontece ao encostar o mouse no canto superior direito.",
+    "quente_top_right_atraso": "Tempo com o mouse no canto até acontecer.",
+    "quente_bottom_left": "O que acontece ao encostar o mouse no canto inferior esquerdo.",
+    "quente_bottom_left_atraso": "Tempo com o mouse no canto até acontecer.",
+    "quente_bottom_right": "O que acontece ao encostar o mouse no canto inferior direito.",
+    "quente_bottom_right_atraso": "Tempo com o mouse no canto até acontecer.",
 }
+
+# Padrão do Sidera, para "voltar ao padrão" e para os estilos prontos. Fora: pastas, atalhos da Central e o que é de cada aparelho.
+PADRAO = {
+    "borda": 2, "cantos": 10, "espaco": 12, "inativas": 0.92, "escurecer": 0.0, "borda_ext": 0, "titulo": "off",
+    "titulo_alt": 28, "titulo_lado": "right", "brilho": "", "brilho_int": 1.2, "brilho_alcance": 48, "brilho_todas": False,
+    "desfoque": True, "v_raio": 5, "sombra": True, "sombra_tam": 22, "v_passes": 2, "v_luz": 0.9, "v_contraste": 0.9,
+    "v_cor": 1.1, "v_grao": 0.02, "sombra_y": 4, "sombra_x": 0, "animacoes": True, "velocidade": "520", "balanco": 1.0,
+    "abrir": "popin", "fechar": "popin", "trocar_area": "slide", "a_mover": True, "a_tamanho": True, "a_minimizar": True,
+    "a_area": True, "a_visao": True, "a_menus": False, "a_elastica": False, "a_dialogo": 0.3, "vg_zoom": 0.5,
+    "vg_titulos": True, "vg_fechar": True, "vg_faixa": True, "vg_papel": True, "vg_desfoque": True, "foco_mouse": "off",
+    "foco_sobe": True, "foco_espera": 0, "foco_pedido": False, "quente": "overview-open", "quente_atraso": 200,
+    "quente_top_right": "", "quente_top_right_atraso": 500, "quente_bottom_left": "", "quente_bottom_left_atraso": 500,
+    "quente_bottom_right": "", "quente_bottom_right_atraso": 500, "cur_tam": 24, "cur_digitar": True, "cur_parado": 0,
+    "cur_efeito": "", "cur_foco": False, "g3_up": "workspaces", "g3_down": "workspaces", "g3_left": "workspaces",
+    "g3_right": "workspaces", "g4_up": "overview", "g4_down": "overview_spread", "g4_left": "none", "g4_right": "none",
+    "comportamento": "atras", "w_sistema": False, "estilo_sistema": "vidro", "w_musica": True, "musica_tamanho": "medio",
+    "estilo_musica": "vidro", "w_frase": True, "estilo_frase": "texto", "w_gif": True, "estilo_gif": "texto",
+    "b_altura": 42, "b_fonte": 1.0, "b_capsula": 0.72, "b_pos": "top", "b_esconder": False,
+    "b_relogio": "{:%a %d %b • %H:%M}", "b_margem": 8, "b_pontas": 12, "b_esp": 6, "b_contorno": 1.0, "b_cap_alt": 0.86,
+    "b_fundo": 0.0, "b_raio": 0, "b_sombra": False, "b_peso": "500", "b_dicas": True, "b_realce": True, "b_esperta": False,
+    "b_reserva": True, "d_ligada": False, "d_pos": "bottom", "d_icone": 48, "d_esconder": False, "d_ampliar": True,
+    "d_escala": 1.45, "d_fundo": 0.88, "d_raio": 16, "d_margem": 0, "d_esp": 6, "d_abertos": True, "d_pontos": False,
+    "d_esperta": False, "d_reserva": True, "d_botao": "none", "p_transp": "glass", "p_cantos": 1.0, "p_anim": True,
+    "p_vel": 1.3, "p_fonte": 1.0, "p_central": "attached", "p_sessao": "attached", "p_bordas": True, "p_sombra": 0.4,
+    "p_contraste": False, "p_tela": False, "p_tela_raio": 32, "o_ligado": True, "o_pos": "top_center", "o_tempo": 1.4,
+    "o_escala": 1.0, "o_fundo": 0.97, "o_forma": "horizontal", "o_volume": True, "o_volume_input": True,
+    "o_lock_keys": True, "o_keyboard_layout": True, "o_keyboard_backlight": True, "o_media": True, "o_wifi": True,
+    "o_bluetooth": True, "o_power_profile": True, "o_nightlight": True, "o_dnd": True, "o_privacy": True,
+    "at_estilo": "carousel", "at_recente": False, "at_nome": True, "at_icone": True, "at_conta": True,
+    "w_transicao": "fade", "w_duracao": 0.9, "w_preencher": "crop", "w_auto": False, "w_minutos": 30, "w_ordem": "random",
+    "w_cheia": False, "lz_forcar": False, "lz_noite": 4000, "lz_dia": 6500, "i_bloquear": False, "i_bloquear_min": 5,
+    "i_tela": False, "i_tela_min": 6, "i_suspender": False, "i_suspender_min": 15, "i_aviso": 2.0, "bl_janelas": False,
+    "bl_desfoque": 0.5, "bl_tinta": 0.0, "bl_quieto": False, "bl_carencia": 0, "bl_suspender": True, "s_ligado": True,
+    "s_volume": 0.5, "s_notif": True, "s_teclas": True, "s_foto": True, "s_energia": True, "s_alem": False,
+    "n_pos": "top_right", "n_tempo": 8, "n_largura": 360, "n_max": 0, "n_app": True, "n_acoes": True, "n_som": True,
+    "n_fundo": 0.72, "n_escala": 1.0, "n_juntar": True, "n_tempo_barra": True, "n_borda": True, "n_nova": False,
+    "n_hist": 0, "n_x": 20, "n_y": 8, "c_largura": 600, "c_lateral": "compact", "c_sessao": True, "c_visual": True,
+    "c_aba_media": True, "c_aba_audio": True, "c_aba_monitor": True, "c_aba_network": True, "c_aba_bluetooth": True,
+    "c_aba_notifications": True, "c_aba_power": False, "c_aba_system": False, "c_aba_weather": False,
+    "c_aba_calendar": False, "c_aba_screen_time": False, "m_limite": 64, "ff_abrir": True, "ff_ctrl_l": True,
+    "prompt": "sidera", "zonas": True, "z_top": "maximize", "z_left": "region", "z_right": "region", "z_bottom": "none",
+    "z_top_left": "region", "z_top_right": "region", "z_bottom_left": "region", "z_bottom_right": "region",
+    "arrastando": 0.75, "atraso": 400, "taxa": 30, "numlock": True, "toque": True, "arrastar": True, "natural_tp": True,
+    "digitando": True, "natural_mouse": False, "rol_tp": 1.0, "rol_mouse": 1.0, "acel_tp": "adaptive",
+    "acel_mouse": "adaptive", "tp_clique": "clickfinger", "tp_rolar": "two_finger", "tp_trava": "off", "tp_externo": False,
+    "canhoto": False, "colar_meio": True, "fonte_kitty": 12.0, "opac_kitty": 0.9, "familia_kitty": "JetBrains Mono",
+    "margem_kitty": 14, "cursor_kitty": "beam", "historico_kitty": 20000, "abas_kitty": "powerline", "abas_lado": "top",
+    "pisca_kitty": "0", "rastro_kitty": "0", "linha_kitty": "100%", "apagar_kitty": 1.0, "copiar_kitty": "no",
+    "fechar_kitty": "0", "sino_kitty": "no", "passo_volume": 5, "passo_brilho": 5, "osd_brilho": True, "caps": "",
+    "alttab_area": True, "super_area": True, "super_d": "workspace-toggle-show-desktop", "formato_foto": "png",
+    "qualidade_jpg": 90, "copiar_foto": True, "salvar_foto": True, "notificar_foto": True, "cursor_captura": False,
+    "menu_antigo": False, "audio_grav": "sistema", "fps_grav": "60", "qualidade_grav": "high", "largura": 46,
+    "fonte_rofi": 11, "rofi_linhas": 6, "rofi_banner": 200, "rofi_colunas": 1, "rofi_icone": 26, "rofi_cantos": 16,
+}
+
+# Itens que ficam em "Mais opções" no app (a TUI mostra todos) e quem depende de quem (apagado quando não faz efeito).
+MAIS = set("""borda_ext titulo titulo_alt titulo_lado brilho_alcance brilho_todas v_passes v_luz v_contraste v_cor v_grao sombra_y sombra_x
+    a_mover a_tamanho a_minimizar a_area a_visao a_menus a_elastica a_dialogo vg_faixa vg_papel vg_desfoque foco_espera foco_pedido cur_foco
+    quente_top_right_atraso quente_bottom_left_atraso quente_bottom_right_atraso
+    acel_tp acel_mouse tp_clique tp_rolar tp_trava tp_externo canhoto colar_meio
+    b_contorno b_cap_alt b_fundo b_raio b_sombra b_peso b_dicas b_realce b_esperta b_reserva
+    d_raio d_margem d_esp d_abertos d_pontos d_esperta d_reserva d_botao p_bordas p_sombra p_contraste p_tela p_tela_raio
+    o_volume o_volume_input o_lock_keys o_keyboard_layout o_keyboard_backlight o_media o_wifi o_bluetooth o_power_profile o_nightlight o_dnd o_privacy
+    at_nome at_icone at_conta w_ordem w_cheia lz_dia i_aviso bl_quieto bl_carencia bl_suspender s_teclas s_foto s_energia s_alem
+    n_escala n_tempo_barra n_borda n_nova n_hist n_x n_y
+    pisca_kitty rastro_kitty linha_kitty apagar_kitty copiar_kitty fechar_kitty sino_kitty rofi_colunas rofi_icone rofi_cantos""".split())
+DEPENDE = {**{k: "brilho" for k in ("brilho_int", "brilho_alcance", "brilho_todas")},
+           **{k: "desfoque" for k in ("v_raio", "v_passes", "v_luz", "v_contraste", "v_cor", "v_grao")},
+           **{k: "sombra" for k in ("sombra_tam", "sombra_y", "sombra_x")},
+           **{k: "animacoes" for k in ("velocidade", "balanco", "abrir", "fechar", "trocar_area", "a_mover", "a_tamanho", "a_minimizar",
+                                       "a_area", "a_visao", "a_menus", "a_elastica")},
+           **{k: "titulo" for k in ("titulo_alt", "titulo_lado")}, **{k: "foco_mouse" for k in ("foco_sobe", "foco_espera")},
+           **{f"{k}_atraso": k for k in ("quente", "quente_top_right", "quente_bottom_left", "quente_bottom_right")},
+           "b_esperta": "b_esconder", "b_raio": "b_fundo", "b_sombra": "b_fundo", "p_vel": "p_anim", "p_tela_raio": "p_tela",
+           "w_minutos": "w_auto", "w_ordem": "w_auto", "w_cheia": "w_auto", "i_bloquear_min": "i_bloquear", "i_tela_min": "i_tela",
+           "i_suspender_min": "i_suspender", "bl_desfoque": "bl_janelas"}
+DEPENDE |= {i[0]: AJUSTES[g]["itens"][0][0] for g in ("dock", "osd", "sons") for i in AJUSTES[g]["itens"][1:]}
+DEPENDE["d_escala"] = "d_ampliar"
+
+
+def vale(ident: str, valores: dict) -> bool:
+    """Falso quando a opção não faz efeito com a escolha atual (ex.: intensidade com o brilho desligado)."""
+    dono = DEPENDE.get(ident)
+    return dono is None or dono not in valores or valores[dono] not in (False, "", "off", 0, 0.0)
 
 
 def explicacao(ident: str) -> str:
@@ -4656,6 +5364,9 @@ def digital_linha(linha: str) -> tuple[str, str, bool]:
 
 
 EXTRAS_BUSCA = [
+    ("estilos", "estilos", "Aparência → Estilos prontos",
+     "estilo tema visual vidro macio foco leve bateria desempenho pronto aparencia",
+     "Sidera, Vidro, Macio, Foco ou Leve: muda várias opções de uma vez, com Desfazer."),
     ("navegador", "navegador", "Navegador → Página inicial do Firefox",
      "firefox navegador nova aba janela página inicial homepage início relógio busca atalhos tarefas notas",
      "Liga a página do Sidera na nova aba e na janela nova do Firefox; fundo, avatar e as configurações da página."),
@@ -4686,28 +5397,33 @@ EXTRAS_BUSCA = [
 ]
 
 
+def simples(texto: str) -> str:
+    """Minúsculas e sem acento, para "animacao" achar "Animação"."""
+    return "".join(c for c in unicodedata.normalize("NFD", texto.lower()) if not unicodedata.combining(c))
+
+
 def busca_global(termo: str) -> list[dict]:
     """Busca em todos os ajustes, explicações e atalhos: [{grupo, ident, rotulo, texto}]."""
-    t = termo.strip().lower()
+    t = simples(termo.strip())
     if not t:
         return []
     r = []
     for g, ident, rot, palavras, texto in EXTRAS_BUSCA:
-        if all(p in f"{rot} {palavras} {texto}".lower() for p in t.split()):
+        if all(p in simples(f"{rot} {palavras} {texto}") for p in t.split()):
             r.append({"grupo": g, "ident": ident, "rotulo": rot, "texto": texto})
     for g, d in AJUSTES.items():
         for it in d["itens"]:
-            texto = f"{d['titulo']} {it[1]} {EXPLICA.get(it[0], '')}".lower()
+            texto = simples(f"{d['titulo']} {it[1]} {EXPLICA.get(it[0], '')}")
             if all(p in texto for p in t.split()):
                 r.append({"grupo": g, "ident": it[0], "rotulo": f"{d['titulo']} → {it[1]}",
                           "texto": EXPLICA.get(it[0], "")})
     for a in atalhos_sidera(com_fn=True):
-        texto = f"atalho {a['nome']} {combo_bonito(a['combo'])}".lower()
+        texto = simples(f"atalho {a['nome']} {combo_bonito(a['combo'])}")
         if all(p in texto for p in t.split()):
             r.append({"grupo": "atalhos", "ident": a["acao"], "rotulo": f"Atalhos → {a['nome']}",
                       "texto": combo_bonito(a["combo"])})
     # palavra inteira no nome primeiro ("som" acha "Tocar som" antes de "Sombra")
-    return sorted(r, key=lambda x: 0 if re.search(r"\b" + re.escape(t) + r"\b", x["rotulo"].lower()) else 1)
+    return sorted(r, key=lambda x: 0 if re.search(r"\b" + re.escape(t) + r"\b", simples(x["rotulo"])) else 1)
 
 
 # ================================================================ guias (Ajuda offline: docs/*.md do repositório)
