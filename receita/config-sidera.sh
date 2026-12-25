@@ -22,6 +22,20 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 	# o keytable da receita só vale para o console antigo; os terminais de texto e a tela de login leem o XKB
 	sed -i '/^XKB/d' /etc/vconsole.conf
 	printf 'XKBLAYOUT=br\nXKBMODEL=abnt2\n' >> /etc/vconsole.conf
+	# acesso remoto (SSH) desligado, como manda a regra de desktop do Fedora; quem precisar liga depois
+	systemctl disable sshd.service sshd.socket || :
+	# o instalador regrava o vconsole.conf só com KEYMAP: sem o XKB, o terminal de texto e a tela de login ficam em inglês
+	install -d /usr/share/anaconda/post-scripts
+	cat > /usr/share/anaconda/post-scripts/90-sidera-teclado.ks <<-'EOF'
+	%post --log=/root/sidera-teclado.log
+	V=/etc/vconsole.conf
+	K=$(sed -n 's/^KEYMAP=//p' $V | tr -d '"' | tail -1)
+	if [ -n "$K" ] && ! grep -q '^XKBLAYOUT=' $V; then
+	    awk -v k="$K" '$1 == k { print "XKBLAYOUT=\"" $2 "\""; if ($3 != "-") print "XKBMODEL=\"" $3 "\""; if ($4 != "-") print "XKBVARIANT=\"" $4 "\""; if ($5 != "-") print "XKBOPTIONS=\"" $5 "\""; exit }' /usr/share/systemd/kbd-model-map >> $V
+	fi
+	cat $V
+	%end
+	EOF
 	# o Cockpit vem junto com o instalador: sem o convite dele acima do login de texto
 	ln -sf /dev/null /etc/issue.d/cockpit.issue
 	# contas novas usam o zsh, como o Sidera espera
