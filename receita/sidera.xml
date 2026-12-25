@@ -17,6 +17,11 @@
 		<package name="sidera-logos"/>
 	</packages>
 	<packages type="image" patternType="plusRecommended" profiles="Sidera-Desktop">
+		<!-- base do Fedora: SELinux, plymouth, auditoria, firmware -->
+		<namedCollection name="core"/>
+		<package name="redhat-systemd-presets-desktop"/>
+		<package name="bolt"/>
+		<package name="pavucontrol"/>
 		<package name="terra-release"/>
 		<package name="langpacks-pt_BR"/>
 		<!-- desktop -->
@@ -54,7 +59,6 @@
 		<package name="simple-scan"/>
 		<package name="nano"/>
 		<!-- não entram -->
-		<ignore name="mediawriter"/>
 		<ignore name="gnome-software"/>
 		<ignore name="gdm"/>
 		<ignore name="gnome-shell"/>

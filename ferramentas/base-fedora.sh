@@ -12,5 +12,7 @@ sed -i -e "s|https://mirrors.fedoraproject.org/metalink?repo=fedora-\$releasever
 rm -rf "/obra/$PERFIL" "/obra/$PERFIL-build"
 cd receita
 sed -i "s/ --color-output//" kiwi-build          # o KIWI 11.1.31 não tem mais essa opção
+python3 /projeto/ferramentas/kiwi-sem-root.py
+mkdir -p /obra/tmp; sed -i "s#kiwi-ng ..debug.#& --temp-dir=/obra/tmp#" kiwi-build
 ./kiwi-build --image-type=iso --image-profile="$PERFIL" --output-dir="/obra/$PERFIL" --image-release=0 --debug
 ls -lh "/obra/$PERFIL"

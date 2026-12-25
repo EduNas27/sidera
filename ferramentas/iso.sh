@@ -13,9 +13,11 @@ sed -i -e "s|https://mirrors.fedoraproject.org/metalink?repo=fedora-\$releasever
     -e "s|https://mirrors.fedoraproject.org/metalink?repo=updates-released-f\$releasever&amp;arch=\$basearch|$ESPELHO/updates/45/Everything/x86_64/|" \
     -e 's| sourcetype="metalink"| sourcetype="baseurl"|' "$R/repositories/core.xml"
 sed -i -e 's|publisher="Fedora Project"|publisher="EduNasc"|; s|volid="Fedora_Linux" application_id="Fedora_Linux"|volid="Sidera-45" application_id="Sidera-45"|' "$R/components/liveinstall.xml"
+sed -i '/name="mediawriter"/d' "$R/components/desktops/common.xml"      # gravador do Fedora: não faz parte do Sidera
 sed -i 's/--class fedora/--class sidera/' "$R/grub-x86.cfg.iso-template"
 rm -rf /obra/sidera-iso; cd "$R"
-kiwi-ng --debug --type=iso --profile=Sidera-Live --kiwi-file=Sidera.kiwi system build --description . --target-dir /obra/sidera-iso
+python3 /projeto/ferramentas/kiwi-sem-root.py
+mkdir -p /obra/tmp; kiwi-ng --debug --temp-dir=/obra/tmp --shared-cache-dir=/obra/cache --type=iso --profile=Sidera-Live --kiwi-file=Sidera.kiwi system build --description . --target-dir /obra/sidera-iso
 iso=$(ls /obra/sidera-iso/*.iso | head -1); cp "$iso" "/saida/$NOME.iso"
 cp /obra/sidera-iso/*.packages "/saida/$NOME.pacotes.txt"
 cd /saida; sha256sum "$NOME.iso" > "$NOME.iso.sha256"; ls -lh "$NOME.iso"
