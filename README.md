@@ -374,7 +374,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
-| 25/12/2026 | Interface: de 114 para 293 opções, estilos prontos, voltar ao padrão, controles de arrastar, busca sem acento, seções em quatro grupos; Picture-in-Picture pequeno no canto, moldura vermelha ao compartilhar, ponteiro some ao digitar; 4 defeitos corrigidos ([detalhes](docs/melhorias-2026-12-25.md)) | App e TUI, todas as seções | ↶ no grupo ou `git revert` do commit | @COMMIT@ | `docs/prints/2026-12-25-ajustes-*` |
+| 25/12/2026 | Interface: de 114 para 293 opções, estilos prontos, voltar ao padrão, controles de arrastar, busca sem acento, seções em quatro grupos; Picture-in-Picture pequeno no canto, moldura vermelha ao compartilhar, ponteiro some ao digitar; 4 defeitos corrigidos ([detalhes](docs/melhorias-2026-12-25.md)) | App e TUI, todas as seções | ↶ no grupo ou `git revert` do commit | 960fa0d | `docs/prints/2026-12-25-ajustes-*` |
 | 22/12/2026 | Sidera Galeria em .rpm (dnf) e AppImage | `ferramentas/pacotes-galeria/gerar.sh` → `~/.local/opt/sidera-galeria` | `sudo dnf remove sidera-galeria`; apagar a AppImage | df1a55a | — |
 | 22/12/2026 | Sidera Galeria: aba Álbuns, cada pasta com capa, nome e quantidade | Sidera Galeria → Álbuns | `git revert` do commit | 30cccd0 | — |
 | 22/12/2026 | Sidera Galeria: fotos, GIFs e vídeos da pasta num rolo só, com filtros e reproduzir tudo | Launcher → Sidera Galeria; opções no menu ☰ dela | `git revert` do commit e `./instalar.sh --ferramentas` | b75bad8 | — |
