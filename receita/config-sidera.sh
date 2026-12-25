@@ -48,6 +48,9 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 
 	if [[ "$kiwi_profiles" == *"Live"* ]]; then
 		echo 'livesys_session="sidera"' > /etc/sysconfig/livesys
+		# a janela do instalador desiste em 60 s se ele demorar a preparar (PC ou pendrive lento, VM sem aceleração)
+		sed -i 's/^\( *\)timeout=60$/\1timeout=1800/' /usr/libexec/anaconda/webui-desktop
+		grep -q 'timeout=1800' /usr/libexec/anaconda/webui-desktop || echo "AVISO: o instalador mudou, reveja a espera da janela"
 		cat > /usr/libexec/livesys/sessions.d/livesys-sidera <<-'EOF'
 		#!/usr/bin/sh
 		# Sidera: na live, entra direto no desktop, com o instalador à vista
