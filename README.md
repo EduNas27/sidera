@@ -24,6 +24,8 @@
 
 <p align="center"><img src="assets/readme/divisoria.svg" width="100%" alt=""></p>
 
+<p align="center"><img src="assets/readme/vesper.webp" width="100%" alt="Vésper, a mascote do Sidera"></p>
+
 # ✦ Sidera
 
 **Sidera** é um ambiente de desktop completo para Linux — azul-noite, minimalista e entregue como
@@ -44,9 +46,28 @@ zsh + starship e um **app próprio** (com versão de terminal) para ajustar tudo
 | **Tela de bloqueio** (prévia no app) | **App Sidera** |
 | ![Tela de bloqueio](capturas/bloqueio.png) | ![App Sidera](capturas/app-papel.png) |
 
+### ✦ Vésper, a mascote
+
+**Vésper** é o rosto do Sidera: cabelo de noite, mecha de luar e a estrela de quatro pontas da marca. Ela vem em
+**18 papéis de parede** (2560×1440), prontos em *App → Papel de parede* e *Tela de bloqueio*.
+
+| Vestido | Natal |
+|---|---|
+| ![Área de trabalho com a Vésper](docs/prints/2026-12-25-vesper-vestido.webp) | ![Vésper no Natal](docs/prints/2026-12-25-vesper-natal.webp) |
+| **Cabelo curto** | **Yandere** |
+| ![Vésper de cabelo curto](docs/prints/2026-12-25-vesper-cabelo-curto.webp) | ![Vésper Yandere](docs/prints/2026-12-25-vesper-yandere.webp) |
+
+<details><summary><b>Ver os 18 papéis de parede</b></summary>
+
+![Os 18 papéis de parede da Vésper](assets/readme/vesper-papeis.webp)
+
+</details>
+
+Ela também existe como companheira de tela, que conversa e roda só no seu computador: é um pacote à parte e opcional.
+
 ### ✦ Em números
 
-| 114 | 17 | 15 s | 1 commit |
+| 391 | 23 | 15 s | 1 commit |
 |:---:|:---:|:---:|:---:|
 | ajustes pela interface | seções no app (e na TUI) | de prévia com volta automática | por mudança, com `git revert` |
 
@@ -104,7 +125,8 @@ O mesmo texto em Markdown está aqui (pasta [`docs/`](docs/)) e na **Ajuda** do 
 |---|---|
 | [Guia rápido](docs/guia-rapido.md) | Uma página: atalhos principais e as tarefas mais comuns |
 | [Guia de uso](docs/guia-de-uso.md) | Como usar e ajustar tudo pela interface; desfazer e recuperar |
-| [Todas as opções](docs/opcoes.md) | As 293 opções do app, com valores e padrão |
+| [Avaliação da ISO](docs/avaliacao-iso.md) | O que falta para o Sidera virar um sistema instalável |
+| [Todas as opções](docs/opcoes.md) | As 391 opções do app, com valores e padrão |
 | [Melhorias de 25/12/2026](docs/melhorias-2026-12-25.md) | Análise da interface, o que mudou e o que foi testado |
 | [Referência técnica](docs/referencia-tecnica.md) | Arquitetura, arquivos, app e TUI, segurança e recuperação, instalação, o que não muda pela interface |
 
@@ -374,6 +396,8 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 25/12/2026 | Vésper como mascote: 18 papéis de parede e README; avaliação da ISO ([documento](docs/avaliacao-iso.md)) | App → Papel de parede, Tela de bloqueio | `git revert` do commit | @C2@ | `docs/prints/2026-12-25-vesper-*` |
+| 25/12/2026 | Arquivos e mídia: Luciole, aplicativos padrão, vídeo destacado e moldura; Sidera Galeria com zoom, áudio e editor ([detalhes](docs/melhorias-arquivos-galeria.md)) | App → Arquivos e mídia, Janelas; Sidera Galeria → lápis | ↶ no grupo ou `git revert` do commit | @C1@ | `docs/prints/2026-12-25-galeria-*` |
 | 25/12/2026 | Interface: de 114 para 293 opções, estilos prontos, voltar ao padrão, controles de arrastar, busca sem acento, seções em quatro grupos; Picture-in-Picture pequeno no canto, moldura vermelha ao compartilhar, ponteiro some ao digitar; 4 defeitos corrigidos ([detalhes](docs/melhorias-2026-12-25.md)) | App e TUI, todas as seções | ↶ no grupo ou `git revert` do commit | 960fa0d | `docs/prints/2026-12-25-ajustes-*` |
 | 22/12/2026 | Sidera Galeria em .rpm (dnf) e AppImage | `ferramentas/pacotes-galeria/gerar.sh` → `~/.local/opt/sidera-galeria` | `sudo dnf remove sidera-galeria`; apagar a AppImage | df1a55a | — |
 | 22/12/2026 | Sidera Galeria: aba Álbuns, cada pasta com capa, nome e quantidade | Sidera Galeria → Álbuns | `git revert` do commit | 30cccd0 | — |
@@ -438,7 +462,8 @@ README são geradas por `ferramentas/readme/gerar.py` a partir dos logos.
 ## Licença e créditos
 
 O Sidera (scripts, configurações, app e imagens deste repositório) é distribuído sob a
-[licença MIT](LICENSE). As imagens foram geradas para o próprio tema.
+[licença MIT](LICENSE). As imagens foram geradas para o próprio tema. A personagem Vésper e a arte dela
+(papéis de parede e imagens do README) não entram na MIT: todos os direitos reservados à EduNasc.
 
 A marca (logos, símbolos e ícones do Sidera e da EduNasc, o manual de marca em PDF e as fontes
 Outfit e JetBrains Mono com as licenças) fica em [`assets/marca/`](assets/marca/); veja o
