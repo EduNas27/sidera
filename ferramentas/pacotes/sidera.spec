@@ -111,6 +111,9 @@ echo "%{version}" > $D/VERSAO
 # o ajudante com senha de administrador mora em /usr/libexec, não em /usr/local
 sed -i 's|/usr/local/libexec/sidera-digital-root|%{_libexecdir}/sidera/sidera-digital-root|g' $D/sistema/sidera-digital-root $D/sistema/org.sidera.digital.policy
 install -Dm755 $D/sistema/sidera-digital-root %{buildroot}%{_libexecdir}/sidera/sidera-digital-root
+# PC lento ou máquina virtual sem aceleração: preparar o vídeo na 1ª vez passa do limite padrão e a sessão cairia
+install -d %{buildroot}/usr/lib/systemd/user/umbriel.service.d
+printf '[Service]\nTimeoutStartSec=600\n' > %{buildroot}/usr/lib/systemd/user/umbriel.service.d/10-sidera.conf
 install -Dm644 $D/sistema/org.sidera.digital.policy %{buildroot}%{_datadir}/polkit-1/actions/org.sidera.digital.policy
 install -Dm644 $D/sistema/90-sidera-bateria.rules %{buildroot}%{_udevrulesdir}/90-sidera-bateria.rules
 install -Dm644 $D/sistema/61-sidera-teclado.hwdb %{buildroot}%{_udevhwdbdir}/61-sidera-teclado.hwdb
@@ -143,6 +146,7 @@ desktop-file-validate %{buildroot}%{_datadir}/sidera/aplicativos/*.desktop
 %{_datadir}/polkit-1/actions/org.sidera.digital.policy
 %{_udevrulesdir}/90-sidera-bateria.rules
 %{_udevhwdbdir}/61-sidera-teclado.hwdb
+/usr/lib/systemd/user/umbriel.service.d
 
 %files papeis
 %{_datadir}/sidera/imagens/Wallpapers/Vesper

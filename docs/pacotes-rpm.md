@@ -25,7 +25,7 @@ Sai em `~/.local/opt/sidera-pacotes`. Usa um contêiner, não instala nada no PC
 
 ```sh
 sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
-sudo dnf install ./sidera-1.0.3-*.rpm ./sidera-papeis-1.0.3-*.rpm
+sudo dnf install ./sidera-1.0.4-*.rpm ./sidera-papeis-1.0.4-*.rpm
 ```
 
 Saia da sessão e escolha **Sidera** na tela de login. A conta é configurada na primeira entrada; o que existia vai para `~/backup-sidera-<data>`. Para preparar antes de sair: `sidera-preparar`.

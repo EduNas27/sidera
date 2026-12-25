@@ -3,7 +3,7 @@
 # Uso: gerar.sh [pasta de saída]   (padrão: ~/.local/opt/sidera-pacotes)
 # Só entra o que está no git (índice atual): arquivos soltos na pasta ficam de fora.
 set -euo pipefail
-VERSAO=1.0.3
+VERSAO=1.0.4
 IMAGEM=localhost/sidera-montagem:45                      # Fedora 45 + rpm-build, criada uma vez neste PC
 aqui="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$aqui/../.." && pwd)"
 saida="${1:-$HOME/.local/opt/sidera-pacotes}"; mkdir -p "$saida"; saida="$(cd "$saida" && pwd)"

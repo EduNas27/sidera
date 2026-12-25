@@ -667,6 +667,12 @@ instala_configs() {
     coloca config/shell/zprofile                "$HOME/.zprofile"
     coloca config/starship.toml                 "$C/starship.toml"
     coloca config/fastfetch/config.jsonc        "$C/fastfetch/config.jsonc"
+    # No sistema Sidera (a ISO), o terminal mostra o símbolo do Sidera; em outra distro, o logo dela.
+    if ! $DRY && grep -qs '^ID=sidera$' "${SIDERA_OS_RELEASE:-/etc/os-release}"; then
+        sed -i -e 's|^\(  "type": \)"auto"|\1"kitty-direct"|' -e 's|^\(  "source": \)"auto"|\1"/usr/share/pixmaps/sidera-simbolo.png"|' \
+            -e 's|^\(  "width": \)30|\128|' "$C/fastfetch/config.jsonc"
+        sed -i 's|^Fedora = .*|Fedora = "\\U000F0AE2"|' "$C/starship.toml"
+    fi
     coloca config/fontconfig/conf.d/60-sidera.conf "$C/fontconfig/conf.d/60-sidera.conf"
     coloca config/qt5ct/qt5ct.conf              "$C/qt5ct/qt5ct.conf"
     coloca config/qt6ct/qt6ct.conf              "$C/qt6ct/qt6ct.conf"
@@ -719,7 +725,8 @@ historico_pessoa() {
 
 recarrega() {
     aviso "Recarregando"
-    tem fc-cache && faz fc-cache -f >/dev/null
+    # Sem -f: refazer o índice de TODAS as fontes atrasava a primeira entrada; só o que mudou basta.
+    tem fc-cache && faz fc-cache >/dev/null
     tem umbriel  && { faz umbriel config validate || true; }
     if tem noctalia; then
         faz noctalia config validate || true
