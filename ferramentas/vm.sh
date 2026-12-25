@@ -4,6 +4,7 @@
 #      vm.sh foto <nome> <arquivo.png> · vm.sh tecla <nome> <tecla…> · vm.sh texto <nome> "…" · vm.sh clique <nome> x y
 #      vm.sh desligar <nome>
 # Sem /dev/kvm (virtualização desligada na BIOS) roda por emulação: bem mais lento, mesmo resultado.
+# Emulando, usa um processador simples (PROC=Nehalem): sem AVX a emulação anda mais rápido.
 set -euo pipefail
 base="${XDG_RUNTIME_DIR:-/tmp}/sidera-vm"; acao="$1"; nome="$2"; shift 2; d="$base/$nome"; mkdir -p "$d"
 qmp() { python3 -I - "$d/qmp" "$@" <<'P'
@@ -39,7 +40,7 @@ ligar)
     modo="$1"; shift; a=(-name "$nome" -m "${MEM:-4096}" -smp "${CPUS:-4}" -device virtio-vga,xres=1280,yres=800 -display none
         -device qemu-xhci -device usb-tablet -device virtio-rng-pci -nic user,model=virtio-net-pci
         -qmp "unix:$d/qmp,server,nowait" -serial "file:$d/serial.log" -pidfile "$d/pid" -daemonize)
-    if [ -w /dev/kvm ]; then a+=(-accel kvm -cpu host); else a+=(-accel "tcg,thread=multi,tb-size=1024" -cpu max); fi
+    if [ -w /dev/kvm ]; then a+=(-accel kvm -cpu host); else a+=(-accel "tcg,thread=multi,tb-size=1024" -cpu "${PROC:-Nehalem}"); fi
     O=/usr/share/edk2/ovmf
     case "$modo" in
         bios)   a+=(-machine q35) ;;

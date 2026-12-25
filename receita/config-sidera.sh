@@ -19,6 +19,11 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 		/usr/share/sidera/sistema/greeter.toml > /var/lib/noctalia-greeter/greeter.toml
 	chown greetd:greetd /var/lib/noctalia-greeter/greeter.toml
 	systemctl enable --force greetd.service
+	# o keytable da receita só vale para o console antigo; os terminais de texto e a tela de login leem o XKB
+	sed -i '/^XKB/d' /etc/vconsole.conf
+	printf 'XKBLAYOUT=br\nXKBMODEL=abnt2\n' >> /etc/vconsole.conf
+	# o Cockpit vem junto com o instalador: sem o convite dele acima do login de texto
+	ln -sf /dev/null /etc/issue.d/cockpit.issue
 	# contas novas usam o zsh, como o Sidera espera
 	sed -i 's|^SHELL=.*|SHELL=/usr/bin/zsh|' /etc/default/useradd
 	# loja: Flathub completo; o Bazaar entra pelo Flatpak
