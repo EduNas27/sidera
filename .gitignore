@@ -1,0 +1,5 @@
+/saida/
+/obra/
+*.iso
+*.qcow2
+*.rpm

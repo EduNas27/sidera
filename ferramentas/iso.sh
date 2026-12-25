@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# DENTRO do contêiner: gera a ISO do Sidera a partir da receita oficial do Fedora 45 (commit fixo) + a pasta receita/.
+set -euo pipefail
+COMMIT=daf3593; NOME=Sidera-45-Andromeda; ESPELHO="${ESPELHO:-https://fedora.c3sl.ufpr.br/linux}"
+[ -d /obra/repo ] || { echo "falta /obra/repo: rode pacotes.sh antes" >&2; exit 1; }
+[ -d /obra/receita ] || git clone -q -b f45 https://forge.fedoraproject.org/releng/kiwi-descriptions /obra/receita
+R=/obra/receita-sidera; rm -rf "$R"; git -C /obra/receita worktree prune
+git clone -q /obra/receita "$R"; git -C "$R" checkout -qf "$COMMIT"
+cp /projeto/receita/Sidera.kiwi "$R/"; cp /projeto/receita/sidera.xml "$R/teams/"; cp /projeto/receita/repositorios.xml "$R/repositories/sidera.xml"
+# os pacotes extras do Sidera entram antes do fim do config.sh oficial
+sed -i '/^exit 0$/d' "$R/config.sh"; cat /projeto/receita/config-sidera.sh >> "$R/config.sh"
+sed -i -e "s|https://mirrors.fedoraproject.org/metalink?repo=fedora-\$releasever&amp;arch=\$basearch|$ESPELHO/releases/45/Everything/x86_64/os/|" \
+    -e "s|https://mirrors.fedoraproject.org/metalink?repo=updates-released-f\$releasever&amp;arch=\$basearch|$ESPELHO/updates/45/Everything/x86_64/|" \
+    -e 's| sourcetype="metalink"| sourcetype="baseurl"|' "$R/repositories/core.xml"
+sed -i -e 's|publisher="Fedora Project"|publisher="EduNasc"|; s|volid="Fedora_Linux" application_id="Fedora_Linux"|volid="Sidera-45" application_id="Sidera-45"|' "$R/components/liveinstall.xml"
+sed -i 's/--class fedora/--class sidera/' "$R/grub-x86.cfg.iso-template"
+rm -rf /obra/sidera-iso; cd "$R"
+kiwi-ng --debug --type=iso --profile=Sidera-Live --kiwi-file=Sidera.kiwi system build --description . --target-dir /obra/sidera-iso
+iso=$(ls /obra/sidera-iso/*.iso | head -1); cp "$iso" "/saida/$NOME.iso"
+cp /obra/sidera-iso/*.packages "/saida/$NOME.pacotes.txt"
+cd /saida; sha256sum "$NOME.iso" > "$NOME.iso.sha256"; ls -lh "$NOME.iso"

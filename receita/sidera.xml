@@ -1,0 +1,65 @@
+<image>
+	<profiles>
+		<profile name="Sidera-Desktop" description="Desktop Sidera">
+			<requires profile="DesktopCommon"/>
+		</profile>
+		<profile name="Sidera-Live" description="Sidera, live com instalador">
+			<requires profile="Sidera-Desktop"/>
+			<requires profile="LiveInstall"/>
+		</profile>
+		<profile name="Sidera-Disk" description="Sidera, disco pronto para testes">
+			<requires profile="Sidera-Desktop"/>
+			<requires profile="BootDiskCore"/>
+		</profile>
+	</profiles>
+	<packages type="bootstrap" patternType="plusRecommended" profiles="Sidera-Live,Sidera-Disk">
+		<package name="sidera-release"/>
+		<package name="sidera-logos"/>
+	</packages>
+	<packages type="image" patternType="plusRecommended" profiles="Sidera-Desktop">
+		<package name="terra-release"/>
+		<package name="langpacks-pt_BR"/>
+		<!-- desktop -->
+		<package name="sidera"/>
+		<package name="sidera-papeis"/>
+		<package name="sidera-firefox"/>
+		<package name="sidera-musica"/>
+		<package name="greetd"/>
+		<package name="noctalia-greeter"/>
+		<package name="xdg-user-dirs-gtk"/>
+		<package name="NetworkManager-wifi"/>
+		<package name="nm-connection-editor"/>
+		<package name="bluez"/>
+		<package name="tuned-ppd"/>
+		<package name="zram-generator-defaults"/>
+		<!-- programas -->
+		<package name="firefox"/>
+		<package name="kitty"/>
+		<package name="luciole"/>
+		<package name="loupe"/>
+		<package name="showtime"/>
+		<package name="papers"/>
+		<package name="gnome-calculator"/>
+		<package name="gnome-system-monitor"/>
+		<package name="btop"/>
+		<package name="libreoffice-writer"/>
+		<package name="libreoffice-calc"/>
+		<package name="libreoffice-impress"/>
+		<package name="libreoffice-gtk4"/>
+		<package name="libreoffice-langpack-pt-BR"/>
+		<package name="vesktop"/>
+		<package name="qbittorrent"/>
+		<package name="flatpak"/>
+		<package name="system-config-printer"/>
+		<package name="simple-scan"/>
+		<package name="nano"/>
+		<!-- não entram -->
+		<ignore name="mediawriter"/>
+		<ignore name="gnome-software"/>
+		<ignore name="gdm"/>
+		<ignore name="gnome-shell"/>
+	</packages>
+	<packages type="oem" patternType="plusRecommended" profiles="Sidera-Disk">
+		<package name="initial-setup"/>
+	</packages>
+</image>

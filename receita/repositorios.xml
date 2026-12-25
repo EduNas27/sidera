@@ -1,0 +1,11 @@
+<image>
+	<repository type="rpm-md" alias="terra" priority="110">
+		<source path="https://repos.fyralabs.com/terra45">
+			<signing key="file:///projeto/receita/RPM-GPG-KEY-terra45"/>
+		</source>
+	</repository>
+	<!-- pacotes do Sidera: pasta local, só na geração; não fica no sistema -->
+	<repository type="rpm-md" alias="sidera-local" priority="10" package_gpgcheck="false" repository_gpgcheck="false">
+		<source path="dir:///obra/repo"/>
+	</repository>
+</image>

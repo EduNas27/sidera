@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sidera 45 Andrômeda. Usa os componentes da receita oficial do Fedora 45 (commit fixado em ferramentas/iso.sh). -->
+<image schemaversion="7.4" name="Sidera" displayname="Sidera 45">
+	<description type="system">
+		<author>EduNasc</author>
+		<contact>https://github.com/EduNas27/sidera</contact>
+		<specification>Sidera 45 Andromeda</specification>
+	</description>
+	<preferences>
+		<version>45</version>
+		<packagemanager>dnf5</packagemanager>
+		<locale>pt_BR</locale>
+		<keytable>br-abnt2</keytable>
+		<timezone>America/Sao_Paulo</timezone>
+		<release-version>45</release-version>
+	</preferences>
+	<include from="this://./repositories/core.xml"/>
+	<include from="this://./repositories/sidera.xml"/>
+	<include from="this://./components/common.xml"/>
+	<include from="this://./components/boot.xml"/>
+	<include from="this://./components/desktops/common.xml"/>
+	<include from="this://./components/liveinstall.xml"/>
+	<include from="this://./components/users.xml"/>
+	<include from="this://./teams/sidera.xml"/>
+	<packages type="bootstrap">
+		<package name="filesystem"/>
+	</packages>
+</image>
