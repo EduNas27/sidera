@@ -405,6 +405,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 26/12/2026 | Vésper como mascote no app, na TUI, na Galeria vazia e na capa dos PDFs; manual 2.6 | App → Sobre e diagnóstico; Sidera Galeria | `git revert` do commit | 04196b9 | [app](docs/prints/2026-12-26-mascote-app-sobre.webp), [Galeria](docs/prints/2026-12-26-mascote-galeria.webp) |
 | 26/12/2026 | Vésper no terminal: animação contínua no GIF e no ASCII, ou parar depois de N segundos; manual 2.5 | App → Terminal e shell; TUI → Shell | ↶ na opção ou `git revert` do commit | c2bef5b | [app](docs/prints/2026-12-26-vesper-terminal-app.webp) |
 | 26/12/2026 | Vésper no terminal: escolha entre Vésper, Fastfetch ou nada, ao abrir e no Ctrl+L; [guia](docs/vesper-fetch.md) e PDF; manual 2.4 | App → Terminal e shell; TUI → Shell | ↶ na opção ou `git revert` do commit | a1a68e5 | [app](docs/prints/2026-12-26-vesper-terminal-app.webp) |
 | 26/12/2026 | O Kitty respeita a escolha do `vesper-fetch` ao abrir: com Vésper ou nada, o Fastfetch antigo não aparece antes | `vesper-fetch menu` | `vesper-fetch original` ou `git revert` do commit | d5b6332 | — |
