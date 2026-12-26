@@ -1069,10 +1069,11 @@ class PapelLivre(Gtk.Box):
                                   ("↕", "Centro na vertical", "meio"), ("go-bottom-symbolic", "Encostar embaixo", "base")):
             self.alinhar.append(self.icone(icone, dica, lambda o=onde: self.fazer(lambda: self.e.alinhar(o))))
         barra.append(self.alinhar)
-        self.b_areas = Gtk.ToggleButton(icon_name="view-reveal-symbolic", active=True, margin_start=16,
-                                        tooltip_text="Mostrar o que a barra e os widgets cobrem (não sai na imagem)")
-        self.b_areas.add_css_class("flat")
-        self.b_areas.connect("toggled", lambda *_: self.ler_cobertas())
+        self.b_areas = Gtk.DropDown.new_from_strings(["Mostrar: área de trabalho", "Mostrar: bloqueio", "Mostrar: só a imagem"])
+        self.b_areas.set_margin_start(16)
+        self.b_areas.set_tooltip_text("Tracejado do que fica por cima do papel em cada tela (não sai na imagem)")
+        self.b_areas.set_selected(self.secao.cobre)
+        self.b_areas.connect("notify::selected", lambda *_: self.ler_cobertas())
         barra.append(self.b_areas)
         self.append(barra)
         self.recados = caixa(espaco=4)
@@ -1098,14 +1099,17 @@ class PapelLivre(Gtk.Box):
         self.conferir()
 
     def ler_cobertas(self):
-        if not self.b_areas.get_active():
+        qual = type(self.secao).cobre = self.b_areas.get_selected()
+        if qual == 2:
             self.cobertas = []
             return self.palco.queue_draw()
 
         def pronto(r):
+            if qual != self.secao.cobre:
+                return
             self.cobertas = r if isinstance(r, list) else []
             self.palco.queue_draw()
-        em_thread(spl.areas_cobertas, self.secao.telas[0][0], pronto=pronto)
+        em_thread((spl.areas_cobertas, spl.cobertas_bloqueio)[qual], self.secao.telas[0][0], pronto=pronto)
 
     def pedir(self):
         self.pedida = True
@@ -1336,6 +1340,7 @@ class PapeisVesper(Secao):
     aba = "modelos"
     edicao: "spl.Edicao | None" = None
     _fontes: list[str] = []
+    cobre = 0                                           # tracejado do Livre: área de trabalho, bloqueio ou nada
 
     def fontes(self) -> list[str]:
         type(self)._fontes = self._fontes or sp.fontes()
@@ -1427,6 +1432,7 @@ class PapeisVesper(Secao):
             bts = caixa(False, espaco=2, halign=Gtk.Align.CENTER)
             for icone, dica, fn in (("document-edit-symbolic", "Renomear", self.renomear), ("edit-copy-symbolic", "Duplicar", lambda i, _n: self.nos_meus(spl.duplicar, i)),
                                     ("preferences-desktop-wallpaper-symbolic", "Usar na área de trabalho", lambda i, _n: self.usar(i)),
+                                    ("system-lock-screen-symbolic", "Usar no bloqueio", lambda i, _n: self.usar_bloqueio(i)),
                                     ("document-save-symbolic", "Salvar imagem…", lambda i, _n: self.salvar(i)), ("user-trash-symbolic", "Apagar", self.apagar)):
                 bts.append(PapelLivre.icone(icone, dica, lambda f=fn, i=ident, n=nome: f(i, n)))
             item.append(bts)
@@ -1439,12 +1445,8 @@ class PapeisVesper(Secao):
         g = Adw.PreferencesGroup()
         if self.escolha_monitor(g):
             self.folha.append(g)
-        volta = caixa(False, halign=Gtk.Align.CENTER)
-        self.b_usar = None
-        self.b_voltar = botao("Voltar ao de antes", self.voltar, "pill")
-        self.b_voltar.set_sensitive(sp.pode_voltar())
-        volta.append(self.b_voltar)
-        self.folha.append(volta)
+        self.b_usar = self.b_bloqueio = None
+        self.folha.append(self.voltas())
         self.miniaturas([i for i, _ in lista])
 
     def abrir_meu(self, ident: str):
@@ -1552,8 +1554,8 @@ class PapeisVesper(Secao):
         self.restaurar_modelo = botao("Voltar ao modelo original", self.original, "flat")
         self.restaurar_modelo.set_visible(sp.mudou(ident))
         g.set_header_suffix(self.restaurar_modelo)
-        for chave, titulo, opcoes in (("roupa", "Roupa", sp.roupas()), ("expressao", "Expressão", sp.expressoes())):
-            if chave in v:
+        for chave, titulo, opcoes in (("roupa", "Roupa", sp.roupas()), ("cabelo", "Cabelo", sp.cabelos(v.get("roupa", ""))), ("expressao", "Expressão", sp.expressoes())):
+            if chave in v and opcoes:
                 ids = [k for k, _ in opcoes]
                 c = Adw.ComboRow(title=titulo, model=Gtk.StringList.new([n for _, n in opcoes]), selected=ids.index(v[chave]) if v[chave] in ids else 0)
                 c.connect("notify::selected", lambda w, _p, k=chave, ids=ids: self.trocar(**{k: ids[w.get_selected()]}))
@@ -1569,7 +1571,7 @@ class PapeisVesper(Secao):
         self.painel.append(g)
         for a in sp.avisos(sp.modelo(ident), *self.telas[0][1:]):
             self.painel.append(rotulo(a, "dica", wrap=True))
-        self.painel.append(self.rodape(botao("Editar no modo livre", lambda: self.abrir_livre(spl.de_modelo(self.escolhido)), "pill")))
+        self.painel.append(self.rodape(botao("Editar no modo livre", lambda: self.abrir_livre(spl.de_modelo(self.escolhido)))))
 
     # ---- comum às abas
     def escolha_monitor(self, g: Adw.PreferencesGroup) -> bool:
@@ -1580,12 +1582,26 @@ class PapeisVesper(Secao):
         return bool(self.monitor)
 
     def rodape(self, *outros: Gtk.Widget) -> Gtk.Box:
+        tudo = caixa(espaco=10)
         bts = caixa(False, halign=Gtk.Align.CENTER)
+        self.b_bloqueio = botao("Usar no bloqueio", self.usar_bloqueio, "suggested-action", "pill")
         self.b_usar = botao("Usar na área de trabalho", self.usar, "suggested-action", "pill")
-        self.b_voltar = botao("Voltar ao de antes", self.voltar, "pill")
-        self.b_voltar.set_sensitive(sp.pode_voltar())
-        for w in (self.b_usar, self.b_voltar, botao("Salvar imagem…", self.salvar, "pill"), *outros):
+        for w in (self.b_usar, self.b_bloqueio, botao("Salvar imagem…", self.salvar, "pill")):
             bts.append(w)
+        tudo.append(bts)
+        tudo.append(self.voltas(*outros))
+        return tudo
+
+    def voltas(self, *outros: Gtk.Widget) -> Gtk.Box:
+        """Voltar ao de antes, na área de trabalho e no bloqueio."""
+        bts = caixa(False, halign=Gtk.Align.CENTER)
+        self.b_voltar = botao("Voltar área de trabalho", self.voltar)
+        self.b_voltar_bloqueio = botao("Voltar bloqueio", self.voltar_bloqueio)
+        self.b_voltar.set_tooltip_text("Devolve o papel de parede que estava antes")
+        self.b_voltar_bloqueio.set_tooltip_text("Devolve o fundo que a tela de bloqueio tinha antes")
+        for w in (self.b_voltar, self.b_voltar_bloqueio, *outros):
+            bts.append(w)
+        self.depois()
         return bts
 
     def alvo(self):
@@ -1593,7 +1609,10 @@ class PapeisVesper(Secao):
         return copy.deepcopy(self.edicao.p) | {"id": self.edicao.ident or "livre"} if self.aba == "livre" else self.escolhido
 
     def trocar(self, **novos):
+        tinha = bool(sp.cabelos(sp.escolhas(self.escolhido).get("roupa", "")))
         sp.trocar(self.escolhido, **novos)
+        if "roupa" in novos and bool(sp.cabelos(novos["roupa"])) != tinha:
+            GLib.idle_add(lambda: self.escolher(self.escolhido) and False)      # a escolha de cabelo aparece ou some
         self.restaurar_modelo.set_visible(sp.mudou(self.escolhido))
         self.miniaturas([self.escolhido])
 
@@ -1613,15 +1632,26 @@ class PapeisVesper(Secao):
         self.escolher_arquivo("Escolher o fundo", MIMES_IMAGEM, escolhida)
 
     def depois(self, _ok=True):
-        if self.b_usar:
-            self.b_usar.set_sensitive(True)
+        for b in (self.b_usar, self.b_bloqueio):
+            if b:
+                b.set_sensitive(True)
         self.b_voltar.set_sensitive(sp.pode_voltar())
+        self.b_voltar_bloqueio.set_sensitive(sp.pode_voltar_bloqueio())
 
     def usar(self, qual=None):
         i = self.monitor.get_selected() if self.monitor else 0
         if self.b_usar:
             self.b_usar.set_sensitive(False)
         self.executar(sp.usar, qual or self.alvo(), self.telas[i - 1][0] if i else "", depois=self.depois, ocupado="Montando na resolução da tela…")
+
+    def usar_bloqueio(self, qual=None):
+        if self.b_bloqueio:
+            self.b_bloqueio.set_sensitive(False)
+        self.executar(sp.usar_bloqueio, qual or self.alvo(), depois=self.depois, ocupado="Montando o fundo do bloqueio…")
+
+    def voltar_bloqueio(self):
+        self.b_voltar_bloqueio.set_sensitive(False)
+        self.executar(sp.voltar_bloqueio, depois=self.depois, ocupado="Voltando…")
 
     def voltar(self):
         self.b_voltar.set_sensitive(False)
@@ -1693,6 +1723,7 @@ class Bloqueio(Secao):
         bts = caixa(False, halign=Gtk.Align.CENTER)
         bts.append(botao("Usar esta", self.usar, "suggested-action", "pill"))
         bts.append(botao("Importar imagem…", lambda: self.importar("bloqueio", self.importada), "pill"))
+        bts.append(botao("Criar com a Vésper", lambda: self.janela.ir_para("papeis_vesper", "papeis_vesper"), "pill"))
         bts.append(botao("Abrir editor do bloqueio", lambda: (sc.editor_bloqueio(),
                                                               self.aviso("Editor aberto — Pronto para sair.")), "pill"))
         self.corpo.append(bts)

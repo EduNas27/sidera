@@ -18,7 +18,7 @@ RASCUNHO = MEUS / "rascunho.json"                       # o que estava aberto, m
 TIPOS = {"vesper": "Vésper", "texto": "Texto", "marca": "Marca do Sidera", "lua": "Lua", "constelacao": "Constelação", "poeira": "Brilho e poeira",
          "moldura": "Moldura", "ceu": "Céu", "cenario": "Cenário", "imagem": "Imagem minha"}
 PADRAO = {
-    "vesper": {"x": 480, "y": 0, "largura": 640, "versao": "normal", "roupa": "vestido", "expressao": "neutra", "pose": "parada", "brilho": 0, "cor_brilho": "#8fb8ff"},
+    "vesper": {"x": 480, "y": 0, "largura": 640, "versao": "normal", "roupa": "vestido", "cabelo": "longo", "expressao": "neutra", "pose": "parada", "brilho": 0, "cor_brilho": "#8fb8ff"},
     "texto": {"texto": "Seu texto", "x": 190, "y": 400, "tamanho": 84, "peso": 300, "cor": "#f4f6ff", "espaco": 0, "fonte": "Outfit", "sombra": True},
     "marca": {"x": 1240, "y": 90, "largura": 260, "arte": "completa"},
     "lua": {"x": 800, "y": 300, "raio": 150, "cor": "#e6eeff"},
@@ -54,6 +54,7 @@ def validar(p) -> dict:
     for c in p.get("camadas") if isinstance(p.get("camadas"), list) else []:
         if not isinstance(c, dict) or c.get("tipo") not in PADRAO:
             continue
+        c = sp.atualizar(c)
         n = {"tipo": c["tipo"]}
         for k, pad in (PADRAO[c["tipo"]] | COMUNS).items():
             v = c.get(k, pad)
@@ -125,7 +126,7 @@ def descricao(c: dict) -> tuple[str, str]:
     if t == "vesper":
         if c.get("versao") == "chibi":
             return "Vésper chibi", _pose(c.get("pose", "parada")).lower()
-        return "Vésper", dict(sp.roupas()).get(c["roupa"], c["roupa"]).lower()
+        return "Vésper", dict(sp.roupas()).get(c["roupa"], c["roupa"]).lower() + (", cabelo curto" if c.get("cabelo") == "curto" and sp.cabelos(c["roupa"]) else "")
     d = {"texto": c.get("texto"), "marca": sp.MARCAS.get(c.get("arte"), "").lower(), "constelacao": f"{len(c.get('pontos', []))} estrelas",
          "poeira": f"{c.get('quantidade')} pontos", "ceu": f"semente {c.get('semente')}", "moldura": "arco", "lua": "cheia"}.get(t)
     if t in ("imagem", "cenario"):
@@ -160,6 +161,8 @@ def campos(c: dict, W: int, H: int, base=None) -> list[dict]:
             escolha("pose", "Pose", [(p, _pose(p)) for p in cat["chibi"]])
         else:
             escolha("roupa", "Roupa", sp.roupas())
+            if sp.cabelos(c["roupa"], cat):
+                escolha("cabelo", "Cabelo", sp.CABELOS)
             escolha("expressao", "Expressão", sp.expressoes())
             tem = sp.acessorios_da(c, cat)
             for a, d in cat["acessorios"].items():
@@ -616,6 +619,26 @@ def contraste(p: dict, i: int, W: int, H: int) -> float:
     return razoes[3]
 
 
+def _fracoes(w: dict) -> tuple[float, float, float, float]:
+    W, H = w["placement_width"], w["placement_height"]
+    return (w["cx"] - w["box_width"] / 2) / W, (w["cy"] - w["box_height"] / 2) / H, w["box_width"] / W, w["box_height"] / H
+
+
+def cobertas_bloqueio(saida: str) -> list[tuple[str, tuple[float, float, float, float]]]:
+    """Como areas_cobertas, com o relógio, a senha e o resto da tela de bloqueio."""
+    r, tab = [], sc._noctalia_tabela("lockscreen_widgets") or {}
+    nomes = {"clock": "relógio", "login_box": "senha", "media_player": "música", "audio_visualizer": "ondas", "sticker": "imagem", "button": "botão", "label": "texto"}
+    for ident in tab.get("widget_order", []):
+        w = tab.get("widget", {}).get(ident, {})
+        try:
+            if w.get("enabled", True) and w.get("output") in (saida, "", None):
+                parte = {"data": "data", "pessoa": "sua foto", "marca": "marca"}.get(ident.rpartition("_")[2])
+                r.append((parte or nomes.get(w.get("type"), "widget"), _fracoes(w)))
+        except (KeyError, TypeError, ZeroDivisionError):
+            continue
+    return r
+
+
 def areas_cobertas(saida: str) -> list[tuple[str, tuple[float, float, float, float]]]:
     """(nome, (x, y, largura, altura)) em frações da tela: a barra e os widgets da área de trabalho."""
     r = []
@@ -633,8 +656,7 @@ def areas_cobertas(saida: str) -> list[tuple[str, tuple[float, float, float, flo
     for chave, w in sc._widgets_tabela().items():
         try:
             if w.get("enabled", True) and w.get("output") in (saida, "", None):
-                W, H = w["placement_width"], w["placement_height"]
-                r.append((nomes.get(chave, "widget"), ((w["cx"] - w["box_width"] / 2) / W, (w["cy"] - w["box_height"] / 2) / H, w["box_width"] / W, w["box_height"] / H)))
+                r.append((nomes.get(chave, "widget"), _fracoes(w)))
         except (KeyError, TypeError, ZeroDivisionError):
             continue
     return r

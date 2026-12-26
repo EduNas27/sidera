@@ -246,6 +246,8 @@ diagnóstico**, na Galeria quando a pasta está vazia, na tela de boot, na capa 
   - O app avisa quando ela fica solta no ar (**Encostar embaixo** resolve), quando o texto some no fundo e quando uma imagem vai borrar.
   - O que está aberto fica guardado ao fechar o app. No terminal, cada campo é mudado pelo valor.
 - **Meus:** o que você guardou com **Guardar em Meus**. Abra, renomeie, duplique, apague (com confirmação), use ou salve em PNG.
+- **Cabelo:** longo ou curto, em todas as roupas, nos modelos e no Livre.
+- **Usar no bloqueio:** põe o papel como fundo da tela de bloqueio. Relógio, senha e estilo continuam os mesmos; **Voltar bloqueio** devolve o fundo anterior. No Livre, escolha **Mostrar: bloqueio** para ver onde ficam o relógio e a senha.
 - **Usar na área de trabalho:** em todos os monitores ou em um só. O bloqueio e o login não mudam.
 - **Voltar ao de antes:** devolve o papel anterior. Clicar de novo desfaz a volta.
 - **Sem borrar:** o desenho dela nunca é ampliado. Numa tela 4K ela aparece menor, e o app avisa.

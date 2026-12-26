@@ -109,6 +109,10 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   esticar e limita a figura a 100% dos pixels. Arte: `SIDERA_ARTE_VESPER`, `~/.local/share/sidera-arte-vesper`, `/usr/share/sidera-arte-vesper`
   ou o clone vizinho `sidera-vesper/assets`; a lista vem de `camadas/catalogo.json`. Aplicadas em `~/.local/share/sidera/papeis` (o que sai de
   uso é apagado); trocas e papel anterior em `~/.config/sidera/papeis.json`.
+- **Papéis da Vésper no bloqueio e cabelo curto:** `usar_bloqueio` monta na resolução do monitor em foco, grava `lockscreen.wallpaper` e desliga
+  `lockscreen.blurred_desktop`; os dois valores antigos ficam em `bloqueio_anterior` (`papeis.json`). A limpeza de `~/.local/share/sidera/papeis`
+  poupa o que o bloqueio, o "Meu atual" e os perfis usam. Cabelo: campo `curto` de cada roupa no catálogo e `cabelo` na camada; a antiga
+  roupa `cabelo_curto` abre como vestido com cabelo curto.
 - **Papéis da Vésper, modo livre:** `bin/sidera_papeis_livre.py`. `Edicao` guarda projeto, seleção, desfazer/refazer e as regras (limite de 100%,
   apoio embaixo, `evita`); `campos(camada)` descreve os controles e app e TUI só os desenham. `validar` conserta projeto estragado; `adaptar`
   reescreve posições para o monitor (em pé: base 900x1600). Prévia = `montar(..., real=(L, A))`, com cache por camada. Projetos em

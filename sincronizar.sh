@@ -84,4 +84,5 @@ marcadores "$R"/config/noctalia/*.toml "$R/estado/noctalia-settings.toml" "$R"/c
            "$R/config/rofi/sidera.rasi" "$R/config/kitty/kitty.conf" "$R/documentos/atalhos-sidera.txt" \
            "$R/config/luciole/settings.toml"
 # papel montado pelo app (Papéis da Vésper): a imagem só existe neste PC; o repositório leva um que vem junto
+sed -i -E 's#^(wallpaper = )"[^"]*/sidera/papeis/[^"/]*\.png"#\1"@IMAGENS@/Wallpapers/Vesper/bloqueio-01-constelacao-vesper.jpg"#' "$R/estado/noctalia-settings.toml"
 sed -i -E 's#"[^"]*/sidera/papeis/[^"/]*\.png"#"@IMAGENS@/Wallpapers/Vesper/azul-01-constelacao.jpg"#' "$R/estado/noctalia-settings.toml"

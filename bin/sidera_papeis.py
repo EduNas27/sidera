@@ -20,7 +20,7 @@ import sidera_comum as sc
 BASE = (1600, 900)
 BASE_EM_PE = (900, 1600)                                # projeto montado à mão num monitor em pé
 MODELOS = sc.DADOS / "papeis" / "modelos.json"
-CONF = sc.CFG / "sidera" / "papeis.json"                # trocas da pessoa em cada modelo e o papel anterior
+CONF = sc.CFG / "sidera" / "papeis.json"                # trocas da pessoa em cada modelo e o fundo anterior (área de trabalho e bloqueio)
 _LOCAL = Path(os.environ.get("XDG_DATA_HOME") or sc.HOME / ".local/share")
 AREA = _LOCAL / "sidera" / "papeis"                     # imagens aplicadas na área de trabalho
 CENARIOS = (sc.DADOS / "papeis" / "cenarios", _LOCAL / "sidera" / "cenarios")
@@ -52,6 +52,9 @@ def catalogo() -> dict:
         return vazio
     tem = lambda rel: bool(rel) and (raiz / "camadas" / rel).is_file()  # noqa: E731
     d["roupas"] = {k: r for k, r in d["roupas"].items() if tem(r.get("corpo"))}
+    for r in d["roupas"].values():
+        if not tem(r.get("curto")):
+            r.pop("curto", None)                        # sem desenho, a escolha de cabelo não aparece
     d["rostos"] = {"neutra": d["rostos"].get("neutra", {})} | {k: r for k, r in d["rostos"].items() if tem(r.get("base"))}
     d["acessorios"] = {k: a for k, a in d["acessorios"].items() if tem(a.get("arquivo"))}
     d["chibi"] = [p for p in d["chibi"] if (raiz / f"personagem/chibi/{p}.webp").is_file()]
@@ -63,6 +66,25 @@ _NOMES = {"yandere_riso": "Yandere, rindo", "yandere": "Yandere", "envergonhada"
 
 def roupas() -> list[tuple[str, str]]:
     return [(k, r["nome"]) for k, r in catalogo()["roupas"].items()]
+
+
+CABELOS = [("longo", "Longo"), ("curto", "Curto")]
+
+
+def cabelos(roupa: str, cat: dict | None = None) -> list[tuple[str, str]]:
+    """Os cabelos desenhados para a roupa; vazio se só existe um."""
+    return CABELOS if (cat or catalogo())["roupas"].get(roupa, {}).get("curto") else []
+
+
+def corpo_da(c: dict, cat: dict) -> str:
+    """O desenho do corpo com o cabelo escolhido. Roupa que só tem o longo fica com ele."""
+    r = cat["roupas"][c["roupa"]]
+    return r.get("curto") or r["corpo"] if c.get("cabelo") == "curto" else r["corpo"]
+
+
+def atualizar(c: dict) -> dict:
+    """Antes, "cabelo_curto" era uma roupa; agora é o vestido com o cabelo curto."""
+    return c | {"roupa": "vestido", "cabelo": "curto"} if c.get("roupa") == "cabelo_curto" else c
 
 
 def expressoes() -> list[tuple[str, str]]:
@@ -118,7 +140,7 @@ def figura(camada: dict):
         raise FileNotFoundError(f"a roupa “{roupa}” não está na arte da Vésper")
     if cara not in cat["rostos"]:
         raise FileNotFoundError(f"a expressão “{cara}” não está na arte da Vésper")
-    pecas = [cat["roupas"][roupa]["corpo"]]
+    pecas = [corpo_da({"roupa": roupa, "cabelo": camada.get("cabelo")}, cat)]
     if cara != "neutra":
         pecas.append(cat["rostos"][cara]["base"])
     pecas += [cat["acessorios"][a]["arquivo"] for a in acessorios_da(camada, cat)]
@@ -657,7 +679,7 @@ def _conf() -> dict:
         d = json.loads(CONF.read_text())
     except (OSError, json.JSONDecodeError):
         d = {}
-    return {"trocas": {}, "anterior": {}} | (d if isinstance(d, dict) else {})
+    return {"trocas": {}, "anterior": {}, "bloqueio_anterior": {}} | (d if isinstance(d, dict) else {})
 
 
 def _gravar(d: dict) -> None:
@@ -678,12 +700,14 @@ def _camada(camadas: list[dict], tipo: str) -> dict | None:
 def modelo(ident: str, original: bool = False) -> dict:
     """O projeto do modelo, já com a roupa, a expressão, o texto e a imagem que a pessoa trocou."""
     p = copy.deepcopy(next(m for m in json.loads(MODELOS.read_text())["modelos"] if m["id"] == ident))
-    troca = {} if original else _conf()["trocas"].get(ident, {})
+    troca = {} if original else atualizar(_conf()["trocas"].get(ident, {}))
     cat = catalogo()
     ela, texto, foto = (_camada(p["camadas"], t) for t in ("vesper", "texto", "imagem"))
     if ela and troca.get("roupa") in cat["roupas"] and troca["roupa"] != ela["roupa"]:
         ela["roupa"] = troca["roupa"]
         ela.pop("acessorios", None)                     # passam a valer os que a roupa nova pede
+    if ela and troca.get("cabelo") in dict(CABELOS) and troca["cabelo"] != ela.get("cabelo", "longo"):
+        ela["cabelo"] = troca["cabelo"]
     if ela and troca.get("expressao") in cat["rostos"]:
         ela["expressao"] = troca["expressao"]
     if texto and "texto" in troca:
@@ -694,10 +718,10 @@ def modelo(ident: str, original: bool = False) -> dict:
 
 
 def escolhas(ident: str) -> dict:
-    """O que dá para trocar neste modelo e o valor de agora: roupa, expressao, texto, imagem."""
+    """O que dá para trocar neste modelo e o valor de agora: roupa, cabelo, expressao, texto, imagem."""
     cs = modelo(ident)["camadas"]
     ela, texto, foto = (_camada(cs, t) for t in ("vesper", "texto", "imagem"))
-    return (({"roupa": ela["roupa"], "expressao": ela.get("expressao", "neutra")} if ela else {})
+    return (({"roupa": ela["roupa"], "cabelo": ela.get("cabelo", "longo"), "expressao": ela.get("expressao", "neutra")} if ela else {})
             | ({"texto": texto["texto"]} if texto else {}) | ({"imagem": foto.get("arquivo")} if foto else {}))
 
 
@@ -741,7 +765,7 @@ def _marca(projeto: dict, W: int, H: int) -> str:
         if c.get("arquivo"):
             datas.append(Path(c["arquivo"]).expanduser())
         if c["tipo"] == "vesper" and raiz:
-            datas += [raiz / "camadas" / x for x in (cat["roupas"].get(c.get("roupa"), {}).get("corpo"), cat["rostos"].get(c.get("expressao"), {}).get("base")) if x]
+            datas += [raiz / "camadas" / x for x in (cat["roupas"].get(c.get("roupa")) and corpo_da(c, cat), cat["rostos"].get(c.get("expressao"), {}).get("base")) if x]
             datas += [raiz / f"personagem/chibi/{c.get('pose')}.webp"]
     vistos = [p.stat().st_mtime_ns if p.is_file() else 0 for p in datas]
     codigo = Path(__file__).stat().st_mtime_ns
@@ -807,8 +831,15 @@ def _por(saida: str, arq: str) -> tuple[bool, str]:
 def _limpar(d: dict) -> None:
     """Apaga da pasta AREA (só imagens feitas aqui) o que não está em uso nem guardado para voltar."""
     usados = set(d["anterior"].values()) | set(_papeis_agora([n for n, *_ in telas()]).values())
+    usados |= {d["bloqueio_anterior"].get("wallpaper"), sc.cfg_get("lockscreen.wallpaper")}
+    guardados = ""                                      # "Meu atual" do bloqueio e os perfis também podem apontar para cá
+    for arq in [sc.BLOQUEIO_CONF, *(p for p in (sc.CFG / "sidera" / "perfis").rglob("*") if p.is_file())]:
+        try:
+            guardados += arq.read_text(errors="replace")
+        except OSError:
+            continue
     for p in AREA.glob("*.png"):
-        if str(p) not in usados:
+        if str(p) not in usados and p.name not in guardados:
             p.unlink(missing_ok=True)
 
 
@@ -878,6 +909,78 @@ def voltar() -> sc.Resultado:
         d["anterior"] = agora
         _gravar(d)
     return True, sc.commit("Papel de parede: voltou ao de antes")
+
+
+# ---- tela de bloqueio: um fundo só, na resolução do monitor em foco. Relógio, senha e estilo não mudam.
+_CHAVES_BLOQUEIO = ("wallpaper", "blurred_desktop")
+
+
+def _bloqueio_agora() -> dict | None:
+    r = {"wallpaper": sc.cfg_get("lockscreen.wallpaper"), "blurred_desktop": sc.cfg_get("lockscreen.blurred_desktop") == "true"}
+    return r if sc.nmsg("config-get", "lockscreen.blurred_desktop")[0] else None
+
+
+def _por_bloqueio(d: dict) -> tuple[bool, str]:
+    for k in _CHAVES_BLOQUEIO:
+        ok, out = sc.cfg_set(f"lockscreen.{k}", d[k])
+        if not ok:
+            return False, out
+    return True, ""
+
+
+def usar_bloqueio(qual) -> sc.Resultado:
+    """Monta e põe como fundo da tela de bloqueio."""
+    try:
+        p, (_, W, H) = projeto(qual), telas()[0]
+        arq = AREA / f"bloqueio-{_id(qual)}-{W}x{H}-{_marca(p, W, H)}.png"
+        if not arq.exists():
+            _salvar(montar(p, W, H), arq)
+    except (OSError, ValueError, ImportError) as e:
+        return False, f"não consegui montar: {e}"
+    with _trava:
+        antes = _bloqueio_agora()
+        if antes is None:
+            return False, "não consegui ler o fundo do bloqueio; nada foi mudado"
+        ok, out = _por_bloqueio({"wallpaper": str(arq), "blurred_desktop": False})      # com as janelas desfocadas, o fundo não apareceria
+        if not ok:
+            _por_bloqueio(antes)
+            return False, f"o Noctalia recusou: {out}. Voltei ao que estava."
+        if antes["wallpaper"] != str(arq):
+            d = _conf()
+            d["bloqueio_anterior"] = antes
+            _gravar(d)
+            _limpar(d)
+    try:
+        desfoque = float(sc.cfg_get("lockscreen.blur_intensity") or 0)
+    except ValueError:
+        desfoque = 0
+    dica = f" O bloqueio está com {round(desfoque * 100)}% de desfoque: mude em Tela de bloqueio." if desfoque > 0 else ""
+    return True, sc.commit(f"Tela de bloqueio da Vésper: {p['nome']}") + dica
+
+
+def pode_voltar_bloqueio() -> bool:
+    p = _conf()["bloqueio_anterior"]
+    return bool(p) and (not p["wallpaper"] or Path(p["wallpaper"]).is_file())
+
+
+def voltar_bloqueio() -> sc.Resultado:
+    """Devolve o fundo que o bloqueio tinha. Usar de novo desfaz a volta."""
+    with _trava:
+        d = _conf()
+        if not d["bloqueio_anterior"]:
+            return False, "não há fundo de bloqueio anterior guardado"
+        if not pode_voltar_bloqueio():
+            return False, f"o fundo anterior não está mais no lugar: {Path(d['bloqueio_anterior']['wallpaper']).name}"
+        agora = _bloqueio_agora()
+        if agora is None:
+            return False, "não consegui ler o fundo do bloqueio; nada foi mudado"
+        ok, out = _por_bloqueio(d["bloqueio_anterior"])
+        if not ok:
+            _por_bloqueio(agora)
+            return False, f"erro: {out}"
+        d["bloqueio_anterior"] = agora
+        _gravar(d)
+    return True, sc.commit("Tela de bloqueio: voltou ao fundo de antes")
 
 
 def medida(texto: str) -> tuple[int, int]:

@@ -133,10 +133,11 @@ class PapeisVesper(Sub):
         if not self.modelos:
             yield Label("Falta a arte da Vésper: instale o pacote sidera-arte-vesper (só os desenhos).", classes="aviso")
         self.atual = self.modelos[0][0] if self.modelos else ""
-        yield Label("Escolha o modelo; a troca de roupa, expressão, texto e fundo fica guardada nele.", classes="dica")
+        yield Label("Escolha o modelo; a troca de roupa, cabelo, expressão, texto e fundo fica guardada nele.", classes="dica")
         yield ListView(*[ListItem(Label(n)) for _, n in self.modelos], id="lista")
         with Horizontal(classes="botoes"):
             yield Select([(n, k) for k, n in sp.roupas()], prompt="Roupa", id="pv-roupa")
+            yield Select([(n, k) for k, n in sp.CABELOS], prompt="Cabelo", id="pv-cabelo")
             yield Select([(n, k) for k, n in sp.expressoes()], prompt="Expressão", id="pv-expressao")
             yield Input(placeholder="texto (vazio = sem texto)", id="pv-texto")
             yield Input(placeholder="fundo: ~/Imagens/foto.jpg", id="pv-imagem")
@@ -145,6 +146,10 @@ class PapeisVesper(Sub):
             yield Button("Usar na área de trabalho", id="pv-usar", variant="primary", disabled=not self.modelos)
             yield Button("Voltar ao de antes", id="pv-voltar")
             yield Button("Modelo original", id="pv-original")
+        with Horizontal(classes="botoes"):
+            yield Button("Usar no bloqueio", id="pv-bloqueio", variant="primary", disabled=not self.modelos)
+            yield Button("Voltar bloqueio", id="pv-voltar-bloqueio")
+            yield Label("O fundo da tela de bloqueio; relógio e senha não mudam.", classes="dica")
         with Horizontal(classes="botoes"):
             yield Input("monitor", placeholder="monitor, celular ou 2560x1440", id="pv-medida")
             yield Input(placeholder="salvar em (vazio = Imagens)", id="pv-destino")
@@ -180,7 +185,7 @@ class PapeisVesper(Sub):
         if not self.modelos:
             return
         v = sp.escolhas(self.atual)
-        for c in ("roupa", "expressao"):
+        for c in ("roupa", "cabelo", "expressao"):
             self.query_one(f"#pv-{c}", Select).value = v[c]
         for c in ("texto", "imagem"):
             campo = self.query_one(f"#pv-{c}", Input)
@@ -196,7 +201,7 @@ class PapeisVesper(Sub):
     def guardar(self) -> bool:
         """Leva os campos para o modelo antes de usar, salvar ou ver."""
         v = sp.escolhas(self.atual)
-        novo = {c: self.query_one(f"#pv-{c}", Select).value for c in ("roupa", "expressao")}
+        novo = {c: self.query_one(f"#pv-{c}", Select).value for c in ("roupa", "cabelo", "expressao")}
         novo |= {c: self.query_one(f"#pv-{c}", Input).value.strip() for c in ("texto", "imagem") if c in v}
         if novo.get("imagem"):
             novo["imagem"] = str(caminho(novo["imagem"]))
@@ -212,6 +217,15 @@ class PapeisVesper(Sub):
     def usar(self):
         if self.guardar():
             self.status(sp.usar(self.atual, self.query_one("#pv-saida", Select).value))
+
+    @on(Button.Pressed, "#pv-bloqueio")
+    def bloqueio(self):
+        if self.guardar():
+            self.status(sp.usar_bloqueio(self.atual))
+
+    @on(Button.Pressed, "#pv-voltar-bloqueio")
+    def volta_bloqueio(self):
+        self.status(sp.voltar_bloqueio())
 
     @on(Button.Pressed, "#pv-voltar")
     def voltar(self):
@@ -299,6 +313,8 @@ class PapelLivre(Sub):
             yield Button("Usar na área de trabalho", id="pl-usar", variant="primary")
             yield Button("Voltar ao de antes", id="pl-voltar")
         with Horizontal(classes="botoes"):
+            yield Button("Usar no bloqueio", id="pl-bloqueio", variant="primary")
+            yield Button("Voltar bloqueio", id="pl-voltar-bloqueio")
             yield Input("monitor", placeholder="monitor, celular ou 2560x1440", id="pl-medida")
             yield Button("Salvar imagem", id="pl-salvar")
 
@@ -397,6 +413,10 @@ class PapelLivre(Sub):
             await self.fazer(acao())
         elif k in ("desfazer", "refazer"):
             await self.action_passo(k)
+        elif k == "bloqueio":
+            self.status(sp.usar_bloqueio(self.alvo()))
+        elif k == "voltar-bloqueio":
+            self.status(sp.voltar_bloqueio())
 
     async def action_passo(self, qual: str):
         if getattr(self.e, qual)():
@@ -464,6 +484,8 @@ class MeusPapeis(Sub):
             yield Button("Abrir no Livre", id="mp-abrir", variant="primary")
             yield Button("Usar na área de trabalho", id="mp-usar")
             yield Button("Voltar ao de antes", id="mp-voltar")
+            yield Button("Usar no bloqueio", id="mp-bloqueio")
+            yield Button("Voltar bloqueio", id="mp-voltar-bloqueio")
             yield Button("Ver prévia", id="mp-previa", disabled=not em_kitty(), tooltip=None if em_kitty() else "precisa rodar dentro do kitty")
 
     async def on_screen_resume(self):
@@ -485,6 +507,8 @@ class MeusPapeis(Sub):
         k = (ev.button.id or "").removeprefix("mp-")
         if k == "voltar":
             return self.status(sp.voltar())
+        if k == "voltar-bloqueio":
+            return self.status(sp.voltar_bloqueio())
         i = self.indice()
         if i is None or i >= len(self.lista):
             return self.status("escolha um projeto na lista")
@@ -503,6 +527,8 @@ class MeusPapeis(Sub):
                 self.status(spl.duplicar(ident))
             elif k == "usar":
                 return self.status(sp.usar(ident))
+            elif k == "bloqueio":
+                return self.status(sp.usar_bloqueio(ident))
             elif k == "previa":
                 return ver_papel(self.app, ident)
             elif k == "abrir":
