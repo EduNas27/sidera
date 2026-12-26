@@ -404,6 +404,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 25/12/2026 | No Fedora, a instalação já aplica a tela de boot Órbita (`--sem-boot` pula), também em disco sem criptografia; ela entra na receita da ISO | App → Sistema → Tela de boot; TUI → Tela de boot | Voltar à do sistema, no mesmo lugar | ec5e5b0 | — |
 | 25/12/2026 | Tela de boot Órbita, com a Vésper (tema do Plymouth), e a receita da ISO do Sidera 45 Andrômeda, na pasta [`iso/`](iso/README.md) | Só no terminal, com administrador: `sudo bash iso/plymouth-sidera/instalar-neste-pc.sh` | O mesmo comando com `voltar` no fim; sem boot, o [guia do rescue](iso/docs/rescue/index.html) | dddd0ea | — |
 | 25/12/2026 | Bloqueio no estilo Constelação e 32 papéis novos da Vésper, em grupos | App → Tela de bloqueio → Estilo; Papel de parede | Estilo → Meu atual | 6e83261 | [bloqueio](docs/prints/2026-12-25-bloqueio-constelacao.webp), [roupas](docs/prints/2026-12-25-papeis-roupas.webp) |
 | 25/12/2026 | Sidera em pacotes RPM, com sessão própria na tela de login e configuração na primeira entrada ([detalhes](docs/pacotes-rpm.md)) | Tela de login → Sidera; comando `sidera-preparar` | `sudo dnf remove sidera` e o backup em `~/backup-sidera-<data>` | b800130 | — |
