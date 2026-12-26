@@ -36,4 +36,6 @@ Teclas: `a s d f` telas, `j k` escolher, `z` pausar, `v` encerrar, `x` perfil de
 
 Testes: `python3 testes/testar.py` (não mexem nas suas configurações). Dependências: python3-gobject, python3-cairo, python3-pillow, gtk4, libadwaita e a fonte Outfit.
 
-A arte da Vésper (`arte/`) é cópia reduzida da do repositório `sidera-vesper`.
+RPM: `ferramentas/gerar-rpm.sh` (contêiner; sai em `~/.local/opt/sidera-pacotes`).
+
+Código sob a MIT. A arte da Vésper (`arte/`), cópia reduzida da do `sidera-vesper`, fica fora dela.
