@@ -2228,6 +2228,7 @@ CENTRAL_ATALHOS_OPCOES = [("", "Nenhum"), ("wifi", "Wi-Fi"), ("bluetooth", "Blue
 MINIATURAS_OPCOES = [("all", "Ligadas (inclui pastas de rede)"),
                      ("local", "Só neste computador"), ("never", "Desligadas")]
 CURSOR_OPCOES = [("block", "Bloco"), ("beam", "Barra fina"), ("underline", "Sublinhado")]
+VESPER_ONDE = [("vesper", "Vésper"), ("original", "Fastfetch de sempre"), ("nada", "Nada, terminal limpo")]
 PROMPT_OPCOES = [("sidera", "EDU BLUE (o seu, padrão do Sidera)"), ("pure-preset", "Pure (mínimo)"),
                  ("plain-text-symbols", "Só texto"), ("nerd-font-symbols", "Ícones Nerd Font"),
                  ("tokyo-night", "Tokyo Night"), ("pastel-powerline", "Pastel powerline"),
@@ -2687,6 +2688,8 @@ AJUSTES: dict[str, dict] = {
     ]},
     "shell": {"titulo": "Shell (zsh)", "dica": "Vale no próximo terminal aberto. Só no Kitty interativo: nada muda em "
                                              "ssh, scripts, terminal do VS Code ou zsh dentro de zsh.", "itens": [
+        ("vf_inicio", "Vésper: o que aparece ao abrir", "escolha", VESPER_ONDE, None, None, ("vesper_fetch", "inicio")),
+        ("vf_ctrl_l", "Vésper: o que aparece no Ctrl+L", "escolha", VESPER_ONDE, None, None, ("vesper_fetch", "ctrl_l")),
         ("ff_abrir", "Fastfetch ao abrir janela ou aba", "bool", 0, 1, 1, ("shellconf", "SIDERA_FF_ABRIR")),
         ("ff_ctrl_l", "Ctrl+L limpa e mostra o fastfetch", "bool", 0, 1, 1, ("shellconf", "SIDERA_FF_CTRL_L")),
         ("prompt", "Prompt (starship)", "escolha", PROMPT_OPCOES, None, None, ("prompt", "")),
@@ -2997,6 +3000,8 @@ def ajustes_atuais(grupo: str) -> dict:
             v = shell_conf().get(alvo, "1") == "1"
         elif origem == "prompt":
             v = prompt_atual()
+        elif origem == "vesper_fetch":
+            v = vesper_fetch_conf()[alvo]
         elif origem == "rofi":
             v = _ler_rofi(alvo) or lo
         elif origem == "noctalia":
@@ -3276,6 +3281,10 @@ def _aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
         for _, _, _, v, (_, chave) in por_origem["shellconf"]:
             d[chave] = "1" if v else "0"
         _gravar_shell_conf(d)
+    if por_origem.get("vesper_fetch"):
+        ok, out = vesper_fetch_definir({alvo: v for _, _, _, v, (_, alvo) in por_origem["vesper_fetch"]})
+        if not ok:
+            return False, out
     for _, _, _, v, _ in por_origem.get("prompt", []):
         ok, out = prompt_aplicar(v)
         if not ok:
@@ -3771,6 +3780,44 @@ def _gravar_shell_conf(d: dict) -> None:
     SHELL_CONF.parent.mkdir(parents=True, exist_ok=True)
     SHELL_CONF.write_text("# Sidera — shell (app Sidera → Terminal e shell). Lido pelo ~/.zshrc.\n"
                           + "".join(f"{k}={d[k]}\n" for k in SHELL_PADRAO))
+
+
+VESPER_FETCH = Path.home() / ".local/bin/vesper-fetch"
+VESPER_FETCH_CONF = CFG / "sidera" / "vesper-fetch.json"
+
+
+def _vesper_fetch_ler() -> dict:
+    try:
+        d = json.loads(VESPER_FETCH_CONF.read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def vesper_fetch_conf() -> dict:
+    """O que aparece ao abrir (inicio) e no Ctrl+L (ctrl_l): vesper, original ou nada."""
+    d, validos = _vesper_fetch_ler(), dict(VESPER_ONDE)
+    return {k: d[k] if d.get(k) in validos else "original" for k in ("inicio", "ctrl_l")}
+
+
+def vesper_fetch_definir(mudancas: dict) -> Resultado:
+    if not VESPER_FETCH.is_file():
+        if all(v == "original" for v in mudancas.values()):
+            return True, "ok"                          # sem a Vésper já é assim (ex.: perfil de outro PC)
+        return False, "o vesper-fetch não está instalado: python3 vesper-fetch.pyz --instalar"
+    try:
+        ligado = "_vf_conf()" in (Path(os.environ.get("ZDOTDIR") or Path.home()) / ".zshrc").read_text()
+    except OSError:
+        ligado = False
+    if ligado:                                         # os blocos do shell já leem este arquivo na hora
+        tmp = VESPER_FETCH_CONF.with_suffix(".tmp")
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(json.dumps({**_vesper_fetch_ler(), **mudancas}, indent=2, ensure_ascii=False) + "\n")
+        tmp.replace(VESPER_FETCH_CONF)
+        return True, "ok"
+    nomes = {"inicio": "--inicio", "ctrl_l": "--ctrl-l"}   # primeira vez: o próprio comando põe os blocos
+    ok, out = run(str(VESPER_FETCH), *[x for k, v in mudancas.items() for x in (nomes[k], v)])
+    return ok, "ok" if ok else f"o vesper-fetch recusou (versão antiga?): {out[-200:]}"
 
 
 def prompt_atual() -> str:
@@ -5264,6 +5311,8 @@ EXPLICA = {
     "m_cache": "Passou disso, as miniaturas mais antigas são apagadas.",
     "m_limite": "Fotos e PDFs maiores que isto ficam sem miniatura. Vídeo e áudio não têm limite.",
     "osd_brilho": "Mostra a barrinha de brilho no topo da tela ao usar as teclas Fn de brilho.",
+    "vf_inicio": "Vésper animada, o fastfetch ou nada ao abrir o terminal. Vésper e Nada valem em qualquer terminal. Precisa do vesper-fetch.",
+    "vf_ctrl_l": "O mesmo para o Ctrl+L. Roupa, tamanho e GIF ou ASCII: comando vesper-fetch menu.",
     "ff_abrir": "Mostra o fastfetch (logo e dados do sistema) ao abrir uma janela ou aba nova do Kitty.",
     "ff_ctrl_l": "Ctrl+L limpa o terminal e mostra o fastfetch; desligado, só limpa.",
     "prompt": "Visual do prompt (starship). O seu EDU BLUE fica guardado; os outros são presets oficiais.",
@@ -5543,7 +5592,7 @@ PADRAO = {
     "pip_canto": "bottom_right", "pip_tam": 0.28, "pip_areas": True, "pip_foco": False, "cast_cor": "#FF5C7AFF",
     "gal_menu": True, "gal_zoom": "real", "gal_lado": 170, "gal_sub": True, "gal_seg": 4, "gal_mudo": False, "gal_foto": "igual",
     "gal_video": "mp4", "gal_audio": "igual", "gal_qualidade": "boa",
-    "c_aba_calendar": False, "c_aba_screen_time": False, "m_limite": 64, "ff_abrir": True, "ff_ctrl_l": True,
+    "c_aba_calendar": False, "c_aba_screen_time": False, "m_limite": 64, "vf_inicio": "original", "vf_ctrl_l": "original", "ff_abrir": True, "ff_ctrl_l": True,
     "prompt": "sidera", "zonas": True, "z_top": "maximize", "z_left": "region", "z_right": "region", "z_bottom": "none",
     "z_top_left": "region", "z_top_right": "region", "z_bottom_left": "region", "z_bottom_right": "region",
     "arrastando": 0.75, "atraso": 400, "taxa": 30, "numlock": True, "toque": True, "arrastar": True, "natural_tp": True,

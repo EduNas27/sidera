@@ -13,7 +13,8 @@ peso = lambda g: max([2, *[len(i[3]) for i in sc.AJUSTES[g]["itens"] if i[2] == 
 grupos = sorted(sc.AJUSTES, key=peso, reverse=True)[parte::total]
 falhas = n = 0
 for g in grupos:
-    itens = [i for i in sc.AJUSTES[g]["itens"] if i[2] != "texto" and i[0] in sc.PADRAO]
+    itens = [i for i in sc.AJUSTES[g]["itens"] if i[2] != "texto" and i[0] in sc.PADRAO
+             and (i[-1][0] != "vesper_fetch" or sc.VESPER_FETCH.is_file())]
     inicio = sc.ajustes_atuais(g)
     for k in [*range(1, peso(g) + 1), None]:                 # None: volta ao padrão
         alvo = {}

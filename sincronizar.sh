@@ -57,6 +57,11 @@ cp_if "$C/kitty/kitty.conf"                    "$R/config/kitty/kitty.conf"
 
 # Shell (zsh + starship + fastfetch)
 cp_if "$HOME/.zshrc"                           "$R/config/shell/zshrc"
+# os blocos do vesper-fetch (pacote à parte) são postos por ele mesmo em cada PC
+[ -f "$R/config/shell/zshrc" ] && \
+    sed -i -e '/^# >>> vesper-fetch >>>$/,/^# <<< vesper-fetch <<<$/d' "$R/config/shell/zshrc" && \
+    sed -i -e '/./,$!d' "$R/config/shell/zshrc" && \
+    sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$R/config/shell/zshrc"
 cp_if "$HOME/.zprofile"                        "$R/config/shell/zprofile"
 cp_if "$C/starship.toml"                       "$R/config/starship.toml"
 cp_if "$C/fastfetch/config.jsonc"              "$R/config/fastfetch/config.jsonc"

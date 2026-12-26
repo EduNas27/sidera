@@ -1820,7 +1820,7 @@ ITENS = [
     ("central_abas", "Central: abas (o brilho fica na aba Monitor)", tela_ajustes("central_abas")),
     ("central_atalhos", "Central: atalhos rápidos da aba Início", tela_ajustes("central_atalhos")),
     ("terminal", "Terminal (Kitty): fonte, tamanho, cursor, opacidade", tela_ajustes("terminal")),
-    ("shell", "Shell: fastfetch, Ctrl+L e prompt", tela_ajustes("shell")),
+    ("shell", "Shell: Vésper, fastfetch, Ctrl+L e prompt", tela_ajustes("shell")),
     ("navegador", "Navegador: página inicial do Firefox (fundo, avatar, ligar)", Navegador),
     ("", "Computador", None),
     ("tela", "Tela: escala e tamanho da interface (com prévia)", Tela),

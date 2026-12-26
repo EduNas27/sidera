@@ -22,7 +22,7 @@ R = AQUI.parents[1]
 M = R / "assets/marca"
 CAP = R / "capturas"
 
-VERSAO = "2.3"
+VERSAO = "2.4"
 DATA = "25/12/2026"
 CODIGO = "SID-MAN-001"
 PLATAFORMA = "Fedora 45 · Noctalia 5.8 · Umbriel 1.1"
@@ -100,7 +100,7 @@ azul-noite, configurações do shell **Noctalia** e do compositor Wayland **Umbr
 próprio de administração (GTK4/libadwaita) com equivalente em terminal (Textual), ferramentas de
 captura, widgets e um instalador que detecta distribuição e hardware.
 
-<div class="kpis">{kpi("391", "ajustes declarados<br>em 41 grupos")}{kpi("23", "seções no app,<br>espelhadas na TUI")}{kpi("15 s", "prévia com volta<br>automática")}{kpi("1 commit", "por alteração<br>feita pela interface")}</div>
+<div class="kpis">{kpi("393", "ajustes declarados<br>em 41 grupos")}{kpi("23", "seções no app,<br>espelhadas na TUI")}{kpi("15 s", "prévia com volta<br>automática")}{kpi("1 commit", "por alteração<br>feita pela interface")}</div>
 
 ### Princípios de projeto
 | Princípio | Como é garantido |
@@ -134,7 +134,7 @@ Toda alteração entra por uma destas portas, sem abrir arquivo. O que muda vale
 | Bordas, sombra, vidro, encaixe | Janelas | Janelas |
 | Widgets (Sistema, Música, Frase, GIF) | Widgets | Widgets |
 | Notificações e Central de controle | Notificações e Central | Notificações |
-| Kitty, fastfetch, prompt | Terminal e shell | Shell |
+| Kitty, Vésper ou fastfetch, prompt | Terminal e shell | Shell |
 | Qualquer atalho de teclado | Atalhos | Atalhos |
 | Página inicial do Firefox (nova aba) | Navegador (+ ⚙ da página) | Navegador |
 | Teclado, bateria, miniaturas, backup | Sistema | Teclado · Sistema |
@@ -193,7 +193,7 @@ secao("3", "PARTE I · 3 · ATALHOS", "Atalhos de teclado", grade(f"""
 |---|---|
 | {k("Super+E")} | Arquivos (Luciole) |
 | {k("Ctrl+Alt+T")} | Terminal (Kitty) |
-| {k("Ctrl+L")} no Kitty | Limpa e mostra o fastfetch |
+| {k("Ctrl+L")} no Kitty | Limpa e mostra o fastfetch (ou a Vésper) |
 | {k("Ctrl+Alt+A")} | AyuGram (reservado) |
 """) + caixa("info", "Trocar qualquer tecla:", "App → Atalhos → clique na tecla → nova combinação → Manter (prévia de 15 s; conflito com o Sidera é recusado). Teclas Fn e passo de volume/brilho: App → Sistema → Teclas especiais."),
     parte="I")
@@ -707,6 +707,7 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 ### Histórico de revisões
 | Versão | Data | Descrição |
 |---|---|---|
+| 2.4 | 26/12/2026 | Vésper no terminal: o que aparece ao abrir e no Ctrl+L, pelo app e pela TUI (393 opções) |
 | 2.3 | 25/12/2026 | Arquivos e mídia, editor da Sidera Galeria, aplicativos padrão e a Vésper como mascote (391 opções) |
 | 2.2 | 25/12/2026 | Interface com 293 opções, estilos prontos e volta ao padrão |
 | 2.1 | 20/12/2026 | Página inicial do Firefox (seção Navegador, `--sem-firefox`, arquivos); Firefox e ferramentas de PDF como dependências do instalador |

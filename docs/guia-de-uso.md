@@ -59,7 +59,7 @@ sumir da barra: App → Barra e dock → Botão do Sidera → Pôr na barra.
 | Mouse e gestos | Touchpad, mouse, gestos de 3 e 4 dedos, cursor e cantos quentes. |
 | Widgets | Sistema, Música, Frase e GIF: ligar, estilo, tamanho, comportamento com as janelas, posição na tela; texto da frase, GIF e player do launcher. |
 | Notificações e Central | Posição, tempo, largura, limite, nome do app, botões, som; Central: largura, barra lateral, botão de sessão, visualizador, quais abas aparecem (o brilho da tela fica na aba Monitor) e os até seis atalhos rápidos da aba Início. |
-| Terminal e shell | Kitty (fonte, tamanho, opacidade, espaço interno, cursor, histórico) e zsh (fastfetch ao abrir, Ctrl+L, prompt). |
+| Terminal e shell | Kitty (fonte, tamanho, opacidade, espaço interno, cursor, histórico) e zsh (Vésper ou fastfetch ao abrir e no Ctrl+L, prompt). |
 | Captura | Foto (pasta, formato PNG/JPG, copiar, salvar, avisar com miniatura, cursor, menu antigo) e vídeo (pasta, áudio padrão, quadros por segundo, qualidade); atalhos do Print. |
 | Digital | Desenho das duas mãos: clicar num dedo cadastra (anel com os toques) ou testa; apagar um dedo ou todos; outras pessoas em contas próprias; onde a digital vale (bloqueio, login, sudo, janelas de administrador). |
 | Atalhos | Adicionar atalho (abrir um app, rodar um comando ou uma ação do sistema, com nome opcional); ✎ edita nome, ação e tecla ou remove (com Desfazer); clicar na tecla só troca a combinação (prévia de 15 s), inclusive Fn e mídia; conflitos são avisados. |
@@ -79,7 +79,8 @@ do relógio; `Print` de novo também para. `Super+Print` grava a tela inteira di
 
 O fastfetch ao abrir o terminal roda pelo próprio Kitty, antes do zsh, e só aparece no Kitty aberto direto: não em ssh, no terminal do
 VS Code, em scripts ou num zsh dentro de outro.
-Se você usa o `vesper-fetch`, a escolha feita em `vesper-fetch menu` (Vésper, Fastfetch ou nada) vale ao abrir e no Ctrl+L.
+Para trocar pelo desenho da Vésper ou deixar o terminal limpo, mude **Vésper: o que aparece ao abrir** e **no Ctrl+L** nessa seção
+(ou use o comando `vesper-fetch`). Tudo sobre isso: [Vésper no terminal](https://github.com/EduNas27/sidera/blob/main/docs/vesper-fetch.md).
 
 ## Menu no terminal
 

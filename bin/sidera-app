@@ -2395,7 +2395,7 @@ class Arquivos(Secao):
 class Terminal(Secao):
     TITULO, ICONE = "Terminal e shell", "utilities-terminal-symbolic"
     GRUPOS = ("terminal", "shell")
-    DICA = "Kitty (fonte, tamanho, cursor, transparência) e o zsh (fastfetch, Ctrl+L, prompt)."
+    DICA = "Kitty (fonte, tamanho, cursor, transparência) e o zsh (Vésper, fastfetch, Ctrl+L, prompt)."
 
     def construir(self):
         self.corpo.append(self.grupo_ajustes("terminal"))
