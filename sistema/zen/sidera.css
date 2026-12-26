@@ -1,0 +1,13 @@
+/* Sidera — janela do Zen. Importado em chrome/userChrome.css depois das cores do Noctalia.
+   Só variáveis do tema (--base, --primary…, que o Noctalia gera), nenhuma cor fixa. */
+:root, #navigator-toolbox, #browser, panel, menupopup, #urlbar {
+  font-family: "Outfit", "Noto Sans", system-ui, sans-serif !important;
+}
+
+/* Aba ativa: azul translúcido com contorno fino, legível em qualquer paleta. */
+:root { --tab-background-color-selected: color-mix(in srgb, var(--primary) 28%, transparent) !important; }
+.tabbrowser-tab[visuallyselected] > .tab-stack > .tab-background {
+  background: color-mix(in srgb, var(--primary) 28%, transparent) !important;
+  outline: 1px solid color-mix(in srgb, var(--primary) 55%, transparent) !important;
+  outline-offset: -1px;
+}
