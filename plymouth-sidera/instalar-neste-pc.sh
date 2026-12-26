@@ -27,6 +27,12 @@ aplicar)
     echo; echo "Pronto: a Vésper aparece no próximo boot. Cópia do anterior em $g"
     echo "Para desfazer: sudo bash $aqui/instalar-neste-pc.sh voltar" ;;
 voltar)
-    plymouth-set-default-theme "$(cat "$g/tema-anterior" 2>/dev/null || echo bgrt)"; gerar ""; echo "Tela de boot anterior de volta." ;;
+    plymouth-set-default-theme "$(cat "$g/tema-anterior" 2>/dev/null || echo bgrt)"
+    for m in /lib/modules/*/vmlinuz; do                    # todos os kernels: no rescue, "uname -r" pode ser outro
+        k="$(basename "$(dirname "$m")")"; img="/boot/initramfs-$k.img"; novo="/boot/.initramfs-$k.sidera"
+        [ -f "$img" ] || continue
+        echo "Refazendo $k…"; gerar ""
+    done
+    echo "Tela de boot anterior de volta." ;;
 *) echo "Uso: instalar-neste-pc.sh [aplicar|voltar]" >&2; exit 2 ;;
 esac
