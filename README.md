@@ -79,13 +79,20 @@ gh repo clone EduNas27/sidera ~/sidera
 ~/sidera/instalar-sidera.sh
 ```
 
-O repositório é privado: o `gh auth login` (pelo navegador) serve para clonar e para baixar o app de
-música do Release. Num Fedora limpo, o `instalar-sidera.sh` faz tudo de uma vez, sem perguntas: snapshot
+O repositório é privado: o `gh auth login` (pelo navegador) serve para clonar e para baixar a Vésper
+do terminal. Num Fedora limpo, o `instalar-sidera.sh` faz tudo de uma vez, sem perguntas: snapshot
 antes, RPM Fusion, Terra, Flathub, `dnf upgrade`, ffmpeg completo e driver de vídeo (troca os pacotes do
 Fedora que conflitam), dependências, Noctalia, Umbriel, greeter, app + TUI, configs, fontes, rofi, zsh
-como shell, ajudante root e o app de música. Pode rodar de novo; registro em `~/.local/state/sidera/`.
+como shell, ajudante root, o [Sidera Música](https://github.com/EduNas27/sidera-music) (app e versão de terminal,
+comando `sm`) e a Vésper no terminal ao abrir e no `Ctrl+L`. Pode rodar de novo; registro em `~/.local/state/sidera/`.
 No fim, aplica a tela de boot do Sidera (Órbita, com a Vésper); para manter a sua, use `--sem-boot`.
-Opções: `--dry-run`, `--sem-greeter`, `--sem-musica`, `--sem-atualizar`, `--sem-boot`. Outras distros: `./instalar.sh`.
+Opções: `--dry-run`, `--sem-greeter`, `--sem-musica`, `--sem-vesper-fetch`, `--sem-atualizar`, `--sem-boot`. Outras distros: `./instalar.sh`.
+
+**Já tem o Sidera instalado?** Atualize só o Sidera Música e a Vésper do terminal, sem mexer nas suas configurações:
+
+```sh
+cd ~/sidera && git pull && ./instalar-sidera.sh --so-programas
+```
 
 Depois, reinicie e entre escolhendo **Umbriel**. Detalhes por distro em [Instalação](#instalação).
 
@@ -405,6 +412,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 26/12/2026 | O `instalar-sidera.sh` instala o Sidera Música 1.3.2 em RPM, com a versão de terminal 1.2.0 (`sm`), no lugar da AppImage 1.2.0, e a Vésper no terminal, já ligada; arquivos conferidos por sha256; `--so-programas` atualiza só os dois; cursor do Kitty com rastro | Launcher → Sidera Música; terminal: `sm`; App → Terminal e shell | `sudo dnf remove sidera-musica`; `vesper-fetch original`; `git revert` do commit | @COMMIT@ | — |
 | 26/12/2026 | Vésper como mascote no app, na TUI, na Galeria vazia e na capa dos PDFs; manual 2.6 | App → Sobre e diagnóstico; Sidera Galeria | `git revert` do commit | 04196b9 | [app](docs/prints/2026-12-26-mascote-app-sobre.webp), [Galeria](docs/prints/2026-12-26-mascote-galeria.webp) |
 | 26/12/2026 | Vésper no terminal: animação contínua no GIF e no ASCII, ou parar depois de N segundos; manual 2.5 | App → Terminal e shell; TUI → Shell | ↶ na opção ou `git revert` do commit | c2bef5b | [app](docs/prints/2026-12-26-vesper-terminal-app.webp) |
 | 26/12/2026 | Vésper no terminal: escolha entre Vésper, Fastfetch ou nada, ao abrir e no Ctrl+L; [guia](docs/vesper-fetch.md) e PDF; manual 2.4 | App → Terminal e shell; TUI → Shell | ↶ na opção ou `git revert` do commit | a1a68e5 | [app](docs/prints/2026-12-26-vesper-terminal-app.webp) |

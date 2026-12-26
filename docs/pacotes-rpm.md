@@ -47,7 +47,7 @@ A tela de boot vem no pacote, mas não é aplicada sozinha: App Sidera → Siste
 
 ## O que ainda fica com o instalador
 
-- A tela de login (Noctalia Greeter), os codecs e drivers do RPM Fusion, o zsh como shell padrão e o app de música: use `instalar-sidera.sh`.
+- A tela de login (Noctalia Greeter), os codecs e drivers do RPM Fusion, o zsh como shell padrão, o Sidera Música e a Vésper no terminal: use `instalar-sidera.sh`.
 - Remover o pacote não desfaz a configuração das contas; restaure pelo backup.
 - Os pacotes não são assinados. Para publicar será preciso assinar e ter um repositório.
 

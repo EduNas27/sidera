@@ -7,30 +7,36 @@
 # Terra, Flathub sem filtro), atualização do sistema, codecs (ffmpeg completo) e driver de vídeo,
 # todas as dependências (dnf, flatpak, pip só se faltar algum módulo),
 # e então o ./instalar.sh sem perguntas (Noctalia, Umbriel, Noctalia Greeter, app Sidera + TUI,
-# configs, fontes, temas, rofi, tela de boot), o ajudante root/polkit do app e o app de música (AppImage do
-# Release do GitHub, com atalho no menu). Pode rodar de novo: o que já existe é pulado.
+# configs, fontes, temas, rofi, tela de boot), o ajudante root/polkit do app, o Sidera Música (app e versão de
+# terminal, no mesmo RPM) e a Vésper no terminal (vesper-fetch, no lugar do fastfetch ao abrir e no Ctrl+L), baixados
+# dos Releases do GitHub e conferidos por sha256. Pode rodar de novo: o que já existe é pulado.
 # Registro em ~/.local/state/sidera/instalar-<data>.log. No fim: o que precisa de ação manual.
 # Nada de BIOS/firmware.
 #
-# Uso: ./instalar-sidera.sh [--dry-run] [--sem-greeter] [--sem-musica] [--sem-atualizar] [--sem-boot]
+# Uso: ./instalar-sidera.sh [--dry-run] [--sem-greeter] [--sem-musica] [--sem-vesper-fetch] [--sem-atualizar] [--sem-boot]
+#      ./instalar-sidera.sh --so-programas   só o Sidera Música e o vesper-fetch, com as dependências deles
 set -uo pipefail
 
 R="$(cd "$(dirname "$0")" && pwd)"
 LOGDIR="${XDG_STATE_HOME:-$HOME/.local/state}/sidera"
 LOG="$LOGDIR/instalar-$(date +%Y-%m-%d-%H%M%S).log"
-REPO_GH="EduNas27/sidera"
-MUSICA_TAG="musica-v1.2.0"
-MUSICA_ARQ="Sidera-Musica-1.2.0-x86_64.AppImage"
-MUSICA_DIR="$HOME/.local/opt/sidera-musica"
-DRY=false; GREETER=--greeter; MUSICA=true; ATUALIZAR=true; BOOT=true
+# programas dos Releases: versão nova = trocar a tag, o arquivo e o sha256
+MUSICA_GH="EduNas27/sidera-music"; MUSICA_VER="1.3.2"; MUSICA_TAG="v1.3.2"
+MUSICA_ARQ="Sidera-Musica-1.3.2-x86_64.rpm"
+MUSICA_SHA="a5d9f17cbd6264918eba340e6c2bcfcc1375298cc0cc3d7239116b53f6652953"
+VF_GH="EduNas27/sidera-vesper"; VF_TAG="vesper-fetch-v4"; VF_ARQ="vesper-fetch.pyz"
+VF_SHA="cd97fabdd284994c6a345c81f201a8153674f7c30e04235eda9d21303ee6894e"
+DRY=false; GREETER=--greeter; MUSICA=true; VESPER_FETCH=true; ATUALIZAR=true; BOOT=true; SO_PROGRAMAS=false
 for a in "$@"; do
     case "$a" in
         --dry-run) DRY=true ;;
         --sem-greeter) GREETER=--sem-greeter ;;
         --sem-musica) MUSICA=false ;;
+        --sem-vesper-fetch) VESPER_FETCH=false ;;
+        --so-programas) SO_PROGRAMAS=true ;;
         --sem-atualizar) ATUALIZAR=false ;;
         --sem-boot) BOOT=false ;;
-        -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "opção desconhecida: $a (veja --help)" >&2; exit 2 ;;
     esac
 done
@@ -54,6 +60,7 @@ $DRY || sudo -v || { echo "sem sudo, não dá para continuar" >&2; exit 1; }
 # mantém o sudo vivo enquanto o script roda
 $DRY || { while sleep 50; do sudo -n true 2>/dev/null || exit; kill -0 $$ 2>/dev/null || exit; done & }
 
+if ! $SO_PROGRAMAS; then
 # ------------------------------------------------------------------ 1. snapshot antes
 aviso "Snapshot antes de mexer"
 if [ "$(findmnt -no FSTYPE / 2>/dev/null)" = btrfs ]; then
@@ -145,47 +152,70 @@ else
     tem restorecon && faz sudo restorecon "$A" "$P"
 fi
 
-# ------------------------------------------------------------------ 7. app de música (AppImage do Release)
-baixa_musica() {   # baixa o asset do Release (repositório privado: gh ou o token do git)
-    local destino="$1" tmp; tmp="$(mktemp -d)"
-    if tem gh && gh auth status >/dev/null 2>&1; then
-        gh release download "$MUSICA_TAG" -R "$REPO_GH" -p "$MUSICA_ARQ" -D "$tmp" && mv "$tmp/$MUSICA_ARQ" "$destino" && return 0
-    fi
-    local token id
-    token="$(printf 'protocol=https\nhost=github.com\n\n' | GIT_TERMINAL_PROMPT=0 git credential fill 2>/dev/null | sed -n 's/^password=//p')"
-    [ -n "$token" ] || { rm -rf "$tmp"; return 1; }
-    id="$(curl -fsSL -H "Authorization: token $token" "https://api.github.com/repos/$REPO_GH/releases/tags/$MUSICA_TAG" \
-          | python3 -c "import json,sys; print(next(a['id'] for a in json.load(sys.stdin)['assets'] if a['name']=='$MUSICA_ARQ'))")" \
-        || { rm -rf "$tmp"; return 1; }
-    curl -fL --progress-bar -H "Authorization: token $token" -H "Accept: application/octet-stream" \
-        -o "$tmp/$MUSICA_ARQ" "https://api.github.com/repos/$REPO_GH/releases/assets/$id" && mv "$tmp/$MUSICA_ARQ" "$destino"
-    local ok=$?; rm -rf "$tmp"; return $ok
+fi   # --so-programas
+
+# ------------------------------------------------------------------ 7. Sidera Música e vesper-fetch (Releases)
+confere() { echo "$2  $1" | sha256sum -c --status 2>/dev/null; }
+baixa_release() {   # baixa_release <dono/repo> <tag> <arquivo> <sha256> <destino>: público pelo curl; privado, com o login do gh
+    local repo="$1" tag="$2" arq="$3" sha="$4" destino="$5"
+    curl -fL --retry 2 --progress-bar -o "$destino" "https://github.com/$repo/releases/download/$tag/$arq" 2>/dev/null \
+        || { tem gh && gh release download "$tag" -R "$repo" -p "$arq" -O "$destino" --clobber; } \
+        || { rm -f "$destino"; info "não consegui baixar $arq de $repo ($tag)"; return 1; }
+    confere "$destino" "$sha" || { rm -f "$destino"; info "$arq: o sha256 não confere, descartei"; return 1; }
 }
+TMP_REL="$(mktemp -d)"; chmod 755 "$TMP_REL"; trap 'rm -rf "$TMP_REL"' EXIT
+
+if $MUSICA || $VESPER_FETCH; then
+    aviso "Dependências do Sidera Música e da Vésper no terminal"
+    DEPS=(curl python3 fastfetch kitty)
+    # símbolos da versão de terminal, PCs da rede, senhas no chaveiro, teclas de mídia
+    $MUSICA && DEPS+=(alsa-lib fontconfig google-noto-sans-symbols-fonts google-noto-sans-symbols2-fonts gvfs-smb libsecret playerctl)
+    FALTA=()
+    for p in "${DEPS[@]}"; do rpm -q --whatprovides "$p" >/dev/null 2>&1 || FALTA+=("$p"); done
+    if [ "${#FALTA[@]}" -gt 0 ]; then faz sudo dnf install -y "${FALTA[@]}" || MANUAL+=("dnf install ${FALTA[*]}")
+    else info "todas presentes"; fi
+fi
+
 if $MUSICA; then
-    aviso "App de música (Sidera Música, AppImage)"
-    if [ -x "$MUSICA_DIR/$MUSICA_ARQ" ]; then info "já instalado: $MUSICA_ARQ"
-    elif $DRY; then info "[dry-run] baixaria $MUSICA_ARQ do Release $MUSICA_TAG para $MUSICA_DIR"
-    else
-        mkdir -p "$MUSICA_DIR"
-        if baixa_musica "$MUSICA_DIR/$MUSICA_ARQ"; then chmod +x "$MUSICA_DIR/$MUSICA_ARQ"; info "baixado do Release $MUSICA_TAG"
-        else MANUAL+=("app de música: não consegui baixar do Release $MUSICA_TAG (repositório privado: rode 'gh auth login' e de novo este script)"); fi
+    aviso "Sidera Música $MUSICA_VER (app e versão de terminal)"
+    if [ "$(rpm -q --qf '%{VERSION}' sidera-musica 2>/dev/null)" = "$MUSICA_VER" ]; then info "já instalado"
+    elif $DRY; then info "[dry-run] baixaria $MUSICA_ARQ de $MUSICA_GH ($MUSICA_TAG) e instalaria com o dnf"
+    elif baixa_release "$MUSICA_GH" "$MUSICA_TAG" "$MUSICA_ARQ" "$MUSICA_SHA" "$TMP_REL/$MUSICA_ARQ"; then
+        # o RPM do app já traz a versão de terminal: o pacote só dela sai, para não ficar uma cópia velha na frente
+        if rpm -q sidera-musica-tui >/dev/null 2>&1; then sudo dnf remove -y sidera-musica-tui; fi
+        if sudo dnf install -y "$TMP_REL/$MUSICA_ARQ"; then info "instalado: Sidera Música no menu, sidera-musica-tui (ou sm) no terminal"
+        else MANUAL+=("Sidera Música: o dnf não instalou o $MUSICA_ARQ (https://github.com/$MUSICA_GH/releases)"); fi
+    else MANUAL+=("Sidera Música: baixe o RPM em https://github.com/$MUSICA_GH/releases"); fi
+    # atalho antigo, da AppImage: ficaria na frente do atalho do RPM no menu
+    D="$HOME/.local/share/applications/sidera-musica.desktop"
+    if rpm -q sidera-musica >/dev/null 2>&1 && grep -qs '^Exec=.*/sidera-musica/Sidera-Musica\.AppImage' "$D"; then
+        faz rm -f "$D"; info "atalho da AppImage antiga removido (o arquivo ficou em ~/.local/opt/sidera-musica)"
     fi
-    if [ -x "$MUSICA_DIR/$MUSICA_ARQ" ] || $DRY; then
-        faz ln -sfn "$MUSICA_ARQ" "$MUSICA_DIR/Sidera-Musica.AppImage"
-        D="$HOME/.local/share/applications/sidera-musica.desktop"
-        $DRY || cat > "$D" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Sidera Música
-Comment=Player de música do Sidera
-Exec=$MUSICA_DIR/Sidera-Musica.AppImage %U
-Icon=multimedia-audio-player
-Terminal=false
-Categories=AudioVideo;Audio;Player;
-EOF
-        $DRY || { tem update-desktop-database && update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1; }
-        info "atalho no menu: Sidera Música"
+fi
+
+if $VESPER_FETCH; then
+    aviso "Vésper no terminal (vesper-fetch)"
+    VF_BIN="$HOME/.local/bin/vesper-fetch" VF_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/sidera/vesper-fetch.json"
+    # quem já escolheu o que aparece continua com a escolha; na primeira vez, a Vésper nos dois lugares
+    vf_escolha() { python3 -c 'import json,sys
+try: v = json.load(open(sys.argv[1])).get(sys.argv[2])
+except Exception: v = None
+print(v if v in ("vesper", "original", "nada") else "vesper")' "$VF_CONF" "$1"; }
+    VF=""
+    if confere "$VF_BIN" "$VF_SHA"; then info "já instalado"; VF="$VF_BIN"
+    elif $DRY; then info "[dry-run] baixaria $VF_ARQ de $VF_GH ($VF_TAG) para $VF_BIN"
+    elif baixa_release "$VF_GH" "$VF_TAG" "$VF_ARQ" "$VF_SHA" "$TMP_REL/$VF_ARQ"; then VF="$TMP_REL/$VF_ARQ"
+    else MANUAL+=("Vésper no terminal: rode 'gh auth login' (o repositório é privado) e depois ./instalar-sidera.sh --so-programas"); fi
+    if [ -n "$VF" ]; then   # põe também os blocos no ~/.zshrc, que o instalar.sh acabou de gravar
+        faz python3 "$VF" --instalar --inicio "$(vf_escolha inicio)" --ctrl-l "$(vf_escolha ctrl_l)" \
+            || MANUAL+=("Vésper no terminal: vesper-fetch ligar")
     fi
+fi
+
+if $SO_PROGRAMAS; then
+    [ "${#MANUAL[@]}" -eq 0 ] || { aviso "Ação manual"; printf '  • %s\n' "${MANUAL[@]}"; }
+    aviso "Fim. Abra um terminal novo. Registro: $LOG"
+    [ "${#MANUAL[@]}" -eq 0 ]; exit
 fi
 
 # ------------------------------------------------------------------ 8. o que fica para você

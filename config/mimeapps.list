@@ -2,7 +2,7 @@
 x-scheme-handler/claude-cli=claude-code-url-handler.desktop
 inode/directory=dev.noctalia.luciole.desktop
 image/png=org.gnome.Loupe.desktop
-image/jpeg=org.gnome.Loupe.desktop
+image/jpeg=sidera-galeria.desktop
 image/gif=org.gnome.Loupe.desktop
 image/webp=org.gnome.Loupe.desktop
 image/svg+xml=org.gnome.Loupe.desktop
@@ -30,3 +30,4 @@ x-scheme-handler/tonsite=userapp-AyuGram Desktop-K5HP03.desktop
 [Added Associations]
 x-scheme-handler/tg=userapp-AyuGram Desktop-B6JO03.desktop;
 x-scheme-handler/tonsite=userapp-AyuGram Desktop-K5HP03.desktop;
+image/jpeg=sidera-galeria.desktop;

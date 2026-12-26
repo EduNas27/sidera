@@ -315,13 +315,13 @@ source = "custom"
 wallpaper_scheme = "m3-content"
 
 [wallpaper.default]
-path = "@IMAGENS@/Wallpapers/sidera.png"
+path = "@IMAGENS@/Wallpapers/Vesper/azul-01-constelacao.jpg"
 
 [wallpaper.last]
-path = "@IMAGENS@/Wallpapers/sidera.png"
+path = "@IMAGENS@/Wallpapers/Vesper/azul-01-constelacao.jpg"
 
 [wallpaper.monitors.@SAIDA@]
-path = "@IMAGENS@/Wallpapers/sidera.png"
+path = "@IMAGENS@/Wallpapers/Vesper/azul-01-constelacao.jpg"
 
 [widget.sidera_rapido]
 glyph = "adjustments-horizontal"

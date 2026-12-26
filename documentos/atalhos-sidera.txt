@@ -84,6 +84,7 @@ TERMINAL (Kitty / zsh + starship)
                                 dentro de zsh). Liga/desliga: App → Terminal e shell
   → (seta direita) ............ aceita a sugestão em cinza (zsh-autosuggestions)
   cs .......................... o mesmo que Ctrl+L (alias)
+  sm .......................... abre o Sidera Música no terminal (? = teclas)
   pd / pdo / cr ............... ir para Downloads / Documentos / pasta pessoal
 
 TECLAS Fn
@@ -155,6 +156,7 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
   Outro PC, por pacotes ....... docs/pacotes-rpm.md; comando sidera-preparar
   Estilo do bloqueio .......... App → Tela de bloqueio → Estilo (Meu atual, Constelação)
   Papéis da Vésper ............ App → Papel de parede → Vésper, a mascote
+  Tela de boot (Órbita) ....... App → Sistema → Tela de boot (usar a do Sidera ou voltar à do sistema)
   Perfis, versões, validar .... App → Sobre e diagnóstico (perfil por notebook,
                                 exportar/importar, restaurar último funcionando)
   Menu "sidera": as mesmas telas; "/" busca. O resto: Configurações do Noctalia (Super+,).

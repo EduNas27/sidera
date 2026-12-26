@@ -24,6 +24,7 @@ alias pdo='cd ~/Documentos'
 alias cr='cd ~'
 alias vc='veracrypt'
 alias codex='npx @openai/codex'
+alias sm='sidera-musica-tui'
 
 # >>> Sidera: fastfetch e prompt (app Sidera → Terminal e shell; grava ~/.config/sidera/shell.conf)
 SIDERA_FF_ABRIR=1 SIDERA_FF_CTRL_L=1 SIDERA_PROMPT=sidera
