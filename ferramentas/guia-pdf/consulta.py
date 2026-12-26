@@ -216,14 +216,14 @@ App → Sobre e diagnóstico → Perfis: salvar, exportar <code>.json</code> e i
 | O app ficou difícil de usar | <code>Super+Shift+Enter</code> abre o menu de terminal |
 | Atualizei e algo do Sidera quebrou | Notificação do login → **Restaurar último funcionando**, ou App → Sobre e diagnóstico |
 | Quero voltar o sistema inteiro | App → Sistema → Backup: snapper e Btrfs Assistant |
-| A sessão não abre | <code>Ctrl+Alt+F3</code>, entrar e rodar <code>~/sidera-dotfiles/instalar.sh --so-configs</code> |
+| A sessão não abre | <code>Ctrl+Alt+F3</code>, entrar e rodar <code>~/Projetos/sidera-dotfiles/instalar.sh --so-configs</code> |
 | Microfone estourado na gravação | Baixe a entrada no painel de áudio da Central (~35%) |
 
 ### Onde fica cada coisa (para consulta)
 | O quê | Onde |
 |---|---|
-| Repositório (configs, scripts, docs, marca) | <code>~/sidera-dotfiles</code> |
-| Guias de ajuda (os mesmos do app) | <code>~/sidera-dotfiles/docs/</code> |
+| Repositório (configs, scripts, docs, marca) | <code>~/Projetos/sidera-dotfiles</code> |
+| Guias de ajuda (os mesmos do app) | <code>~/Projetos/sidera-dotfiles/docs/</code> |
 | Colinha de atalhos em texto | <code>~/Documentos/atalhos-sidera.txt</code> |
 | Ajustes próprios do Sidera | <code>~/.config/sidera/</code> |
 | Scripts e app | <code>~/.local/bin/</code> (<code>sidera</code>, <code>sidera-app</code>, <code>sidera_comum.py</code>) |
