@@ -413,6 +413,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 26/12/2026 | Apresentação do ecossistema em PDF 16:9 (19 telas): Sidera, Música, Galeria, Vésper, tela de boot, instalação e estado de cada peça | `ferramentas/guia-pdf/ecossistema.py` | `git revert` do commit | f98daf1 | [boot](docs/prints/2026-12-26-boot-ligar.webp) |
 | 26/12/2026 | Manual do Sidera Música no terminal em PDF (`SID-MUS-001`) e manual técnico 2.7, com o instalador completo, o Sidera Música e o `sm` | `docs/`; App → Ajuda | `git revert` do commit | ad5bbf7 | — |
 | 26/12/2026 | O `instalar-sidera.sh` instala o Sidera Música 1.3.2 em RPM, com a versão de terminal 1.2.0 (`sm`), no lugar da AppImage 1.2.0, e a Vésper no terminal, já ligada; arquivos conferidos por sha256; `--so-programas` atualiza só os dois; cursor do Kitty com rastro | Launcher → Sidera Música; terminal: `sm`; App → Terminal e shell | `sudo dnf remove sidera-musica`; `vesper-fetch original`; `git revert` do commit | ec80838 | — |
 | 26/12/2026 | Vésper como mascote no app, na TUI, na Galeria vazia e na capa dos PDFs; manual 2.6 | App → Sobre e diagnóstico; Sidera Galeria | `git revert` do commit | 04196b9 | [app](docs/prints/2026-12-26-mascote-app-sobre.webp), [Galeria](docs/prints/2026-12-26-mascote-galeria.webp) |
