@@ -10,5 +10,5 @@ for s in sidera-release sidera-logos sidera-musica; do
 done
 cp /tmp/r/RPMS/*/*.rpm /obra/repo/
 V=$(sed -n 's/^VERSAO=//p' /sidera/ferramentas/pacotes/gerar.sh)
-cp /rpms/sidera-"$V"-*.rpm /rpms/sidera-papeis-"$V"-*.rpm /rpms/sidera-firefox-"$V"-*.rpm /rpms/sidera-snapshots-"$V"-*.rpm /obra/repo/
+cp /rpms/sidera-"$V"-*.rpm /rpms/sidera-papeis-"$V"-*.rpm /rpms/sidera-firefox-"$V"-*.rpm /rpms/sidera-snapshots-"$V"-*.rpm /rpms/sidera-arte-vesper-"$V"-*.rpm /obra/repo/
 createrepo_c -q /obra/repo; ls -lh /obra/repo
