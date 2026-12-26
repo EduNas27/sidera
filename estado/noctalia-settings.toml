@@ -355,13 +355,13 @@ wallpaper_scheme = "m3-content"
     builtin_ids = [ "umbriel", "kitty", "luciole" ]
 
 [wallpaper.default]
-path = "@HOME@/.local/share/sidera/papeis/minha_imagem-1920x1080-ae5bd65d2579.png"
+path = "@HOME@/.local/share/sidera/papeis/minha_imagem-1920x1080-eb627f0e66b6.png"
 
 [wallpaper.last]
-path = "@HOME@/.local/share/sidera/papeis/minha_imagem-1920x1080-ae5bd65d2579.png"
+path = "@HOME@/.local/share/sidera/papeis/minha_imagem-1920x1080-eb627f0e66b6.png"
 
 [wallpaper.monitors.@SAIDA@]
-path = "@HOME@/.local/share/sidera/papeis/minha_imagem-1920x1080-ae5bd65d2579.png"
+path = "@HOME@/.local/share/sidera/papeis/minha_imagem-1920x1080-eb627f0e66b6.png"
 
 [widget.sidera_rapido]
 glyph = "adjustments-horizontal"
