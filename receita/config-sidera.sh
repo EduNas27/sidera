@@ -44,11 +44,13 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 	plymouth-set-default-theme sidera
 	# contas novas usam o zsh, como o Sidera espera
 	sed -i 's|^SHELL=.*|SHELL=/usr/bin/zsh|' /etc/default/useradd
-	# loja: Flathub completo; o Bazaar entra pelo Flatpak
+	# loja: Flathub completo; o Bazaar entra pelo Flatpak (SIDERA_FLATPAKS vem do pedido; vazio = sem loja)
+	if [ -n "$SIDERA_FLATPAKS" ]; then
 	install -d /etc/flatpak/remotes.d
 	curl -fsSL --retry 3 -o /etc/flatpak/remotes.d/flathub.flatpakrepo https://dl.flathub.org/repo/flathub.flatpakrepo
-	flatpak install --system --noninteractive -y flathub io.github.kolunmi.Bazaar
+	flatpak install --system --noninteractive -y flathub $SIDERA_FLATPAKS
 	flatpak list --system --columns=application,branch,size
+	fi
 
 	if [[ "$kiwi_profiles" == *"Live"* ]]; then
 		echo 'livesys_session="sidera"' > /etc/sysconfig/livesys

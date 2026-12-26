@@ -1,0 +1,126 @@
+# As peças que o programa sidera-iso deixa ligar e desligar. O resto da receita (receita/sidera.xml) entra sempre.
+# Peça nova: um bloco [[peca]] aqui e, se for pacote do Fedora ou do Terra, mais nada.
+#   pacotes = nomes de RPM · nosso = "sidera" (gerado do Sidera), "constelacao" ou "musica" · precisa = outras peças
+
+[[peca]]
+id = "papeis"
+grupo = "Sidera"
+nome = "Papéis de parede da Vésper"
+dica = "Os 52 papéis prontos (30 MB)"
+pacotes = ["sidera-papeis"]
+nosso = "sidera"
+
+[[peca]]
+id = "arte"
+grupo = "Sidera"
+nome = "Papéis da Vésper: montar os seus"
+dica = "Os desenhos em camadas (12 MB). Sem eles, a seção do app avisa que falta a arte"
+pacotes = ["sidera-arte-vesper"]
+nosso = "sidera"
+
+[[peca]]
+id = "constelacao"
+grupo = "Sidera"
+nome = "Constelação"
+dica = "O monitor de sistema"
+pacotes = ["constelacao"]
+nosso = "constelacao"
+
+[[peca]]
+id = "musica"
+grupo = "Sidera"
+nome = "Sidera Música"
+dica = "Janela e versão de terminal"
+pacotes = ["sidera-musica"]
+nosso = "musica"
+
+[[peca]]
+id = "firefox"
+grupo = "Internet"
+nome = "Firefox"
+pacotes = ["firefox"]
+
+[[peca]]
+id = "pagina"
+grupo = "Internet"
+nome = "Página inicial do Sidera"
+dica = "Na nova aba do Firefox; a pessoa liga no app"
+pacotes = ["sidera-firefox"]
+nosso = "sidera"
+precisa = ["firefox"]
+
+[[peca]]
+id = "vesktop"
+grupo = "Internet"
+nome = "Vesktop"
+dica = "Discord"
+pacotes = ["vesktop"]
+
+[[peca]]
+id = "qbittorrent"
+grupo = "Internet"
+nome = "qBittorrent"
+pacotes = ["qbittorrent"]
+
+[[peca]]
+id = "escritorio"
+grupo = "Programas"
+nome = "LibreOffice"
+dica = "Textos, planilhas e apresentações, em português"
+pacotes = ["libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "libreoffice-gtk4", "libreoffice-langpack-pt-BR"]
+
+[[peca]]
+id = "imagens"
+grupo = "Programas"
+nome = "Visualizador de imagens"
+pacotes = ["loupe"]
+
+[[peca]]
+id = "videos"
+grupo = "Programas"
+nome = "Reprodutor de vídeo"
+pacotes = ["showtime"]
+
+[[peca]]
+id = "pdf"
+grupo = "Programas"
+nome = "Leitor de PDF"
+pacotes = ["papers"]
+
+[[peca]]
+id = "calculadora"
+grupo = "Programas"
+nome = "Calculadora"
+pacotes = ["gnome-calculator"]
+
+[[peca]]
+id = "monitor"
+grupo = "Programas"
+nome = "Monitor do sistema do GNOME"
+pacotes = ["gnome-system-monitor"]
+
+[[peca]]
+id = "btop"
+grupo = "Programas"
+nome = "btop"
+dica = "Monitor no terminal"
+pacotes = ["btop"]
+
+[[peca]]
+id = "loja"
+grupo = "Sistema"
+nome = "Loja de aplicativos"
+dica = "Bazaar e Flathub"
+pacotes = []          # o flatpak fica: o instalador do Fedora precisa dele. Quem põe a loja é a SIDERA_FLATPAKS, em config-sidera.sh
+
+[[peca]]
+id = "impressora"
+grupo = "Sistema"
+nome = "Impressoras"
+pacotes = ["system-config-printer"]
+
+[[peca]]
+id = "scanner"
+grupo = "Sistema"
+nome = "Scanner"
+pacotes = ["simple-scan"]

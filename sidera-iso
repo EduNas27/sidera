@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""sidera-iso — monta a ISO do Sidera escolhendo o que vai nela.
+
+  sidera-iso                 abre a janela
+  sidera-iso pecas           lista as peças e o que está ligado
+  sidera-iso ligar PEÇA…     põe na ISO          sidera-iso desligar PEÇA…   tira da ISO
+  sidera-iso mais NOME…      pacote do Fedora ou do Terra, Flatpak (org.nome.App) ou arquivo .rpm
+  sidera-iso menos NOME…     tira um dos que você pôs a mais
+  sidera-iso conferir        diz se dá para gerar e o que mudou desde a última
+  sidera-iso gerar [--rapida]   gera aqui mesmo, mostrando o progresso (Ctrl+C cancela)
+  sidera-iso lista           ISOs prontas        sidera-iso mudou [N]        o que mudou na geração N
+  sidera-iso testar [N]      abre numa máquina virtual       sidera-iso apagar N   manda para a lixeira
+  sidera-iso atalho          põe "Sidera ISO" no menu de aplicativos e o comando no terminal
+"""
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "ferramentas"))
+import montador as m  # noqa: E402
+
+
+def listar():
+    e, grupo = m.escolhas(), ""
+    for p in m.pecas():
+        if p["grupo"] != grupo:
+            grupo = p["grupo"]
+            print(f"\n{grupo}")
+        print(f"  {' ' if p['id'] in e['desligadas'] else '✓'} {p['id']:<12} {p['nome']}{'  · ' + p['dica'] if p['dica'] else ''}")
+    print("\nA mais: " + (", ".join(e["extras"]) or "nada"))
+
+
+def conferir() -> int:
+    e = m.escolhas()
+    erros, avisos = m.conferir(e)
+    n = m.novidades()
+    v = m.versoes()
+    print("Sidera {sidera} · Constelação {constelacao} · Música {musica}".format(**{k: x or "não achei" for k, x in v.items()}))
+    if n["mudancas"]:
+        print(f"{len(n['mudancas'])} mudanças no Sidera desde a última ISO:")
+        print("\n".join(f"  · {x}" for x in n["mudancas"][:12]))
+    print("\n".join([f"AVISO  {a}" for a in avisos] + [f"ERRO   {x}" for x in erros]) or "Tudo certo.")
+    if not erros:
+        print("Pode gerar: sidera-iso gerar")
+    return bool(erros)
+
+
+def progresso():
+    while True:
+        time.sleep(1)
+        a = m.andamento()
+        if a["estado"] == "gerando":
+            print(f"\r{a['pct']:5.1f}%  {a['texto']:<32} {int(time.time() - a['comeco']) // 60:>3} min", end="", flush=True)
+
+
+def atalho():
+    link, desk = Path.home() / ".local/bin/sidera-iso", Path.home() / ".local/share/applications/local.sidera.Iso.desktop"
+    eu = Path(__file__).resolve()
+    if link.exists() and link.resolve() != eu:
+        sys.exit(f"já existe outro {link}; não mexi")
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.unlink(missing_ok=True)
+    link.symlink_to(eu)
+    desk.parent.mkdir(parents=True, exist_ok=True)
+    desk.write_text(f"[Desktop Entry]\nType=Application\nName=Sidera ISO\nComment=Monta a ISO do Sidera escolhendo o que vai nela\nExec={link}\nIcon=media-optical\nTerminal=false\n"
+                    "StartupWMClass=local.sidera.Iso\nCategories=System;\nKeywords=iso;sidera;instalador;pendrive;live;gerar;montar;\n")
+    print(f"Pronto: “Sidera ISO” no menu e o comando {link.name} no terminal.")
+
+
+def principal() -> int:
+    c, *r = sys.argv[1:] or ["janela"]
+    e = m.escolhas()
+    ultima = lambda: int(r[0]) if r else (m.historico() or [{"n": 0}])[0]["n"]  # noqa: E731
+    if c == "janela":
+        import janela
+        return janela.abrir()
+    if c == "pecas":
+        listar()
+    elif c in ("ligar", "desligar") and r:
+        nomes = {p["id"]: p["nome"] for p in m.pecas()}
+        for i in r:
+            if i not in nomes:
+                sys.exit(f"não há a peça “{i}”; veja: sidera-iso pecas")
+            for j in m.ligar(e, i, c == "ligar"):
+                print(f"{'Ligada' if c == 'ligar' else 'Desligada'} junto: {nomes[j]}")
+        m.guardar(e)
+        listar()
+    elif c in ("mais", "menos") and r:
+        for x in r:
+            if c == "mais":
+                try:
+                    x = m.conferir_extra(x)
+                except ValueError as ex:
+                    sys.exit(str(ex))
+                e["extras"] = list(dict.fromkeys([*e["extras"], x]))
+            elif x not in e["extras"]:
+                sys.exit(f"{x} não está na lista")
+            else:
+                e["extras"].remove(x)
+        m.guardar(e)
+        print("A mais: " + (", ".join(e["extras"]) or "nada"))
+    elif c == "conferir":
+        return conferir()
+    elif c == "gerar":
+        if "--rapida" in r:
+            e["compactar"] = "rapida"
+        if sys.stdout.isatty():
+            threading.Thread(target=progresso, daemon=True).start()
+        return m.gerar(e)
+    elif c == "lista":
+        for g in m.historico():
+            d = g["dados"]
+            print(f"{g['n']:>3}  {d['quando'].replace('T', ' ')}  {m.tamanho(g['tamanho']):>7}  {d.get('nota', '')}")
+    elif c == "mudou":
+        d = m.mudou(ultima())
+        if not d:
+            sys.exit("não há lista de pacotes para comparar")
+        for k in ("entrou", "saiu", "atualizou"):
+            print(f"{k.capitalize()} ({len(d[k])}):", *(d[k] or ["nada"]), sep="\n  ")
+    elif c == "testar":
+        ok, msg = m.testar(ultima())
+        print(msg)
+        return not ok
+    elif c == "apagar" and r:
+        ok, msg = m.apagar(int(r[0]))
+        print(msg)
+        return not ok
+    elif c == "atalho":
+        atalho()
+    else:
+        print(__doc__)
+        return c not in ("ajuda", "-h", "--help")
+    return 0
+
+
+if __name__ == "__main__":
+    os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+    sys.exit(principal())
