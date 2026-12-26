@@ -17,7 +17,7 @@ import tty
 import unicodedata
 from collections import deque
 
-from . import historico as hi, nucleo as n, vesper
+from . import historico as hi, maquina, nucleo as n, vesper
 from .programas import Programas, sinal, vivo
 
 A, L, T, D, B, V, G, O, C, R = "#7ea6ff", "#cfdcff", "#e6ecff", "#93a3d3", "#34447a", "#b69cff", "#ffdf9a", "#ffb08a", "#62d2de", "#ff4a5f"
@@ -637,7 +637,7 @@ class Terminal:
         q.grande(51 + e, 6, n.pct(m.cpu), "#ffffff", "#8fb0ff")
         u = m.linhas
         passo = 98 / max(1, len(u) - 1)
-        pts = [((52 + e) * 2 + 3 + i * passo, 57 - v * .28) for i, v in enumerate(u)]
+        pts = [((52 + e) * 2 + 3 + i * passo, 57 - v * .17) for i, v in enumerate(u)]
         for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
             for x in range(round(x1), round(x2)):
                 yy = y1 + (y2 - y1) * (x - x1) / (x2 - x1)
@@ -654,8 +654,8 @@ class Terminal:
                 q.limpa(c - 1, l - 1, 3, 1)
                 q.poe(c - (len(t) > 1), l - 1, t, L)
                 q.poe(c, 15, str(i + 1), D)
-        # base em raio X
-        ctr = cx * 2
+        # base em raio X, com as peças onde ficam no aparelho (a mesma planta da janela)
+        ctr, pl, info = cx * 2, maquina.planta(), maquina.pecas()
         meia = lambda y: 62 + 20 * (y - 70) / 46  # noqa: E731
         for y in range(17, 29):
             w = int(meia(y * 4 + 2)) - 1
@@ -663,53 +663,64 @@ class Terminal:
             q.pinta((ctr - w) // 2, y, w, 1, mistura("#121b3b", "#1e2a58", (y - 17) / 11))
         for a, b in (((-62, 70), (62, 70)), ((62, 70), (82, 116)), ((82, 116), (-82, 116)), ((-82, 116), (-62, 70)), ((-82, 118), (82, 118))):
             q.reta(ctr + a[0], a[1], ctr + b[0], b[1], "#8ea9ee" if a[1] != 118 else "#4a5fa3")
-        for j in range(4):
-            for i in range(26):
-                hw = meia(76 + j * 5)
-                q.ponto(ctr - hw + 6 + i * (hw * 2 - 12) / 25, 76 + j * 5, "#31427f")
-        fx, fy, giro = ctr - 43, 84, (time.time() * 1.3 if m.ventoinha else 0)
+
+        def lugar(u, t):
+            """(coluna, linha) com casas decimais, para um ponto da planta."""
+            y = 71 + 44 * t
+            return (ctr + u * (meia(y) - 3)) / 2, y / 4
+
+        def peca(b, cor, alt=None, lin=None):
+            (x1, y1), (x2, y2) = lugar(b[0], b[1]), lugar(b[2], b[3])
+            x1 = min(x1, lugar(b[0], b[3])[0]) if b[0] > 0 else x1
+            x, y = round(x1), lin or int(y1)
+            w, h = max(3, round(x2 - x1)), alt or max(1, round(y2 - y1))
+            q.limpa(x, y, w, h)
+            q.pinta(x, y, w, h, cor)
+            return x, y, w, h
+        if m.bat is not None:
+            x, y, w, h = peca(pl["bat"], "#0c1430", 5 if pl["real"] else 4)
+            for j in range(round(w * max(0, min(100, m.bat)) / 100)):
+                q.pinta(x + j, y, 1, h, "#c9683f" if m.descarregando and m.bat <= self.conf["bat"] else mistura("#3d62cc", "#7a70d8", j / w))
+            q.icone(x + 2, y + h // 2, "bat", "#ffffff")
+            q.poe(x + 5, y + h // 2, n.pct(m.bat), "#ffffff", True)
+            t = corta(info["bat"][0], w - 13)
+            q.poe(x + 11, y + h // 2, t, "#dbe6ff")
+        quente = mistura("#5b86f5", "#ff6a4d", max(0, min(1, ((m.temp or 40) - 50) / max(1, self.conf["calor"] - 50))))
+        u, t, *_ = pl["ventoinha"]
+        fx, fy = (v * k for v, k in zip(lugar(u, t), (2, 4)))
+        giro = time.time() * 1.3 if m.ventoinha else 0
+        tubo = [tuple(v * k for v, k in zip(lugar(*p), (2, 4))) for p in pl["tubo"]]
+        for a, b in zip(tubo, tubo[1:]):
+            q.reta(*a, *b, quente)
+            q.reta(a[0], a[1] + 1, b[0], b[1] + 1, quente)
         for i in range(90):
             a = i / 90 * math.tau
-            q.ponto(fx + math.cos(a) * 12, fy + math.sin(a) * 9.5, L)
+            q.ponto(fx + math.cos(a) * 12, fy + math.sin(a) * 8, L)
         for i in range(5):
             a = i / 5 * math.tau - 1.57 + giro
             for k in range(7, 20):
                 k /= 2
-                q.ponto(fx + math.cos(a + k * .07) * k, fy + math.sin(a + k * .07) * k * .8, A)
-
-        def peca(x, y, w, h, cor):
-            q.limpa(x + e, y, w, h)
-            q.pinta(x + e, y, w, h, cor)
-        quente = mistura("#5b86f5", "#ff6a4d", max(0, min(1, ((m.temp or 40) - 50) / max(1, self.conf["calor"] - 50))))
-        q.poe(63 + e, 20, "━━━━━━", quente)
-        peca(69, 19, 10, 4, "#2b3d80")
-        peca(70, 20, 4, 2, quente)
-        peca(75, 20, 3, 2, "#8d72e0")
-        q.icone(71 + e, 20, "cpu", "#ffffff")
-        for i, t in enumerate(self.modulos()[:2]):
-            peca(81, 19 + i * 2, 13, 1, "#3a5cc0")
-            q.icone(82 + e, 19 + i * 2, "mem", "#ffffff")
-            q.poe(86 + e, 19 + i * 2, t, "#ffffff", True)
-        peca(97, 19, 8, 1, "#1f7486")
-        q.icone(98 + e, 19, "wifi", "#ffffff")
-        q.poe(101 + e, 19, "rede", "#ffffff")
-        peca(97, 21, 11, 1, "#5b46a8")
-        q.icone(98 + e, 21, "disco", "#ffffff")
-        q.poe(101 + e, 21, f"SSD {m.disco_pct:.0f}%", "#ffffff", True)
-        q.poe(78 + e, 23, "●", R, True)
-        if m.bat is not None:
-            for i, x in enumerate((43, 67, 91)):
-                peca(x, 25, 22, 3, "#0c1430")
-                p = max(0, min(1, (m.bat - i * 33.34) / 33.33))
-                for j in range(round(22 * p)):
-                    q.pinta(x + e + j, 25, 1, 3, "#c9683f" if m.descarregando and m.bat <= self.conf["bat"] else mistura("#3d62cc", "#8a78ee", (i + j / 22) / 3))
-            q.icone(44 + e, 26, "bat", "#ffffff")
-            q.poe(47 + e, 26, n.pct(m.bat), "#ffffff", True)
-
-    def modulos(self):
-        if not hasattr(self, "_mods"):
-            self._mods = [f"{t // 1024 ** 3} GB" for t, _ in n._modulos()] or [f"{self.m.mem_total / 1024 ** 3:.0f} GB"]
-        return self._mods
+                q.ponto(fx + math.cos(a + k * .07) * k, fy + math.sin(a + k * .07) * k * .68, A)
+        x, y, w, h = peca((pl["cpu"][0] - .03, pl["cpu"][1], pl["gpu"][2] + .03, pl["cpu"][3]), "#2b3d80", 2, 18)
+        nome = info["cpu"][0].split()
+        q.poe(x + 1, y, corta(nome[0], w - 2), "#ffffff", True)
+        q.poe(x + 1, y + 1, corta(nome[1] if len(nome) > 1 else "", w - 2), "#ffffff")
+        for i, b in enumerate(pl["mem"]):
+            p = info["pentes"][i] if i < len(info["pentes"]) else None
+            if p or not (info["pentes"] or i):
+                x, y, w, h = peca(b, "#17605c", 1)
+                gb = f"{p['gb']} GB" if p else f"{m.mem_total / 1024 ** 3:.0f} GB"
+                q.poe(x, y, corta((p["marca"].split() or ["RAM"])[0] if p else "RAM", w - len(gb) - 1), "#ffffff", True)
+                q.dir(x + w - 1, y, gb, "#dbe6ff")
+        x, y, w, h = peca(pl["rede"], "#1f7486", 1)
+        w = max(w, 7)
+        q.limpa(x, y, w, 1)
+        q.pinta(x, y, w, 1, "#1f7486")
+        q.poe(x, y, corta(info["rede"][0].split()[0], w), "#ffffff", True)
+        x, y, w, h = peca(pl["disco"], "#5b46a8", 1)
+        q.poe(x + 1, y, corta(" ".join(info["disco"]), w - 1), "#ffffff", True)
+        if pl["real"]:
+            q.dir(cx + 38, 27, pl["nome"], D)
 
     # -- programas
     def tabela(self, x, y, w, h, rede):

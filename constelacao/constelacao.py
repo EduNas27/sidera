@@ -5,6 +5,7 @@
   constelacao terminal [tela]                        abre no terminal
   constelacao relatorio                              escreve o relatório de hardware
   constelacao registrar                              o serviço que anota com a janela fechada
+  constelacao registro [ligar|desligar]              liga ou desliga esse serviço; sem nada, diz como está
 """
 import os
 import sys
@@ -26,6 +27,14 @@ def main(a):
     elif a and a[0] == "registrar":
         from constelacao.historico import registrar
         registrar()
+    elif a and a[0] == "registro" and a[1:] in ([], ["ligar"], ["desligar"]):
+        from constelacao import historico
+        if not a[1:]:
+            print("ligado" if historico.registro_ligado() else "desligado")
+            return 0
+        ok, msg = historico.registro_definir(a[1] == "ligar")
+        print(msg)
+        return 0 if ok else 1
     elif a and a[0] == "terminal":
         from constelacao.terminal import abrir
         return abrir(a[1] if len(a) > 1 and a[1] in TELAS else "geral")

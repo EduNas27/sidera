@@ -175,6 +175,28 @@ class NoTerminal(unittest.TestCase):
         self.assertNotIn("\x1b", limpo("a\x1b]52;c;x\x07b"))
 
 
+class Maquina(unittest.TestCase):
+    UDEV = "\n".join(["MEMORY_DEVICE_0_SIZE=17179869184", "MEMORY_DEVICE_0_MANUFACTURER=Kingston", "MEMORY_DEVICE_0_PART_NUMBER=KF2666C16S4/16G",
+                      "MEMORY_DEVICE_0_TYPE=DDR4", "MEMORY_DEVICE_1_SIZE=8589934592", "MEMORY_DEVICE_1_MANUFACTURER=Unknown",
+                      "MEMORY_DEVICE_1_MODULE_MANUFACTURER_ID=Bank 2, Hex 0x94", "MEMORY_DEVICE_2_SIZE=0"])
+
+    def test_pentes(self):
+        from constelacao import maquina
+        r = maquina.pentes(self.UDEV)
+        self.assertEqual([(m["marca"], m["gb"]) for m in r], [("Kingston Fury", 16), ("SMART Modular", 8)])
+        self.assertEqual(maquina.pentes(""), [])
+
+    def test_plantas(self):
+        """Tudo dentro do aparelho, e nenhuma peça em cima de outra."""
+        from constelacao import maquina
+        for pl in (maquina.L14, maquina.COMUM):
+            bs = [pl[k] for k in ("cpu", "gpu", "rede", "disco", "bat")] + pl["mem"]
+            for i, (a, b, c, d) in enumerate(bs):
+                self.assertTrue(-1 <= a < c <= 1 and 0 <= b < d <= 1, (pl["nome"], i))
+                for e, f, g, h in bs[i + 1:]:
+                    self.assertFalse(a < g - 1e-9 and e < c - 1e-9 and b < h - 1e-9 and f < d - 1e-9, (pl["nome"], i, (e, f, g, h)))
+
+
 if __name__ == "__main__":
     import shutil
     try:
