@@ -23,7 +23,7 @@ M = R / "assets/marca"
 CAP = R / "capturas"
 
 VERSAO = "2.4"
-DATA = "25/12/2026"
+DATA = "26/12/2026"
 CODIGO = "SID-MAN-001"
 PLATAFORMA = "Fedora 45 · Noctalia 5.8 · Umbriel 1.1"
 
@@ -708,12 +708,11 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 | Versão | Data | Descrição |
 |---|---|---|
 | 2.4 | 26/12/2026 | Vésper no terminal: o que aparece ao abrir e no Ctrl+L, pelo app e pela TUI (393 opções) |
-| 2.3 | 25/12/2026 | Arquivos e mídia, editor da Sidera Galeria, aplicativos padrão e a Vésper como mascote (391 opções) |
+| 2.3 | 25/12/2026 | Arquivos e mídia, editor da Sidera Galeria, aplicativos padrão, Vésper como mascote (391 opções) |
 | 2.2 | 25/12/2026 | Interface com 293 opções, estilos prontos e volta ao padrão |
 | 2.1 | 20/12/2026 | Página inicial do Firefox (seção Navegador, `--sem-firefox`, arquivos); Firefox e ferramentas de PDF como dependências do instalador |
 | 2.0 | 20/12/2026 | Manual unificado: guia rápido + referência técnica em padrão corporativo; tela de login pelo instalador; limitação do idioma no login registrada |
-| 1.1 | 19/12/2026 | Guia rápido de consulta em PDF (ferramentas, atalhos, socorro) |
-| 1.0 | 19/12/2026 | Guias em Markdown (`docs/`), Ajuda do app e da TUI, guia ilustrado |
+| 1.0 e 1.1 | 19/12/2026 | Guias em Markdown (`docs/`), Ajuda do app e da TUI, guia ilustrado; guia rápido de consulta em PDF |
 
 ### Público-alvo
 | Perfil | Leitura recomendada |

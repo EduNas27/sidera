@@ -48,6 +48,7 @@ partes = [f"""<section class="pagina escura capa">{estrelas(23)}<div class="cent
 </div><div class="produto"><img src="{edunasc}"></div></section>"""]
 for n, s in enumerate(secoes, start=2):
     titulo, corpo = s.split("\n", 1)
+    corpo = re.sub(r"^\[[^\]]+\]\(prints/[^)]+\)\.\n", "", corpo, flags=re.M)      # link relativo não abre no PDF
     partes.append(f"""<section class="pagina"><div class="topo"><img src="{SIMB}"><span>{TITULO.upper()}</span></div>
 <div class="rotulo">{n - 1:02d}</div><h1 class="titulo">{titulo}</h1>{md.render(corpo)}
 <div class="rodape"><span>{CODIGO} · v{VERSAO} · {DATA}</span><span>{n:02d} / {total:02d}</span></div></section>""")
