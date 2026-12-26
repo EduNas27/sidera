@@ -9,4 +9,4 @@ files = [
 # Cores geradas pelo Noctalia a partir da paleta ativa:
 # sidera-colors.toml (template "umbriel_sidera") e noctalia.toml (template "umbriel", sempre por último).
 [include.optional]
-files = ["sidera-colors.toml", "sidera-teclados.toml", "noctalia.toml"]
+files = ["sidera-colors.toml", "sidera-teclados.toml", "sidera-vesper.toml", "noctalia.toml"]

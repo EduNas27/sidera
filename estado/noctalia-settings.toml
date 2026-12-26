@@ -6,10 +6,18 @@ ui_scale = 1.0
 [bar.default]
 center = [ "clock" ]
 end = [ "sidera_rapido", "tray", "keyboard_layout", "group:status", "notifications", "session" ]
-start = [ "launcher", "workspaces", "media" ]
+start = [ "launcher", "workspaces", "media", "vesper" ]
 
 [control_center]
 hidden_tabs = [ "system", "weather", "calendar", "screen-time", "power" ]
+shortcuts = [
+    { type = "wifi" },
+    { type = "bluetooth" },
+    { type = "notification" },
+    { type = "power_profile" },
+    { type = "nightlight" },
+    { type = "sidera/vesper:botao" }
+]
 show_shortcut_labels = false
 sidebar = "compact"
 sidebar_section = "compact"
@@ -25,10 +33,10 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
     visible = true
 
     [desktop_widgets.widget.sidera_autor]
-    box_height = 24.0
-    box_width = 127.98999786376953
-    cx = 528.489990234375
-    cy = 801.00006103515625
+    box_height = 30.0
+    box_width = 159.99000549316406
+    cx = 528.48797607421875
+    cy = 801.0
     output = "@SAIDA@"
     placement_height = 864.0
     placement_width = 1536.0
@@ -45,9 +53,9 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
         title = "— EduNasc"
 
     [desktop_widgets.widget.sidera_citacao]
-    box_height = 88.0
-    box_width = 415.989990234375
-    cx = 337.34002685546875
+    box_height = 110.0
+    box_width = 519.989990234375
+    cx = 337.33602905273438
     cy = 720.0
     output = "@SAIDA@"
     placement_height = 864.0
@@ -66,11 +74,10 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
         title = ""
 
     [desktop_widgets.widget.sidera_gif]
-    box_height = 96.0
-    box_width = 96.0
-    cx = 123.69000244140625
-    cy = 157.5
-    enabled = true
+    box_height = 120.0
+    box_width = 120.0
+    cx = 123.69599914550781
+    cy = 157.49600219726562
     output = "@SAIDA@"
     placement_height = 864.0
     placement_width = 1536.0
@@ -83,10 +90,10 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
         opacity = 0.90000000000000002
 
     [desktop_widgets.widget.sidera_midia]
-    box_height = 120.0
-    box_width = 380.0
-    cx = 1315.610107421875
-    cy = 147.75
+    box_height = 150.0
+    box_width = 475.010009765625
+    cx = 1315.6160888671875
+    cy = 147.75199890136719
     output = "@SAIDA@"
     placement_height = 864.0
     placement_width = 1536.0
@@ -102,10 +109,10 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
         layout = "horizontal"
 
     [desktop_widgets.widget.sidera_sistema]
-    box_height = 96.0
-    box_width = 240.0
-    cx = 1360.010009765625
-    cy = 432.00003051757812
+    box_height = 120.0
+    box_width = 300.0
+    cx = 1360.008056640625
+    cy = 432.0
     enabled = false
     output = "@SAIDA@"
     placement_height = 864.0
@@ -122,19 +129,27 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
         stat2 = "ram_pct"
 
 [lockscreen]
-wallpaper = "@IMAGENS@/Wallpapers/ChatGPT Image 1 de mar. de 2026, 17_36_05-recortada.png"
+blur_intensity = 0.0
+blurred_desktop = false
+tint_intensity = 0.0
+wallpaper = "@IMAGENS@/Wallpapers/Vesper/bloqueio-01-constelacao-vesper.jpg"
 
 [lockscreen_widgets]
 enabled = true
 schema_version = 2
 widget_order = [
-    "bloqueio_hora",
-    "bloqueio_data",
+    "constelacao_hora",
+    "constelacao_data",
+    "constelacao_pessoa",
+    "constelacao_marca",
+    "constelacao_musica",
+    "constelacao_ondas",
     "lockscreen-login-box@@SAIDA@",
+    "constelacao_suspender",
+    "constelacao_reiniciar",
+    "constelacao_desligar",
     "lockscreen-login-box@WL-1",
-    "lockscreen-login-box@HDMI-A-1",
-    "lockscreen-widget-0000000000000001",
-    "lockscreen-widget-0000000000000002"
+    "lockscreen-login-box@HDMI-A-1"
 ]
 
     [lockscreen_widgets.grid]
@@ -142,156 +157,175 @@ widget_order = [
     major_interval = 4
     visible = false
 
-    [lockscreen_widgets.widget.bloqueio_data]
-    box_height = 34.0
-    box_width = 380.0
-    cx = 258.62374877929688
-    cy = 249.75001525878906
-    output = "@SAIDA@"
-    placement_height = 864.0
-    placement_width = 1536.0
-    rotation = 0.0
-    type = "clock"
+    [lockscreen_widgets.widget]
+    constelacao_data = { box_height = 30.399999999999999, box_width = 272.0, cx = 201.59999999999999, cy = 208.0, enabled = true, output = "@SAIDA@", placement_height = 864.0, placement_width = 1536.0, rotation = 0.0, settings = { background = false, clock_style = "digital", color = "secondary", font_family = "Sidera Light", format = "{:%A, %d de %B}", shadow = false }, type = "clock" }
+    constelacao_desligar = { box_height = 38.399999999999999, box_width = 88.0, cx = 741.60000000000002, cy = 809.60000000000002, enabled = true, output = "@SAIDA@", placement_height = 864.0, placement_width = 1536.0, rotation = 0.0, settings = { command = "systemctl poweroff", font_family = "Outfit", glyph = "", label = "Desligar", variant = "ghost" }, type = "button" }
+    constelacao_hora = { box_height = 136.0, box_width = 352.0, cx = 217.59999999999999, cy = 124.8, enabled = true, output = "@SAIDA@", placement_height = 864.0, placement_width = 1536.0, rotation = 0.0, settings = { background = false, clock_style = "digital", color = "on_surface", font_family = "Sidera Thin", format = "{:%H:%M}", shadow = false }, type = "clock" }
+    constelacao_marca = { box_height = 28.800000000000001, box_width = 152.0, cx = 152.0, cy = 808.0, enabled = true, output = "@SAIDA@", placement_height = 864.0, placement_width = 1536.0, rotation = 0.0, settings = { background = false, image_path = "@HOME@/.local/share/sidera/bloqueio/marca.png", opacity = 1.0 }, type = "sticker" }
+    constelacao_musica = { box_height = 104.0, box_width = 320.0, cx = 648.0, cy = 572.79999999999995, enabled = true, output = "@SAIDA@", placement_height = 864.0, placement_width = 1536.0, rotation = 0.0, settings = { album_art_background = false, audio_visualizer = false, background = true, background_color = "surface_container", background_opacity = 0.45000000000000001, background_radius = 22.0, hide_when_no_media = true, layout = "horizontal" }, type = "media_player" }
+    constelacao_ondas = { box_height = 72.0, box_width = 320.0, cx = 648.0, cy = 704.0, enabled = true, output = "@SAIDA@", placement_height = 864.0, placement_width = 1536.0, rotation = 0.0, settings = { background = false, bands = 32, centered = true, mirrored = true, show_when_idle = false }, type = "audio_visualizer" }
+    constelacao_pessoa = { box_height = 51.200000000000003, box_width = 320.0, cx = 648.0, cy = 331.19999999999999, enabled = true, output = "@SAIDA@", placement_height = 864.0, placement_width = 1536.0, rotation = 0.0, settings = { background = false, image_path = "@HOME@/.local/share/sidera/bloqueio/pessoa.png", opacity = 1.0 }, type = "sticker" }
+    constelacao_reiniciar = { box_height = 38.399999999999999, box_width = 88.0, cx = 656.0, cy = 809.60000000000002, enabled = true, output = "@SAIDA@", placement_height = 864.0, placement_width = 1536.0, rotation = 0.0, settings = { command = "systemctl reboot", font_family = "Outfit", glyph = "", label = "Reiniciar", variant = "ghost" }, type = "button" }
+    constelacao_suspender = { box_height = 38.399999999999999, box_width = 104.0, cx = 562.39999999999998, cy = 809.60000000000002, enabled = true, output = "@SAIDA@", placement_height = 864.0, placement_width = 1536.0, rotation = 0.0, settings = { command = "systemctl suspend", font_family = "Outfit", glyph = "", label = "Suspender", variant = "ghost" }, type = "button" }
 
-        [lockscreen_widgets.widget.bloqueio_data.settings]
-        background = false
-        clock_style = "digital"
-        color = "secondary"
-        font_family = "Sidera Light"
-        format = "{:%A, %d de %B}"
-        shadow = true
+        [lockscreen_widgets.widget.bloqueio_data]
+        box_height = 34.0
+        box_width = 380.0
+        cx = 258.62374877929688
+        cy = 249.75001525878906
+        enabled = false
+        output = "@SAIDA@"
+        placement_height = 864.0
+        placement_width = 1536.0
+        rotation = 0.0
+        type = "clock"
 
-    [lockscreen_widgets.widget.bloqueio_hora]
-    box_height = 140.0
-    box_width = 380.0
-    cx = 258.62374877929688
-    cy = 146.25
-    output = "@SAIDA@"
-    placement_height = 864.0
-    placement_width = 1536.0
-    rotation = 0.0
-    type = "clock"
+            [lockscreen_widgets.widget.bloqueio_data.settings]
+            background = false
+            clock_style = "digital"
+            color = "secondary"
+            font_family = "Sidera Light"
+            format = "{:%A, %d de %B}"
+            shadow = true
 
-        [lockscreen_widgets.widget.bloqueio_hora.settings]
-        background = false
-        clock_style = "digital"
-        color = "on_surface"
-        font_family = "Sidera Thin"
-        format = "{:%H:%M}"
-        shadow = true
+        [lockscreen_widgets.widget.bloqueio_hora]
+        box_height = 140.0
+        box_width = 380.0
+        cx = 258.62374877929688
+        cy = 146.25
+        enabled = false
+        output = "@SAIDA@"
+        placement_height = 864.0
+        placement_width = 1536.0
+        rotation = 0.0
+        type = "clock"
 
-    [lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-1"]
-    box_height = 196.0
-    box_width = 810.0
-    cx = 960.0
-    cy = 898.0
-    output = "HDMI-A-1"
-    placement_height = 1080.0
-    placement_width = 1920.0
-    rotation = 0.0
-    type = "login_box"
+            [lockscreen_widgets.widget.bloqueio_hora.settings]
+            background = false
+            clock_style = "digital"
+            color = "on_surface"
+            font_family = "Sidera Thin"
+            format = "{:%H:%M}"
+            shadow = true
 
-        [lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-1".settings]
-        background_color = "surface_container"
-        background_opacity = 0.88
-        background_radius = 12.0
-        center_password_text = false
-        input_opacity = 1.0
-        input_radius = 6.0
-        layout = "regular"
-        show_caps_lock = true
-        show_keyboard_layout = true
-        show_login_button = true
-        show_media = true
-        show_media_controls = true
-        show_password_reveal = true
-        show_session_buttons = true
-        show_unlock_hint = true
-        show_weather = true
+        [lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-1"]
+        box_height = 196.0
+        box_width = 810.0
+        cx = 960.0
+        cy = 898.0
+        output = "HDMI-A-1"
+        placement_height = 1080.0
+        placement_width = 1920.0
+        rotation = 0.0
+        type = "login_box"
 
-    [lockscreen_widgets.widget."lockscreen-login-box@WL-1"]
-    box_height = 196.0
-    box_width = 810.0
-    cx = 640.0
-    cy = 538.0
-    output = "WL-1"
-    placement_height = 720.0
-    placement_width = 1280.0
-    rotation = 0.0
-    type = "login_box"
+            [lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-1".settings]
+            background_color = "surface_container"
+            background_opacity = 0.88
+            background_radius = 12.0
+            center_password_text = false
+            input_opacity = 1.0
+            input_radius = 6.0
+            layout = "regular"
+            show_caps_lock = true
+            show_keyboard_layout = true
+            show_login_button = true
+            show_media = true
+            show_media_controls = true
+            show_password_reveal = true
+            show_session_buttons = true
+            show_unlock_hint = true
+            show_weather = true
 
-        [lockscreen_widgets.widget."lockscreen-login-box@WL-1".settings]
-        background_color = "surface_container"
-        background_opacity = 0.88
-        background_radius = 12.0
-        center_password_text = false
-        input_opacity = 1.0
-        input_radius = 6.0
-        layout = "regular"
-        show_caps_lock = true
-        show_keyboard_layout = true
-        show_login_button = true
-        show_media = true
-        show_media_controls = true
-        show_password_reveal = true
-        show_session_buttons = true
-        show_unlock_hint = true
-        show_weather = true
+        [lockscreen_widgets.widget."lockscreen-login-box@WL-1"]
+        box_height = 196.0
+        box_width = 810.0
+        cx = 640.0
+        cy = 538.0
+        output = "WL-1"
+        placement_height = 720.0
+        placement_width = 1280.0
+        rotation = 0.0
+        type = "login_box"
 
-    [lockscreen_widgets.widget."lockscreen-login-box@@SAIDA@"]
-    box_height = 70.0
-    box_width = 380.0
-    cx = 768.0
-    cy = 371.25
-    output = "@SAIDA@"
-    placement_height = 864.0
-    placement_width = 1536.0
-    rotation = 0.0
-    type = "login_box"
+            [lockscreen_widgets.widget."lockscreen-login-box@WL-1".settings]
+            background_color = "surface_container"
+            background_opacity = 0.88
+            background_radius = 12.0
+            center_password_text = false
+            input_opacity = 1.0
+            input_radius = 6.0
+            layout = "regular"
+            show_caps_lock = true
+            show_keyboard_layout = true
+            show_login_button = true
+            show_media = true
+            show_media_controls = true
+            show_password_reveal = true
+            show_session_buttons = true
+            show_unlock_hint = true
+            show_weather = true
 
-        [lockscreen_widgets.widget."lockscreen-login-box@@SAIDA@".settings]
-        background_color = "surface_container"
-        background_opacity = 0.45000000000000001
-        background_radius = 22.0
-        center_password_text = true
-        input_opacity = 0.84999999999999998
-        input_radius = 16.0
-        layout = "compact"
-        show_caps_lock = true
-        show_keyboard_layout = false
-        show_login_button = true
-        show_media = false
-        show_media_controls = false
-        show_password_reveal = true
-        show_session_buttons = false
-        show_unlock_hint = true
-        show_weather = false
+        [lockscreen_widgets.widget."lockscreen-login-box@@SAIDA@"]
+        box_height = 51.200000000000003
+        box_width = 336.0
+        cx = 648.0
+        cy = 449.60000000000002
+        enabled = true
+        output = "@SAIDA@"
+        placement_height = 864.0
+        placement_width = 1536.0
+        rotation = 0.0
+        type = "login_box"
 
-    [lockscreen_widgets.widget.lockscreen-widget-0000000000000001]
-    box_height = 144.0
-    box_width = 336.0
-    cx = 773.0
-    cy = 514.0
-    output = "@SAIDA@"
-    placement_height = 864.0
-    placement_width = 1536.0
-    rotation = 0.0
-    type = "media_player"
+            [lockscreen_widgets.widget."lockscreen-login-box@@SAIDA@".settings]
+            background_color = "surface_container"
+            background_opacity = 0.0
+            background_radius = 22.0
+            center_password_text = true
+            input_opacity = 0.0
+            input_radius = 16.0
+            layout = "compact"
+            show_caps_lock = true
+            show_keyboard_layout = false
+            show_login_button = false
+            show_media = false
+            show_media_controls = false
+            show_password_reveal = false
+            show_session_buttons = false
+            show_unlock_hint = true
+            show_weather = false
 
-    [lockscreen_widgets.widget.lockscreen-widget-0000000000000002]
-    box_height = 128.0
-    box_width = 336.0
-    cx = 768.0
-    cy = 656.76953125
-    output = "@SAIDA@"
-    placement_height = 864.0
-    placement_width = 1536.0
-    rotation = 0.001338321715593338
-    type = "audio_visualizer"
+        [lockscreen_widgets.widget.lockscreen-widget-0000000000000001]
+        box_height = 144.0
+        box_width = 336.0
+        cx = 773.0
+        cy = 514.0
+        enabled = false
+        output = "@SAIDA@"
+        placement_height = 864.0
+        placement_width = 1536.0
+        rotation = 0.0
+        type = "media_player"
 
-        [lockscreen_widgets.widget.lockscreen-widget-0000000000000002.settings]
-        bands = 32
-        show_when_idle = true
+        [lockscreen_widgets.widget.lockscreen-widget-0000000000000002]
+        box_height = 128.0
+        box_width = 336.0
+        cx = 768.0
+        cy = 656.76953125
+        enabled = false
+        output = "@SAIDA@"
+        placement_height = 864.0
+        placement_width = 1536.0
+        rotation = 0.001338321715593338
+        type = "audio_visualizer"
+
+            [lockscreen_widgets.widget.lockscreen-widget-0000000000000002.settings]
+            bands = 32
+            show_when_idle = true
+
+[nightlight]
+force = true
 
 [notification]
 position = "top_right"
@@ -299,6 +333,9 @@ width = 360
 
     [notification.filter.sidera_8s]
     play_sound = true
+
+[plugins]
+enabled = [ "sidera/vesper" ]
 
 [shell]
 avatar_path = "@HOME@/.local/share/sidera/avatar.png"
@@ -313,6 +350,9 @@ avatar_path = "@HOME@/.local/share/sidera/avatar.png"
 custom_palette = "Sidera"
 source = "custom"
 wallpaper_scheme = "m3-content"
+
+    [theme.templates]
+    builtin_ids = [ "umbriel", "kitty", "luciole" ]
 
 [wallpaper.default]
 path = "@IMAGENS@/Wallpapers/Vesper/azul-01-constelacao.jpg"

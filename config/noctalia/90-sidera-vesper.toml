@@ -1,0 +1,4 @@
+# Mini Vésper na barra. Criado por sidera-vesper/instalar.sh e retirado por remover.sh.
+[widget.vesper]
+type = "sidera/vesper:mini"
+capsule = false

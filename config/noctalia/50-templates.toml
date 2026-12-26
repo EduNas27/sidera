@@ -1,9 +1,9 @@
 # Sidera — templates (Configurações → Templates).
-# Umbriel (bordas), Kitty e Luciole seguem a paleta. GTK/Qt ficam em modo escuro com as
+# Só Umbriel (bordas) e Kitty seguem a paleta. GTK/Qt ficam em modo escuro com as
 # cores originais dos apps (templates de GTK/Qt desligados, de propósito).
 [theme.templates]
 enable_builtin_templates = true
-builtin_ids = ["umbriel", "kitty", "luciole"]
+builtin_ids = ["umbriel", "kitty"]
 
 # Borda discreta (contorno da paleta) nas janelas sem foco e brilho azulado na sombra.
 [theme.templates.user.umbriel_sidera]
