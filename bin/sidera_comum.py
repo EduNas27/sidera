@@ -564,19 +564,32 @@ def editor_bloqueio() -> Resultado:
 BANNER_TAM = (1440, 600)       # 2,4:1, o formato do banner do rofi
 
 
-def recorte_banner(src: Path, hx: float = 1.0, vy: float = 1.0, z: float = 0.6):
-    """Recorte 2,4:1 de `src`: hx/vy = posição (0 início, 1 fim), z = fração da largura."""
-    from PIL import Image
-    with Image.open(src) as im:
-        im = im.convert("RGB")
-        W, H = im.size
-        cw = int(W * z)
-        ch = int(cw / 2.4)
-        if ch > H:
-            ch, cw = H, int(H * 2.4)
-        x = int((W - cw) * hx)
-        y = int((H - ch) * vy)
-        return im.crop((x, y, x + cw, y + ch)).resize(BANNER_TAM)
+def caixa_banner(W: int, H: int, hx: float, vy: float, z: float) -> tuple[int, int, int, int]:
+    """Caixa 2,4:1 (x, y, largura, altura) numa imagem W×H: hx/vy = posição (0 início, 1 fim), z = fração da largura."""
+    cw = int(W * z)
+    ch = int(cw / 2.4)
+    if ch > H:
+        ch, cw = H, int(H * 2.4)
+    return int((W - cw) * hx), int((H - ch) * vy), cw, ch
+
+
+def recorte_banner(src: Path, hx: float = 1.0, vy: float = 1.0, z: float = 0.6, caixa: tuple | None = None):
+    """Recorte 2,4:1 de `src` pela posição (hx, vy, z) ou, no modo livre, pela `caixa` em pixels da imagem."""
+    im = _abrir_rgb(src)
+    W, H = im.size
+    x, y, cw, ch = caixa or caixa_banner(W, H, hx, vy, z)
+    return im.crop((max(x, 0), max(y, 0), min(x + cw, W), min(y + ch, H))).resize(BANNER_TAM)
+
+
+def banner_livre(hx: str, vy: str, z: str) -> tuple[float, float, float]:
+    """Os três campos em % do modo livre da TUI → (hx, vy, z). ValueError com a explicação se não der."""
+    try:
+        h, v, larg = (float(t.strip().rstrip("%").replace(",", ".")) for t in (hx, vy, z))
+    except ValueError:
+        raise ValueError("Posição livre: use só números, em %.") from None
+    if not (0 <= h <= 100 and 0 <= v <= 100 and 8 <= larg <= 100):
+        raise ValueError("Posição livre: posições de 0 a 100% e largura de 8 a 100%.")
+    return h / 100, v / 100, larg / 100
 
 
 def previa_banner(src: Path, hx: float, vy: float, z: float) -> Path:
@@ -586,9 +599,9 @@ def previa_banner(src: Path, hx: float, vy: float, z: float) -> Path:
     return dst
 
 
-def aplicar_banner(src: Path, hx: float, vy: float, z: float) -> Resultado:
+def aplicar_banner(src: Path, hx: float, vy: float, z: float, caixa: tuple | None = None) -> Resultado:
     try:
-        recorte_banner(src, hx, vy, z).save(BANNER)
+        recorte_banner(src, hx, vy, z, caixa).save(BANNER)
     except (OSError, ImportError) as e:
         return False, f"erro: {e}"
     return True, commit(f"Banner do launcher: recorte de {src.name}")

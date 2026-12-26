@@ -516,7 +516,7 @@ class AreaRecorte(Gtk.Widget):
                 "ne": "nesw-resize", "sw": "nesw-resize"}
 
     def __init__(self, textura: Gdk.Texture, prop: float, ao_mudar):
-        super().__init__(hexpand=True, vexpand=True)
+        super().__init__(hexpand=True, vexpand=True, focusable=True)
         self.tex, self.prop, self.ao_mudar = textura, prop, ao_mudar
         self.W, self.H = textura.get_width(), textura.get_height()
         x, y, w, h = sc.caixa_central(self.W, self.H, prop)
@@ -531,6 +531,9 @@ class AreaRecorte(Gtk.Widget):
         mov = Gtk.EventControllerMotion()
         mov.connect("motion", lambda _c, x, y: self.set_cursor_from_name(self.CURSORES.get(self.alvo(x, y))))
         self.add_controller(mov)
+        tec = Gtk.EventControllerKey()
+        tec.connect("key-pressed", lambda _c, tecla, *_: self.tecla(Gdk.keyval_name(tecla)))
+        self.add_controller(tec)
         c = sc.cores()["sd-primaria"].lstrip("#")
         self.cor = tuple(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
@@ -555,7 +558,27 @@ class AreaRecorte(Gtk.Widget):
         ix, iy = self.para_imagem(px, py)
         return "move" if x <= ix <= x + w and y <= iy <= y + h else None
 
+    def tecla(self, nome: str) -> bool:
+        """Setas movem 1% da imagem; + e − mudam o tamanho pelo centro."""
+        x, y, w, h = self.ret
+        nome = (nome or "").removeprefix("KP_")
+        mov = {"Left": (-1, 0), "Right": (1, 0), "Up": (0, -1), "Down": (0, 1)}.get(nome)
+        if mov:
+            x, y = x + mov[0] * self.W * 0.01, y + mov[1] * self.H * 0.01
+        elif nome in ("plus", "equal", "Add", "minus", "Subtract"):
+            maior = min(self.W, self.H * self.prop)
+            nw = max(min(w * (1 / 1.04 if nome in ("minus", "Subtract") else 1.04), maior), min(self.W * 0.08, maior))
+            nh = nw / self.prop
+            x, y, w, h = x + (w - nw) / 2, y + (h - nh) / 2, nw, nh
+        else:
+            return False
+        self.ret = [min(max(x, 0), self.W - w), min(max(y, 0), self.H - h), w, h]
+        self.queue_draw()
+        self.ao_mudar(ao_vivo=True)
+        return True
+
     def comeca(self, _g, px, py):
+        self.grab_focus()
         self.modo, self.ini, self.p0 = self.alvo(px, py), list(self.ret), self.para_imagem(px, py)
 
     def arrasta(self, _g, dx, dy):
@@ -864,17 +887,27 @@ class Bloqueio(Secao):
 
 class Banner(Secao):
     TITULO, ICONE = "Banner do launcher", "view-wrapped-symbolic"
-    DICA = "A prévia já mostra o recorte no formato do banner (2,4:1)."
+    DICA = "A prévia já mostra o recorte no formato do banner (2,4:1). Use uma posição pronta ou arraste a moldura no modo Livre."
     POS_H = [("Esquerda", 0.0), ("Centro", 0.5), ("Direita", 1.0)]
     POS_V = [("Topo", 0.0), ("Meio", 0.5), ("Base", 1.0)]
     ZOOM = [("Largura 60%", 0.6), ("Largura 80%", 0.8), ("Largura 100%", 1.0)]
 
+    livre = False                                     # o modo escolhido continua ao importar ou trocar de imagem
+
     def construir(self):
         lista = sc.imagens_banner()
         self.src = lista[0] if lista else None
+        self.area = None
+        self.modo = Adw.ToggleGroup(halign=Gtk.Align.CENTER)
+        self.modo.add(Adw.Toggle(name="prontas", label="Posições prontas"))
+        self.modo.add(Adw.Toggle(name="livre", label="Livre"))
+        self.modo.set_active_name("livre" if self.livre else "prontas")
+        self.modo.connect("notify::active-name", lambda *_: self.trocar_modo())
+        self.corpo.append(self.modo)
+        prontas = caixa(espaco=12)
         self.previa = picture(sc.BANNER if sc.BANNER.exists() else None, 600, 250, "previa")
         self.previa.set_halign(Gtk.Align.CENTER)
-        self.corpo.append(self.previa)
+        prontas.append(self.previa)
         opcoes = caixa(False, halign=Gtk.Align.CENTER)
         self.dd = []
         for itens, ini in ((self.POS_H, 2), (self.POS_V, 2), (self.ZOOM, 0)):
@@ -884,12 +917,17 @@ class Banner(Secao):
             d.itens = itens
             self.dd.append(d)
             opcoes.append(d)
-        self.corpo.append(opcoes)
-        self.corpo.append(self.grade_imagens(lista, None, self.ver, w=160, h=90))
+        prontas.append(opcoes)
+        self.palco = caixa(espaco=8)                 # modo livre: refeito a cada imagem
+        self.pilha = Gtk.Stack(vhomogeneous=False)
+        self.pilha.add_named(prontas, "prontas")
+        self.pilha.add_named(self.palco, "livre")
+        self.corpo.append(self.pilha)
         bts = caixa(False, halign=Gtk.Align.CENTER)
         bts.append(botao("Recortar e aplicar", self.aplicar, "suggested-action", "pill"))
         bts.append(botao("Importar imagem…", lambda: self.importar("banner", self.importada), "pill"))
         self.corpo.append(bts)
+        self.corpo.append(self.grade_imagens(lista, None, self.ver, w=160, h=90))
         self.atualizar()
 
     def importada(self, p: Path):
@@ -905,13 +943,43 @@ class Banner(Secao):
         self.src = p
         self.atualizar()
 
+    def trocar_modo(self):
+        self.livre = self.modo.get_active_name() == "livre"
+        self.atualizar()
+
     def atualizar(self):
-        if self.src:
-            self.previa.set_filename(str(sc.previa_banner(self.src, *self.valores())))
+        self.pilha.set_visible_child_name("livre" if self.livre else "prontas")
+        if not self.src:
+            return
+        try:
+            if self.livre:
+                self.montar_livre()
+            else:
+                self.previa.set_filename(str(sc.previa_banner(self.src, *self.valores())))
+        except (OSError, GLib.Error) as e:
+            self.aviso(f"não consegui abrir essa imagem: {e}")
+
+    def montar_livre(self):
+        """A imagem inteira com a moldura do banner por cima, começando na posição pronta escolhida."""
+        exib, (self.largura_real, _) = sc.copia_exibicao(self.src)
+        self.area = AreaRecorte(Gdk.Texture.new_from_filename(str(exib)), sc.proporcao_destino("banner"),
+                                lambda ao_vivo=False: mini.queue_draw())
+        self.area.ret = list(sc.caixa_banner(self.area.W, self.area.H, *self.valores()))
+        self.area.set_vexpand(False)
+        self.area.set_size_request(460, 260)
+        mini = PreviaRecorte(self.area, 264)
+        mini.set_halign(Gtk.Align.CENTER)
+        while (f := self.palco.get_first_child()):
+            self.palco.remove(f)
+        self.palco.append(mini)
+        self.palco.append(self.area)
+        self.palco.append(rotulo("Arraste a moldura para qualquer ponto e puxe os cantos para o zoom. "
+                                 "No teclado: setas movem, + e − mudam o tamanho.", "dica", xalign=0.5, wrap=True))
 
     def aplicar(self):
         if self.src:
-            self.executar(sc.aplicar_banner, self.src, *self.valores())
+            caixa_ = self.area.caixa_real(self.largura_real) if self.livre and self.area else None
+            self.executar(sc.aplicar_banner, self.src, *self.valores(), caixa_)
 
 
 class CapturaAtalho(Adw.Dialog):
@@ -1735,7 +1803,7 @@ class Launcher(Secao):
             g.add(r)
         self.corpo.append(g)
         b = Adw.PreferencesGroup(title="Banner")
-        b.add(linha_botao("Imagem do banner", "recorte, posição e zoom",
+        b.add(linha_botao("Imagem do banner", "posições prontas ou livre, e zoom",
                           botao("Abrir", lambda: self.janela.selecionar("banner"), "flat")))
         self.corpo.append(b)
 

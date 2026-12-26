@@ -19,7 +19,7 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.theme import Theme
-from textual.widgets import (Button, Footer, Input, Label, ListItem, ListView,
+from textual.widgets import (Checkbox, Button, Footer, Input, Label, ListItem, ListView,
                              Log, Select, Static, Switch, TextArea)
 
 import sidera_comum as sc
@@ -138,17 +138,51 @@ class Banner(Sub):
                          allow_blank=False, id="vy")
             yield Select([("Largura 60%", 0.6), ("Largura 80%", 0.8), ("Largura 100%", 1.0)],
                          value=0.6, allow_blank=False, id="zoom")
-        yield Button("Recortar e aplicar", id="ok", variant="primary")
+        yield Checkbox("Posição livre, em %: horizontal (0 = esquerda), vertical (0 = topo) e largura", id="livre")
+        with Horizontal(classes="botoes"):
+            yield Input("50", placeholder="horizontal", id="livre-h", disabled=True)
+            yield Input("50", placeholder="vertical", id="livre-v", disabled=True)
+            yield Input("60", placeholder="largura", id="livre-z", disabled=True)
+        with Horizontal(classes="botoes"):
+            yield Button("Recortar e aplicar", id="ok", variant="primary")
+            yield Button("Ver prévia", id="previa", disabled=not em_kitty(),
+                         tooltip=None if em_kitty() else "precisa rodar dentro do kitty")
         yield from self.compose_importar()
 
-    @on(Button.Pressed, "#ok")
-    def ok(self):
+    @on(Checkbox.Changed, "#livre")
+    def trocar_modo(self, ev):
+        for c in ("#hx", "#vy", "#zoom"):
+            self.query_one(c, Select).disabled = ev.value
+        for c in ("#livre-h", "#livre-v", "#livre-z"):
+            self.query_one(c, Input).disabled = not ev.value
+
+    def valores(self) -> tuple[float, float, float]:
+        if self.query_one("#livre", Checkbox).value:
+            return sc.banner_livre(*(self.query_one(c, Input).value for c in ("#livre-h", "#livre-v", "#livre-z")))
+        return tuple(self.query_one(c, Select).value for c in ("#hx", "#vy", "#zoom"))
+
+    def com_valores(self, fn):
         i = self.indice()
         if i is None:
             return self.status("Escolha uma imagem.")
-        self.status(sc.aplicar_banner(self.lista[i], self.query_one("#hx", Select).value,
-                                      self.query_one("#vy", Select).value,
-                                      self.query_one("#zoom", Select).value))
+        try:
+            v = self.valores()
+        except ValueError as e:
+            return self.status(str(e))
+        fn(self.lista[i], *v)
+
+    @on(Button.Pressed, "#ok")
+    def ok(self):
+        self.com_valores(lambda p, *v: self.status(sc.aplicar_banner(p, *v)))
+
+    @on(Button.Pressed, "#previa")
+    def previa(self):
+        def mostrar(p, *v):
+            with self.app.suspend():
+                os.system("clear")
+                subprocess.run(["kitty", "+kitten", "icat", "--align", "left", str(sc.previa_banner(p, *v))])
+                input("\n  Enter para voltar ao menu… ")
+        self.com_valores(mostrar)
 
 
 class Gif(Sub):

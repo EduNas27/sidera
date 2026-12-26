@@ -48,7 +48,7 @@ sumir da barra: App → Barra e dock → Botão do Sidera → Pôr na barra.
 |---|---|
 | Papel de parede | Clicar numa miniatura aplica. Importar imagem: recortar, preencher, ajustar ou usar como está; o original não muda. Transição, encaixe e troca automática. |
 | Tela de bloqueio | Estilo (Meu atual ou Constelação, com ou sem a Vésper e os botões de energia), fundo com prévia, editor, aparência (desfoque, escurecer) e bloquear, apagar ou suspender sozinho. |
-| Banner do launcher | Imagem, posição e zoom do banner do topo do launcher. |
+| Banner do launcher | Imagem do topo do launcher: posições prontas ou modo Livre, em que você arrasta a moldura para qualquer ponto e puxa os cantos para o zoom (setas, + e − no teclado). No menu de terminal, os mesmos ajustes em %. |
 | Aparência | Estilos prontos (Sidera, Vidro, Macio, Foco, Leve), paleta e estilo das áreas. |
 | Tela e escala | Escala da tela e tamanho da interface, com prévia; luz noturna. |
 | Barra e dock | Altura, texto, cápsulas, margens, relógio, posição, esconder sozinha; itens de cada lado; dock opcional. |

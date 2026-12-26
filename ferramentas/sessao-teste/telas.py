@@ -14,6 +14,7 @@ BIN = Path(__file__).resolve().parents[2] / "bin"
 import sidera_comum as sc  # noqa: E402
 
 erros = []
+sc.BANNER = Path(os.environ["SIDERA_TESTE"]) / "launcher-banner.png"      # a pasta de imagens é a de verdade
 
 
 def confere(nome, ok, extra=""):
@@ -91,6 +92,37 @@ def app(pasta):
     girar(1.2)
     confere("a busca abre Mais opções", j.secoes["animacoes"].linhas["animacoes"]["a_mover"].dentro.get_expanded())
     foto("mais-opcoes")
+    j.selecionar("banner")
+    girar(.5)
+    b = j.secoes["banner"]
+    b.modo.set_active_name("livre")
+    b.ver(next((i for i in sc.imagens_banner() if i.name.startswith("azul-")), b.src))
+    girar(.5)
+    x, y, w, h = b.area.ret
+    b.area.comeca(None, *b.area.para_tela(x + w / 2, y + h / 2))
+    b.area.arrasta(None, -60, -20)
+    e = b.area.escala()[0]
+    confere("banner livre: arrastar move", abs(b.area.ret[0] - max(x - 60 / e, 0)) < 1 and b.area.ret[2] == w, b.area.ret)
+    for _ in range(40):
+        b.area.tecla("Left")
+        b.area.tecla("plus")
+    x, y, w, h = b.area.ret
+    confere("banner livre: teclado respeita a borda", min(x, y) >= 0 and x + w <= b.area.W + .01 and y + h <= b.area.H + .01, b.area.ret)
+    for _ in range(12):
+        b.area.tecla("minus")
+    b.area.tecla("Right")
+    foto("banner-livre")
+    b.aplicar()
+    girar(3)
+    from PIL import Image, ImageChops, ImageStat
+    real = b.area.caixa_real(b.largura_real)
+    certo = sc._abrir_rgb(b.src).crop((real[0], real[1], real[0] + real[2], real[1] + real[3])).resize(sc.BANNER_TAM)
+    feito = Image.open(sc.BANNER) if sc.BANNER.exists() else None
+    confere("banner livre: grava o pedaço escolhido", bool(feito) and max(ImageStat.Stat(ImageChops.difference(feito, certo)).mean) < 1, real)
+    b.modo.set_active_name("prontas")
+    girar(.4)
+    confere("banner: volta às posições prontas", b.pilha.get_visible_child_name() == "prontas")
+    foto("banner-prontas")
     j.ir_para("aparencia", "estilos")
     j.secoes["aparencia"].usar_estilo("macio")
     girar(9)
@@ -127,6 +159,23 @@ async def tui():
                 await p.pause()
             except Exception as e:                       # noqa: BLE001
                 confere(f"tui {k}", False, repr(e)[:200])
+        a.push_screen(m.Banner())
+        await p.pause()
+        t = a.screen
+        t.query_one("#lista").index = 0
+        t.query_one("#livre").value = True
+        await p.pause()
+        t.query_one("#livre-h").value, t.query_one("#livre-z").value = "33,5", "45%"
+        confere("tui banner livre: lê os campos", t.valores() == (.335, .5, .45) and t.query_one("#hx").disabled, t.valores())
+        t.ok()
+        confere("tui banner livre: grava", sc.BANNER.exists())
+        t.query_one("#livre-h").value = "140"
+        t.ok()
+        confere("tui banner livre: recusa fora da faixa", "0 a 100" in str(t.query_one("#status").render()))
+        if pasta:
+            a.save_screenshot(str(pasta / "tui-banner.svg"))
+        a.pop_screen()
+        await p.pause()
         a.push_screen(m.tela_do_grupo("vidro")())
         await p.pause()
         a.screen.query_one("#aj-v_raio").value = "9"
