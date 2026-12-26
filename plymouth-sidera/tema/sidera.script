@@ -8,6 +8,8 @@ meio = L / 2;  alto = (A - 1080 * e) / 2;
 modo = Plymouth.GetMode();
 saindo = 0;
 if (modo == "shutdown" || modo == "reboot") saindo = 1;
+atualizando = 0;
+if (modo == "updates" || modo == "system-upgrade" || modo == "firmware-upgrade") atualizando = 1;
 
 fun px(x) { return Math.Int(global.meio + (x - 960) * global.e); }
 fun py(y) { return Math.Int(global.alto + y * global.e); }
@@ -40,17 +42,88 @@ for (i = 0; i < N; i++) {
     orbita[i].r = 1 + ((i * 5) % 7 - 3) * 0.05;
 }
 
+# --- desligar: as estrelinhas entram na estrela, ela fecha os olhos e some; a estrela apaga por último
+olhos = Sprite();  so = Sprite();  apagada = Sprite();  veu = Sprite();
+if (saindo) {
+    olhos = peca(imagem("olhos"), 809, 174, 12, 0);
+    veu = peca(Image("preto.png").Scale(Math.Int(784 * e), Math.Int(900 * e)), 538, 38, 14, 0);
+    so = peca(imagem("estrela-so"), 705, 363, 21, 0);
+    for (i = N; i < 24; i++) {                                     # mais estrelas do que na órbita
+        t = (0.3 + 0.12 * (i % 3)) * e;
+        im = estrela.Scale(Math.Int(38 * t), Math.Int(38 * t));
+        orbita[i].s = Sprite(im);  orbita[i].s.SetZ(20);  orbita[i].s.SetOpacity(0);
+        orbita[i].m = im.GetWidth() / 2;  orbita[i].f = i * 2.4;  orbita[i].r = 0.5 + (i % 5) * 0.13;
+    }
+}
+RITMO = 1.4;                                                       # a cena tem 6 s; o PC desliga em uns 4 s
+fun passo(v, de, ate) {                                            # vai de 0 a 1 entre dois instantes, suave
+    v = (v - de) / (ate - de);  if (v < 0) v = 0;  if (v > 1) v = 1;
+    return v * v * (3 - 2 * v);
+}
+fun desenhar_saida(t) {
+    global.aberta.SetOpacity(1);  global.olhos.SetOpacity(passo(t, 2.6, 3.05));
+    global.veu.SetOpacity(passo(t, 3.2, 4.5));                     # um véu preto: apagar as duas camadas mostraria uma sob a outra
+    c = t - 4.8;  if (c < 0) c = -c;
+    pisca = 1;  if (c < 0.35) pisca = 0.65 + c;
+    global.so.SetOpacity(passo(t, 2.7, 3.3) * pisca * (1 - passo(t, 5.2, 5.9)));
+    global.marca.SetOpacity(1 - passo(t, 4.8, 5.6));
+    global.estado.SetOpacity(passo(t, 0, 0.4) * (1 - passo(t, 3.3, 4.3)));
+    for (i = 0; i < 24; i++) {
+        o = global.orbita[i];
+        p = t / (2.1 + 0.03 * i);  if (p > 1) p = 1;
+        raio = o.r * (1 - p * p);  a = o.f + t * 0.7 + p * p * 2;
+        x = Math.Cos(a) * 225 * raio;  y = Math.Sin(a) * 58 * raio;
+        op = 1;  if (y < 0) op = 0.45;
+        if (p > 0.85) op = op * (1 - p) / 0.15;
+        o.s.SetX(Math.Int(global.meio + x * global.e - o.m));
+        o.s.SetY(Math.Int(global.alto + (618 + 14 * (1 - p) + y - x * 0.17) * global.e - o.m));
+        o.s.SetOpacity(op);
+    }
+}
+
+# --- atualizar: um anel de 24 estrelas que acendem conforme a porcentagem
+ANEL = 24;  feito = 0;  aceso = 0;  montado = 0;
+fun montar_anel() {
+    global.montado = 1;  global.atualizando = 1;
+    for (i = 0; i < global.N; i++) global.orbita[i].s.SetOpacity(0);
+    global.fechada.SetOpacity(0);
+    global.apagada = peca(imagem("estrela-apagada"), 599, 341, 11, 0);
+    for (i = 0; i < global.ANEL; i++) {
+        k = (1.0 + 0.3 * (i % 2)) * global.e;
+        im = global.estrela.Scale(Math.Int(38 * k), Math.Int(38 * k));
+        global.anel[i].s = Sprite(im);  global.anel[i].s.SetZ(20);  global.anel[i].s.SetOpacity(0);
+        global.anel[i].m = im.GetWidth() / 2;
+    }
+}
+fun desenhar_atualizacao(t, luz) {
+    if (!global.montado) montar_anel();
+    alvo = global.feito * global.ANEL / 100;
+    if (global.aceso < alvo) { global.aceso += 0.06;  if (global.aceso > alvo) global.aceso = alvo; }
+    c = t - Math.Int(t / 3) * 3 - 1.5;  if (c < 0) c = -c;
+    apaga = 1 - passo(c, 0.15, 0.5);
+    global.aberta.SetOpacity(luz);  global.apagada.SetOpacity(luz * apaga);
+    global.marca.SetOpacity(luz);   global.marca_apagada.SetOpacity(luz * apaga);
+    for (i = 0; i < global.ANEL; i++) {
+        o = global.anel[i];
+        a = i * 6.28318 / global.ANEL - 0.5 + t * 0.05;
+        y = Math.Sin(a);
+        brilho = global.aceso - i;  if (brilho < 0) brilho = 0;  if (brilho > 1) brilho = 1;
+        op = 0.14 + 0.86 * brilho;  if (y < 0) op = op * 0.55;
+        o.s.SetX(Math.Int(global.meio + Math.Cos(a) * 348 * global.e - o.m));
+        o.s.SetY(Math.Int(global.alto + (620 + y * 106) * global.e - o.m));
+        o.s.SetOpacity(op * luz);
+    }
+}
+
 quadro = 0;  ultimo = -1;  ultima_luz = -1;
 fun desenhar() {
     global.quadro++;
     t = global.quadro / 50;
+    if (global.saindo) { desenhar_saida(t * global.RITMO);  return; }
     luz = t / 0.6;  if (luz > 1) luz = 1;                          # entra suave
-    apaga = 0;
-    if (global.saindo) { apaga = 1;  luz = 1 - t / 5;  if (luz < 0) luz = 0; }
-    else {
-        c = t - Math.Int(t / 3) * 3 - 1.5;  if (c < 0) c = -c;     # uma piscada a cada 3 s
-        if (c < 0.55) { apaga = (0.55 - c) / 0.35;  if (apaga > 1) apaga = 1;  apaga = apaga * apaga * (3 - 2 * apaga); }
-    }
+    if (global.atualizando) { desenhar_atualizacao(t, luz);  return; }
+    c = t - Math.Int(t / 3) * 3 - 1.5;  if (c < 0) c = -c;         # uma piscada a cada 3 s
+    apaga = 1 - passo(c, 0.2, 0.55);
     if (apaga != global.ultimo || luz != global.ultima_luz) {
         global.aberta.SetOpacity(luz);   global.fechada.SetOpacity(luz * apaga);
         global.marca.SetOpacity(luz);    global.marca_apagada.SetOpacity(luz * apaga);
@@ -117,7 +190,8 @@ estado = Sprite();  estado.SetZ(30);
 if (modo == "shutdown") { im = imagem("desligando");  estado.SetImage(im);  centrar(estado, im, 880); }
 if (modo == "reboot") { im = imagem("reiniciando");  estado.SetImage(im);  centrar(estado, im, 880); }
 fun atualizar(quanto) {
-    q = Math.Int(quanto);
+    q = Math.Int(quanto);  if (q > 100) q = 100;
+    global.feito = q;  global.atualizando = 1;
     if (!global.pct) {
         global.pct = 1;
         global.at.im = imagem("atualizando");  global.at.s = Sprite(global.at.im);  global.at.s.SetZ(30);
@@ -126,8 +200,13 @@ fun atualizar(quanto) {
         for (i = 0; i < 4; i++) { global.dig[i] = Sprite();  global.dig[i].SetZ(30); }
         im = imagem("nao-desligue");  global.nd = Sprite(im);  global.nd.SetZ(30);  centrar(global.nd, im, 916);
     }
+    if (q == 100) {                                                # terminou: some a porcentagem
+        im = imagem("pronto");  global.at.s.SetImage(im);  centrar(global.at.s, im, 880);
+        for (i = 0; i < 4; i++) global.dig[i].SetOpacity(0);
+        global.nd.SetOpacity(0);  return;
+    }
+    global.at.s.SetImage(global.at.im);  global.nd.SetOpacity(1);
     k = 0;
-    if (q >= 100) { lista[k] = 1; k++; }
     if (q >= 10) { lista[k] = Math.Int(q / 10) % 10; k++; }
     lista[k] = q % 10; k++;
     lista[k] = 10; k++;
@@ -143,6 +222,7 @@ fun atualizar(quanto) {
     }
 }
 Plymouth.SetSystemUpdateFunction(atualizar);
+if (atualizando) atualizar(0);
 
 recado = Sprite();  recado.SetZ(32);
 fun mensagem(texto) {
