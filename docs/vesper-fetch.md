@@ -142,8 +142,12 @@ e **Ctrl+L limpa e mostra o fastfetch** só valem quando a escolha é o Fastfetc
 ### Instalar ou atualizar
 
 O programa é um arquivo só, `vesper-fetch.pyz`. O código-fonte fica no repositório da Vésper
-(`EduNas27/sidera-vesper`, pasta `vesper-fetch/`), não no do Sidera. Na pasta onde está o arquivo:
+(`EduNas27/sidera-vesper`, pasta `vesper-fetch/`), não no do Sidera.
 
+**Baixar:** [Release vesper-fetch 4](https://github.com/EduNas27/sidera-vesper/releases/tag/vesper-fetch-v4).
+O repositório é privado: entre no GitHub com uma conta que tenha acesso. Pelo terminal, com o `gh` conectado:
+
+    gh release download vesper-fetch-v4 -R EduNas27/sidera-vesper
     python3 vesper-fetch.pyz --instalar
     vesper-fetch menu
 
