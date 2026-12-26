@@ -117,8 +117,8 @@ Depois, reinicie e entre escolhendo **Umbriel**. Detalhes por distro em [Instala
 <td width="96" align="center"><img src="assets/marca/Sidera/Icone-app/sidera-icone-64.png" width="56" alt=""></td>
 <td>
 
-**[Sidera — Manual técnico e guia rápido (PDF)](docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf)** · `SID-MAN-001` v2.7<br>
-21 páginas em padrão corporativo: controle do documento, resumo executivo, **guia rápido de operação**
+**[Sidera — Manual técnico e guia rápido (PDF)](docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf)** · `SID-MAN-001` v2.8<br>
+24 páginas em padrão corporativo: controle do documento, resumo executivo, **guia rápido de operação**
 (ferramentas, atalhos, tarefas, socorro) e **referência técnica** (arquitetura, componentes, mapa de
 arquivos, gestão de configuração, implantação, segurança e PAM, níveis de recuperação, diagnóstico,
 limitações conhecidas, glossário). Gerado por `ferramentas/guia-pdf/manual.py`.
@@ -427,6 +427,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 26/12/2026 | Manual técnico 2.8 em PDF (24 páginas): Papéis da Vésper, Constelação e pacotes RPM; inventário, arquivos e limitações revistos | [PDF](docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf); `ferramentas/guia-pdf/manual.py` | `git revert` do commit | HASH | — |
 | 26/12/2026 | Apresentação do ecossistema em PDF atualizada e publicada no repositório (22 telas): entram o Constelação, os Papéis da Vésper e os pacotes 1.0.9 | [PDF](docs/Sidera%20%E2%80%94%20Apresenta%C3%A7%C3%A3o%20do%20ecossistema.pdf); `ferramentas/guia-pdf/ecossistema.py` | `git revert` do commit | 62c7912 | [Constelação](docs/prints/2026-12-26-constelacao-visao-geral.webp) |
 | 26/12/2026 | Pacotes RPM publicados no Release Sidera 1.0.9, com os Papéis da Vésper e o Constelação 0.2.0 | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.0.9); [Instalação](#fedora) | `sudo dnf remove sidera constelacao` | 8068005 | — |
 | 26/12/2026 | Constelação 0.2.0: o desenho é o notebook de verdade, com a marca e o lugar de cada peça; atalho, entrada no app e na TUI, instalador e ISO | `Ctrl+Shift+Esc`; App → Sistema → Constelação; TUI → Constelação | `git revert` do commit | 7069d6b | [janela](constelacao/capturas/janela-visao-geral.webp) |
