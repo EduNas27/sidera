@@ -47,6 +47,7 @@ sumir da barra: App → Barra e dock → Botão do Sidera → Pôr na barra.
 | Seção | O que dá para fazer |
 |---|---|
 | Papel de parede | Clicar numa miniatura aplica. Importar imagem: recortar, preencher, ajustar ou usar como está; o original não muda. Transição, encaixe e troca automática. |
+| Papéis da Vésper | Seis modelos montados na resolução da sua tela: troque roupa, expressão, texto ou o fundo; Usar na área de trabalho, Voltar ao de antes e Salvar imagem (monitor, celular ou a medida que você digitar). |
 | Tela de bloqueio | Estilo (Meu atual ou Constelação, com ou sem a Vésper e os botões de energia), fundo com prévia, editor, aparência (desfoque, escurecer) e bloquear, apagar ou suspender sozinho. |
 | Banner do launcher | Imagem do topo do launcher: posições prontas ou modo Livre, em que você arrasta a moldura para qualquer ponto e puxa os cantos para o zoom (setas, + e − no teclado). No menu de terminal, os mesmos ajustes em %. |
 | Aparência | Estilos prontos (Sidera, Vidro, Macio, Foco, Leve), paleta e estilo das áreas. |
@@ -231,6 +232,15 @@ As preferências ficam em **App → Arquivos e mídia → Sidera Galeria**.
 A Vésper tem 50 papéis de parede em **App → Papel de parede**, nos grupos Vésper, Natal e Yandere. Mais dois
 fundos feitos para o bloqueio aparecem só em **Tela de bloqueio**. Ela também recebe você em **App → Sobre e
 diagnóstico**, na Galeria quando a pasta está vazia, na tela de boot, na capa dos guias em PDF e, se quiser, no terminal. A companheira de tela é um pacote à parte e opcional.
+
+### Papéis montados
+
+**App → Papéis da Vésper** (no menu do terminal, "Papéis da Vésper"). Funciona sem internet e sem a companheira instalada: só precisa dos desenhos dela.
+
+- **Modelos:** Luar, Natal, Lado B, Duas Vésper, Moldura e Minha imagem. Suas trocas ficam guardadas em cada um; **Voltar ao modelo original** desfaz.
+- **Usar na área de trabalho:** em todos os monitores ou em um só. O bloqueio e o login não mudam.
+- **Voltar ao de antes:** devolve o papel anterior. Clicar de novo desfaz a volta.
+- **Sem borrar:** o desenho dela nunca é ampliado. Numa tela 4K ela aparece menor, e o app avisa.
 
 ## Bloqueio Constelação
 

@@ -22,6 +22,7 @@ from textual.theme import Theme
 from textual.widgets import (Checkbox, Button, Footer, Input, Label, ListItem, ListView,
                              Log, Select, Static, Switch, TextArea)
 
+import sidera_papeis as sp
 import sidera_comum as sc
 
 
@@ -121,6 +122,110 @@ class Papel(Sub):
                 print(f"\n  {p.name}")
                 subprocess.run(["kitty", "+kitten", "icat", "--align", "left", str(p)])
             input("\n  Enter para voltar ao menu… ")
+
+
+class PapeisVesper(Sub):
+    TITULO = "Papéis da Vésper"
+
+    def compose_corpo(self):
+        self.modelos = sp.modelos() if sp.roupas() else []
+        self.tamanhos = {"monitor": sp.telas()[0][1:], "celular": sp.CELULAR}
+        if not self.modelos:
+            yield Label("Falta a arte da Vésper: instale o pacote sidera-arte-vesper (só os desenhos).", classes="aviso")
+        self.atual = self.modelos[0][0] if self.modelos else ""
+        yield Label("Escolha o modelo; a troca de roupa, expressão, texto e fundo fica guardada nele.", classes="dica")
+        yield ListView(*[ListItem(Label(n)) for _, n in self.modelos], id="lista")
+        with Horizontal(classes="botoes"):
+            yield Select([(n, k) for k, n in sp.roupas()], prompt="Roupa", id="pv-roupa")
+            yield Select([(n, k) for k, n in sp.expressoes()], prompt="Expressão", id="pv-expressao")
+            yield Input(placeholder="texto (vazio = sem texto)", id="pv-texto")
+            yield Input(placeholder="fundo: ~/Imagens/foto.jpg", id="pv-imagem")
+        with Horizontal(classes="botoes"):
+            yield Select([("Todos os monitores", "")] + [(f"{n} ({w}x{h})", n) for n, w, h in sp.telas()], value="", allow_blank=False, id="pv-saida")
+            yield Button("Usar na área de trabalho", id="pv-usar", variant="primary", disabled=not self.modelos)
+            yield Button("Voltar ao de antes", id="pv-voltar")
+            yield Button("Modelo original", id="pv-original")
+        with Horizontal(classes="botoes"):
+            yield Input("monitor", placeholder="monitor, celular ou 2560x1440", id="pv-medida")
+            yield Input(placeholder="salvar em (vazio = Imagens)", id="pv-destino")
+            yield Button("Salvar imagem", id="pv-salvar", disabled=not self.modelos)
+            yield Button("Ver prévia", id="pv-previa", disabled=not (self.modelos and em_kitty()),
+                         tooltip=None if em_kitty() else "precisa rodar dentro do kitty")
+
+    def on_mount(self):
+        self.mostrar()
+
+    def mostrar(self):
+        """Põe nos campos o que vale no modelo escolhido; o que ele não tem fica apagado."""
+        if not self.modelos:
+            return
+        v = sp.escolhas(self.atual)
+        for c in ("roupa", "expressao"):
+            self.query_one(f"#pv-{c}", Select).value = v[c]
+        for c in ("texto", "imagem"):
+            campo = self.query_one(f"#pv-{c}", Input)
+            campo.disabled, campo.value = c not in v, v.get(c) or ""
+
+    @on(ListView.Highlighted, "#lista")
+    def outro_modelo(self, ev):
+        i = self.indice()
+        if i is not None and self.modelos[i][0] != self.atual:
+            self.atual = self.modelos[i][0]
+            self.mostrar()
+
+    def guardar(self) -> bool:
+        """Leva os campos para o modelo antes de usar, salvar ou ver."""
+        v = sp.escolhas(self.atual)
+        novo = {c: self.query_one(f"#pv-{c}", Select).value for c in ("roupa", "expressao")}
+        novo |= {c: self.query_one(f"#pv-{c}", Input).value.strip() for c in ("texto", "imagem") if c in v}
+        if novo.get("imagem"):
+            novo["imagem"] = str(caminho(novo["imagem"]))
+            if not Path(novo["imagem"]).is_file():
+                self.status("não achei a imagem do fundo")
+                return False
+        mudou = {c: x for c, x in novo.items() if x != (v[c] or "")}
+        if mudou:
+            sp.trocar(self.atual, **mudou)
+        return True
+
+    @on(Button.Pressed, "#pv-usar")
+    def usar(self):
+        if self.guardar():
+            self.status(sp.usar(self.atual, self.query_one("#pv-saida", Select).value))
+
+    @on(Button.Pressed, "#pv-voltar")
+    def voltar(self):
+        self.status(sp.voltar())
+
+    @on(Button.Pressed, "#pv-original")
+    def original(self):
+        sp.restaurar(self.atual)
+        self.mostrar()
+        self.status("Modelo original de volta.")
+
+    @on(Button.Pressed, "#pv-salvar")
+    def salvar(self):
+        t = self.query_one("#pv-medida", Input).value.strip().lower()
+        try:
+            W, H = self.tamanhos.get(t or "monitor") or sp.medida(t)
+        except ValueError as e:
+            return self.status(str(e))
+        if self.guardar():
+            d = self.query_one("#pv-destino", Input).value
+            onde = caminho(d) if d.strip() else sc.IMAGENS
+            if onde.is_dir():
+                onde = sc._nome_livre(onde, sp.nome_sugerido(self.atual, W, H).removesuffix(".png"), ".png")
+            elif onde.exists():
+                return self.status(f"{onde.name} já existe; escolha outro nome")
+            self.status(sp.salvar(self.atual, onde, W, H))
+
+    @on(Button.Pressed, "#pv-previa")
+    def previa(self):
+        if self.guardar():
+            with self.app.suspend():
+                os.system("clear")
+                subprocess.run(["kitty", "+kitten", "icat", "--align", "left", str(sp.miniatura(self.atual, 960))])
+                input("\n  Enter para voltar ao menu… ")
 
 
 class Banner(Sub):
@@ -1806,6 +1911,7 @@ ITENS = [
     ("paleta", "Paleta: Sidera / Yuno / do papel de parede", Paleta),
     ("areas", "Estilo das áreas (pontos / números / símbolos)", Areas),
     ("papel", "Papel de parede", Papel),
+    ("papeis_vesper", "Papéis da Vésper: seis modelos, roupa, expressão e texto", PapeisVesper),
     ("papel_troca", "Papel de parede: transição e troca automática", tela_ajustes("papel_troca")),
     ("janelas", "Janelas: borda, cantos, espaço, transparência, barra de título", tela_ajustes("janelas")),
     ("brilho", "Janelas: brilho da borda", tela_ajustes("brilho")),

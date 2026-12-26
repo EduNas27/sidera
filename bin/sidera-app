@@ -27,6 +27,7 @@ gi.require_version("Graphene", "1.0")
 import cairo  # noqa: E402
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
 
+import sidera_papeis as sp
 import sidera_comum as sc  # noqa: E402
 
 APP_ID = "local.sidera.Ajustes"
@@ -810,6 +811,172 @@ class Papel(Secao):
         if antes:
             self.janela.desfazer_depois(lambda: self.executar(sc.aplicar_papel, antes, depois=lambda ok: self.montar()))
         self.executar(sc.aplicar_papel, p, depois=lambda ok: self.montar())
+
+
+class PapeisVesper(Secao):
+    """Modelos montados com a Vésper. Toda a lógica está no sidera_papeis; aqui só há controles."""
+    TITULO, ICONE = "Papéis da Vésper", "starred-symbolic"
+    GRUPOS = ("papeis_vesper",)
+    LARGURA = 860
+    DICA = "Escolha um modelo, troque a roupa, a expressão ou o texto e use na área de trabalho."
+    escolhido = None
+
+    def construir(self):
+        self.pedido = 0                                 # só a miniatura mais nova de cada modelo vale
+        self.quadros: dict[str, Gtk.Picture] = {}
+        if not sp.roupas():
+            self.corpo.append(Adw.StatusPage(icon_name="image-missing-symbolic", title="Falta a arte da Vésper",
+                                             description="Instale o pacote sidera-arte-vesper. São só os desenhos: a companheira de tela não é necessária."))
+            return
+        self.modelos = sp.modelos()
+        if self.escolhido not in dict(self.modelos):
+            self.escolhido = self.modelos[0][0]
+        grade = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, activate_on_single_click=True, min_children_per_line=3,
+                            max_children_per_line=3, row_spacing=6, column_spacing=12, homogeneous=True)
+        self.ancoras["papeis_vesper"] = grade
+        for ident, nome in self.modelos:
+            item = caixa(espaco=6)
+            pic = picture(None, 208, 117, "miniatura")
+            pic.set_alternative_text(nome)
+            item.append(Gtk.AspectFrame(ratio=16 / 9, obey_child=False, child=pic))
+            item.append(rotulo(nome, xalign=0.5))
+            item.ident = ident
+            self.quadros[ident] = pic
+            grade.append(item)
+        grade.connect("child-activated", lambda _g, ch: self.escolher(ch.get_child().ident))
+        self.corpo.append(grade)
+        self.painel = caixa(espaco=12)
+        self.corpo.append(self.painel)
+        self.escolher(self.escolhido)
+        self.miniaturas([i for i, _ in self.modelos])
+
+    def miniaturas(self, idents: list[str]):
+        self.pedido += 1
+        n = self.pedido
+
+        def fazer():
+            for ident in idents:
+                try:
+                    p = sp.miniatura(ident)
+                except (OSError, ValueError) as e:
+                    GLib.idle_add(lambda e=e: self.aviso(f"⚠ {e}") and False)
+                    continue
+                GLib.idle_add(lambda i=ident, p=p: (n == self.pedido or len(idents) > 1) and self.quadros[i].set_filename(str(p)) and False)
+        em_thread(fazer)
+
+    def escolher(self, ident: str):
+        self.escolhido = ident
+        for i, pic in self.quadros.items():
+            (pic.add_css_class if i == ident else pic.remove_css_class)("atual")
+        while (f := self.painel.get_first_child()):
+            self.painel.remove(f)
+        v = sp.escolhas(ident)
+        g = Adw.PreferencesGroup(title=dict(self.modelos)[ident])
+        self.restaurar_modelo = botao("Voltar ao modelo original", self.original, "flat")
+        self.restaurar_modelo.set_visible(sp.mudou(ident))
+        g.set_header_suffix(self.restaurar_modelo)
+        for chave, titulo, opcoes in (("roupa", "Roupa", sp.roupas()), ("expressao", "Expressão", sp.expressoes())):
+            if chave in v:
+                ids = [k for k, _ in opcoes]
+                c = Adw.ComboRow(title=titulo, model=Gtk.StringList.new([n for _, n in opcoes]), selected=ids.index(v[chave]) if v[chave] in ids else 0)
+                c.connect("notify::selected", lambda w, _p, k=chave, ids=ids: self.trocar(**{k: ids[w.get_selected()]}))
+                g.add(c)
+        if "texto" in v:
+            t = Adw.EntryRow(title="Texto (vazio = sem texto)", text=v["texto"], show_apply_button=True)
+            t.connect("apply", lambda w: self.trocar(texto=w.get_text().strip()))
+            g.add(t)
+        if "imagem" in v:
+            nome = Path(v["imagem"]).name if v["imagem"] else "Paisagem de exemplo"
+            g.add(linha_botao("Fundo", nome, botao("Escolher imagem…", self.escolher_fundo, "flat")))
+        self.telas = sp.telas()
+        self.monitor = None
+        if len(self.telas) > 1:
+            self.monitor = Adw.ComboRow(title="Monitor", model=Gtk.StringList.new(["Todos"] + [f"{n} ({w}×{h})" for n, w, h in self.telas]))
+            g.add(self.monitor)
+        self.painel.append(g)
+        for a in sp.avisos(sp.modelo(ident), *self.telas[0][1:]):
+            self.painel.append(rotulo(a, "dica", wrap=True))
+        bts = caixa(False, halign=Gtk.Align.CENTER)
+        self.b_usar = botao("Usar na área de trabalho", self.usar, "suggested-action", "pill")
+        self.b_voltar = botao("Voltar ao de antes", self.voltar, "pill")
+        self.b_voltar.set_sensitive(sp.pode_voltar())
+        bts.append(self.b_usar)
+        bts.append(self.b_voltar)
+        bts.append(botao("Salvar imagem…", self.salvar, "pill"))
+        self.painel.append(bts)
+
+    def trocar(self, **novos):
+        sp.trocar(self.escolhido, **novos)
+        self.restaurar_modelo.set_visible(sp.mudou(self.escolhido))
+        self.miniaturas([self.escolhido])
+
+    def original(self):
+        sp.restaurar(self.escolhido)
+        self.escolher(self.escolhido)
+        self.miniaturas([self.escolhido])
+
+    def escolher_fundo(self):
+        def escolhida(p: Path):
+            try:
+                sc.tamanho_imagem(p)
+            except OSError:
+                return self.aviso("⚠ não consegui abrir essa imagem")
+            self.trocar(imagem=str(p))
+            self.escolher(self.escolhido)
+        self.escolher_arquivo("Escolher o fundo", MIMES_IMAGEM, escolhida)
+
+    def depois(self, _ok=True):
+        self.b_usar.set_sensitive(True)
+        self.b_voltar.set_sensitive(sp.pode_voltar())
+
+    def usar(self):
+        i = self.monitor.get_selected() if self.monitor else 0
+        self.b_usar.set_sensitive(False)
+        self.executar(sp.usar, self.escolhido, self.telas[i - 1][0] if i else "", depois=self.depois, ocupado="Montando na resolução da tela…")
+
+    def voltar(self):
+        self.b_voltar.set_sensitive(False)
+        self.executar(sp.voltar, depois=self.depois, ocupado="Voltando…")
+
+    def salvar(self):
+        d = Adw.AlertDialog(heading="Salvar imagem", body="A imagem é desenhada no tamanho escolhido.")
+        _, w, h = self.telas[0]
+        g = Adw.PreferencesGroup()
+        qual = Adw.ComboRow(title="Tamanho", model=Gtk.StringList.new([f"Monitor ({w}×{h})", "Celular ({}×{})".format(*sp.CELULAR), "Outra medida"]))
+        outra = Adw.EntryRow(title="Medida, como 2560x1440", visible=False)
+        qual.connect("notify::selected", lambda r, _p: outra.set_visible(r.get_selected() == 2))
+        g.add(qual)
+        g.add(outra)
+        d.set_extra_child(g)
+        d.add_response("nao", "Cancelar")
+        d.add_response("sim", "Continuar…")
+        d.set_response_appearance("sim", Adw.ResponseAppearance.SUGGESTED)
+        d.set_default_response("sim")
+        d.set_close_response("nao")
+
+        def resposta(_d, r):
+            if r != "sim":
+                return
+            try:
+                W, H = ((w, h), sp.CELULAR)[qual.get_selected()] if qual.get_selected() < 2 else sp.medida(outra.get_text())
+            except ValueError as e:
+                return self.aviso(f"⚠ {e}")
+            self.onde_salvar(W, H)
+        d.connect("response", resposta)
+        d.present(self.janela)
+
+    def onde_salvar(self, W: int, H: int):
+        ident = self.escolhido
+        dlg = Gtk.FileDialog(title="Salvar imagem", initial_name=sp.nome_sugerido(ident, W, H), initial_folder=Gio.File.new_for_path(str(sc.IMAGENS)))
+
+        def fim(d, res):
+            try:
+                f = d.save_finish(res)
+            except GLib.Error:
+                return
+            if f and f.get_path():
+                self.executar(sp.salvar, ident, Path(f.get_path()), W, H, ocupado="Montando a imagem…")
+        dlg.save(self.janela, None, fim)
 
 
 class Bloqueio(Secao):
@@ -3271,7 +3438,7 @@ class JanelaSobre(Adw.ApplicationWindow):
         sc.abrir(sys.argv[0], "ajuda")
 
 
-MENU = [("Visual", [("aparencia", Aparencia), ("papel", Papel), ("janelas", Janelas), ("animacoes", Movimento), ("barra", Barra),
+MENU = [("Visual", [("aparencia", Aparencia), ("papel", Papel), ("papeis_vesper", PapeisVesper), ("janelas", Janelas), ("animacoes", Movimento), ("barra", Barra),
                     ("paineis", Paineis), ("widgets", AreaDeTrabalho), ("launcher", Launcher), ("banner", Banner)]),
         ("Uso", [("arquivos", Arquivos), ("ponteiro", Ponteiro), ("atalhos", Atalhos), ("captura", Captura), ("notificacoes", Notificacoes),
                  ("terminal", Terminal), ("navegador", Navegador)]),
@@ -3281,7 +3448,7 @@ MENU = [("Visual", [("aparencia", Aparencia), ("papel", Papel), ("janelas", Jane
 SECOES = [x for _, xs in MENU for x in xs]
 APELIDOS = {"hardware": "sobre_sistema", "area": "widgets", "central": "notificacoes", "shell": "terminal", "diagnostico": "sobre",
             "estilos": "aparencia", "dock": "barra", "gestos": "ponteiro", "mouse": "ponteiro", "osd": "paineis", "miniaturas": "arquivos", "luciole": "arquivos",
-            "galeria": "arquivos"}
+            "galeria": "arquivos", "papeis": "papeis_vesper", "vesper": "papeis_vesper"}
 
 
 # ================================================================ janela

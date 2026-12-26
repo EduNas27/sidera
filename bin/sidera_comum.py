@@ -6129,6 +6129,9 @@ def digital_linha(linha: str) -> tuple[str, str, bool]:
 
 
 EXTRAS_BUSCA = [
+    ("papeis_vesper", "papeis_vesper", "Papéis da Vésper → Modelos",
+     "papel de parede papéis vésper mascote modelo luar natal lado b duas moldura minha imagem roupa expressão texto montar salvar celular fundo",
+     "Seis modelos com a Vésper: troque roupa, expressão e texto, use na área de trabalho ou salve em PNG."),
     ("estilos", "estilos", "Aparência → Estilos prontos",
      "estilo tema visual vidro macio foco leve bateria desempenho pronto aparencia",
      "Sidera, Vidro, Macio, Foco ou Leve: muda várias opções de uma vez, com Desfazer."),

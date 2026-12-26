@@ -104,6 +104,11 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 - **Vídeo destacado e compartilhamento:** `sc.REGRAS`, `regra_valor()` e `regra_trocar()` editam só esses dois blocos
   `[[window_rule]]` do `sidera.toml`, com a validação de sempre.
 - **Vésper (mascote):** papéis em `imagens/Wallpapers/Vesper/`, gerados por `ferramentas/papeis-vesper/gerar.py REPO_DA_VESPER`.
+- **Papéis da Vésper montados:** `bin/sidera_papeis.py` (sem GTK; app e TUI chamam dele). Projeto = lista de camadas na base 1600x900
+  (`papeis/modelos.json`); `montar(projeto, L, A)` desenha direto no tamanho pedido (cairo e Pillow). `Quadro` adapta a outras proporções sem
+  esticar e limita a figura a 100% dos pixels. Arte: `SIDERA_ARTE_VESPER`, `~/.local/share/sidera-arte-vesper`, `/usr/share/sidera-arte-vesper`
+  ou o clone vizinho `sidera-vesper/assets`; a lista vem de `camadas/catalogo.json`. Aplicadas em `~/.local/share/sidera/papeis` (o que sai de
+  uso é apagado); trocas e papel anterior em `~/.config/sidera/papeis.json`.
 - **Miniaturas (Luciole):** `~/.config/luciole/settings.toml` → `[browser] thumbnail_policy`
   (`never`/`local`/`all`) e `thumbnail_max_file_mib` (1–1024; vídeo e áudio não têm limite), validado
   com `luciole config validate`. Vídeo = FFmpeg do sistema: o `ffmpeg-free` do Fedora não decodifica

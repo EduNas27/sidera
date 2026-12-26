@@ -12,9 +12,11 @@ if "SIDERA_TESTE" not in os.environ:
     sys.exit("rode pela sessao.sh: fora dela, este teste mudaria a sua configuração")
 BIN = Path(__file__).resolve().parents[2] / "bin"
 import sidera_comum as sc  # noqa: E402
+import sidera_papeis as sp  # noqa: E402
 
 erros = []
 sc.BANNER = Path(os.environ["SIDERA_TESTE"]) / "launcher-banner.png"      # a pasta de imagens é a de verdade
+sp.AREA = Path(os.environ["SIDERA_TESTE"]) / "papeis"                       # idem: aqui se apagam as imagens que saíram de uso
 
 
 def confere(nome, ok, extra=""):
@@ -92,6 +94,45 @@ def app(pasta):
     girar(1.2)
     confere("a busca abre Mais opções", j.secoes["animacoes"].linhas["animacoes"]["a_mover"].dentro.get_expanded())
     foto("mais-opcoes")
+    j.selecionar("papeis_vesper")
+    girar(4)
+    s = j.secoes["papeis_vesper"]
+    confere("papéis: seis miniaturas", len(s.quadros) == 6 and all(q.get_paintable() for q in s.quadros.values()))
+    foto("papeis-vesper")
+    antes = sc.nmsg("wallpaper-get")[1]
+    for ident, nome in sp.modelos():
+        s.escolher(ident)
+        s.usar()
+        girar(3.5)
+        agora = Path(sc.nmsg("wallpaper-get", sp.telas()[0][0])[1])
+        confere(f"papéis: {nome} aplicado", agora.name.startswith(ident + "-") and sc.tamanho_imagem(agora) == sp.telas()[0][1:], agora.name)
+        if pasta:
+            j.set_visible(False)
+            foto(f"area-{ident}")
+            j.set_visible(True)
+    s.voltar()
+    girar(2)
+    confere("papéis: volta ao de antes", Path(sc.nmsg("wallpaper-get", sp.telas()[0][0])[1]).name.startswith("moldura-"))
+    s.voltar()
+    girar(2)
+    confere("papéis: voltar de novo desfaz", Path(sc.nmsg("wallpaper-get", sp.telas()[0][0])[1]).name.startswith("minha_imagem-"))
+    sc.nmsg("wallpaper-set", antes)
+    girar(1)
+    s.escolher("luar")
+    s.usar()
+    girar(3)
+    s.voltar()
+    girar(2)
+    confere("papéis: devolve o papel da pessoa", sc.nmsg("wallpaper-get", sp.telas()[0][0])[1] == antes and sc.nmsg("wallpaper-get")[1] == antes, antes)
+    confere("papéis: pasta limpa", len(list(sp.AREA.glob("*.png"))) <= 2, len(list(sp.AREA.glob("*.png"))))
+    s.trocar(roupa="nerd", expressao="feliz", texto="Oi")
+    girar(1)
+    v = sp.escolhas("luar")
+    confere("papéis: troca guardada", v == {"roupa": "nerd", "expressao": "feliz", "texto": "Oi"} and s.restaurar_modelo.get_visible(), v)
+    confere("papéis: a roupa traz os óculos", sp.acessorios_da(sp._camada(sp.modelo("luar")["camadas"], "vesper"), sp.catalogo()) == ["oculos_redondos"])
+    foto("papeis-trocado")
+    s.original()
+    confere("papéis: volta ao original", not sp.mudou("luar"))
     j.selecionar("banner")
     girar(.5)
     b = j.secoes["banner"]
@@ -159,6 +200,27 @@ async def tui():
                 await p.pause()
             except Exception as e:                       # noqa: BLE001
                 confere(f"tui {k}", False, repr(e)[:200])
+        a.push_screen(m.PapeisVesper())
+        await p.pause()
+        t = a.screen
+        t.query_one("#lista").index = 1
+        await p.pause()
+        confere("tui papéis: campos do modelo", t.atual == "natal" and t.query_one("#pv-texto").value == "Boas festas" and t.query_one("#pv-imagem").disabled)
+        t.query_one("#pv-roupa").value = "sueter"
+        t.query_one("#pv-medida").value = "celular"
+        t.query_one("#pv-destino").value = str(Path(os.environ["SIDERA_TESTE"]) / "celular.png")
+        t.salvar()
+        confere("tui papéis: salva no celular", sc.tamanho_imagem(Path(os.environ["SIDERA_TESTE"]) / "celular.png") == sp.CELULAR)
+        confere("tui papéis: guarda a troca", sp.escolhas("natal")["roupa"] == "sueter")
+        antes = sc.nmsg("wallpaper-get")[1]
+        t.usar()
+        confere("tui papéis: usa", "natal-" in sc.nmsg("wallpaper-get")[1], str(t.query_one("#status").render()))
+        t.voltar()
+        confere("tui papéis: volta", sc.nmsg("wallpaper-get")[1] == antes)
+        if pasta:
+            a.save_screenshot(str(pasta / "tui-papeis.svg"))
+        a.pop_screen()
+        await p.pause()
         a.push_screen(m.Banner())
         await p.pause()
         t = a.screen
