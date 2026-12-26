@@ -1,0 +1,9 @@
+# Sidera — página inicial do navegador (Firefox e Zen): o que muda no desktop chega à página.
+# Ao entrar: põe a página em dia com a versão instalada. Troca de papel: o fundo "Papel de parede atual" acompanha.
+# Energia: na bateria a página para as animações.
+[hooks]
+started              = ["python3 -B ~/.local/bin/sidera_comum.py nova-aba sessao"]
+wallpaper_changed    = ["python3 -B ~/.local/bin/sidera_comum.py nova-aba papel"]
+battery_plugged      = ["python3 -B ~/.local/bin/sidera_comum.py nova-aba energia"]
+battery_charging     = ["python3 -B ~/.local/bin/sidera_comum.py nova-aba energia"]
+battery_discharging  = ["python3 -B ~/.local/bin/sidera_comum.py nova-aba energia"]

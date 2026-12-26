@@ -1,0 +1,92 @@
+{
+ "nome": "Elegante",
+ "resumo": "Relógio, busca, atalhos, frase e a Vésper",
+ "ordem": 1,
+ "config": {
+  "visual": "sidera",
+  "fundo": {
+   "tipo": "ceu",
+   "planeta": {
+    "x": 60,
+    "y": 64,
+    "r": 56
+   },
+   "estrelas": false,
+   "escurecer": 0,
+   "desfoque": 0
+  },
+  "cor": {
+   "modo": "tema"
+  },
+  "itens": {
+   "visiveis": {
+    "saudacao": true,
+    "relogio": true,
+    "busca": true,
+    "atalhos": true,
+    "tarefas": false,
+    "notas": false,
+    "frase": true,
+    "vesper": true,
+    "fala": false,
+    "estrela": false
+   }
+  },
+  "modulos": {
+   "saudacao": {
+    "formato": "linha"
+   },
+   "atalhos": {
+    "icones": "traco",
+    "max": 4
+   },
+   "frase": {
+    "fonte": "citacao"
+   },
+   "vesper": {
+    "corte": "busto"
+   }
+  },
+  "layout": {
+   "modo": "livre",
+   "livre": {
+    "relogio": {
+     "x": 6,
+     "y": 14,
+     "l": 30,
+     "a": 14
+    },
+    "saudacao": {
+     "x": 6,
+     "y": 30,
+     "l": 46.5,
+     "a": 4.4
+    },
+    "busca": {
+     "x": 6,
+     "y": 39,
+     "l": 46.5,
+     "a": 7.8
+    },
+    "atalhos": {
+     "x": 6,
+     "y": 50.5,
+     "l": 46.5,
+     "a": 12.4
+    },
+    "frase": {
+     "x": 6,
+     "y": 89.5,
+     "l": 44,
+     "a": 5
+    },
+    "vesper": {
+     "x": 50,
+     "y": 9,
+     "l": 48,
+     "a": 91
+    }
+   }
+  }
+ }
+}

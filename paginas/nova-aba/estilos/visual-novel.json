@@ -1,0 +1,85 @@
+{
+ "nome": "Visual novel",
+ "resumo": "A Vésper conversa e os atalhos são as escolhas",
+ "ordem": 7,
+ "config": {
+  "visual": "sidera",
+  "fundo": {
+   "tipo": "ceu",
+   "planeta": {
+    "x": 50,
+    "y": 62,
+    "r": 56
+   },
+   "estrelas": false,
+   "escurecer": 0,
+   "desfoque": 0
+  },
+  "cor": {
+   "modo": "tema"
+  },
+  "itens": {
+   "visiveis": {
+    "saudacao": false,
+    "relogio": true,
+    "busca": true,
+    "atalhos": true,
+    "tarefas": false,
+    "notas": false,
+    "frase": false,
+    "vesper": true,
+    "fala": true,
+    "estrela": false
+   }
+  },
+  "modulos": {
+   "atalhos": {
+    "visual": "escolhas",
+    "icones": "traco",
+    "max": 4
+   },
+   "fala": {
+    "visual": "caixa"
+   },
+   "vesper": {
+    "corte": "busto",
+    "pose": "cuidadora_oferece_caneca"
+   }
+  },
+  "layout": {
+   "modo": "livre",
+   "livre": {
+    "vesper": {
+     "x": 29,
+     "y": 3.4,
+     "l": 42,
+     "a": 96.6
+    },
+    "relogio": {
+     "x": 3,
+     "y": 5,
+     "l": 14,
+     "a": 7
+    },
+    "busca": {
+     "x": 72,
+     "y": 4.2,
+     "l": 25.4,
+     "a": 7.4
+    },
+    "fala": {
+     "x": 9.9,
+     "y": 73.2,
+     "l": 80.2,
+     "a": 23
+    },
+    "atalhos": {
+     "x": 11.6,
+     "y": 84.6,
+     "l": 76.8,
+     "a": 7.6
+    }
+   }
+  }
+ }
+}

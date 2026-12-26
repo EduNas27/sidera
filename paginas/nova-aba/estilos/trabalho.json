@@ -1,0 +1,83 @@
+{
+ "nome": "Trabalho",
+ "resumo": "Tarefas, notas e sites",
+ "ordem": 9,
+ "config": {
+  "visual": "sidera",
+  "fundo": {
+   "tipo": "ceu",
+   "planeta": null,
+   "estrelas": false,
+   "escurecer": 0,
+   "desfoque": 0
+  },
+  "cor": {
+   "modo": "tema"
+  },
+  "itens": {
+   "visiveis": {
+    "saudacao": true,
+    "relogio": true,
+    "busca": true,
+    "atalhos": true,
+    "tarefas": true,
+    "notas": true,
+    "frase": false,
+    "vesper": false,
+    "fala": false,
+    "estrela": false
+   }
+  },
+  "modulos": {
+   "saudacao": {
+    "formato": "data"
+   },
+   "atalhos": {
+    "visual": "painel",
+    "icones": "traco",
+    "titulo": "Sites de trabalho"
+   }
+  },
+  "layout": {
+   "modo": "livre",
+   "livre": {
+    "relogio": {
+     "x": 3,
+     "y": 5.4,
+     "l": 12,
+     "a": 7
+    },
+    "saudacao": {
+     "x": 16,
+     "y": 7,
+     "l": 34,
+     "a": 4.4
+    },
+    "busca": {
+     "x": 61.4,
+     "y": 4.4,
+     "l": 35.6,
+     "a": 7.8
+    },
+    "tarefas": {
+     "x": 3,
+     "y": 16.2,
+     "l": 46.2,
+     "a": 39
+    },
+    "notas": {
+     "x": 50.8,
+     "y": 16.2,
+     "l": 46.2,
+     "a": 39
+    },
+    "atalhos": {
+     "x": 3,
+     "y": 58.2,
+     "l": 94,
+     "a": 36
+    }
+   }
+  }
+ }
+}

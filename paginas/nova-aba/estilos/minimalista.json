@@ -1,0 +1,68 @@
+{
+ "nome": "Minimalista",
+ "resumo": "Só relógio e busca, no centro",
+ "ordem": 2,
+ "config": {
+  "visual": "sidera",
+  "fundo": {
+   "tipo": "ceu",
+   "planeta": {
+    "x": 50,
+    "y": 63,
+    "r": 52
+   },
+   "estrelas": false,
+   "escurecer": 0,
+   "desfoque": 0
+  },
+  "cor": {
+   "modo": "tema"
+  },
+  "itens": {
+   "visiveis": {
+    "saudacao": true,
+    "relogio": true,
+    "busca": true,
+    "atalhos": false,
+    "tarefas": false,
+    "notas": false,
+    "frase": false,
+    "vesper": false,
+    "fala": false,
+    "estrela": false
+   }
+  },
+  "modulos": {
+   "relogio": {
+    "alinhar": "centro"
+   },
+   "saudacao": {
+    "formato": "linha",
+    "alinhar": "centro"
+   }
+  },
+  "layout": {
+   "modo": "livre",
+   "livre": {
+    "relogio": {
+     "x": 30,
+     "y": 29,
+     "l": 40,
+     "a": 19
+    },
+    "saudacao": {
+     "x": 25,
+     "y": 50,
+     "l": 50,
+     "a": 4.4
+    },
+    "busca": {
+     "x": 29.6,
+     "y": 59.5,
+     "l": 40.8,
+     "a": 7.8
+    }
+   }
+  }
+ }
+}

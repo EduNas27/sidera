@@ -1,13 +1,39 @@
 /* Sidera — janela do Zen. Importado em chrome/userChrome.css depois das cores do Noctalia.
-   Só variáveis do tema (--base, --primary…, que o Noctalia gera), nenhuma cor fixa. */
+   Só variáveis do tema (--base, --primary…, que o Noctalia gera), nenhuma cor fixa.
+   O bin/sidera_zen.py copia só as partes ligadas em ~/.config/sidera/zen.conf e troca o valor de --sidera-solidez. */
+/*@ FONTE */
 :root, #navigator-toolbox, #browser, panel, menupopup, #urlbar {
   font-family: "Outfit", "Noto Sans", system-ui, sans-serif !important;
 }
-
+/*@ VISUAL */
 /* Aba ativa: azul translúcido com contorno fino, legível em qualquer paleta. */
 :root { --tab-background-color-selected: color-mix(in srgb, var(--primary) 28%, transparent) !important; }
 .tabbrowser-tab[visuallyselected] > .tab-stack > .tab-background {
   background: color-mix(in srgb, var(--primary) 28%, transparent) !important;
   outline: 1px solid color-mix(in srgb, var(--primary) 55%, transparent) !important;
   outline-offset: -1px;
+}
+/* Busca flutuante: sólida o bastante para ler por cima de qualquer página. */
+#urlbar[breakout-extend] > .urlbar-background {
+  background: color-mix(in srgb, var(--overlay) 94%, transparent) !important;
+  outline: 1px solid color-mix(in srgb, var(--primary) 45%, transparent) !important;
+}
+#urlbar-results { background-color: transparent !important; }
+.urlbarView-row[selected] { background: color-mix(in srgb, var(--primary) 30%, transparent) !important; }
+/*@ VIDRO */
+/* Uma camada só pinta o vidro (o desfoque é do Umbriel, e a borda também); as outras ficam transparentes. */
+@media -moz-pref("zen.widget.linux.transparency") {
+  :root { --sidera-solidez: 70%; --sidera-vidro: color-mix(in srgb, var(--base) var(--sidera-solidez), transparent); }
+  #main-window:not([popup-window]), #main-window > body, #zen-main-app-wrapper, #browser,
+  #navigator-toolbox, #TabsToolbar, hbox#titlebar, #zen-tabbox-wrapper, #zen-sidebar-splitter, #zen-appcontent-navbar-container, #zen-workspaces-button {
+    background: transparent !important;
+  }
+  #zen-browser-background { background: var(--sidera-vidro) !important; }
+  #zen-browser-background::before, #zen-browser-background::after { display: none !important; }
+  /* ícones e "Nova aba" mais claros que o azul puro: continuam legíveis com um papel branco atrás */
+  #navigator-toolbox :is(toolbarbutton, toolbarbutton *) { --primary: color-mix(in srgb, var(--secondary) 45%, var(--text)); }
+  /* a lateral que aparece por cima da página: vidro mais denso, com o desfoque do próprio Zen */
+  :root { --zen-compact-mode-toolbar-acrylic-background: color-mix(in srgb, var(--base) max(78%, var(--sidera-solidez)), transparent) !important;
+          --zen-compact-mode-toolbar-background: var(--base) !important;
+          --zen-compact-mode-toolbar-outline-color: color-mix(in srgb, var(--primary) 30%, transparent) !important; }
 }

@@ -1,0 +1,138 @@
+{
+ "nome": "Constelação",
+ "resumo": "Os atalhos são estrelas ligadas por linhas",
+ "ordem": 5,
+ "config": {
+  "visual": "sidera",
+  "fundo": {
+   "tipo": "ceu",
+   "planeta": null,
+   "estrelas": false,
+   "escurecer": 0,
+   "desfoque": 0
+  },
+  "cor": {
+   "modo": "tema"
+  },
+  "itens": {
+   "visiveis": {
+    "saudacao": true,
+    "relogio": true,
+    "busca": true,
+    "atalhos": true,
+    "tarefas": false,
+    "notas": false,
+    "frase": false,
+    "vesper": false,
+    "fala": false,
+    "estrela": false
+   }
+  },
+  "modulos": {
+   "saudacao": {
+    "formato": "data"
+   },
+   "atalhos": {
+    "visual": "estrelas",
+    "icones": "traco",
+    "ligacoes": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      4,
+      5
+     ]
+    ],
+    "posicoes": [
+     [
+      8.8,
+      10.6
+     ],
+     [
+      31.5,
+      27.8
+     ],
+     [
+      52,
+      17.6
+     ],
+     [
+      72.4,
+      40.8
+     ],
+     [
+      61,
+      72
+     ],
+     [
+      88,
+      85
+     ],
+     [
+      26,
+      66
+     ],
+     [
+      92,
+      14
+     ],
+     [
+      8,
+      88
+     ],
+     [
+      40,
+      92
+     ]
+    ]
+   }
+  },
+  "layout": {
+   "modo": "livre",
+   "livre": {
+    "relogio": {
+     "x": 5.4,
+     "y": 27.5,
+     "l": 30,
+     "a": 14
+    },
+    "saudacao": {
+     "x": 5.4,
+     "y": 43.5,
+     "l": 32,
+     "a": 4.4
+    },
+    "busca": {
+     "x": 5.4,
+     "y": 50.6,
+     "l": 32.5,
+     "a": 8
+    },
+    "atalhos": {
+     "x": 43,
+     "y": 10,
+     "l": 53,
+     "a": 78
+    }
+   }
+  }
+ }
+}

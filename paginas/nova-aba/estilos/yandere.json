@@ -1,0 +1,95 @@
+{
+ "nome": "Yandere",
+ "resumo": "A roupa Yandere e a paleta rosa, só na página",
+ "ordem": 12,
+ "paleta": {
+  "base": "#1f0e1d",
+  "primaria": "#ff6fae",
+  "secundaria": "#ffb3d2",
+  "texto": "#ffeaf3",
+  "suave": "#dcb3c8",
+  "contorno": "#5e3450",
+  "planeta": "#d0508a"
+ },
+ "config": {
+  "visual": "sidera",
+  "fundo": {
+   "tipo": "ceu",
+   "planeta": {
+    "x": 78,
+    "y": 48,
+    "r": 46
+   },
+   "estrelas": false,
+   "escurecer": 0,
+   "desfoque": 0
+  },
+  "cor": {
+   "modo": "tema"
+  },
+  "itens": {
+   "visiveis": {
+    "saudacao": false,
+    "relogio": true,
+    "busca": true,
+    "atalhos": true,
+    "tarefas": false,
+    "notas": false,
+    "frase": false,
+    "vesper": true,
+    "fala": true,
+    "estrela": false
+   }
+  },
+  "modulos": {
+   "atalhos": {
+    "visual": "icones",
+    "icones": "traco",
+    "max": 5
+   },
+   "fala": {
+    "visual": "texto",
+    "tom": "yandere"
+   },
+   "vesper": {
+    "corte": "busto",
+    "roupa": "yandere"
+   }
+  },
+  "layout": {
+   "modo": "livre",
+   "livre": {
+    "vesper": {
+     "x": 45,
+     "y": 4,
+     "l": 53,
+     "a": 96
+    },
+    "relogio": {
+     "x": 5.4,
+     "y": 14,
+     "l": 34,
+     "a": 16
+    },
+    "fala": {
+     "x": 5.4,
+     "y": 34.5,
+     "l": 34,
+     "a": 11.5
+    },
+    "busca": {
+     "x": 5.4,
+     "y": 51.5,
+     "l": 35.4,
+     "a": 8.2
+    },
+    "atalhos": {
+     "x": 5.4,
+     "y": 63.4,
+     "l": 35.4,
+     "a": 12
+    }
+   }
+  }
+ }
+}

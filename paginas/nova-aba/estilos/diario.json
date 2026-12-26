@@ -1,0 +1,75 @@
+{
+ "nome": "Diário",
+ "resumo": "Uma frase grande e a sua anotação",
+ "ordem": 8,
+ "config": {
+  "visual": "sidera",
+  "fundo": {
+   "tipo": "ceu",
+   "planeta": null,
+   "estrelas": false,
+   "escurecer": 0,
+   "liso": true,
+   "desfoque": 0
+  },
+  "cor": {
+   "modo": "tema"
+  },
+  "itens": {
+   "visiveis": {
+    "saudacao": true,
+    "relogio": false,
+    "busca": true,
+    "atalhos": false,
+    "tarefas": false,
+    "notas": true,
+    "frase": true,
+    "vesper": false,
+    "fala": false,
+    "estrela": false
+   }
+  },
+  "modulos": {
+   "saudacao": {
+    "formato": "datahora"
+   },
+   "frase": {
+    "fonte": "citacao",
+    "grande": true
+   },
+   "notas": {
+    "titulo": "Anotação de hoje",
+    "solto": true
+   }
+  },
+  "layout": {
+   "modo": "livre",
+   "livre": {
+    "saudacao": {
+     "x": 6.4,
+     "y": 10,
+     "l": 42,
+     "a": 4.2
+    },
+    "frase": {
+     "x": 6.4,
+     "y": 18,
+     "l": 46,
+     "a": 58
+    },
+    "busca": {
+     "x": 6.4,
+     "y": 85,
+     "l": 42.4,
+     "a": 7.8
+    },
+    "notas": {
+     "x": 60.5,
+     "y": 10,
+     "l": 33.3,
+     "a": 66
+    }
+   }
+  }
+ }
+}

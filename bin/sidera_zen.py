@@ -26,7 +26,14 @@ CORES = Path(os.environ.get("XDG_CACHE_HOME") or sc.HOME / ".cache") / "noctalia
 CONF = sc.CFG / "sidera" / "zen.conf"
 ORIGEM = sc.DADOS / "sistema" / "zen"
 MODELO = "zen-browser"                                        # id do modelo da comunidade no Noctalia
-PADRAO = {"CORES": "1", "FONTE": "1", "INICIO": "1", "NOVA_ABA": "1"}
+# VIDRO = transparência em % (0 = sólido); LATERAL = some | icones | aberta; CANTOS = raio da página em px
+PADRAO = {"CORES": "1", "FONTE": "1", "INICIO": "1", "NOVA_ABA": "1", "VISUAL": "1", "VIDRO": "30", "LATERAL": "some", "CANTOS": "12"}
+VIDRO_MAX = 40                                                # acima disto o texto some sobre um papel branco
+LATERAIS = {                                                  # aplicadas uma vez a cada troca: depois vale o que a pessoa mudar no Zen
+    "some": {"zen.view.compact.enable-at-startup": True, "zen.view.compact.hide-tabbar": True, "zen.view.compact.hide-toolbar": True, "zen.view.sidebar-expanded": True},
+    "icones": {"zen.view.compact.enable-at-startup": False, "zen.view.sidebar-expanded": False},
+    "aberta": {"zen.view.compact.enable-at-startup": False, "zen.view.sidebar-expanded": True},
+}
 _CSS, _JS = "/* sidera */", "// sidera"
 _PREF_CSS = "toolkit.legacyUserProfileCustomizations.stylesheets"
 
@@ -72,7 +79,16 @@ def perfil() -> Path | None:
 
 
 def conf() -> dict:
-    return {**PADRAO, **{k: v for k, v in sc._ler_conf(CONF).items() if k in PADRAO}}
+    return _validar({**PADRAO, **{k: v for k, v in sc._ler_conf(CONF).items() if k in PADRAO}})
+
+
+def _validar(c: dict) -> dict:
+    """O zen.conf pode ter sido editado à mão: valor estranho volta ao padrão, número fica no limite."""
+    for k, maximo in (("VIDRO", VIDRO_MAX), ("CANTOS", 32)):
+        c[k] = str(min(maximo, int(c[k]))) if str(c[k]).isdigit() else PADRAO[k]
+    if c["LATERAL"] not in LATERAIS:
+        c["LATERAL"] = PADRAO["LATERAL"]
+    return c
 
 
 def _gravar(f: Path, texto: str) -> bool:
@@ -157,7 +173,10 @@ def _modelo_noctalia(ligar: bool) -> sc.Resultado:
 
 
 def _autoconfig(c: dict) -> dict[Path, str]:
-    dados = {"url": sc.nova_aba_url(), "inicio": c["INICIO"] == "1", "novaAba": c["NOVA_ABA"] == "1", "prefs": dict(PREFS)}
+    dados = {"url": sc.nova_aba_url(), "inicio": c["INICIO"] == "1", "novaAba": c["NOVA_ABA"] == "1", "prefs": dict(PREFS), "lateral": {"nome": c["LATERAL"], "prefs": LATERAIS[c["LATERAL"]]}}
+    if c["CORES"] == "1" and c["VIDRO"] != "0":               # o vidro usa as cores do tema
+        dados["prefs"] |= {"zen.widget.linux.transparency": True, "zen.theme.acrylic-sidebar": True}
+    dados["prefs"]["zen.theme.border-radius"] = int(c["CANTOS"])
     if dados["novaAba"]:
         dados["prefs"]["zen.urlbar.replace-newtab"] = False   # senão Ctrl+T abre a barra de endereço no lugar da página
     if dados["inicio"]:
@@ -168,7 +187,11 @@ def _autoconfig(c: dict) -> dict[Path, str]:
 
 
 def _css_janela(c: dict) -> str:
-    return (ORIGEM / "sidera.css").read_text() if c["FONTE"] == "1" else ""
+    cabeca, *partes = re.split(r"^/\*@ (\w+) \*/\n", (ORIGEM / "sidera.css").read_text(), flags=re.M)
+    tema = c["CORES"] == "1"                                  # as partes de cor usam as variáveis do tema
+    quero = {"FONTE": c["FONTE"] == "1", "VISUAL": tema and c["VISUAL"] == "1", "VIDRO": tema and c["VIDRO"] != "0"}
+    css = "".join(t for n, t in zip(partes[::2], partes[1::2]) if quero.get(n))
+    return cabeca + css.replace("--sidera-solidez: 70%", f"--sidera-solidez: {100 - int(c['VIDRO'])}%") if css else ""
 
 
 def _sem_nossas(texto: str, marca: str) -> str:
@@ -223,11 +246,11 @@ def aplicar(**mudar: str) -> sc.Resultado:
     """Deixa o Zen como o zen.conf manda (mais o que vier em `mudar`). Pode repetir à vontade."""
     if not instalado():
         return False, "O Zen não está instalado (flatpak install flathub app.zen_browser.zen)."
-    c = {**conf(), **{k: v for k, v in mudar.items() if k in PADRAO}}
+    c = _validar({**conf(), **{k: v for k, v in mudar.items() if k in PADRAO}})
     ok, msg = sc.nova_aba_preparar()
     if not ok:
         return ok, msg
-    _gravar(CONF, "# Sidera — Zen Browser (app Sidera → Navegador). 1 = ligado.\n" + "".join(f'{k}="{v}"\n' for k, v in c.items()))
+    _gravar(CONF, "# Sidera — Zen Browser (app Sidera → Navegador). 1 = ligado. VIDRO = transparência (0 a 40 %);\n# LATERAL = some, icones ou aberta; CANTOS = arredondamento da página em px.\n" + "".join(f'{k}="{v}"\n' for k, v in c.items()))
     avisos = []
     ok, msg = _modelo_noctalia(c["CORES"] == "1")
     if not ok:
@@ -258,7 +281,7 @@ def restaurar() -> sc.Resultado:
         return False, "Feche o Zen antes: o perfil só é alterado com ele fechado."
     p = perfil()
     if p:
-        _gravar_perfil(p, {k: "0" for k in PADRAO})
+        _gravar_perfil(p, {**PADRAO, **{k: "0" for k in ("CORES", "FONTE")}})
         prefs = p / "prefs.js"                                # o user.js deixa a preferência gravada aqui
         if prefs.exists() and not (p / "user.js").exists():
             _gravar(prefs, "".join(l for l in prefs.read_text().splitlines(keepends=True) if _PREF_CSS not in l))

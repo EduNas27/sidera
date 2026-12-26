@@ -1,0 +1,103 @@
+{
+ "nome": "Completo",
+ "resumo": "Todos os módulos da página",
+ "ordem": 3,
+ "config": {
+  "visual": "sidera",
+  "fundo": {
+   "tipo": "ceu",
+   "planeta": {
+    "x": 60,
+    "y": 64,
+    "r": 56
+   },
+   "estrelas": false,
+   "escurecer": 0,
+   "desfoque": 0
+  },
+  "cor": {
+   "modo": "tema"
+  },
+  "itens": {
+   "visiveis": {
+    "saudacao": true,
+    "relogio": true,
+    "busca": true,
+    "atalhos": true,
+    "tarefas": true,
+    "notas": true,
+    "frase": true,
+    "vesper": true,
+    "fala": false,
+    "estrela": false
+   }
+  },
+  "modulos": {
+   "saudacao": {
+    "formato": "linha"
+   },
+   "atalhos": {
+    "icones": "traco"
+   },
+   "frase": {
+    "fonte": "citacao"
+   },
+   "vesper": {
+    "corte": "inteira"
+   }
+  },
+  "layout": {
+   "modo": "livre",
+   "livre": {
+    "relogio": {
+     "x": 2.6,
+     "y": 4,
+     "l": 22,
+     "a": 10
+    },
+    "saudacao": {
+     "x": 2.6,
+     "y": 14.6,
+     "l": 50,
+     "a": 4.2
+    },
+    "busca": {
+     "x": 2.6,
+     "y": 21.8,
+     "l": 66.2,
+     "a": 7.4
+    },
+    "atalhos": {
+     "x": 2.6,
+     "y": 31.4,
+     "l": 66.2,
+     "a": 12.4
+    },
+    "tarefas": {
+     "x": 2.6,
+     "y": 46.4,
+     "l": 32.4,
+     "a": 42
+    },
+    "notas": {
+     "x": 36.4,
+     "y": 46.4,
+     "l": 32.4,
+     "a": 42
+    },
+    "frase": {
+     "x": 2.6,
+     "y": 91.6,
+     "l": 60,
+     "a": 4.6
+    },
+    "vesper": {
+     "x": 70,
+     "y": 30,
+     "l": 29,
+     "a": 70
+    }
+   }
+  }
+ }
+}

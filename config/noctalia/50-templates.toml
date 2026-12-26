@@ -14,3 +14,8 @@ output_path = "$XDG_CONFIG_HOME/umbriel/sidera-colors.toml"
 [theme.templates.user.rofi_sidera]
 input_path  = "$XDG_CONFIG_HOME/noctalia/templates/rofi-sidera-colors.rasi"
 output_path = "$XDG_CONFIG_HOME/rofi/sidera-colors.rasi"
+
+# Cores da página inicial do navegador (Firefox e Zen). A página lê de novo ao voltar para a aba.
+[theme.templates.user.nova_aba]
+input_path  = "$XDG_CONFIG_HOME/noctalia/templates/nova-aba-tema.js"
+output_path = "~/.local/share/sidera/nova-aba/dados/tema.js"

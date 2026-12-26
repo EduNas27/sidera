@@ -1,0 +1,7 @@
+{
+ "nome": "Música",
+ "resumo": "O que está tocando no sistema",
+ "ordem": 11,
+ "falta": "Precisa do módulo Música, que ainda não existe",
+ "config": {}
+}

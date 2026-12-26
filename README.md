@@ -379,7 +379,7 @@ Aplicar e Desfazer. Como o terminal não recebe a tecla Super, em Atalhos a comb
 | `bin/` | App (`sidera-app`), menu (`sidera`), lógica comum (`sidera_comum.py`) e scripts do launcher |
 | `imagens/` | Papéis de parede, banner, GIF e avatar criados para o Sidera |
 | `sistema/` | Regra udev da bateria, ações do snapper no dnf, ajudante da digital e o autoconfig do Firefox (`sistema/firefox/`) |
-| `paginas/nova-aba/` | Página inicial do Firefox (HTML, CSS, JS e a fonte Outfit) |
+| `paginas/nova-aba/` | Página inicial do navegador, Firefox e Zen (HTML, CSS, JS, estilos e a fonte Outfit) · [guia](docs/pagina-inicial.md) |
 | `constelacao/` | Constelação, o monitor de sistema; também tem RPM próprio |
 | `pacotes.conf` | Nomes dos pacotes em cada distro |
 | `instalar.sh` / `sincronizar.sh` / `desinstalar.sh` | Instalação, cópia das configurações atuais para o repositório (nunca código) e desinstalação |
@@ -416,6 +416,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 26/12/2026 | Página inicial em estilos (Elegante, Minimalista, Completo, Meu, Constelação, Órbita, Visual novel, Diário, Trabalho, Terminal e Yandere): cada módulo liga, move e muda de tamanho na própria página, com desfazer; Vésper, céu do Sidera ou papel de parede atual; cores do tema. Zen Browser: janela de vidro, lateral que some sozinha | Página → ✦ (estilos), ✎ (editar), ⚙; `~/.config/sidera/zen.conf` | `git revert` do commit; `python3 bin/sidera_zen.py restaurar` |
 | 26/12/2026 | Constelação 0.2.0: o desenho é o notebook de verdade, com a marca e o lugar de cada peça; atalho, entrada no app e na TUI, instalador e ISO | `Ctrl+Shift+Esc`; App → Sistema → Constelação; TUI → Constelação | `git revert` do commit | 7069d6b | [janela](constelacao/capturas/janela-visao-geral.webp) |
 | 26/12/2026 | Papéis da Vésper: seis modelos, modo livre por camadas e Meus; cabelo longo ou curto; uso na área de trabalho e no bloqueio; animação em camada própria e troca automática por data, roupa ou horário (desligadas de fábrica); pacote `sidera-arte-vesper` | App → Papéis da Vésper; TUI → Papéis da Vésper | Voltar área de trabalho; Voltar bloqueio; Movimento → Parado | dab05d4 | [movimento](docs/prints/2026-12-26-papeis-movimento-app.webp) |
 | 26/12/2026 | Constelação 0.1.0, o monitor de sistema do Sidera, em janela e no terminal, com a Vésper; RPM próprio | `constelacao/instalar.sh`; depois, menu → Constelação | `constelacao/instalar.sh --remover` | dfb2181 | [janela](constelacao/capturas/janela-visao-geral.webp), [terminal](constelacao/capturas/terminal-visao-geral.webp) |

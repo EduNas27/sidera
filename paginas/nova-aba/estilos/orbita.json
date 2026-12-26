@@ -1,0 +1,76 @@
+{
+ "nome": "Órbita",
+ "resumo": "Relógio no planeta e atalhos ao redor",
+ "ordem": 6,
+ "config": {
+  "visual": "sidera",
+  "fundo": {
+   "tipo": "ceu",
+   "planeta": null,
+   "estrelas": false,
+   "escurecer": 0,
+   "desfoque": 0
+  },
+  "cor": {
+   "modo": "tema"
+  },
+  "itens": {
+   "visiveis": {
+    "saudacao": true,
+    "relogio": true,
+    "busca": true,
+    "atalhos": true,
+    "tarefas": false,
+    "notas": false,
+    "frase": false,
+    "vesper": false,
+    "fala": false,
+    "estrela": false
+   }
+  },
+  "modulos": {
+   "relogio": {
+    "alinhar": "centro",
+    "planeta": true
+   },
+   "saudacao": {
+    "formato": "dia",
+    "alinhar": "centro"
+   },
+   "atalhos": {
+    "visual": "orbita",
+    "icones": "traco",
+    "max": 8
+   }
+  },
+  "layout": {
+   "modo": "livre",
+   "livre": {
+    "atalhos": {
+     "x": 8,
+     "y": 3,
+     "l": 84,
+     "a": 84
+    },
+    "relogio": {
+     "x": 37,
+     "y": 23,
+     "l": 26,
+     "a": 44
+    },
+    "saudacao": {
+     "x": 42,
+     "y": 50.5,
+     "l": 16,
+     "a": 4
+    },
+    "busca": {
+     "x": 3,
+     "y": 88.5,
+     "l": 25,
+     "a": 7.4
+    }
+   }
+  }
+ }
+}

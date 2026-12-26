@@ -4568,7 +4568,7 @@ NOVA_ABA = DADOS_USUARIO / "sidera" / "nova-aba"
 NOVA_ABA_DADOS = NOVA_ABA / "dados"
 NOVA_ABA_JS = NOVA_ABA_DADOS / "config.js"
 NOVA_ABA_CONF = CFG / "sidera" / "nova-aba.conf"
-NOVA_ABA_ARQUIVOS = ("index.html", "estilo.css", "pagina.js", "fontes")
+NOVA_ABA_ARQUIVOS = ("index.html", "estilo.css", "pagina.js", "livre.js", "galeria.js", "fontes")
 FIREFOX_PASTAS = ("/usr/lib64/firefox", "/usr/lib/firefox", "/opt/firefox")   # Fedora, Arch, instalação manual
 FF_PREF = "defaults/pref/sidera-nova-aba.js"
 FF_CFG = "sidera-nova-aba.cfg"
@@ -4760,6 +4760,103 @@ def _rel(p: Path) -> str:
     return "dados/" + p.name
 
 
+def _nova_aba_js(nome: str, variavel: str, valor) -> None:
+    """dados/<nome>.js com window.<variavel> (em file:// a página não lê JSON). Só grava se mudou."""
+    f, t = NOVA_ABA_DADOS / f"{nome}.js", f"window.{variavel} = {json.dumps(valor, ensure_ascii=False)};\n"
+    try:
+        if f.read_text() == t:
+            return
+    except OSError:
+        pass
+    NOVA_ABA_DADOS.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(t)
+    tmp.replace(f)
+
+
+def nova_aba_estilos() -> dict:
+    """Os estilos da página: um .json por estilo em paginas/nova-aba/estilos. Arquivo novo entra sozinho; o quebrado fica de fora."""
+    r = {}
+    for f in sorted((DADOS / "paginas" / "nova-aba" / "estilos").glob("*.json")):
+        try:
+            d = json.loads(f.read_text())
+            if isinstance(d.get("nome"), str) and isinstance(d.get("config"), dict):
+                r[f.stem] = d
+        except (OSError, ValueError, AttributeError):
+            print(f"estilo ignorado (JSON inválido): {f.name}", file=sys.stderr)
+    return r
+
+
+# Poses da Vésper que a página oferece, na ordem da lista. A arte é copiada como está (nada é redesenhado).
+_POSES_VESPER = {
+    "carinhosa": "Calma", "cuidadora_acenando": "Acenando", "cuidadora_mao_no_peito": "Mão no peito", "cuidadora_mao_no_queixo": "Pensativa",
+    "cuidadora_maos_na_cintura": "Mãos na cintura", "cuidadora_bracos_abertos": "Braços abertos", "cuidadora_oferece_caneca": "Com caneca",
+    "cuidadora_cobertor": "Com cobertor", "cuidadora_mexe_no_cabelo": "Mexendo no cabelo", "cuidadora_ouvindo": "Ouvindo", "cuidadora_dando_ordem": "Dando ordem",
+    "expressao_feliz": "Feliz", "expressao_rindo": "Rindo", "expressao_sonolenta": "Sonolenta", "cabelo_curto": "Cabelo curto",
+    "roupa_formal": "Formal", "roupa_perolas": "Pérolas", "roupa_nerd": "Nerd", "roupa_moletom_caneca": "Moletom", "roupa_pijama": "Pijama", "roupa_sueter": "Suéter",
+    "data_natal": "Natal", "data_ano_novo": "Ano-Novo", "data_festa_junina": "Festa junina", "data_aniversario": "Aniversário",
+    "yandere": "Yandere", "yandere_bracos_cruzados": "Braços cruzados", "yandere_emburrada": "Emburrada", "yandere_inclinada": "Inclinada",
+    "yandere_mao_no_rosto": "Mão no rosto", "yandere_silencio": "Silêncio", "yandere_sombra_nos_olhos": "Sombra nos olhos", "yandere_riso_intenso": "Rindo",
+}
+
+
+def nova_aba_vesper() -> None:
+    """Copia as poses para dados/vesper: os navegadores só leem a pasta da página. Sem a arte instalada, lista vazia."""
+    import sidera_papeis
+    arte, dst = sidera_papeis.pasta_arte(), NOVA_ABA_DADOS / "vesper"
+    poses = []
+    for k, nome in _POSES_VESPER.items():
+        o = arte / "personagem" / "normal" / f"{k}.webp" if arte else None
+        if not o or not o.is_file():
+            continue
+        s = o.stat()
+        d = dst / f"{k}-{s.st_mtime_ns // 10**6 % 10**8:x}{s.st_size:x}.webp"     # nome muda com o desenho: sem cópia velha no cache
+        if not d.exists():
+            dst.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(o, d.with_suffix(".tmp"))
+            d.with_suffix(".tmp").replace(d)
+        poses.append({"id": k, "nome": nome, "arquivo": d.name})
+    usados = {p["arquivo"] for p in poses}
+    for velho in dst.glob("*.webp"):
+        if velho.name not in usados:
+            velho.unlink(missing_ok=True)
+    _nova_aba_js("vesper", "SIDERA_VESPER", {"poses": poses})
+
+
+def nova_aba_papel() -> Resultado:
+    """O papel de parede atual para a página (gancho wallpaper_changed do Noctalia)."""
+    p = papel_atual()
+    if not p or not p.is_file():
+        return False, "O Noctalia não informou o papel de parede."
+    try:
+        dst = _nova_aba_copiar(p, "papel")
+        _nova_aba_js("papel", "SIDERA_PAPEL", {"src": _rel(dst), "paleta": paleta_imagem(dst)})
+    except (OSError, ValueError, ImportError) as e:
+        return False, f"não consegui abrir o papel de parede: {e}"
+    return True, f"Papel de parede na página: {p.name}"
+
+
+def nova_aba_energia() -> Resultado:
+    """Na bateria a página para as animações (ganchos battery_* do Noctalia). Sem fonte de energia conhecida, vale "na tomada"."""
+    fontes = []
+    for d in Path("/sys/class/power_supply").glob("*"):
+        try:
+            if (d / "type").read_text().strip() in ("Mains", "USB"):
+                fontes.append((d / "online").read_text().strip())
+        except OSError:
+            pass
+    bateria = bool(fontes) and "1" not in fontes
+    _nova_aba_js("energia", "SIDERA_ENERGIA", {"bateria": bateria})
+    return True, "Na bateria" if bateria else "Na tomada"
+
+
+def nova_aba_sessao() -> Resultado:
+    """Ao entrar na sessão: página em dia com a versão instalada, papel e energia."""
+    r = nova_aba_preparar()
+    nova_aba_papel()
+    return r
+
+
 def nova_aba_preparar() -> Resultado:
     """Coloca a página no lugar (links para o repositório) e cria dados/config.js se faltar.
     Também renova a cópia do avatar do sistema se ele mudou."""
@@ -4784,6 +4881,9 @@ def nova_aba_preparar() -> Resultado:
             shutil.copyfile(o, d)
         else:
             d.symlink_to(o)
+    _nova_aba_js("estilos", "SIDERA_ESTILOS", nova_aba_estilos())
+    nova_aba_vesper()
+    nova_aba_energia()
     dados = nova_aba_dados()
     mudou = not dados
     dados.setdefault("versao", 1)
@@ -7129,13 +7229,13 @@ if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] == "vigia-tecla
 
 
 # Página inicial do Firefox pelo instalar.sh/desinstalar.sh (no fim: usa funções definidas acima).
-# nova-aba preparar | ligar | desligar | status
+# nova-aba preparar | sessao | papel | energia | ligar | desligar | status   (sessao, papel e energia: ganchos do Noctalia)
 if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "nova-aba":
-    _cmd = {"preparar": nova_aba_preparar, "ligar": lambda: nova_aba_ligar(True),
+    _cmd = {"preparar": nova_aba_preparar, "sessao": nova_aba_sessao, "papel": nova_aba_papel, "energia": nova_aba_energia, "ligar": lambda: nova_aba_ligar(True),
             "desligar": lambda: nova_aba_ligar(False),
             "status": lambda: (True, nova_aba_resumo())}.get(sys.argv[2])
     if not _cmd:
-        sys.exit("uso: sidera_comum.py nova-aba preparar|ligar|desligar|status")
+        sys.exit("uso: sidera_comum.py nova-aba preparar|sessao|papel|energia|ligar|desligar|status")
     _ok, _msg = _cmd()
     print(_msg)
     sys.exit(0 if _ok else 1)

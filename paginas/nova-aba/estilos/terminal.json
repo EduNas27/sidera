@@ -1,0 +1,77 @@
+{
+ "nome": "Terminal",
+ "resumo": "Uma letra abre cada site; nunca executa comandos",
+ "ordem": 10,
+ "config": {
+  "visual": "sidera",
+  "textos": {
+   "fonte": "mono"
+  },
+  "fundo": {
+   "tipo": "ceu",
+   "planeta": null,
+   "estrelas": false,
+   "escurecer": 0,
+   "liso": true,
+   "fundura": 1,
+   "desfoque": 0
+  },
+  "cor": {
+   "modo": "tema"
+  },
+  "itens": {
+   "visiveis": {
+    "saudacao": true,
+    "relogio": false,
+    "busca": true,
+    "atalhos": true,
+    "tarefas": false,
+    "notas": false,
+    "frase": false,
+    "vesper": false,
+    "fala": false,
+    "estrela": true
+   }
+  },
+  "modulos": {
+   "saudacao": {
+    "formato": "terminal"
+   },
+   "atalhos": {
+    "visual": "lista"
+   },
+   "busca": {
+    "visual": "terminal"
+   }
+  },
+  "layout": {
+   "modo": "livre",
+   "livre": {
+    "saudacao": {
+     "x": 5.8,
+     "y": 9,
+     "l": 48,
+     "a": 10
+    },
+    "atalhos": {
+     "x": 5.8,
+     "y": 24.5,
+     "l": 48,
+     "a": 24
+    },
+    "busca": {
+     "x": 5.8,
+     "y": 52,
+     "l": 48,
+     "a": 12.5
+    },
+    "estrela": {
+     "x": 67.7,
+     "y": 26.5,
+     "l": 23,
+     "a": 44
+    }
+   }
+  }
+ }
+}

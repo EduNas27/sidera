@@ -6,8 +6,14 @@
 <title>Nova aba</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l3.2 10.8L30 16l-10.8 3.2L16 30l-3.2-10.8L2 16l10.8-3.2z' fill='%237aa7ff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="estilo.css">
-<!-- Gravado pelo app Sidera (fundo, avatar, paleta já calculada, nome). Pode não existir. -->
+<!-- Gravados pelo app Sidera e pelo Noctalia (nome, imagens, cores do tema, papel de parede, energia, estilos, Vésper).
+     Qualquer um pode faltar: a página abre do mesmo jeito. -->
 <script src="dados/config.js"></script>
+<script src="dados/tema.js"></script>
+<script src="dados/papel.js"></script>
+<script src="dados/energia.js"></script>
+<script src="dados/estilos.js"></script>
+<script src="dados/vesper.js"></script>
 </head>
 <body>
 <canvas id="fundo" aria-hidden="true"></canvas>
@@ -20,6 +26,8 @@
     <button data-cor="rosa" title="Rosa"></button>
     <button data-cor="imagem" title="Cores da imagem"></button>
   </div>
+  <button id="abrir-galeria" class="vidro redondo" title="Estilos" aria-label="Estilos">✦</button>
+  <button id="abrir-editor" class="vidro redondo" title="Editar página" aria-label="Editar página">✎</button>
   <button id="abrir-config" class="vidro redondo" title="Configurações da página" aria-label="Configurações">⚙</button>
 </div>
 
@@ -27,6 +35,7 @@
   <div id="central">
     <section data-item="saudacao" id="b-saudacao">
       <img id="avatar" alt="">
+      <p id="texto-saudacao" hidden></p>
       <div>
         <h1 id="saudacao"></h1>
         <p id="data"></p>
@@ -34,13 +43,14 @@
     </section>
     <section data-item="relogio" id="b-relogio"><div id="relogio"></div></section>
     <section data-item="busca" id="b-busca">
+      <p class="comando" aria-hidden="true"></p>
       <form id="busca" class="vidro" autocomplete="off">
-        <span aria-hidden="true">⌕</span>
+        <span class="lupa" aria-hidden="true">⌕</span>
         <input id="busca-texto" type="search" placeholder="Buscar" aria-label="Buscar">
         <small id="busca-nome"></small>
       </form>
     </section>
-    <section data-item="atalhos" id="b-atalhos"><div id="atalhos"></div></section>
+    <section data-item="atalhos" id="b-atalhos"><h2 id="atalhos-titulo"></h2><div id="atalhos"></div></section>
     <section data-item="tarefas" id="b-tarefas" class="vidro cartao">
       <h2>Tarefas</h2>
       <form id="tarefa-nova"><input placeholder="Nova tarefa" aria-label="Nova tarefa"><button title="Adicionar">+</button></form>
@@ -54,6 +64,42 @@
   </div>
   <aside id="lateral"></aside>
 </main>
+
+<!-- layout livre: os mesmos módulos acima entram aqui, cada um no seu lugar -->
+<div id="livre">
+  <section data-item="vesper" id="b-vesper"><img alt=""></section>
+  <section data-item="fala" id="b-fala"><div id="fala"><b>Vésper</b><div id="fala-area"><p id="fala-texto"></p></div></div></section>
+  <section data-item="estrela" id="b-estrela"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 1Q57.84 42.16 99 50Q57.84 57.84 50 99Q42.16 57.84 1 50Q42.16 42.16 50 1ZM50 11Q56.24 43.76 89 50Q56.24 56.24 50 89Q43.76 56.24 11 50Q43.76 43.76 50 11ZM50 21Q54.64 45.36 79 50Q54.64 54.64 50 79Q45.36 54.64 21 50Q45.36 45.36 50 21ZM50 31Q53.04 46.96 69 50Q53.04 53.04 50 69Q46.96 53.04 31 50Q46.96 46.96 50 31ZM50 40Q51.6 48.4 60 50Q51.6 51.6 50 60Q48.4 51.6 40 50Q48.4 48.4 50 40Z"/></svg></section>
+</div>
+
+<!-- editar na própria página -->
+<aside id="editor" class="vidro" aria-hidden="true" aria-label="Editar página">
+  <h2>Editar página</h2>
+  <p>Arraste para mover, puxe o canto para mudar o tamanho.</p>
+  <div id="editor-lista"></div>
+  <p class="so-estreito">Alargue a janela para mover os módulos: estreita, a página vira uma coluna.</p>
+  <div class="botoes outros"><button id="editor-galeria">Estilos</button><button id="editor-padrao">Restaurar padrão</button></div>
+  <div class="botoes"><button id="desfazer">Desfazer</button><button id="concluir" class="primario">Concluir</button></div>
+</aside>
+
+<!-- galeria de estilos -->
+<div id="galeria" aria-hidden="true" role="dialog" aria-label="Estilos da página">
+  <header>
+    <h2>Estilos</h2>
+    <label><input type="checkbox" class="chave" id="tema-proprio"> Cada estilo com o próprio tema</label>
+    <div class="botoes"><button id="galeria-importar">Importar</button><button id="galeria-salvar">Salvar atual como meu</button><button id="galeria-fechar" class="primario">Pronto</button></div>
+  </header>
+  <div id="galeria-lista"></div>
+</div>
+<div id="previa" class="vidro" role="status"><span>Prévia: <b id="previa-nome"></b></span><button id="previa-voltar">Voltar</button><button id="previa-usar" class="primario">Usar este</button></div>
+
+<dialog id="dlg-nome" class="vidro">
+  <form method="dialog">
+    <h2></h2>
+    <label>Nome <input name="nome" required maxlength="40"></label>
+    <div class="botoes"><button value="cancelar" formnovalidate>Cancelar</button><button value="ok" class="primario">Salvar</button></div>
+  </form>
+</dialog>
 
 <!-- editar atalho -->
 <dialog id="dlg-atalho" class="vidro">
@@ -73,14 +119,12 @@
 <aside id="config" class="vidro" aria-hidden="true" aria-label="Configurações da página">
   <header>
     <h2>Configurações</h2>
-    <div id="estilo" role="group" aria-label="Estilo">
-      <button data-estilo="elegante" aria-pressed="true"><b>Elegante</b><small>vidro, cartões e widgets</small></button>
-      <button data-estilo="minimalista" aria-pressed="false"><b>Minimalista</b><small>só relógio, busca e atalhos</small></button>
-    </div>
-    <p id="sem-armazenamento" class="alerta" hidden>Este Firefox não deixa a página guardar dados (dados de sites bloqueados ou janela privativa): as mudanças valem só até fechar a aba. Fundo e avatar pelo app Sidera continuam valendo.</p>
+    <div id="estilo"><span>Estilo: <b id="estilo-nome"></b></span><button id="estilo-trocar">Trocar…</button><button id="estilo-editar">Editar página</button></div>
+    <p id="sem-armazenamento" class="alerta" hidden>Este navegador não deixa a página guardar dados (dados de sites bloqueados ou janela privativa): as mudanças valem só até fechar a aba. Fundo e avatar pelo app Sidera continuam valendo.</p>
     <nav role="tablist">
       <button role="tab" data-aba="fundo" aria-selected="true">Fundo e cores</button>
-      <button role="tab" data-aba="layout">Layout e widgets</button>
+      <button role="tab" data-aba="layout">Módulos</button>
+      <button role="tab" data-aba="vesper">Vésper</button>
       <button role="tab" data-aba="textos">Textos e fonte</button>
       <button role="tab" data-aba="busca">Busca e backup</button>
     </nav>
@@ -93,6 +137,8 @@
 </aside>
 <input type="file" id="arquivo" hidden>
 
+<script src="livre.js"></script>
+<script src="galeria.js"></script>
 <script src="pagina.js"></script>
 </body>
 </html>
