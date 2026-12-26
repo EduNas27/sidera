@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Constelação
+GenericName=Monitor de sistema
+Comment=Processador, memória, bateria, programas e histórico, com a Vésper
+Exec=@BIN@
+Icon=local.sidera.Constelacao
+Terminal=false
+StartupWMClass=local.sidera.Constelacao
+Categories=System;Monitor;
+Keywords=monitor;sistema;cpu;processador;memória;ram;bateria;temperatura;processos;gerenciador de tarefas;constelação;vésper;sidera;
+Actions=terminal;programas;
+
+[Desktop Action terminal]
+Name=Abrir no terminal
+Exec=kitty @BIN@ terminal
+
+[Desktop Action programas]
+Name=Programas
+Exec=@BIN@ programas
