@@ -1,6 +1,6 @@
 # O Sidera como sistema instalável (avaliação, 25/12/2026)
 
-**Dá para fazer, e o caminho é uma ISO live baseada no Fedora, com nome próprio.** O próximo passo é a ISO de teste. A etapa 1 (pacotes) já foi feita; a ISO ainda não.
+**Dá para fazer, e o caminho é uma ISO live baseada no Fedora, com nome próprio.** Os pacotes (etapa 1) e a ISO de teste já foram feitos; a receita está em [`iso/`](../iso/README.md). O texto abaixo é a avaliação original.
 
 ## Nome e regras
 

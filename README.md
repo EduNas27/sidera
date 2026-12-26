@@ -127,6 +127,7 @@ O mesmo texto em Markdown está aqui (pasta [`docs/`](docs/)) e na **Ajuda** do 
 | [Guia de uso](docs/guia-de-uso.md) | Como usar e ajustar tudo pela interface; desfazer e recuperar |
 | [O Sidera em pacotes (RPM)](docs/pacotes-rpm.md) | Gerar, instalar em outro Fedora e como funciona |
 | [Avaliação da ISO](docs/avaliacao-iso.md) | O que falta para o Sidera virar um sistema instalável |
+| [ISO e tela de boot](iso/README.md) | Como gerar e testar a ISO, e o tema de boot Órbita |
 | [Todas as opções](docs/opcoes.md) | As 391 opções do app, com valores e padrão |
 | [Melhorias de 25/12/2026](docs/melhorias-2026-12-25.md) | Análise da interface, o que mudou e o que foi testado |
 | [Referência técnica](docs/referencia-tecnica.md) | Arquitetura, arquivos, app e TUI, segurança e recuperação, instalação, o que não muda pela interface |
@@ -401,6 +402,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 25/12/2026 | Tela de boot Órbita, com a Vésper (tema do Plymouth), e a receita da ISO do Sidera 45 Andrômeda, na pasta [`iso/`](iso/README.md) | Só no terminal, com administrador: `sudo bash iso/plymouth-sidera/instalar-neste-pc.sh` | O mesmo comando com `voltar` no fim; sem boot, o [guia do rescue](iso/docs/rescue/index.html) | dddd0ea | — |
 | 25/12/2026 | Bloqueio no estilo Constelação e 32 papéis novos da Vésper, em grupos | App → Tela de bloqueio → Estilo; Papel de parede | Estilo → Meu atual | 6e83261 | [bloqueio](docs/prints/2026-12-25-bloqueio-constelacao.webp), [roupas](docs/prints/2026-12-25-papeis-roupas.webp) |
 | 25/12/2026 | Sidera em pacotes RPM, com sessão própria na tela de login e configuração na primeira entrada ([detalhes](docs/pacotes-rpm.md)) | Tela de login → Sidera; comando `sidera-preparar` | `sudo dnf remove sidera` e o backup em `~/backup-sidera-<data>` | b800130 | — |
 | 25/12/2026 | Vésper como mascote: 18 papéis de parede e README; avaliação da ISO ([documento](docs/avaliacao-iso.md)) | App → Papel de parede, Tela de bloqueio | `git revert` do commit | 09a669e | `docs/prints/2026-12-25-vesper-*` |
