@@ -6,10 +6,20 @@ Monitor de sistema do Sidera, em janela (GTK 4) e no terminal, com a Vésper com
 
 | | |
 |---|---|
-| **Visão geral** | O notebook em raio X: clique numa peça para ver o gráfico dela na tela do desenho |
+| **Visão geral** | O seu notebook por dentro, com a marca e o modelo de cada peça: clique numa delas para ver o gráfico na tela do desenho |
 | **Programas** | Processos juntos por programa, com pausar, continuar e encerrar. O que derruba a sessão é protegido |
 | **Histórico** | Última hora, dia, semana e mês, com os avisos marcados. Guarda 35 dias |
 | **Hardware** | Peças, saúde da bateria e do SSD, e relatório em texto |
+
+## O desenho é o seu aparelho
+
+As marcas e os modelos vêm do próprio sistema. No **ThinkPad L14 Gen 1** as peças também ficam no lugar certo, medido no
+manual de manutenção da Lenovo e visto de cima, com a tela ao fundo. Nos outros aparelhos a posição é ilustrativa; para
+incluir mais um, acrescente a planta dele em `constelacao/maquina.py`. O sistema não informa em qual dos dois encaixes está
+cada pente de memória: o do canal A é desenhado à direita.
+
+Os logos são os que você escolheu em **App Sidera → Sobre o sistema → Logos…**. Sem eles, aparece o nome da marca.
+O Constelação não traz logo de ninguém.
 
 ## Usar
 

@@ -16,7 +16,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import desenho as d, historico as hi, nucleo as n, vesper  # noqa: E402
+from . import desenho as d, historico as hi, maquina, nucleo as n, vesper  # noqa: E402
 from .programas import Programas, sinal, vivo  # noqa: E402
 
 APP_ID = "local.sidera.Constelacao"
@@ -358,30 +358,31 @@ class Janela(Adw.ApplicationWindow):
             d.texto(c, x, top + 21, tit, 15, "#ffffff" if on else d.FRACO, al, 500 if on else 400)
             d.texto(c, x, top + 55, v[key][0], 32, d.LARANJA if alerta.get(key) else "#ffffff", al, 300)
             d.texto(c, x, top + 78, v[key][1], 14, d.FRACO, al, largura=222)
+            d.texto(c, x, top + 97, maquina.modelo(key), 12.5, "#cfdcff", al, 500, largura=222)
         s = self._tela_note(v)
-        d.texto(c, 330, 142, s[0], 15, d.FRACO)
-        d.texto(c, 330, 194, s[1], 50, "#ffffff", peso=300)
+        d.texto(c, 324, 136, s[0], 15, d.FRACO)
+        d.texto(c, 324, 180, s[1], 42, "#ffffff", peso=300)
         for i, t in enumerate(s[2:]):
-            d.texto(c, 810, 143 + i * 21, t, 14, "#c5d0ef", "d")
+            d.texto(c, 816, 136 + i * 20, t, 14, "#c5d0ef", "d")
         if self.sel == "cpu":
             q = m.linhas
             passo = 456 / max(1, len(q) - 1)
-            pts = [(342 + i * passo, 388 - u * 1.5) for i, u in enumerate(q)]
-            d.curva(c, pts, 398, topo=238)
+            pts = [(342 + i * passo, 314 - u * 1.0) for i, u in enumerate(q)]
+            d.curva(c, pts, 322, topo=214)
             for i, (x, y) in enumerate(pts):
                 d.brilho(c, x, y, 14)
                 d.ponto(c, x, y, 3.6)
                 if len(q) <= 16:
                     d.texto(c, x, y - 11, f"{q[i]:.0f}%", 12, "#cfdcff", "m")
-                    d.texto(c, x, 415, f"T{i + 1}", 11.5, "#93a4d2", "m")
+                    d.texto(c, x, 338, f"T{i + 1}", 11.5, "#93a4d2", "m")
         else:
             f = {"gpu": lambda q: q.gpu, "temp": lambda q: q.temp, "bat": lambda q: q.bat, "mem": lambda q: q.mem_pct, "rede": lambda q: q.baixa,
                  "disco": lambda q: (q.le or 0) + (q.grava or 0)}[self.sel]
             z = [(q.quando, f(q)) for q in self.ultimas if f(q) is not None]
             teto = max([100] + [b for _, b in z]) if self.sel not in ("rede", "disco") else max([64 * 1024] + [b for _, b in z]) * 1.1
-            d.curva(c, [(max(326, 814 - (m.quando - a) * 8.1), 410 - 185 * min(1, b / teto)) for a, b in z], 410, topo=225)
+            d.curva(c, [(max(326, 814 - (m.quando - a) * 8.1), 338 - 130 * min(1, b / teto)) for a, b in z], 338, topo=208)
             if self.sel in ("rede", "disco"):
-                d.texto(c, 330, 232, "até " + n.taxa_txt(teto), 12, "#93a4d2")
+                d.texto(c, 324, 204, "até " + n.taxa_txt(teto), 12, "#93a4d2")
         if self.conf["vesper"]:
             alt = 660
             sf = d.rosto(self.h_["cara"], max(8, round(alt * k)))
@@ -395,14 +396,11 @@ class Janela(Adw.ApplicationWindow):
     def _geral_clique(self, x, y):
         v = self._valores()
         for k, _, top, lado, *_ in d.PECAS:
-            if k in v and top <= y <= top + 86 and ((18 <= x <= 262) if lado == "l" else (874 <= x <= 1110)):
+            if k in v and top <= y <= top + 104 and ((18 <= x <= 262) if lado == "l" else (874 <= x <= 1110)):
                 return self.escolher(k)
-        # clique na própria peça do notebook
-        if y > 454:
-            for k, (u1, t1, u2, t2) in d.SUPER.items():
-                q = d.caixa(u1, t1, u2, t2)
-                if k in v and q[0][1] <= y <= q[2][1] and min(q[0][0], q[3][0]) <= x <= max(q[1][0], q[2][0]):
-                    return self.escolher(k)
+        k = d.peca_em(x, y)                          # clique na própria peça do notebook
+        if k in v:
+            self.escolher(k)
 
     def escolher(self, k):
         self.sel = k
