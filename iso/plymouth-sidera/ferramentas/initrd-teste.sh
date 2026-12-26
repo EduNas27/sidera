@@ -4,7 +4,7 @@ set -euo pipefail
 R=/obra/sidera-iso/build/image-root; W=/obra/ply-teste; rm -rf "$W"; mkdir -p "$W"/{cima,obra,junto}
 mount -t overlay overlay -o "lowerdir=$R,upperdir=$W/cima,workdir=$W/obra" "$W/junto"; J="$W/junto"
 for d in dev proc sys; do mount --rbind /$d "$J/$d"; done; mount -t tmpfs tmpfs "$J/var/tmp"
-rpm --root "$J" -i --nodeps --nosignature /saida/plymouth-script.rpm
+chroot "$J" rpm -q plymouth-plugin-script >/dev/null || rpm --root "$J" -i --nodeps --nosignature /saida/plymouth-script.rpm
 mkdir -p "$J/usr/share/plymouth/themes/sidera"; cp /projeto/plymouth-sidera/tema/* "$J/usr/share/plymouth/themes/sidera/"
 chroot "$J" plymouth-set-default-theme sidera; k=$(ls "$J/lib/modules")
 chroot "$J" dracut -q --force --no-hostonly --no-hostonly-cmdline -a "crypt plymouth" -o "network network-manager iscsi nfs multipath lvm mdraid dmsquash-live livenet fcoe nbd cifs pcsc tpm2-tss bluetooth resume" --compress "zstd -3 -T0" /var/tmp/i.img "$k"
