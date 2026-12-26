@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Abre todas as telas do app e da TUI na sessão isolada e usa os controles. Uso: sessao.sh python3 telas.py app|papeis|movimento|tui [PASTA dos prints]
-papeis = a seção Papéis da Vésper do app; movimento = animação e troca automática; as partes não dependem uma da outra e podem rodar ao mesmo tempo."""
+"""Abre todas as telas do app e da TUI na sessão isolada e usa os controles. Uso: sessao.sh python3 telas.py app|papeis|movimento|monitores|tui [PASTA dos prints]
+papeis = a seção Papéis da Vésper do app; movimento = animação e troca automática; monitores = dois, um em pé; as partes não dependem uma da outra e podem rodar ao mesmo tempo."""
 import importlib.machinery
 import importlib.util
 import os
@@ -120,6 +120,39 @@ def papeis(pasta):
     s.original()
     confere("papéis: volta ao original", not sp.mudou("luar"))
     livre(m, j, s, girar, foto)
+
+
+def monitores(pasta):
+    """Papel e animação com um segundo monitor em pé, ligado e desligado no meio."""
+    import json
+    confere("monitores: liga o segundo", subprocess.run(["umbriel", "output-create", "EM-PE", "1080x1920"], check=False).returncode == 0)
+    time.sleep(2)
+    um, dois = "HEADLESS-1", "EM-PE"
+    papel = lambda n: Path(sc.nmsg("wallpaper-get", n)[1]).name  # noqa: E731
+    confere("monitores: os dois aparecem", {n: (w, h) for n, w, h in sp.telas()} == {um: (1920, 1080), dois: (1080, 1920)}, sp.telas())
+    confere("monitores: usar em todos", sp.usar("moldura")[0] and papel(um).startswith("moldura-1920x1080") and papel(dois).startswith("moldura-1080x1920"), papel(dois))
+    fica = papel(um)
+    confere("monitores: usar só em um", sp.usar("luar", dois)[0] and papel(dois).startswith("luar-1080x1920") and papel(um) == fica)
+    confere("monitores: voltar", sp.voltar()[0] and papel(dois).startswith("moldura-1080x1920"))
+    sp.usar("luar", dois)
+    spv.mudar(nivel="completa")
+    time.sleep(5)
+    camadas = lambda: {c["output"] for c in json.loads(sc.run("umbriel", "layers", "--json")[1]) if c["namespace"] == "sidera-papel-vivo" and c["mapped"]}  # noqa: E731
+    confere("monitores: anima nos dois", camadas() == {um, dois} and spv.estado() == "Animando agora.", camadas())
+    if pasta:
+        for n in (um, dois):
+            subprocess.run(["grim", "-o", n, str(pasta / f"monitor-{n}.png")], check=False)
+    m, j, girar, _ = abrir_app(None, "papeis_vesper")
+    s = j.secoes["papeis_vesper"]
+    confere("monitores: o app deixa escolher", s.monitor is not None and s.monitor.get_model().get_n_items() == 3)
+    j.close()
+    girar(.5)
+    subprocess.run(["umbriel", "output-destroy", dois], check=False)
+    time.sleep(2)
+    p = spv._processos["vivo"]
+    confere("monitores: desligar um não derruba", p.poll() is None and camadas() == {um}, camadas())
+    confere("monitores: voltar sem o segundo", sp.voltar()[0] and papel(um) == fica)
+    spv.mudar(nivel="parado")
 
 
 def movimento(pasta):
@@ -576,8 +609,8 @@ async def tui():
 
 
 pasta = Path(sys.argv[2]) if len(sys.argv) > 2 else None
-if sys.argv[1] in ("app", "papeis", "movimento"):
-    {"app": app, "papeis": papeis, "movimento": movimento}[sys.argv[1]](pasta)
+if sys.argv[1] in ("app", "papeis", "movimento", "monitores"):
+    {"app": app, "papeis": papeis, "movimento": movimento, "monitores": monitores}[sys.argv[1]](pasta)
 else:
     import asyncio
     asyncio.run(tui())

@@ -49,7 +49,7 @@ zsh + starship e um **app próprio** (com versão de terminal) para ajustar tudo
 ### ✦ Vésper, a mascote
 
 **Vésper** é o rosto do Sidera: cabelo de noite, mecha de luar e a estrela de quatro pontas da marca. Ela vem em
-**50 papéis de parede** (2560×1440), por roupa, cenário e data, prontos em *App → Papel de parede* e *Tela de bloqueio*.
+**50 papéis de parede** (2560×1440), por roupa, cenário e data, prontos em *App → Papel de parede* e *Tela de bloqueio*. Para montar os seus, com roupa, cabelo, expressão e movimento: *App → Papéis da Vésper*.
 
 | Vestido | Natal |
 |---|---|
@@ -413,6 +413,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 26/12/2026 | Papéis da Vésper: seis modelos, modo livre por camadas e Meus; cabelo longo ou curto; uso na área de trabalho e no bloqueio; animação em camada própria e troca automática por data, roupa ou horário (desligadas de fábrica); pacote `sidera-arte-vesper` | App → Papéis da Vésper; TUI → Papéis da Vésper | Voltar área de trabalho; Voltar bloqueio; Movimento → Parado | dab05d4 | [movimento](docs/prints/2026-12-26-papeis-movimento-app.webp) |
 | 26/12/2026 | Banner do launcher com posição livre: arrastar a moldura para qualquer ponto, zoom pelos cantos, setas e + / − no teclado; na TUI, em % | App → Banner do launcher → Livre; TUI → Banner do launcher | `git revert` do commit | a718708 | [banner](docs/prints/2026-12-26-banner-livre.webp) |
 | 26/12/2026 | Apresentação do ecossistema em PDF 16:9 (19 telas): Sidera, Música, Galeria, Vésper, tela de boot, instalação e estado de cada peça | `ferramentas/guia-pdf/ecossistema.py` | `git revert` do commit | f98daf1 | [boot](docs/prints/2026-12-26-boot-ligar.webp) |
 | 26/12/2026 | Manual do Sidera Música no terminal em PDF (`SID-MUS-001`) e manual técnico 2.7, com o instalador completo, o Sidera Música e o `sm` | `docs/`; App → Ajuda | `git revert` do commit | ad5bbf7 | — |

@@ -60,6 +60,7 @@ Requires:       zsh-syntax-highlighting
 Requires:       starship
 Requires:       fastfetch
 Recommends:     %{name}-papeis = %{version}-%{release}
+Recommends:     sidera-arte-vesper
 Recommends:     gpu-screen-recorder
 Recommends:     gstreamer1-plugin-libav
 Recommends:     (ffmpeg or ffmpeg-free)

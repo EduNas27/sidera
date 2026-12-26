@@ -30,6 +30,7 @@
 		<!-- desktop -->
 		<package name="sidera"/>
 		<package name="sidera-papeis"/>
+		<package name="sidera-arte-vesper"/>
 		<package name="sidera-firefox"/>
 		<package name="sidera-musica"/>
 		<package name="greetd"/>
