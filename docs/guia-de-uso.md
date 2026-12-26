@@ -79,6 +79,7 @@ do relógio; `Print` de novo também para. `Super+Print` grava a tela inteira di
 
 O fastfetch ao abrir o terminal roda pelo próprio Kitty, antes do zsh, e só aparece no Kitty aberto direto: não em ssh, no terminal do
 VS Code, em scripts ou num zsh dentro de outro.
+Se você usa o `vesper-fetch`, a escolha feita em `vesper-fetch menu` (Vésper, Fastfetch ou nada) vale ao abrir e no Ctrl+L.
 
 ## Menu no terminal
 
