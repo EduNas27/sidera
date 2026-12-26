@@ -16,6 +16,7 @@
 <p align="center">
   <a href="#-comece-em-3-comandos"><b>Instalar</b></a> ·
   <a href="docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf"><b>Manual (PDF)</b></a> ·
+  <a href="docs/Sidera%20%E2%80%94%20Apresenta%C3%A7%C3%A3o%20do%20ecossistema.pdf"><b>Ecossistema (PDF)</b></a> ·
   <a href="docs/guia-rapido.md"><b>Guia rápido</b></a> ·
   <a href="#atalhos-principais"><b>Atalhos</b></a> ·
   <a href="#como-restaurar"><b>Restaurar</b></a> ·
@@ -67,7 +68,7 @@ Ela também existe como companheira de tela, que conversa e roda só no seu comp
 
 ### ✦ Em números
 
-| 395 | 23 | 15 s | 1 commit |
+| 395 | 24 | 15 s | 1 commit |
 |:---:|:---:|:---:|:---:|
 | ajustes pela interface | seções no app (e na TUI) | de prévia com volta automática | por mudança, com `git revert` |
 
@@ -131,6 +132,7 @@ O mesmo texto em Markdown está aqui (pasta [`docs/`](docs/)) e na **Ajuda** do 
 
 | Guia | Para quê |
 |---|---|
+| [Apresentação do ecossistema (PDF)](docs/Sidera%20%E2%80%94%20Apresenta%C3%A7%C3%A3o%20do%20ecossistema.pdf) | 22 telas com todas as peças: Sidera, Música, Galeria, Constelação, Vésper, boot, pacotes e ISO; o que funciona e o que falta |
 | [Guia rápido](docs/guia-rapido.md) | Uma página: atalhos principais e as tarefas mais comuns |
 | [Guia de uso](docs/guia-de-uso.md) | Como usar e ajustar tudo pela interface; desfazer e recuperar |
 | [Vésper no terminal](docs/vesper-fetch.md) · [PDF](docs/Sidera%20%E2%80%94%20V%C3%A9sper%20no%20terminal.pdf) | Ativar, desativar e mudar a Vésper ao abrir o terminal e no Ctrl+L |
@@ -425,6 +427,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 26/12/2026 | Apresentação do ecossistema em PDF atualizada e publicada no repositório (22 telas): entram o Constelação, os Papéis da Vésper e os pacotes 1.0.9 | [PDF](docs/Sidera%20%E2%80%94%20Apresenta%C3%A7%C3%A3o%20do%20ecossistema.pdf); `ferramentas/guia-pdf/ecossistema.py` | `git revert` do commit | HASH | [Constelação](docs/prints/2026-12-26-constelacao-visao-geral.webp) |
 | 26/12/2026 | Pacotes RPM publicados no Release Sidera 1.0.9, com os Papéis da Vésper e o Constelação 0.2.0 | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.0.9); [Instalação](#fedora) | `sudo dnf remove sidera constelacao` | 8068005 | — |
 | 26/12/2026 | Constelação 0.2.0: o desenho é o notebook de verdade, com a marca e o lugar de cada peça; atalho, entrada no app e na TUI, instalador e ISO | `Ctrl+Shift+Esc`; App → Sistema → Constelação; TUI → Constelação | `git revert` do commit | 7069d6b | [janela](constelacao/capturas/janela-visao-geral.webp) |
 | 26/12/2026 | Papéis da Vésper: seis modelos, modo livre por camadas e Meus; cabelo longo ou curto; uso na área de trabalho e no bloqueio; animação em camada própria e troca automática por data, roupa ou horário (desligadas de fábrica); pacote `sidera-arte-vesper` | App → Papéis da Vésper; TUI → Papéis da Vésper | Voltar área de trabalho; Voltar bloqueio; Movimento → Parado | dab05d4 | [movimento](docs/prints/2026-12-26-papeis-movimento-app.webp) |
