@@ -427,6 +427,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 26/12/2026 | Correção: trocar o estilo da tela de bloqueio para Constelação (ou mudar Vésper e botões) voltou a funcionar | App → Tela de bloqueio → Estilo; TUI → Tela de bloqueio | `git revert` do commit | a60cde6 | — |
 | 26/12/2026 | Programa Sidera ISO: escolher as peças e os programas a mais, gerar, comparar versões, testar na máquina virtual e mandar para o pendrive | Menu → Sidera ISO (depois de `iso/sidera-iso atalho`); [como usar](iso/README.md) | `git revert -m 1` do commit | 5b1c948 | — |
 | 26/12/2026 | Página inicial em estilos (Elegante, Minimalista, Completo, Meu, Constelação, Órbita, Visual novel, Diário, Trabalho, Terminal e Yandere): cada módulo liga, move e muda de tamanho na própria página, com desfazer; Vésper, céu do Sidera ou papel de parede atual; cores do tema. Zen Browser: janela de vidro, lateral que some sozinha | Página → ✦ (estilos), ✎ (editar), ⚙; `~/.config/sidera/zen.conf` | `git revert` do commit; `python3 bin/sidera_zen.py restaurar` | cb8d2aa | |
 | 26/12/2026 | Manual técnico 2.8 em PDF (24 páginas): Papéis da Vésper, Constelação e pacotes RPM; inventário, arquivos e limitações revistos | [PDF](docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf); `ferramentas/guia-pdf/manual.py` | `git revert` do commit | e0b04fd | — |
