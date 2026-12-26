@@ -36,3 +36,23 @@ A página lê tema, papel e energia de novo ao voltar para a aba. Qualquer um po
 
 `~/.config/sidera/zen.conf`: `VIDRO` (transparência, 0 a 40 %), `LATERAL` (`some`, `icones`, `aberta`), `CANTOS` (px), `VISUAL`, `FONTE`,
 `CORES`, `INICIO`, `NOVA_ABA`. Aplicar com o Zen fechado: `python3 bin/sidera_zen.py aplicar`. Voltar ao original: `restaurar`.
+
+## Perfis do Zen
+
+Um perfil é um espaço do Zen com um contêiner só dele: abas, logins, atalhos, estilo e layout da página ficam separados, porque o
+navegador guarda os dados da página por contêiner. Favoritos, senhas, extensões e histórico são os mesmos em todos.
+
+`python3 ~/.local/bin/sidera_zen_perfis.py`:
+
+| Comando | O que faz |
+|---|---|
+| `iniciar` | Cria Pessoal (Elegante), Trabalho e Leitura (Minimalista). O espaço vazio de fábrica vira o Pessoal |
+| `criar NOME`, `renomear PERFIL NOVO`, `apagar PERFIL` | Apagar perde as abas e os logins daquele perfil |
+| `trocar PERFIL` | Troca no Zen aberto. Nunca fecha abas |
+| `modo manual\|horario\|area` | Forma de troca. As regras ficam em `~/.config/sidera/zen-perfis.json` |
+
+- Não há extensão: `sistema/zen/sidera.cfg` dá ao Zen o comando `zen --sidera busca | perfil=<id> | sincronizar`.
+- Pedidos feitos com o Zen fechado esperam a próxima abertura (`sidera-perfis.json`, ao lado do `sidera.cfg`).
+- A troca automática é um serviço pequeno (`sidera-zen-perfis.service`), que só existe quando ligada. Age uma vez a cada mudança de área ou de
+  hora; o que você trocar à mão depois fica.
+- `Ctrl+Alt+G` (`bin/sidera-navegador`): abre ou traz o Zen, com uma nova aba e o cursor na barra. A tecla muda no app, em Atalhos.

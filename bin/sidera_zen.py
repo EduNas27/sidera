@@ -173,7 +173,7 @@ def _modelo_noctalia(ligar: bool) -> sc.Resultado:
 
 
 def _autoconfig(c: dict) -> dict[Path, str]:
-    dados = {"url": sc.nova_aba_url(), "inicio": c["INICIO"] == "1", "novaAba": c["NOVA_ABA"] == "1", "prefs": dict(PREFS), "lateral": {"nome": c["LATERAL"], "prefs": LATERAIS[c["LATERAL"]]}}
+    dados = {"pedidos": "/app/etc/zen/sidera-perfis.json", "url": sc.nova_aba_url() if "1" in (c["INICIO"], c["NOVA_ABA"]) else "", "inicio": c["INICIO"] == "1", "novaAba": c["NOVA_ABA"] == "1", "prefs": dict(PREFS), "lateral": {"nome": c["LATERAL"], "prefs": LATERAIS[c["LATERAL"]]}}
     if c["CORES"] == "1" and c["VIDRO"] != "0":               # o vidro usa as cores do tema
         dados["prefs"] |= {"zen.widget.linux.transparency": True, "zen.theme.acrylic-sidebar": True}
     dados["prefs"]["zen.theme.border-radius"] = int(c["CANTOS"])
@@ -283,9 +283,14 @@ def restaurar() -> sc.Resultado:
     if p:
         _gravar_perfil(p, {**PADRAO, **{k: "0" for k in ("CORES", "FONTE")}})
         prefs = p / "prefs.js"                                # o user.js deixa a preferência gravada aqui
-        if prefs.exists() and not (p / "user.js").exists():
-            _gravar(prefs, "".join(l for l in prefs.read_text().splitlines(keepends=True) if _PREF_CSS not in l))
-    for f in (EXTENSAO / "defaults" / "pref" / "sidera.js", EXTENSAO / "sidera.cfg"):
+        if prefs.exists():
+            nossas = ['"sidera.'] + ([_PREF_CSS] if not (p / "user.js").exists() else [])
+            _gravar(prefs, "".join(l for l in prefs.read_text().splitlines(keepends=True) if not any(n in l for n in nossas)))
+        (p / "sidera-perfis.json").unlink(missing_ok=True)
+    import sidera_zen_perfis as szp                           # os espaços e as contas ficam: são da pessoa
+    szp.mudar(troca="manual")
+    szp.CONF.unlink(missing_ok=True)
+    for f in (EXTENSAO / "defaults" / "pref" / "sidera.js", EXTENSAO / "sidera.cfg", szp.PEDIDOS):
         f.unlink(missing_ok=True)
     d = EXTENSAO / "defaults" / "pref"
     while d != EXTENSAO.parents[2] and d.is_dir() and not any(d.iterdir()):

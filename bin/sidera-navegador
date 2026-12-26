@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Sidera — Ctrl+Alt+G: abre o Zen, ou traz a janela para a frente, com uma nova aba e o cursor pronto para buscar.
+app=app.zen_browser.zen
+cfg="${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/extension/$app.systemconfig/$(uname -m)/stable/sidera.cfg"
+arg=(); grep -qs '@sidera/comandos;1' "$cfg" && arg=(--sidera busca)          # sem o Sidera no Zen, só abre
+flatpak run "$app" "${arg[@]}" >/dev/null 2>&1 & zen=$!
+sleep .3
+# O Zen pede o foco; se o compositor não atender (minimizada, outra área), o Umbriel leva até a janela.
+for _ in {1..40}; do
+    if ! kill -0 "$zen" 2>/dev/null && ! wait "$zen"; then
+        noctalia msg notification-show "Zen" "Não abriu. Veja se o Zen está instalado."; exit 1
+    fi
+    read -r id area <<<"$(umbriel windows --json | jq -r --arg a "$app" '[.[] | select(.app_id == $a)] | if any(.focused and .visible and (.minimized | not)) then "ok" else (sort_by(.minimized, (.visible | not)) | .[0] | if . then "\(.id) \(.workspace)" else "" end) end')"
+    [[ $id = ok ]] && exit
+    if [[ $id ]]; then
+        umbriel msg window-focus "$id" >/dev/null
+        n="$(umbriel workspaces --json | jq -r --arg w "$area" '.[] | select(.id == $w and (.active | not)) | .index')"
+        [[ $n ]] && umbriel msg workspace-switch --index "$n" >/dev/null
+    fi
+    sleep .15
+done

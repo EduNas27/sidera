@@ -242,6 +242,7 @@ default_floating_size = { width = 0.6, height = 0.7 }
 "Mod+V"          = { action = "spawn noctalia msg panel-toggle clipboard", repeat = false }
 "Mod+E"          = { action = "spawn luciole", repeat = false }
 "Ctrl+Alt+F"     = { action = "spawn firefox", repeat = false }
+"Ctrl+Alt+G"     = { action = "spawn sh -c '$HOME/.local/bin/sidera-navegador'", repeat = false }   # Zen: nova aba para buscar
 "Ctrl+Alt+T"     = { action = "spawn kitty", repeat = false }
 "Ctrl+Alt+A"     = { action = "spawn sh -c '$HOME/.local/bin/sidera-ayugram'", repeat = false }   # reservado ao AyuGram
 "Print"          = { action = "spawn sh -c '$HOME/.local/bin/sidera-captura'", repeat = false }   # captura: foto e vídeo (de novo: para a gravação)

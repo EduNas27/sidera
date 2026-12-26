@@ -137,7 +137,12 @@ else if (ler("config", null) || !ESTILOS.elegante) {     // quem já usava a pá
   cfg = limparCfg(mesclar(PADRAO, ler("config", {})));
   if (!ler("meu-original", null)) gravar("meu-original", cfg);
   ativo = "meu"; gravar("estilo", ativo);
-} else { ativo = "elegante"; cfg = original(ativo); gravar("estilo", ativo); }
+} else {                                                 // página nova: um perfil do Zen pode pedir o estilo em que ela nasce
+  const pedido = decodeURIComponent((/^#estilo=([\w%-]+)$/.exec(location.hash) || [])[1] || "");
+  ativo = ESTILOS[pedido] && !ESTILOS[pedido].falta ? pedido : "elegante";
+  cfg = original(ativo); gravar("estilo", ativo); gravar("config", cfg);
+}
+if (location.hash.startsWith("#estilo=")) history.replaceState(null, "", location.pathname);
 let atalhos = ler("atalhos", null) || clonar(ATALHOS_PADRAO);
 let tarefas = ler("tarefas", []);
 let imagens = ler("imagens", {});                      // { fundo, avatar, paleta } escolhidos na página

@@ -1475,6 +1475,7 @@ ACOES = [
     (r"spawn firefox", "Firefox"),
     (r"spawn kitty$", "Kitty"),
     (r"sidera-ayugram", "AyuGram"),
+    (r"sidera-navegador", "Zen: nova aba para buscar"),
     (r"screenshot-region", "Captura de região"),
     (r"session lock$", "Bloquear"),
     (r"session suspend", "Suspender"),
