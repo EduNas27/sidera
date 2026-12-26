@@ -355,13 +355,13 @@ wallpaper_scheme = "m3-content"
     builtin_ids = [ "umbriel", "kitty", "luciole" ]
 
 [wallpaper.default]
-path = "@IMAGENS@/Wallpapers/Vesper/azul-01-constelacao.jpg"
+path = "@HOME@/.local/share/sidera/papeis/lado_b-1920x1080-91a89afa33d0.png"
 
 [wallpaper.last]
-path = "@IMAGENS@/Wallpapers/Vesper/azul-01-constelacao.jpg"
+path = "@HOME@/.local/share/sidera/papeis/lado_b-1920x1080-91a89afa33d0.png"
 
 [wallpaper.monitors.@SAIDA@]
-path = "@IMAGENS@/Wallpapers/Vesper/azul-01-constelacao.jpg"
+path = "@HOME@/.local/share/sidera/papeis/lado_b-1920x1080-91a89afa33d0.png"
 
 [widget.sidera_rapido]
 glyph = "adjustments-horizontal"
