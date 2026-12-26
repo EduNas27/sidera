@@ -61,6 +61,7 @@ Requires:       starship
 Requires:       fastfetch
 Recommends:     %{name}-papeis = %{version}-%{release}
 Recommends:     constelacao
+Recommends:     sidera-arte-vesper
 Recommends:     gpu-screen-recorder
 Recommends:     gstreamer1-plugin-libav
 Recommends:     (ffmpeg or ffmpeg-free)
@@ -106,7 +107,7 @@ Para quem usa Btrfs com o snapper já configurado para a raiz.
 D=%{buildroot}%{_datadir}/sidera
 install -d $D/docs
 cd %{fonte}/sidera
-cp -R bin config estado documentos aplicativos paginas sistema imagens instalar.sh sincronizar.sh pacotes.conf $D/
+cp -R bin config estado documentos aplicativos paginas papeis sistema imagens instalar.sh sincronizar.sh pacotes.conf $D/
 cp docs/*.md $D/docs/
 # tela de boot: só vai para o disco; quem aplica é o app (ou a ISO)
 install -d $D/iso/plymouth-sidera

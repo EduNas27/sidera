@@ -682,6 +682,14 @@ def _abrir_rgb(src: Path):
         return ImageOps.exif_transpose(im).convert("RGB")
 
 
+def _abrir_rgba(src: Path):
+    """Como _abrir_rgb, mas mantém o fundo transparente."""
+    from PIL import Image, ImageOps
+    with Image.open(src) as im:
+        im.seek(0)
+        return ImageOps.exif_transpose(im).convert("RGBA")
+
+
 def _ajustada(im, prop: float):
     """Imagem inteira sobre um fundo feito dela mesma, ampliado e desfocado."""
     from PIL import ImageEnhance, ImageFilter, ImageOps
@@ -6157,6 +6165,17 @@ def digital_linha(linha: str) -> tuple[str, str, bool]:
 
 
 EXTRAS_BUSCA = [
+    ("papeis_vesper", "papeis_vesper", "Papéis da Vésper → Modelos",
+     "papel de parede papéis vésper mascote cabelo curto longo tela de bloqueio modelo luar natal lado b duas moldura minha imagem roupa expressão texto montar salvar celular fundo",
+     "Seis modelos com a Vésper: troque roupa, expressão e texto, use na área de trabalho ou salve em PNG."),
+    ("papeis_vesper", "papeis_livre", "Papéis da Vésper → Livre",
+     "modo livre camadas editor montar chibi lua constelação céu estrelas nebulosa brilho poeira moldura marca giro espelhar opacidade fonte desfazer",
+     "Monte um papel por camadas: arraste, gire, mude cores, céu, texto e a Vésper."),
+    ("papeis_vesper", "papeis_movimento", "Papéis da Vésper → Movimento",
+     "animação animado papel de parede vivo estrelas piscando respiração poeira bateria troca automática por data horário roupa da vésper natal",
+     "Papel animado e troca automática por data, com a roupa dela ou por horário."),
+    ("papeis_vesper", "papeis_meus", "Papéis da Vésper → Meus", "projetos salvos guardados meus papéis abrir renomear duplicar apagar",
+     "Os papéis que você montou e guardou; continuam editáveis."),
     ("estilos", "estilos", "Aparência → Estilos prontos",
      "estilo tema visual vidro macio foco leve bateria desempenho pronto aparencia",
      "Sidera, Vidro, Macio, Foco ou Leve: muda várias opções de uma vez, com Desfazer."),

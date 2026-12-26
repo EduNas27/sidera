@@ -48,6 +48,7 @@ sumir da barra: App → Barra e dock → Botão do Sidera → Pôr na barra.
 | Seção | O que dá para fazer |
 |---|---|
 | Papel de parede | Clicar numa miniatura aplica. Importar imagem: recortar, preencher, ajustar ou usar como está; o original não muda. Transição, encaixe e troca automática. |
+| Papéis da Vésper | Seis modelos prontos, modo livre por camadas e os que você guardou, montados na resolução da sua tela. Use na área de trabalho ou no bloqueio, volte ao de antes ou salve em PNG. Em Movimento, animação e troca automática. |
 | Tela de bloqueio | Estilo (Meu atual ou Constelação, com ou sem a Vésper e os botões de energia), fundo com prévia, editor, aparência (desfoque, escurecer) e bloquear, apagar ou suspender sozinho. |
 | Banner do launcher | Imagem do topo do launcher: posições prontas ou modo Livre, em que você arrasta a moldura para qualquer ponto e puxa os cantos para o zoom (setas, + e − no teclado). No menu de terminal, os mesmos ajustes em %. |
 | Aparência | Estilos prontos (Sidera, Vidro, Macio, Foco, Leve), paleta e estilo das áreas. |
@@ -232,6 +233,30 @@ As preferências ficam em **App → Arquivos e mídia → Sidera Galeria**.
 A Vésper tem 50 papéis de parede em **App → Papel de parede**, nos grupos Vésper, Natal e Yandere. Mais dois
 fundos feitos para o bloqueio aparecem só em **Tela de bloqueio**. Ela também recebe você em **App → Sobre e
 diagnóstico**, na Galeria quando a pasta está vazia, na tela de boot, na capa dos guias em PDF e, se quiser, no terminal. A companheira de tela é um pacote à parte e opcional.
+
+### Papéis montados
+
+**App → Papéis da Vésper** (no menu do terminal, "Papéis da Vésper"). Funciona sem internet e sem a companheira instalada: só precisa dos desenhos dela (pacote `sidera-arte-vesper`). [In English](vesper-wallpapers.en.md).
+
+- **Modelos:** Luar, Natal, Lado B, Duas Vésper, Moldura e Minha imagem. Suas trocas ficam guardadas em cada um; **Voltar ao modelo original** desfaz.
+- **Livre:** o seu papel por camadas: Vésper (normal ou chibi), texto, marca do Sidera, lua, constelação, brilho e poeira, moldura, céu e imagens suas.
+  - Arraste para mover e puxe os cantos para mudar o tamanho; perto das bordas e do centro ela encaixa, com uma guia. Setas andam 1 pixel; com Shift, 10.
+  - Ctrl+Z desfaz, Ctrl+Shift+Z refaz, Ctrl+D duplica e Delete apaga. Na lista, o olho esconde e o cadeado bloqueia.
+  - O tracejado mostra o que a barra e os widgets cobrem. Não sai na imagem; em **Mostrar**, troque para o bloqueio ou desligue.
+  - **Outro céu** (com a camada Céu escolhida) sorteia estrelas e cores.
+  - O app avisa quando ela fica solta no ar (**Encostar embaixo** resolve), quando o texto some no fundo e quando uma imagem vai borrar.
+  - O que está aberto fica guardado ao fechar o app. No terminal, cada campo é mudado pelo valor.
+- **Meus:** o que você guardou com **Guardar em Meus**. Abra, renomeie, duplique, apague (com confirmação), use ou salve em PNG.
+- **Cabelo:** longo ou curto, em todas as roupas, nos modelos e no Livre.
+- **Usar no bloqueio:** põe o papel como fundo da tela de bloqueio. Relógio, senha e estilo continuam os mesmos; **Voltar bloqueio** devolve o fundo anterior. No Livre, escolha **Mostrar: bloqueio** para ver onde ficam o relógio e a senha.
+- **Movimento:** aba com a animação e a troca automática, as duas desligadas de fábrica.
+  - Animação **Leve** (estrelas piscando) ou **Completa** (ela também respira e pisca, e a poeira sobe). Só anima papéis aplicados por esta seção.
+    Para com janela cobrindo a tela, tela cheia, tela bloqueada e, se você deixar assim, na bateria.
+  - Troca automática **por data**, **junto com a roupa da Vésper** (só com a companheira instalada) ou **por horário**, nesta ordem de força.
+    Se você trocar à mão, o seu papel fica até a próxima mudança.
+- **Usar na área de trabalho:** em todos os monitores ou em um só. O login não muda.
+- **Voltar área de trabalho** (no terminal, **Voltar ao de antes**): devolve o papel anterior. Clicar de novo desfaz a volta.
+- **Sem borrar:** o desenho dela nunca é ampliado. Numa tela 4K ela aparece menor, e o app avisa.
 
 ## Bloqueio Constelação
 

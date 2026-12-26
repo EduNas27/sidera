@@ -1,0 +1,259 @@
+{
+ "versao": 1,
+ "base": [
+  1600,
+  900
+ ],
+ "modelos": [
+  {
+   "id": "luar",
+   "nome": "Luar",
+   "camadas": [
+    {
+     "tipo": "ceu",
+     "cores": [
+      "#060a26",
+      "#17256b",
+      "#4a63c4"
+     ],
+     "nebulosa": "#6f7dff",
+     "cor_estrelas": "#e6eeff",
+     "estrelas": 260,
+     "semente": 3
+    },
+    {
+     "tipo": "lua",
+     "x": 1130,
+     "y": 330,
+     "raio": 210,
+     "cor": "#e6eeff"
+    },
+    {
+     "tipo": "constelacao",
+     "pontos": [
+      [
+       190,
+       250
+      ],
+      [
+       330,
+       180
+      ],
+      [
+       470,
+       260
+      ],
+      [
+       610,
+       210
+      ],
+      [
+       730,
+       330
+      ],
+      [
+       600,
+       440
+      ]
+     ]
+    },
+    {
+     "tipo": "vesper",
+     "x": 800,
+     "y": 70,
+     "largura": 640,
+     "versao": "normal",
+     "roupa": "vestido",
+     "expressao": "neutra"
+    },
+    {
+     "tipo": "texto",
+     "texto": "Solitude",
+     "x": 190,
+     "y": 560,
+     "tamanho": 92,
+     "peso": 200,
+     "cor": "#f4f6ff",
+     "espaco": 10
+    }
+   ]
+  },
+  {
+   "id": "natal",
+   "nome": "Natal",
+   "camadas": [
+    {
+     "tipo": "ceu",
+     "cores": [
+      "#0a0f33",
+      "#1d2f6e",
+      "#5a6fae"
+     ],
+     "nebulosa": "#8fa8ff",
+     "cor_estrelas": "#ffffff",
+     "estrelas": 520,
+     "semente": 5
+    },
+    {
+     "tipo": "lua",
+     "x": 330,
+     "y": 220,
+     "raio": 90,
+     "cor": "#e6eeff"
+    },
+    {
+     "tipo": "vesper",
+     "x": 760,
+     "y": 40,
+     "largura": 660,
+     "versao": "normal",
+     "roupa": "natal",
+     "expressao": "feliz"
+    },
+    {
+     "tipo": "texto",
+     "texto": "Boas festas",
+     "x": 200,
+     "y": 500,
+     "tamanho": 84,
+     "peso": 300,
+     "cor": "#f4f6ff"
+    }
+   ]
+  },
+  {
+   "id": "lado_b",
+   "nome": "Lado B",
+   "camadas": [
+    {
+     "tipo": "ceu",
+     "cores": [
+      "#12020a",
+      "#4a0c24",
+      "#a3284a"
+     ],
+     "nebulosa": "#ff3b62",
+     "cor_estrelas": "#ffc9d2",
+     "estrelas": 170,
+     "semente": 8
+    },
+    {
+     "tipo": "lua",
+     "x": 1120,
+     "y": 330,
+     "raio": 230,
+     "cor": "#ffc9d2"
+    },
+    {
+     "tipo": "vesper",
+     "x": 800,
+     "y": 70,
+     "largura": 640,
+     "versao": "normal",
+     "roupa": "pijama",
+     "expressao": "yandere_riso"
+    }
+   ]
+  },
+  {
+   "id": "duas",
+   "nome": "Duas Vésper",
+   "camadas": [
+    {
+     "tipo": "ceu",
+     "cores": [
+      "#0a0f33",
+      "#2a2f7e",
+      "#7a62c0"
+     ],
+     "nebulosa": "#6f7dff",
+     "cor_estrelas": "#e6eeff",
+     "estrelas": 260,
+     "semente": 12
+    },
+    {
+     "tipo": "lua",
+     "x": 800,
+     "y": 200,
+     "raio": 120,
+     "cor": "#e6eeff"
+    },
+    {
+     "tipo": "vesper",
+     "x": 90,
+     "y": 90,
+     "largura": 620,
+     "versao": "normal",
+     "roupa": "sueter",
+     "expressao": "feliz"
+    },
+    {
+     "tipo": "vesper",
+     "x": 900,
+     "y": 260,
+     "largura": 600,
+     "versao": "chibi",
+     "pose": "acenando"
+    }
+   ]
+  },
+  {
+   "id": "moldura",
+   "nome": "Moldura",
+   "camadas": [
+    {
+     "tipo": "ceu",
+     "cores": [
+      "#070d2c",
+      "#101c55",
+      "#22388f"
+     ],
+     "nebulosa": "#6f7dff",
+     "cor_estrelas": "#e6eeff",
+     "estrelas": 150,
+     "semente": 15
+    },
+    {
+     "tipo": "moldura",
+     "forma": "arco",
+     "x": 500,
+     "y": 40,
+     "largura": 600,
+     "cor": "#f2c14e",
+     "lua": true
+    },
+    {
+     "tipo": "vesper",
+     "x": 520,
+     "y": 110,
+     "largura": 560,
+     "versao": "normal",
+     "roupa": "perolas",
+     "expressao": "neutra",
+     "acessorios": [
+      "oculos_redondos"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "minha_imagem",
+   "nome": "Minha imagem",
+   "camadas": [
+    {
+     "tipo": "imagem",
+     "arquivo": null
+    },
+    {
+     "tipo": "vesper",
+     "x": 820,
+     "y": 90,
+     "largura": 620,
+     "versao": "normal",
+     "roupa": "moletom",
+     "expressao": "neutra"
+    }
+   ]
+  }
+ ]
+}

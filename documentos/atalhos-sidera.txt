@@ -157,7 +157,9 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
   Aplicativos padrão .......... App → Arquivos e mídia
   Outro PC, por pacotes ....... docs/pacotes-rpm.md; comando sidera-preparar
   Estilo do bloqueio .......... App → Tela de bloqueio → Estilo (Meu atual, Constelação)
-  Papéis da Vésper ............ App → Papel de parede → Vésper, a mascote
+  Papéis da Vésper prontos .... App → Papel de parede → Vésper, a mascote
+  Montar papel com a Vésper ... App → Papéis da Vésper (Modelos, Livre, Meus)
+  Papel animado, troca sozinha  App → Papéis da Vésper → Movimento
   Tela de boot (Órbita) ....... App → Sistema → Tela de boot (usar a do Sidera ou voltar à do sistema)
   Perfis, versões, validar .... App → Sobre e diagnóstico (perfil por notebook,
                                 exportar/importar, restaurar último funcionando)

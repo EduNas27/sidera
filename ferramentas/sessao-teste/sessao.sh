@@ -38,5 +38,10 @@ for _ in $(seq 60); do noctalia msg config-get bar.default.thickness >/dev/null 
 sleep 1.5
 "$@"
 E2
+# O Noctalia de teste avisa o logind de verdade quando trava a tela: no fim, a marca volta ao que era.
+marca="$(loginctl show-session auto -p LockedHint --value 2>/dev/null || true)"
 rc=0; dbus-run-session -- bash "$d/dentro.sh" "$@" || rc=$?
+if [[ $marca = no && "$(loginctl show-session auto -p LockedHint --value)" = yes ]]; then
+    busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetLockedHint b false || true
+fi
 rm -rf -- "$d"; exit $rc
