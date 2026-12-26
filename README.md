@@ -67,7 +67,7 @@ Ela também existe como companheira de tela, que conversa e roda só no seu comp
 
 ### ✦ Em números
 
-| 393 | 23 | 15 s | 1 commit |
+| 395 | 23 | 15 s | 1 commit |
 |:---:|:---:|:---:|:---:|
 | ajustes pela interface | seções no app (e na TUI) | de prévia com volta automática | por mudança, com `git revert` |
 
@@ -109,7 +109,7 @@ Depois, reinicie e entre escolhendo **Umbriel**. Detalhes por distro em [Instala
 <td width="96" align="center"><img src="assets/marca/Sidera/Icone-app/sidera-icone-64.png" width="56" alt=""></td>
 <td>
 
-**[Sidera — Manual técnico e guia rápido (PDF)](docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf)** · `SID-MAN-001` v2.4<br>
+**[Sidera — Manual técnico e guia rápido (PDF)](docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf)** · `SID-MAN-001` v2.5<br>
 20 páginas em padrão corporativo: controle do documento, resumo executivo, **guia rápido de operação**
 (ferramentas, atalhos, tarefas, socorro) e **referência técnica** (arquitetura, componentes, mapa de
 arquivos, gestão de configuração, implantação, segurança e PAM, níveis de recuperação, diagnóstico,
@@ -130,7 +130,7 @@ O mesmo texto em Markdown está aqui (pasta [`docs/`](docs/)) e na **Ajuda** do 
 | [O Sidera em pacotes (RPM)](docs/pacotes-rpm.md) | Gerar, instalar em outro Fedora e como funciona |
 | [Avaliação da ISO](docs/avaliacao-iso.md) | O que falta para o Sidera virar um sistema instalável |
 | [ISO e tela de boot](iso/README.md) | Como gerar e testar a ISO, e o tema de boot Órbita |
-| [Todas as opções](docs/opcoes.md) | As 393 opções do app, com valores e padrão |
+| [Todas as opções](docs/opcoes.md) | As 395 opções do app, com valores e padrão |
 | [Melhorias de 25/12/2026](docs/melhorias-2026-12-25.md) | Análise da interface, o que mudou e o que foi testado |
 | [Referência técnica](docs/referencia-tecnica.md) | Arquitetura, arquivos, app e TUI, segurança e recuperação, instalação, o que não muda pela interface |
 

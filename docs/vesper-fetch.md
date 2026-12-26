@@ -50,6 +50,38 @@ mudou, aperte `Ctrl+Shift+F5` nele uma vez, ou feche e abra de novo.
 Em `original`, os outros terminais abrem sem nada porque o Sidera só mostra o Fastfetch de abertura no
 Kitty. A tabela foi testada com zsh no Kitty e no Ptyxis.
 
+## Animação contínua
+
+A animação **não para**, ao abrir o terminal, no Ctrl+L e no comando, no GIF e no ASCII.
+
+| Onde | Como se comporta |
+|---|---|
+| Kitty | Roda sem parar e o prompt volta na hora: dá para digitar com ela se mexendo |
+| Outros terminais | Roda até você apertar uma tecla, que já vale para o prompt |
+
+### Fazer parar depois de um tempo
+
+App (`Super+I`) → **Terminal e shell**: desligue **Vésper: animação contínua** e escolha os segundos em
+**Vésper: parar depois de**. No menu `sidera`, as mesmas opções ficam em **Shell**. O `vesper-fetch menu` também pergunta.
+Para uma vez só: `vesper-fetch --segundos 30` (`0` = sem parar).
+
+### Uma animação por janela
+
+Cada janela do Kitty guarda uma animação. O Ctrl+L ou um novo `vesper-fetch` apaga a anterior antes de começar
+outra, então a memória não cresce. Por isso, ao rolar para cima, a Vésper de um comando antigo não aparece mais.
+
+### Quanto gasta
+
+Medido no ThinkPad L14 com Kitty 0.48.2 e janelas visíveis. GIF e ASCII gastam o mesmo.
+
+| Situação | CPU (de 1 núcleo) | Memória do Kitty |
+|---|---|---|
+| 1 janela sem animação | 0,0% | 122 MB |
+| 1 janela animada | 1,3% | 134 MB |
+| 5 janelas animadas | 5,3% no total | 648 MB no total |
+
+Cada janela também guarda 31 MB de quadros em disco enquanto está aberta. Janela coberta por outra gasta cerca de 0%.
+
 ## Mudar a aparência
 
 | Quero… | Comando |
@@ -68,13 +100,14 @@ Estas opções não ficam guardadas:
 | `--roupa` | `azul`, `yandere` |
 | `--tamanho` | `auto`, `P`, `M`, `G` (`G` só em caracteres) |
 | `--estilo` | `imagem`, `misto`, `limpo`, `letras` |
-| `--segundos` | duração da animação; `0` não para |
+| `--segundos` | para a animação depois desse tempo; `0` não para |
 | `--parada` | sem animação |
 
 Exemplo: `vesper-fetch --roupa yandere --parada`.
 
-- Com a imagem, o prompt volta na hora. Com caracteres, qualquer tecla encerra a animação.
-- Fora do Kitty, no tmux ou por SSH, a imagem dá lugar à versão em blocos.
+- No Kitty, o desenho com caracteres também é entregue como imagem, igual ao texto, com fundo transparente.
+- A poeira de estrelas da entrada só aparece fora do Kitty.
+- Fora do Kitty, no tmux ou por SSH, o GIF dá lugar à versão em blocos.
 - Em janela estreita, as informações vão para baixo do desenho.
 
 ## Como funciona
@@ -85,6 +118,9 @@ Exemplo: `vesper-fetch --roupa yandere --parada`.
 3. O `.zshrc` e o `.bashrc` têm dois blocos marcados com `>>> vesper-fetch >>>`. O do começo segura o Fastfetch
    antigo; o do fim mostra a Vésper e cuida do Ctrl+L.
 4. Em `original`, o Ctrl+L chama a função que já existia. Sem o arquivo de escolha, nada muda no Sidera.
+
+5. No Kitty, o programa entrega 60 quadros prontos e o próprio terminal repete o ciclo de 5 segundos. O programa
+   termina em seguida: nada fica rodando por trás.
 
 ### Relação com o app Sidera
 
@@ -105,7 +141,8 @@ e **Ctrl+L limpa e mostra o fastfetch** só valem quando a escolha é o Fastfetc
 
 ### Instalar ou atualizar
 
-O programa é um arquivo só, `vesper-fetch.pyz`, e não vem no repositório do Sidera. Na pasta onde ele está:
+O programa é um arquivo só, `vesper-fetch.pyz`. O código-fonte fica no repositório da Vésper
+(`EduNas27/sidera-vesper`, pasta `vesper-fetch/`), não no do Sidera. Na pasta onde está o arquivo:
 
     python3 vesper-fetch.pyz --instalar
     vesper-fetch menu
@@ -124,6 +161,7 @@ Apaga o comando, as escolhas e os blocos do `.zshrc` e do `.bashrc`. O Fastfetch
 |---|---|
 | O menu não pergunta "O que aparece ao abrir o terminal?" | A versão instalada é antiga: rode `--instalar` com o arquivo novo |
 | O Fastfetch antigo ainda aparece ao abrir o Kitty | Aperte `Ctrl+Shift+F5` ou abra o Kitty de novo; confira se a linha `shell` do `kitty.conf` cita `vesper-fetch.json` |
+| A animação para depois de um tempo | App → Terminal e shell → ligue **Vésper: animação contínua** |
 | A escolha não mudou nada | Abra um terminal novo: os já abertos seguem como estavam |
 | Aparece em caracteres, não em imagem | A imagem só funciona no Kitty, fora do tmux e do SSH: rode `vesper-fetch gif` |
 | Quero tudo como era | `vesper-fetch original` |

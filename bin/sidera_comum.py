@@ -2690,6 +2690,8 @@ AJUSTES: dict[str, dict] = {
                                              "ssh, scripts, terminal do VS Code ou zsh dentro de zsh.", "itens": [
         ("vf_inicio", "Vésper: o que aparece ao abrir", "escolha", VESPER_ONDE, None, None, ("vesper_fetch", "inicio")),
         ("vf_ctrl_l", "Vésper: o que aparece no Ctrl+L", "escolha", VESPER_ONDE, None, None, ("vesper_fetch", "ctrl_l")),
+        ("vf_continua", "Vésper: animação contínua", "bool", 0, 1, 1, ("vesper_fetch", "continua")),
+        ("vf_segundos", "Vésper: parar depois de (segundos)", "int", 5, 3600, 5, ("vesper_fetch", "parar_depois")),
         ("ff_abrir", "Fastfetch ao abrir janela ou aba", "bool", 0, 1, 1, ("shellconf", "SIDERA_FF_ABRIR")),
         ("ff_ctrl_l", "Ctrl+L limpa e mostra o fastfetch", "bool", 0, 1, 1, ("shellconf", "SIDERA_FF_CTRL_L")),
         ("prompt", "Prompt (starship)", "escolha", PROMPT_OPCOES, None, None, ("prompt", "")),
@@ -3795,29 +3797,36 @@ def _vesper_fetch_ler() -> dict:
 
 
 def vesper_fetch_conf() -> dict:
-    """O que aparece ao abrir (inicio) e no Ctrl+L (ctrl_l): vesper, original ou nada."""
+    """inicio e ctrl_l: vesper, original ou nada. continua: a animação não para; senão, para em parar_depois."""
     d, validos = _vesper_fetch_ler(), dict(VESPER_ONDE)
-    return {k: d[k] if d.get(k) in validos else "original" for k in ("inicio", "ctrl_l")}
+    num = lambda k, falta: int(d[k]) if isinstance(d.get(k), (int, float)) and d[k] > 0 else falta
+    seg = num("segundos_imagem" if d.get("estilo", "imagem") == "imagem" else "segundos", 0)
+    return {**{k: d[k] if d.get(k) in validos else "original" for k in ("inicio", "ctrl_l")},
+            "continua": not seg, "parar_depois": seg or num("parar_depois", 60)}
 
 
 def vesper_fetch_definir(mudancas: dict) -> Resultado:
     if not VESPER_FETCH.is_file():
-        if all(v == "original" for v in mudancas.values()):
+        if all(v in ("original", True) or k == "parar_depois" for k, v in mudancas.items()):
             return True, "ok"                          # sem a Vésper já é assim (ex.: perfil de outro PC)
         return False, "o vesper-fetch não está instalado: python3 vesper-fetch.pyz --instalar"
     try:
         ligado = "_vf_conf()" in (Path(os.environ.get("ZDOTDIR") or Path.home()) / ".zshrc").read_text()
     except OSError:
         ligado = False
-    if ligado:                                         # os blocos do shell já leem este arquivo na hora
-        tmp = VESPER_FETCH_CONF.with_suffix(".tmp")
-        tmp.parent.mkdir(parents=True, exist_ok=True)
-        tmp.write_text(json.dumps({**_vesper_fetch_ler(), **mudancas}, indent=2, ensure_ascii=False) + "\n")
-        tmp.replace(VESPER_FETCH_CONF)
-        return True, "ok"
-    nomes = {"inicio": "--inicio", "ctrl_l": "--ctrl-l"}   # primeira vez: o próprio comando põe os blocos
-    ok, out = run(str(VESPER_FETCH), *[x for k, v in mudancas.items() for x in (nomes[k], v)])
-    return ok, "ok" if ok else f"o vesper-fetch recusou (versão antiga?): {out[-200:]}"
+    nomes = {"inicio": "--inicio", "ctrl_l": "--ctrl-l"}
+    onde = [x for k, v in mudancas.items() if k in nomes for x in (nomes[k], v)]
+    if onde and not ligado:                            # primeira vez: o próprio comando põe os blocos no shell
+        ok, out = run(str(VESPER_FETCH), *onde)
+        if not ok:
+            return False, f"o vesper-fetch recusou (versão antiga?): {out[-200:]}"
+    novo = {**vesper_fetch_conf(), **mudancas}         # os blocos do shell leem este arquivo na hora
+    seg = 0 if novo.pop("continua") else novo["parar_depois"]
+    tmp = VESPER_FETCH_CONF.with_suffix(".tmp")
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    tmp.write_text(json.dumps({**_vesper_fetch_ler(), **novo, "segundos": seg, "segundos_imagem": seg}, indent=2, ensure_ascii=False) + "\n")
+    tmp.replace(VESPER_FETCH_CONF)
+    return True, "ok"
 
 
 def prompt_atual() -> str:
@@ -5313,6 +5322,8 @@ EXPLICA = {
     "osd_brilho": "Mostra a barrinha de brilho no topo da tela ao usar as teclas Fn de brilho.",
     "vf_inicio": "Vésper animada, o fastfetch ou nada ao abrir o terminal. Vésper e Nada valem em qualquer terminal. Precisa do vesper-fetch.",
     "vf_ctrl_l": "O mesmo para o Ctrl+L. Roupa, tamanho e GIF ou ASCII: comando vesper-fetch menu.",
+    "vf_continua": "A Vésper não para de se mexer. No Kitty o prompt fica livre; nos outros terminais, qualquer tecla encerra.",
+    "vf_segundos": "Só com a animação contínua desligada: depois desse tempo ela fica parada na tela.",
     "ff_abrir": "Mostra o fastfetch (logo e dados do sistema) ao abrir uma janela ou aba nova do Kitty.",
     "ff_ctrl_l": "Ctrl+L limpa o terminal e mostra o fastfetch; desligado, só limpa.",
     "prompt": "Visual do prompt (starship). O seu EDU BLUE fica guardado; os outros são presets oficiais.",
@@ -5592,7 +5603,7 @@ PADRAO = {
     "pip_canto": "bottom_right", "pip_tam": 0.28, "pip_areas": True, "pip_foco": False, "cast_cor": "#FF5C7AFF",
     "gal_menu": True, "gal_zoom": "real", "gal_lado": 170, "gal_sub": True, "gal_seg": 4, "gal_mudo": False, "gal_foto": "igual",
     "gal_video": "mp4", "gal_audio": "igual", "gal_qualidade": "boa",
-    "c_aba_calendar": False, "c_aba_screen_time": False, "m_limite": 64, "vf_inicio": "original", "vf_ctrl_l": "original", "ff_abrir": True, "ff_ctrl_l": True,
+    "c_aba_calendar": False, "c_aba_screen_time": False, "m_limite": 64, "vf_inicio": "original", "vf_ctrl_l": "original", "vf_continua": True, "vf_segundos": 60, "ff_abrir": True, "ff_ctrl_l": True,
     "prompt": "sidera", "zonas": True, "z_top": "maximize", "z_left": "region", "z_right": "region", "z_bottom": "none",
     "z_top_left": "region", "z_top_right": "region", "z_bottom_left": "region", "z_bottom_right": "region",
     "arrastando": 0.75, "atraso": 400, "taxa": 30, "numlock": True, "toque": True, "arrastar": True, "natural_tp": True,
@@ -5634,7 +5645,7 @@ DEPENDE = {**{k: "brilho" for k in ("brilho_int", "brilho_alcance", "brilho_toda
            **{f"{k}_atraso": k for k in ("quente", "quente_top_right", "quente_bottom_left", "quente_bottom_right")},
            "b_esperta": "b_esconder", "b_raio": "b_fundo", "b_sombra": "b_fundo", "p_vel": "p_anim", "p_tela_raio": "p_tela",
            "w_minutos": "w_auto", "w_ordem": "w_auto", "w_cheia": "w_auto", "i_bloquear_min": "i_bloquear", "i_tela_min": "i_tela",
-           "i_suspender_min": "i_suspender", "bl_desfoque": "bl_janelas",
+           "i_suspender_min": "i_suspender", "bl_desfoque": "bl_janelas", "vf_segundos": "!vf_continua",
            "arq_previa_larg": "arq_previa", "arq_medir_max": "arq_medir",
            **{k: "arq_lateral" for k in ("arq_lateral_larg", "arq_arvore", "arq_discos", "arq_rede", "arq_recente")}}
 DEPENDE |= {i[0]: AJUSTES[g]["itens"][0][0] for g in ("dock", "osd", "sons") for i in AJUSTES[g]["itens"][1:]}
@@ -5644,6 +5655,8 @@ DEPENDE["d_escala"] = "d_ampliar"
 def vale(ident: str, valores: dict) -> bool:
     """Falso quando a opção não faz efeito com a escolha atual (ex.: intensidade com o brilho desligado)."""
     dono = DEPENDE.get(ident)
+    if dono and dono.startswith("!"):                  # vale quando a outra está desligada
+        return not valores.get(dono[1:], False)
     return dono is None or dono not in valores or valores[dono] not in (False, "", "off", 0, 0.0)
 
 

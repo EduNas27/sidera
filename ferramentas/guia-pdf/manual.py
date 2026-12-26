@@ -22,7 +22,7 @@ R = AQUI.parents[1]
 M = R / "assets/marca"
 CAP = R / "capturas"
 
-VERSAO = "2.4"
+VERSAO = "2.5"
 DATA = "26/12/2026"
 CODIGO = "SID-MAN-001"
 PLATAFORMA = "Fedora 45 · Noctalia 5.8 · Umbriel 1.1"
@@ -100,7 +100,7 @@ azul-noite, configurações do shell **Noctalia** e do compositor Wayland **Umbr
 próprio de administração (GTK4/libadwaita) com equivalente em terminal (Textual), ferramentas de
 captura, widgets e um instalador que detecta distribuição e hardware.
 
-<div class="kpis">{kpi("393", "ajustes declarados<br>em 41 grupos")}{kpi("23", "seções no app,<br>espelhadas na TUI")}{kpi("15 s", "prévia com volta<br>automática")}{kpi("1 commit", "por alteração<br>feita pela interface")}</div>
+<div class="kpis">{kpi("395", "ajustes declarados<br>em 41 grupos")}{kpi("23", "seções no app,<br>espelhadas na TUI")}{kpi("15 s", "prévia com volta<br>automática")}{kpi("1 commit", "por alteração<br>feita pela interface")}</div>
 
 ### Princípios de projeto
 | Princípio | Como é garantido |
@@ -707,7 +707,7 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 ### Histórico de revisões
 | Versão | Data | Descrição |
 |---|---|---|
-| 2.4 | 26/12/2026 | Vésper no terminal: o que aparece ao abrir e no Ctrl+L, pelo app e pela TUI (393 opções) |
+| 2.5 | 26/12/2026 | Vésper no terminal: o que aparece ao abrir e no Ctrl+L, animação contínua ou com tempo (395 opções) |
 | 2.3 | 25/12/2026 | Arquivos e mídia, editor da Sidera Galeria, aplicativos padrão, Vésper como mascote (391 opções) |
 | 2.2 | 25/12/2026 | Interface com 293 opções, estilos prontos e volta ao padrão |
 | 2.1 | 20/12/2026 | Página inicial do Firefox (seção Navegador, `--sem-firefox`, arquivos); Firefox e ferramentas de PDF como dependências do instalador |

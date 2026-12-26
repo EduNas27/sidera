@@ -1,6 +1,6 @@
 # Todas as opções do Sidera
 
-São 393 opções em 41 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
+São 395 opções em 41 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
 
 O sinal + marca o que fica em **Mais opções** no app. No terminal (`sidera`) aparece tudo.
 
@@ -551,6 +551,8 @@ Vale no próximo terminal aberto. Só no Kitty interativo: nada muda em ssh, scr
 |---|---|---|---|---|
 |  | Vésper: o que aparece ao abrir | Vésper, Fastfetch de sempre, Nada, terminal limpo | Fastfetch de sempre | Vésper animada, o fastfetch ou nada ao abrir o terminal. Vésper e Nada valem em qualquer terminal. Precisa do vesper-fetch. |
 |  | Vésper: o que aparece no Ctrl+L | Vésper, Fastfetch de sempre, Nada, terminal limpo | Fastfetch de sempre | O mesmo para o Ctrl+L. Roupa, tamanho e GIF ou ASCII: comando vesper-fetch menu. |
+|  | Vésper: animação contínua | liga ou desliga | ligado | A Vésper não para de se mexer. No Kitty o prompt fica livre; nos outros terminais, qualquer tecla encerra. |
+|  | Vésper: parar depois de (segundos) | 5 a 3600 | 60 | Só com a animação contínua desligada: depois desse tempo ela fica parada na tela. |
 |  | Fastfetch ao abrir janela ou aba | liga ou desliga | ligado | Mostra o fastfetch (logo e dados do sistema) ao abrir uma janela ou aba nova do Kitty. |
 |  | Ctrl+L limpa e mostra o fastfetch | liga ou desliga | ligado | Ctrl+L limpa o terminal e mostra o fastfetch; desligado, só limpa. |
 |  | Prompt (starship) | EDU BLUE (o seu, padrão do Sidera), Pure (mínimo), Só texto, Ícones Nerd Font, Tokyo Night, Pastel powerline, Gruvbox rainbow, Jetpack | EDU BLUE (o seu, padrão do Sidera) | Visual do prompt (starship). O seu EDU BLUE fica guardado; os outros são presets oficiais. |

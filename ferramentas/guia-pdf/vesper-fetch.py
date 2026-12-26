@@ -21,7 +21,7 @@ R = AQUI.parents[1]
 M = R / "assets/marca"
 PR = R / "docs/prints"
 TITULO = "Vésper no terminal"
-CODIGO, VERSAO, DATA = "SID-VSP-001", "1.0", "26/12/2026"
+CODIGO, VERSAO, DATA = "SID-VSP-001", "1.1", "26/12/2026"
 
 _fonte = (AQUI / "manual.py").read_text()
 _ns = {"M": M, "random": random}
