@@ -4,6 +4,6 @@
 set -euo pipefail
 IMAGEM=localhost/sidera-iso-ferramentas:45
 raiz="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$raiz/saida"
-exec podman run --rm ${SIDERA_MEMORIA:+--memory "$SIDERA_MEMORIA" --memory-swap "$SIDERA_MEMORIA"} --cap-add=all --security-opt label=disable --security-opt seccomp=unconfined \
+exec podman run --rm ${SIDERA_NOME:+--name "$SIDERA_NOME"} ${SIDERA_COMPACTAR:+-e "SIDERA_COMPACTAR=$SIDERA_COMPACTAR"} ${SIDERA_MEMORIA:+--memory "$SIDERA_MEMORIA" --memory-swap "$SIDERA_MEMORIA"} --cap-add=all --security-opt label=disable --security-opt seccomp=unconfined \
     --security-opt unmask=ALL -v sidera-iso-obra:/obra -v "$raiz:/projeto:ro" -v "$raiz/saida:/saida" \
     ${SIDERA_MONTAR:+-v "$SIDERA_MONTAR"} "$IMAGEM" ${SIDERA_NUCLEOS:+taskset -c "$SIDERA_NUCLEOS"} "$@"
