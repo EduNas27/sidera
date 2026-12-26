@@ -82,6 +82,9 @@ VS Code, em scripts ou num zsh dentro de outro.
 Para trocar pelo desenho da Vésper ou deixar o terminal limpo, mude **Vésper: o que aparece ao abrir** e **no Ctrl+L** nessa seção
 (ou use o comando `vesper-fetch`). Tudo sobre isso: [Vésper no terminal](https://github.com/EduNas27/sidera/blob/main/docs/vesper-fetch.md).
 
+O comando `sm` abre o Sidera Música no terminal. `?` mostra as teclas. Passo a passo:
+[manual do Sidera Música no terminal](https://github.com/EduNas27/sidera-music/blob/main/docs/manual-sidera-musica-tui.md).
+
 ## Menu no terminal
 
 `Super+Shift+Enter` (comando `sidera`): as mesmas opções em modo texto. `/` busca; cada tela de

@@ -52,8 +52,9 @@ explicação em `sc.EXPLICA`) e as duas telas montam os controles sozinhas.
 | Vídeo-pitch (1min22s, Full HD) | `<Vídeos>/Sidera — pitch.mp4` | `ferramentas/video-pitch/gerar.py [saida.mp4]` (Pillow + ffmpeg; `--amostra pasta` grava só quadros PNG); usa os prints de `docs/prints/` |
 | Vídeo do ecossistema e funcionalidades (2min14s, Full HD) | `<Vídeos>/Sidera — ecossistema e funcionalidades.mp4` | `ferramentas/video-pitch/gerar.py --completo [saida.mp4]` (~3 min para gerar): peças do ecossistema, 22 funcionalidades (inclui Central, digital, terminal, Luciole, Firefox, Ajuda) e a instalação |
 | Guia rápido de consulta em PDF (ferramentas, onde mudar, atalhos) | `<Documentos>/Sidera — Guia rápido de consulta.pdf` | `ferramentas/guia-pdf/consulta.py [saida.pdf]` (mesmo visual do guia ilustrado) |
-| **Manual técnico e guia rápido em PDF** (`SID-MAN-001`, padrão corporativo, 20 páginas) | `docs/Sidera — Manual técnico e guia rápido.pdf` (publicado no repositório) | `ferramentas/guia-pdf/manual.py [saida.pdf]`; mudou um guia → atualizar as seções do manual e conferir que nada invade o rodapé |
+| **Manual técnico e guia rápido em PDF** (`SID-MAN-001`, padrão corporativo, 21 páginas) | `docs/Sidera — Manual técnico e guia rápido.pdf` (publicado no repositório) | `ferramentas/guia-pdf/manual.py [saida.pdf]`; mudou um guia → atualizar as seções do manual e conferir que nada invade o rodapé |
 | **Página inicial do Firefox em PDF** (`SID-NAV-001`, mesmo padrão do manual, 17 páginas) | `docs/Sidera — Página inicial do Firefox.pdf` | `ferramentas/guia-pdf/nova-aba.py [saida.pdf]` (CSS e estrelas lidos do `manual.py`; prints `docs/prints/2026-12-20-nova-aba-*`) |
+| **Sidera Música no terminal em PDF** (`SID-MUS-001`, 10 páginas) | `docs/Sidera Música — Manual da versão de terminal.pdf`, no repositório `sidera-music` | `ferramentas/guia-pdf/musica-tui.py [pasta do sidera-musica] [saida.pdf]`; texto e capturas vêm do manual em Markdown de lá |
 | Imagens do README (banner, divisória, paleta) | — | `ferramentas/readme/gerar.py` → `assets/readme/*.svg` (a partir dos logos da marca) |
 | Guia ilustrado em PDF (tema Sidera) | `<Documentos>/Sidera — Guia ilustrado (tema Sidera).pdf` | `ferramentas/guia-pdf/gerar.py [saida.pdf]` (precisa do WebKitGTK 6); prints em `docs/prints/*-guia-*` |
 
@@ -288,6 +289,10 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
 git da pessoa (`~/.local/share/sidera/historico`, só configurações). Num clone, os dois são a mesma pasta. `sidera-preparar` chama
 `instalar.sh --pessoa`; a sessão `sidera.desktop` faz isso na primeira entrada e abre o Umbriel. O ajudante root fica em
 `/usr/libexec/sidera/`.
+
+**Fedora, tudo de uma vez:** `./instalar-sidera.sh` faz snapshot, repositórios, `dnf upgrade`, codecs, o `instalar.sh`, o Sidera Música
+em RPM (app e versão de terminal, comando `sm`) e a Vésper no terminal. Os dois últimos vêm dos Releases, conferidos por sha256.
+Opções: `--dry-run`, `--so-programas` (só o Sidera Música e a Vésper), `--sem-musica`, `--sem-vesper-fetch`, `--sem-greeter`, `--sem-atualizar`, `--sem-boot`.
 
 `./instalar.sh` detecta a distro (Fedora e Arch principais; Debian/Ubuntu e openSUSE como
 tentativa), a tela e a escala, a bateria, o leitor de digital, o Btrfs e as pastas do usuário.

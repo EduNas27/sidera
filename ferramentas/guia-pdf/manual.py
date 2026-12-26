@@ -22,7 +22,7 @@ R = AQUI.parents[1]
 M = R / "assets/marca"
 CAP = R / "capturas"
 
-VERSAO = "2.6"
+VERSAO = "2.7"
 DATA = "26/12/2026"
 CODIGO = "SID-MAN-001"
 PLATAFORMA = "Fedora 45 · Noctalia 5.8 · Umbriel 1.1"
@@ -194,6 +194,7 @@ secao("3", "PARTE I · 3 · ATALHOS", "Atalhos de teclado", grade(f"""
 | {k("Super+E")} | Arquivos (Luciole) |
 | {k("Ctrl+Alt+T")} | Terminal (Kitty) |
 | {k("Ctrl+L")} no Kitty | Limpa e mostra o fastfetch (ou a Vésper) |
+| {k("sm")} no terminal | Sidera Música TUI ({k("?")} = teclas) |
 | {k("Ctrl+Alt+A")} | AyuGram (reservado) |
 """) + caixa("info", "Trocar qualquer tecla:", "App → Atalhos → clique na tecla → nova combinação → Manter (prévia de 15 s; conflito com o Sidera é recusado). Teclas Fn e passo de volume/brilho: App → Sistema → Teclas especiais."),
     parte="I")
@@ -395,6 +396,48 @@ Arch: `pacman` para os oficiais e `paru`/`yay` para o AUR (oferece instalar o `p
 """ + caixa("info", "Backup:", "tudo o que o instalador substituir vai para <code>~/backup-sidera-&lt;data&gt;/</code> com os mesmos caminhos; a troca do login guarda <code>/root/backup-greeter-&lt;data&gt;/</code>."),
     parte="II")
 
+secao("9.1", "PARTE II · 9.1 · INSTALADOR COMPLETO", "Instalador do Fedora e Sidera Música", """
+Num Fedora limpo, o `instalar-sidera.sh` faz tudo de uma vez, sem perguntas. Ele chama o `instalar.sh` da
+seção 9 e acrescenta o que é do sistema e os programas do Sidera.
+
+```
+sudo dnf install -y git gh && gh auth login
+gh repo clone EduNas27/sidera ~/sidera
+~/sidera/instalar-sidera.sh
+```
+
+| Etapa | O que faz |
+|---|---|
+| 1 | Snapshot do snapper antes de mexer em qualquer coisa |
+| 2 | RPM Fusion, Terra e Flathub; `dnf upgrade`; ffmpeg completo e driver de vídeo |
+| 3 | Dependências, `instalar.sh`, zsh como shell e ajudante root |
+| 4 | Sidera Música em RPM e Vésper no terminal, conferidos por sha256 |
+| 5 | Tela de boot Órbita e a lista do que fica para você fazer |
+
+### Opções
+| Opção | Efeito |
+|---|---|
+| `--dry-run` | Só mostra o que faria |
+| `--so-programas` | Só o Sidera Música e a Vésper no terminal, com as dependências deles |
+| `--sem-musica` · `--sem-vesper-fetch` | Pula um dos dois |
+| `--sem-greeter` · `--sem-boot` | Mantém a tela de login · a tela de boot atual |
+| `--sem-atualizar` | Não roda o `dnf upgrade` |
+
+### Sidera Música
+| Item | Valor |
+|---|---|
+| Pacote | `sidera-musica` 1.3.2 (RPM), com o app e a versão de terminal 1.2.0 |
+| Abrir | Launcher → Sidera Música · no terminal, `sidera-musica-tui` ou `sm` |
+| Dependências | O `dnf` instala junto; o script acrescenta fontes de símbolos, `gvfs-smb`, `libsecret` e `playerctl` |
+| Origem e manual | Releases e pasta `docs/` de github.com/EduNas27/sidera-music (público) |
+| Remover | `sudo dnf remove sidera-musica` |
+
+### Vésper no terminal
+Vem do Release `vesper-fetch-v4` de `EduNas27/sidera-vesper` (privado: exige `gh auth login`). Na primeira vez, a
+Vésper aparece ao abrir o terminal e no `Ctrl+L`; uma escolha já feita é mantida. `vesper-fetch original` volta ao Fastfetch.
+""" + caixa("info", "Já tem o Sidera instalado?", "Na pasta do repositório: <code>git pull && ./instalar-sidera.sh --so-programas</code>. As suas configurações não mudam."),
+    parte="II")
+
 secao("10", "PARTE II · 10 · SEGURANÇA", "Segurança e controle de acesso", """
 ### Modelo de privilégios
 | Operação | Privilégio | Controle |
@@ -531,6 +574,8 @@ secao("14", "PARTE II · 14 · GLOSSÁRIO", "Glossário e referências", grade("
 | Prints de cada tela | `docs/telas.md` |
 | Colinha de atalhos | `<Documentos>/atalhos-sidera.txt` |
 | Página do Firefox | `docs/Sidera — Página inicial do Firefox.pdf` |
+| Vésper no terminal | `docs/Sidera — Vésper no terminal.pdf` |
+| Sidera Música no terminal | github.com/EduNas27/sidera-music, pasta `docs/` |
 | Manual de marca | `assets/marca/` |
 | Noctalia · Umbriel | github.com/noctalia-dev |
 
@@ -712,11 +757,11 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 ### Histórico de revisões
 | Versão | Data | Descrição |
 |---|---|---|
-| 2.6 | 26/12/2026 | Vésper no terminal: o que aparece ao abrir e no Ctrl+L, animação contínua ou com tempo (395 opções); Vésper na capa |
-| 2.3 | 25/12/2026 | Arquivos e mídia, editor da Sidera Galeria, aplicativos padrão, Vésper como mascote (391 opções) |
-| 2.2 | 25/12/2026 | Interface com 293 opções, estilos prontos e volta ao padrão |
-| 2.1 | 20/12/2026 | Página inicial do Firefox (seção Navegador, `--sem-firefox`, arquivos); Firefox e ferramentas de PDF como dependências do instalador |
-| 2.0 | 20/12/2026 | Manual unificado: guia rápido + referência técnica em padrão corporativo; tela de login pelo instalador; limitação do idioma no login registrada |
+| 2.7 | 26/12/2026 | Seção 9.1: instalador completo do Fedora e Sidera Música com a versão de terminal (`sm`) |
+| 2.6 | 26/12/2026 | Vésper no terminal (ao abrir, no Ctrl+L e tempo da animação) e na capa (395 opções) |
+| 2.2 e 2.3 | 25/12/2026 | Estilos prontos, volta ao padrão, arquivos e mídia, editor da Galeria, aplicativos padrão e Vésper como mascote (391 opções) |
+| 2.1 | 20/12/2026 | Página inicial do Firefox (seção Navegador, `--sem-firefox`) e ferramentas de PDF no instalador |
+| 2.0 | 20/12/2026 | Manual unificado: guia rápido e referência técnica; tela de login pelo instalador |
 | 1.0 e 1.1 | 19/12/2026 | Guias em Markdown (`docs/`), Ajuda do app e da TUI, guia ilustrado; guia rápido de consulta em PDF |
 
 ### Público-alvo

@@ -28,7 +28,8 @@ Uma página: os atalhos que mais se usa e as tarefas mais comuns pela interface.
 | `Super+Print` | Gravar a tela direto (de novo: para) |
 | `Super+L` | Bloquear |
 | `Ctrl+Alt+T` | Terminal |
-| `Ctrl+L` (no terminal) | Limpar e mostrar o fastfetch |
+| `Ctrl+L` (no terminal) | Limpar e mostrar o fastfetch (ou a Vésper) |
+| `sm` (no terminal) | Sidera Música no terminal (`?` mostra as teclas) |
 
 ## As tarefas mais comuns
 
