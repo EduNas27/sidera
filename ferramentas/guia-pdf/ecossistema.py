@@ -2,29 +2,48 @@
 """Apresentação do ecossistema Sidera em PDF 16:9 (uma tela por página).
 
 Uso: ferramentas/guia-pdf/ecossistema.py [saida.pdf]
-Sem argumento, grava em "<Documentos>/Sidera — Apresentação do ecossistema.pdf".
+Sem argumento, grava em "docs/Sidera — Apresentação do ecossistema.pdf" (vai para o GitHub).
 Usa prints deste repositório e dos vizinhos sidera-musica e sidera-vesper (mesma pasta-mãe).
 Os textos ficam em TELAS. Números e estado das peças: conferir nos READMEs antes de gerar de novo.
 """
 import os
 import random
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+from PIL import Image
+
 AQUI = Path(__file__).resolve().parent
 R = AQUI.parents[1]
 P, M, W = R / "docs/prints", R / "assets/marca", R / "imagens/Wallpapers/Vesper"
-MUS, VES = R.parent / "sidera-musica", R.parent / "sidera-vesper/docs/previas"
+VIZINHOS = Path(os.environ.get("VIZINHOS") or R.parent)      # onde ficam sidera-musica e sidera-vesper
+CST = R / "constelacao/capturas"
+MUS, VES = VIZINHOS / "sidera-musica", VIZINHOS / "sidera-vesper/docs/previas"
 SIDERA = M / "Sidera/Logo-completo/sidera-logo-completo-fundo-escuro.svg"
 EDUNASC = M / "EduNasc/Logo-completo/edunasc-logo-completo-fundo-escuro.svg"
 
 
+LEVES = tempfile.TemporaryDirectory()
+
+
 def u(arq):
-    if not Path(arq).exists():
+    """URI da imagem; foto e print entram em JPEG de até 1600 px, para o PDF caber no GitHub."""
+    arq = Path(arq)
+    if not arq.exists():
         sys.exit(f"falta a imagem {arq}")
-    return Path(arq).as_uri()
+    if arq.suffix not in (".png", ".webp", ".jpg"):
+        return arq.as_uri()
+    im = Image.open(arq)
+    if im.mode in ("RGBA", "LA", "P") and im.convert("RGBA").getchannel("A").getextrema()[0] < 255:
+        return arq.as_uri()                            # tem transparência
+    im = im.convert("RGB")
+    im.thumbnail((1600, 1600), Image.LANCZOS)
+    leve = Path(LEVES.name) / f"{abs(hash(str(arq)))}.jpg"
+    im.save(leve, quality=86, optimize=True)
+    return leve.as_uri()
 
 
 def img(arq, leg="", cls=""):
@@ -58,15 +77,15 @@ TELAS = [
     ("O QUE É", "Um desktop Linux completo, que se ajusta pela interface", lado(
         "<p class='lead'>O Sidera reúne barra, janelas, launcher, bloqueio, login e aplicativos num visual só. "
         "Você muda tudo por um app, sem abrir arquivos de configuração.</p>"
-        + numeros(("395", "ajustes pela interface"), ("23", "seções no app"), ("50", "papéis de parede da Vésper"),
+        + numeros(("395", "ajustes pela interface"), ("24", "seções no app"), ("50", "papéis de parede da Vésper"),
                   ("15 s", "para confirmar escala e atalhos, ou eles voltam")),
         img(P / "2026-12-25-vesper-vestido.webp", "Área de trabalho com a Vésper, a mascote"))),
     ("O ECOSSISTEMA", "Um desktop no centro, e peças que se encaixam nele", """<div class="mapa">
 <div class="nucleo"><img src="%s"><b>Sidera</b><p>O ambiente: visual, janelas, atalhos, app de ajustes e instalador</p></div>
 <div class="grupos">
-<div><h3>Aplicativos</h3><p><b>Sidera Música</b> player no desktop e no terminal</p><p><b>Sidera Galeria</b> fotos, vídeos, áudio e editor</p><p><b>Página inicial</b> nova aba do Firefox</p></div>
-<div><h3>Vésper</h3><p><b>Mascote</b> papéis de parede, boot e bloqueio</p><p><b>Companheira</b> conversa e roda só no computador</p><p><b>No terminal</b> animada ao lado do Fastfetch</p><p><b>Estúdio de Voz</b> cria e testa a voz dela</p></div>
-<div><h3>Sistema</h3><p><b>Tela de boot</b> Órbita: ligar, atualizar, desligar</p><p><b>Pacotes RPM</b> Sidera como sessão no login</p><p><b>Sidera 45 Andrômeda</b> a ISO instalável</p></div>
+<div><h3>Aplicativos</h3><p><b>Sidera Música</b> player no desktop e no terminal</p><p><b>Sidera Galeria</b> fotos, vídeos, áudio e editor</p><p><b>Constelação</b> monitor de sistema</p><p><b>Página inicial</b> nova aba do Firefox</p></div>
+<div><h3>Vésper</h3><p><b>Mascote</b> boot, bloqueio e papéis que você monta</p><p><b>Companheira</b> conversa e roda só no computador</p><p><b>No terminal</b> animada ao lado do Fastfetch</p><p><b>Estúdio de Voz</b> cria e testa a voz dela</p></div>
+<div><h3>Sistema</h3><p><b>Tela de boot</b> Órbita: ligar, atualizar, desligar</p><p><b>Pacotes RPM</b> no GitHub, com sessão no login</p><p><b>Sidera 45 Andrômeda</b> a ISO instalável</p></div>
 </div></div>""" % u(M / "Sidera/Simbolo/sidera-simbolo-fundo-escuro.svg")),
     ("DESKTOP", "Barra em cápsulas, janelas livres e 7 áreas de trabalho", """<div class="tres desk">%s%s%s</div>%s""" % (
         img(R / "capturas/launcher.png", "Launcher: apps, arquivos e música"),
@@ -98,6 +117,27 @@ TELAS = [
                                (P / "2026-12-25-vesper-cabelo-curto.webp", "Cabelo curto"),
                                (W / "roupa-06-nerd.jpg", "Biblioteca"))) + "</div>"
         + "<p class='nota'>São 50 papéis de parede, por roupa, cenário e data, em 2560×1440.</p>"),
+    ("PAPÉIS DA VÉSPER", "Monte o papel de parede com ela, sem sair do app", '<div class="meio larga"><div>'
+        + img(P / "2026-12-26-papeis-livre-app.webp", "Modo livre: texto, Vésper, constelação, lua e céu em camadas") + "</div><div>"
+        + lista("<b>Seis modelos:</b> Luar, Natal, Lado B, Duas Vésper, Moldura e Minha imagem.",
+                "<b>Do seu jeito:</b> roupa, cabelo longo ou curto, expressão e texto.",
+                "<b>Onde quiser:</b> área de trabalho, bloqueio ou PNG.",
+                "<b>Com movimento:</b> ela respira e pisca. É opcional e para quando uma janela cobre a tela.",
+                "<b>Troca sozinha:</b> por data, roupa ou horário, se você ligar.") + "</div></div>"),
+    ("CONSTELAÇÃO", "O seu notebook por dentro, com a marca de cada peça", '<div class="meio larga"><div>'
+        + img(P / "2026-12-26-constelacao-visao-geral.webp", "Constelação 0.2.0 num ThinkPad L14 Gen 1") + "</div><div>"
+        + "<p class='lead'>O monitor de sistema do Sidera. Abre com <code>Ctrl+Shift+Esc</code>.</p>"
+        + lista("Marca e modelo de cada peça, lidos do próprio computador",
+                "No ThinkPad L14 Gen 1, cada uma no lugar real; nos outros aparelhos, a posição é ilustrativa",
+                "Clique numa peça e o gráfico dela aparece na tela do desenho",
+                "Economia, Equilíbrio ou Desempenho num clique") + "</div></div>"),
+    ("CONSTELAÇÃO", "Ele avisa quando algo passa do limite", '<div class="tres cst">'
+        + img(CST / "janela-calor-simulado.webp", "A Vésper aponta o programa que esquenta (simulação)")
+        + img(CST / "janela-hardware.webp", "Saúde da bateria e do SSD, com relatório")
+        + img(CST / "terminal-visao-geral.webp", "As mesmas telas no terminal") + "</div>"
+        + cartoes([("Programas", "Veja quanto cada um usa, pause ou encerre."),
+                   ("Histórico", "Calor, memória e bateria por hora, dia e semana."),
+                   ("Com a janela fechada", "Se você ligar, ele continua anotando e avisa de calor, memória cheia e bateria baixa.")])),
     ("SIDERA MÚSICA", "O player do desktop, só com os seus arquivos", lado(
         "<p class='lead'>Sem conta e sem internet: ele lê as suas pastas de música.</p>"
         + lista("Álbuns, artistas, gêneros, compositores e pastas",
@@ -150,7 +190,7 @@ TELAS = [
         + img(P / "2026-12-26-boot-desligar.webp", "Ao desligar") + "</div>"
         + "<p class='nota'>No Fedora, o instalador já aplica. Dá para voltar à tela anterior pelo app.</p>"),
     ("POR DENTRO", "Feito sobre projetos abertos", '<div class="camadas">'
-        + camada("O que você usa", "App Sidera", "Menu de terminal", "Música", "Galeria", "Vésper")
+        + camada("O que você usa", "App Sidera", "Menu de terminal", "Música", "Galeria", "Constelação", "Vésper")
         + camada("Ambiente", "Noctalia: barra e painéis", "rofi: launcher", "Kitty e zsh", "Luciole: arquivos")
         + camada("Janelas", "Umbriel: compositor Wayland")
         + camada("Entrada", "Órbita: boot", "Noctalia Greeter: login")
@@ -160,17 +200,18 @@ TELAS = [
         "<pre>sudo dnf install -y git gh &amp;&amp; gh auth login\ngh repo clone EduNas27/sidera ~/sidera\n~/sidera/instalar-sidera.sh</pre>"
         + cartoes([("Fedora", "O instalador completo cuida de drivers, programas, visual, Música e tela de boot."),
                    ("Arch Linux", "O <code>instalar.sh</code> usa o pacman e o AUR."),
-                   ("Pacotes RPM", "Instale e escolha Sidera no login. Prontos, ainda não publicados."),
+                   ("Pacotes RPM", "Prontos para o Fedora 45, no Release 1.0.9 do GitHub. Instale e escolha Sidera no login."),
                    ("ISO", "Sidera 45 Andrômeda: experimentar sem instalar, ou instalar do zero. Ainda não publicada.")], "q4")
-        + "<p class='nota'>O repositório do Sidera é privado: a instalação pede uma conta do GitHub com acesso.</p>"),
+        + "<p class='nota'>O repositório do Sidera é privado: instalar e baixar os pacotes pede uma conta do GitHub com acesso.</p>"),
     ("ONDE ESTAMOS", "O que já funciona e o que vem a seguir", """<table>
 <tr><th>Peça</th><th>Hoje</th><th>Falta</th></tr>
-<tr><td>Sidera</td><td>Em uso no Fedora; o instalador também atende o Arch</td><td>Publicar os pacotes, com assinatura e repositório próprio</td></tr>
+<tr><td>Sidera</td><td>Em uso no Fedora; pacotes 1.0.9 no GitHub; o instalador também atende o Arch</td><td>Assinar os pacotes e ter um repositório do <code>dnf</code></td></tr>
+<tr><td>Constelação</td><td>0.2.0, em uso, com RPM no GitHub</td><td>A planta de outros aparelhos e o desenho de PC de mesa</td></tr>
 <tr><td>Sidera Música</td><td>App 1.3.2 e terminal 1.2.0, com download no GitHub</td><td>Pacote para Arch</td></tr>
 <tr><td>Sidera Galeria</td><td>1.1.0, em RPM e AppImage</td><td>Publicar os pacotes</td></tr>
 <tr><td>Vésper</td><td>0.16.1, em uso</td><td>Perfis e rotinas, parte dos rostos por idade e a licença</td></tr>
 <tr><td>Tela de boot</td><td>Em uso, com três cenas</td><td>—</td></tr>
-<tr><td>ISO Sidera 45</td><td>Gerada e testada em máquina virtual</td><td>Atualizações por repositório próprio, e publicar</td></tr>
+<tr><td>ISO Sidera 45</td><td>Testada em máquina virtual; a receita já inclui o Constelação</td><td>Gerar de novo com as novidades, e publicar</td></tr>
 </table>"""),
 ]
 
@@ -201,6 +242,8 @@ figcaption {{ font-size: 11.5pt; color: #9fb0dc; margin-top: 1.5mm; }}
 .lado.pilha {{ grid-template-columns: 124mm 1fr; }}
 .dois, .meio {{ display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }}
 .meio {{ gap: 12mm; align-items: center; }}
+.larga {{ grid-template-columns: 158mm 1fr; gap: 10mm; }}
+.cst figure img {{ height: 58mm; object-fit: cover; object-position: top; }}
 .dois figure img {{ height: 31mm; object-fit: cover; object-position: top; }}
 .pilha .fig > figure:first-child img {{ max-height: 72mm; object-fit: cover; }}
 .tres {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; }}
@@ -229,8 +272,8 @@ figcaption {{ font-size: 11.5pt; color: #9fb0dc; margin-top: 1.5mm; }}
 .camadas {{ display: flex; flex-direction: column; gap: 3mm; }}
 .camada {{ display: grid; grid-template-columns: 52mm 1fr; align-items: center; background: #121829; border: 1px solid #2A3550; border-radius: 10px; padding: 3.2mm 6mm; }}
 .camada > div {{ display: flex; gap: 3mm; }} .camada span {{ font-size: 13.5pt; background: #1b2750; border-radius: 6px; padding: 1.2mm 3.5mm; color: #DCE6FF; }}
-table {{ width: 100%; border-collapse: collapse; font-size: 14pt; }}
-th {{ text-align: left; color: #8FB8FF; font-weight: 600; }} th, td {{ padding: 3mm 4mm; border-bottom: 1px solid #2A3550; vertical-align: top; }}
+table {{ width: 100%; border-collapse: collapse; font-size: 13.5pt; }}
+th {{ text-align: left; color: #8FB8FF; font-weight: 600; }} th, td {{ padding: 2.6mm 4mm; border-bottom: 1px solid #2A3550; vertical-align: top; }}
 td:first-child {{ color: #DCE6FF; font-weight: 600; white-space: nowrap; }}
 .rodape {{ position: absolute; left: 18mm; right: 18mm; bottom: 6mm; display: flex; justify-content: space-between; font-size: 10pt; color: #7886b3; }}
 .capa {{ justify-content: center; }} .capa {{ background: #000; }} .capa .fundo {{ position: absolute; left: 76mm; top: 0; height: 100%; }}
@@ -263,18 +306,17 @@ partes.append(f"""<section class="tela fim">{estrelas(11)}<img class="logo" src=
 html = f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Sidera — Apresentação do ecossistema</title><style>{CSS}</style></head><body>{"".join(partes)}</body></html>'
 
 
-def documentos():
-    try:
-        d = subprocess.run(["xdg-user-dir", "DOCUMENTS"], capture_output=True, text=True).stdout.strip()
-    except OSError:
-        d = ""
-    return Path(d) if d else Path.home() / "Documentos"
-
-
-saida = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else documentos() / "Sidera — Apresentação do ecossistema.pdf"
+saida = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else R / "docs/Sidera — Apresentação do ecossistema.pdf"
 with tempfile.TemporaryDirectory() as tmp:
     arq = Path(tmp) / "apresentacao.html"
     arq.write_text(html)
     amb = dict(os.environ, LANG="C", LC_ALL="C", LANGUAGE="C")   # "Print to File" tem o nome traduzido
     r = subprocess.run([sys.executable, "-I", str(AQUI / "imprimir.py"), str(arq), str(saida), "320x180"], env=amb)
+if r.returncode == 0 and shutil.which("gs"):              # a impressão grava as imagens sem compressão: 25 MB viram uns 3. Só 1.7 + RGB: outras opções quebram o degradê ou o perfil de cor
+    menor = saida.with_suffix(".menor.pdf")
+    g = subprocess.run(["gs", "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pdfwrite", "-dCompatibilityLevel=1.7", "-sColorConversionStrategy=RGB", "-dPDFSETTINGS=/printer",
+                        "-dColorImageResolution=200", "-dDownsampleColorImages=true", f"-sOutputFile={menor}", str(saida)])
+    if g.returncode == 0 and menor.stat().st_size < saida.stat().st_size:
+        menor.replace(saida)
+    menor.unlink(missing_ok=True)
 sys.exit(r.returncode)

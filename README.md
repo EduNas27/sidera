@@ -16,6 +16,7 @@
 <p align="center">
   <a href="#-comece-em-3-comandos"><b>Instalar</b></a> ·
   <a href="docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf"><b>Manual (PDF)</b></a> ·
+  <a href="docs/Sidera%20%E2%80%94%20Apresenta%C3%A7%C3%A3o%20do%20ecossistema.pdf"><b>Ecossistema (PDF)</b></a> ·
   <a href="docs/guia-rapido.md"><b>Guia rápido</b></a> ·
   <a href="#atalhos-principais"><b>Atalhos</b></a> ·
   <a href="#como-restaurar"><b>Restaurar</b></a> ·
@@ -67,7 +68,7 @@ Ela também existe como companheira de tela, que conversa e roda só no seu comp
 
 ### ✦ Em números
 
-| 395 | 23 | 15 s | 1 commit |
+| 395 | 24 | 15 s | 1 commit |
 |:---:|:---:|:---:|:---:|
 | ajustes pela interface | seções no app (e na TUI) | de prévia com volta automática | por mudança, com `git revert` |
 
@@ -116,8 +117,8 @@ Depois, reinicie e entre escolhendo **Umbriel**. Detalhes por distro em [Instala
 <td width="96" align="center"><img src="assets/marca/Sidera/Icone-app/sidera-icone-64.png" width="56" alt=""></td>
 <td>
 
-**[Sidera — Manual técnico e guia rápido (PDF)](docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf)** · `SID-MAN-001` v2.7<br>
-21 páginas em padrão corporativo: controle do documento, resumo executivo, **guia rápido de operação**
+**[Sidera — Manual técnico e guia rápido (PDF)](docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf)** · `SID-MAN-001` v2.8<br>
+24 páginas em padrão corporativo: controle do documento, resumo executivo, **guia rápido de operação**
 (ferramentas, atalhos, tarefas, socorro) e **referência técnica** (arquitetura, componentes, mapa de
 arquivos, gestão de configuração, implantação, segurança e PAM, níveis de recuperação, diagnóstico,
 limitações conhecidas, glossário). Gerado por `ferramentas/guia-pdf/manual.py`.
@@ -131,6 +132,7 @@ O mesmo texto em Markdown está aqui (pasta [`docs/`](docs/)) e na **Ajuda** do 
 
 | Guia | Para quê |
 |---|---|
+| [Apresentação do ecossistema (PDF)](docs/Sidera%20%E2%80%94%20Apresenta%C3%A7%C3%A3o%20do%20ecossistema.pdf) | 22 telas com todas as peças: Sidera, Música, Galeria, Constelação, Vésper, boot, pacotes e ISO; o que funciona e o que falta |
 | [Guia rápido](docs/guia-rapido.md) | Uma página: atalhos principais e as tarefas mais comuns |
 | [Guia de uso](docs/guia-de-uso.md) | Como usar e ajustar tudo pela interface; desfazer e recuperar |
 | [Vésper no terminal](docs/vesper-fetch.md) · [PDF](docs/Sidera%20%E2%80%94%20V%C3%A9sper%20no%20terminal.pdf) | Ativar, desativar e mudar a Vésper ao abrir o terminal e no Ctrl+L |
@@ -181,9 +183,18 @@ vídeo da gravação de tela entra assim: AMD → `mesa-va-drivers-freeworld` (R
 Intel → `intel-media-driver` (RPM Fusion nonfree; troca o pacote em conflito só se você aceitar).
 Para só saber onde um pacote existe, sem mudar nada: `./instalar.sh --procurar <pacote…>`.
 
-**Por pacotes (RPM):** `ferramentas/pacotes/gerar.sh` monta os pacotes `sidera`, `sidera-papeis`, `sidera-firefox` e
-`sidera-snapshots`. Instalou, é só escolher **Sidera** na tela de login. Passo a passo em
-[O Sidera em pacotes](docs/pacotes-rpm.md). Ainda não estão publicados.
+**Por pacotes (RPM), no Fedora 45:** os pacotes prontos estão no Release
+[Sidera 1.0.9](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.0.9), com o Constelação 0.2.0:
+
+```sh
+sudo dnf install -y gh && gh auth login
+gh release download sidera-v1.0.9 -R EduNas27/sidera -D ~/sidera-rpm && cd ~/sidera-rpm && sha256sum -c SHA256SUMS
+sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
+sudo dnf install ./sidera-1.0.9-*.rpm ./sidera-papeis-*.rpm ./sidera-arte-vesper-*.rpm ./constelacao-*.rpm
+```
+
+Depois, escolha **Sidera** na tela de login. O repositório é privado, por isso o `gh auth login`. O que cada pacote traz, como
+atualizar e como gerar os seus: [O Sidera em pacotes](docs/pacotes-rpm.md).
 
 ### Arch Linux (e derivados)
 
@@ -416,7 +427,10 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
-| 26/12/2026 | Página inicial em estilos (Elegante, Minimalista, Completo, Meu, Constelação, Órbita, Visual novel, Diário, Trabalho, Terminal e Yandere): cada módulo liga, move e muda de tamanho na própria página, com desfazer; Vésper, céu do Sidera ou papel de parede atual; cores do tema. Zen Browser: janela de vidro, lateral que some sozinha | Página → ✦ (estilos), ✎ (editar), ⚙; `~/.config/sidera/zen.conf` | `git revert` do commit; `python3 bin/sidera_zen.py restaurar` |
+| 26/12/2026 | Página inicial em estilos (Elegante, Minimalista, Completo, Meu, Constelação, Órbita, Visual novel, Diário, Trabalho, Terminal e Yandere): cada módulo liga, move e muda de tamanho na própria página, com desfazer; Vésper, céu do Sidera ou papel de parede atual; cores do tema. Zen Browser: janela de vidro, lateral que some sozinha | Página → ✦ (estilos), ✎ (editar), ⚙; `~/.config/sidera/zen.conf` | `git revert` do commit; `python3 bin/sidera_zen.py restaurar` | cb8d2aa | |
+| 26/12/2026 | Manual técnico 2.8 em PDF (24 páginas): Papéis da Vésper, Constelação e pacotes RPM; inventário, arquivos e limitações revistos | [PDF](docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf); `ferramentas/guia-pdf/manual.py` | `git revert` do commit | e0b04fd | — |
+| 26/12/2026 | Apresentação do ecossistema em PDF atualizada e publicada no repositório (22 telas): entram o Constelação, os Papéis da Vésper e os pacotes 1.0.9 | [PDF](docs/Sidera%20%E2%80%94%20Apresenta%C3%A7%C3%A3o%20do%20ecossistema.pdf); `ferramentas/guia-pdf/ecossistema.py` | `git revert` do commit | 62c7912 | [Constelação](docs/prints/2026-12-26-constelacao-visao-geral.webp) |
+| 26/12/2026 | Pacotes RPM publicados no Release Sidera 1.0.9, com os Papéis da Vésper e o Constelação 0.2.0 | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.0.9); [Instalação](#fedora) | `sudo dnf remove sidera constelacao` | 8068005 | — |
 | 26/12/2026 | Constelação 0.2.0: o desenho é o notebook de verdade, com a marca e o lugar de cada peça; atalho, entrada no app e na TUI, instalador e ISO | `Ctrl+Shift+Esc`; App → Sistema → Constelação; TUI → Constelação | `git revert` do commit | 7069d6b | [janela](constelacao/capturas/janela-visao-geral.webp) |
 | 26/12/2026 | Papéis da Vésper: seis modelos, modo livre por camadas e Meus; cabelo longo ou curto; uso na área de trabalho e no bloqueio; animação em camada própria e troca automática por data, roupa ou horário (desligadas de fábrica); pacote `sidera-arte-vesper` | App → Papéis da Vésper; TUI → Papéis da Vésper | Voltar área de trabalho; Voltar bloqueio; Movimento → Parado | dab05d4 | [movimento](docs/prints/2026-12-26-papeis-movimento-app.webp) |
 | 26/12/2026 | Constelação 0.1.0, o monitor de sistema do Sidera, em janela e no terminal, com a Vésper; RPM próprio | `constelacao/instalar.sh`; depois, menu → Constelação | `constelacao/instalar.sh --remover` | dfb2181 | [janela](constelacao/capturas/janela-visao-geral.webp), [terminal](constelacao/capturas/terminal-visao-geral.webp) |

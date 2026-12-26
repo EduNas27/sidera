@@ -4,7 +4,7 @@
 # Só entra o que está no git (índice atual): arquivos soltos na pasta ficam de fora.
 # A arte em camadas vem do repositório da Vésper, ao lado deste (VESPER=pasta para outro lugar); sem ele, o pacote dela não é gerado.
 set -euo pipefail
-VERSAO=1.0.8
+VERSAO=1.0.9
 IMAGEM=localhost/sidera-montagem:45                      # Fedora 45 + rpm-build, criada uma vez neste PC
 aqui="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$aqui/../.." && pwd)"
 saida="${1:-$HOME/.local/opt/sidera-pacotes}"; mkdir -p "$saida"; saida="$(cd "$saida" && pwd)"

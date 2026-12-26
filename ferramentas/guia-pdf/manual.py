@@ -22,7 +22,7 @@ R = AQUI.parents[1]
 M = R / "assets/marca"
 CAP = R / "capturas"
 
-VERSAO = "2.7"
+VERSAO = "2.8"
 DATA = "26/12/2026"
 CODIGO = "SID-MAN-001"
 PLATAFORMA = "Fedora 45 · Noctalia 5.8 · Umbriel 1.1"
@@ -69,7 +69,7 @@ def ferr(icone, nome, tecla, faz):
 # ---------------------------------------------------------------- conteúdo
 FERR = "".join([
     ferr("✦", "App Sidera", "Super+I · clique direito no ⚙ da barra",
-         "Todos os ajustes, em 23 seções. <code>Ctrl+F</code> busca qualquer opção; o ⓘ abre a Ajuda no ponto certo."),
+         "Todos os ajustes, em 24 seções. <code>Ctrl+F</code> busca qualquer opção; o ⓘ abre a Ajuda no ponto certo."),
     ferr("▤", "Menu de terminal", "Super+Shift+Enter · comando sidera",
          "As mesmas opções do app pelo teclado (Textual). <code>/</code> busca, <code>Esc</code> volta. Plano B se a tela ficar ruim."),
     ferr("⚙", "Botão ⚙ da barra", "clique esquerdo",
@@ -98,9 +98,9 @@ secao("1", "1 · RESUMO EXECUTIVO", "Resumo executivo", f"""
 O **Sidera** é um ambiente de desktop completo para Linux, entregue como código: tema visual
 azul-noite, configurações do shell **Noctalia** e do compositor Wayland **Umbriel**, um aplicativo
 próprio de administração (GTK4/libadwaita) com equivalente em terminal (Textual), ferramentas de
-captura, widgets e um instalador que detecta distribuição e hardware.
+captura, widgets, um monitor de sistema (**Constelação**) e um instalador que detecta distribuição e hardware.
 
-<div class="kpis">{kpi("395", "ajustes declarados<br>em 41 grupos")}{kpi("23", "seções no app,<br>espelhadas na TUI")}{kpi("15 s", "prévia com volta<br>automática")}{kpi("1 commit", "por alteração<br>feita pela interface")}</div>
+<div class="kpis">{kpi("395", "ajustes declarados<br>em 41 grupos")}{kpi("24", "seções no app,<br>espelhadas na TUI")}{kpi("15 s", "prévia com volta<br>automática")}{kpi("1 commit", "por alteração<br>feita pela interface")}</div>
 
 ### Princípios de projeto
 | Princípio | Como é garantido |
@@ -127,7 +127,7 @@ Toda alteração entra por uma destas portas, sem abrir arquivo. O que muda vale
 ### Quero mudar… → onde
 | Quero mudar… | App Sidera (Super+I) | Menu de terminal |
 |---|---|---|
-| Papel de parede, bloqueio, banner do launcher | Papel de parede · Tela de bloqueio · Banner | idem |
+| Papel de parede, bloqueio, banner | Papel de parede · Bloqueio · Banner | idem |
 | Paleta de cores, estilo das áreas | Aparência | Aparência |
 | Escala da tela, tamanho da interface | Tela e escala | Tela |
 | Barra: altura, posição, itens e ordem | Barra e dock | Barra |
@@ -137,7 +137,7 @@ Toda alteração entra por uma destas portas, sem abrir arquivo. O que muda vale
 | Kitty, Vésper ou fastfetch, prompt | Terminal e shell | Shell |
 | Qualquer atalho de teclado | Atalhos | Atalhos |
 | Página inicial do Firefox (nova aba) | Navegador (+ ⚙ da página) | Navegador |
-| Teclado, bateria, miniaturas, backup | Sistema | Teclado · Sistema |
+| Teclado, bateria, backup, Constelação | Sistema | Teclado · Sistema |
 | Captura: pasta, formato; áudio e qualidade do vídeo | Captura | Captura: foto / vídeo |
 | Leitor de digital: dedos e onde vale | Digital | Digital |
 | Versões, validar, perfis por notebook, restaurar | Sobre e diagnóstico | Sobre |
@@ -167,6 +167,7 @@ secao("3", "PARTE I · 3 · ATALHOS", "Atalhos de teclado", grade(f"""
 | {k("Super+Print")} | Gravar a tela direto |
 | {k("Super+L")} · {k("Super+S")} | Bloquear · suspender |
 | {k("Super+Alt+Espaço")} | ABNT2 ⇄ US Internacional |
+| {k("Ctrl+Shift+Esc")} | Constelação, o monitor de sistema |
 | {k("Scroll Lock")} | Luz do teclado |
 """, f"""
 ### Janelas
@@ -221,9 +222,64 @@ secao("4", "PARTE I · 4 · OPERAÇÃO", "Tarefas comuns e socorro", grade("""
 | Voltar o sistema inteiro | App → Sistema → Backup (snapper, Btrfs Assistant) |
 | A sessão não abre | `Ctrl+Alt+F3`, entrar e rodar `instalar.sh --so-configs` na pasta do repositório |
 | Microfone estourado na gravação | Baixe a entrada na Central (~35%) |
+| Notebook quente ou lento | `Ctrl+Shift+Esc` → Programas |
 | Esqueci uma tecla | `Super+F1` |
 """) + caixa("aviso", "Antes de mudanças grandes", "(atualização de sistema, driver, PAM): App → Sistema → Backup → <b>Criar ponto</b>. No Fedora, cada <code>dnf</code> já cria um ponto antes e depois."),
     parte="I")
+
+secao("4.1", "PARTE I · 4.1 · PAPÉIS DA VÉSPER", "Papéis da Vésper", """
+Em **App → Papéis da Vésper** você monta o papel de parede com a mascote, na resolução da sua tela. Funciona sem internet e
+sem a companheira instalada; só precisa dos desenhos dela (pacote `sidera-arte-vesper`). O menu de terminal tem a mesma seção.
+""" + img(R / "docs/prints/2026-12-26-papeis-livre-app.webp", "Modo livre: cada elemento é uma camada", 64) + """
+
+| Aba | O que faz |
+|---|---|
+| **Modelos** | Luar, Natal, Lado B, Duas Vésper, Moldura e Minha imagem. Troque roupa, cabelo, expressão e texto; **Voltar ao modelo original** desfaz |
+| **Livre** | Camadas de Vésper, texto, marca, lua, constelação, brilho, moldura, céu e imagens suas. O tracejado mostra o que a barra e os widgets cobrem |
+| **Meus** | O que você guardou: abrir, renomear, duplicar, apagar, usar ou salvar em PNG |
+| **Movimento** | Animação e troca automática. As duas vêm desligadas |
+
+### Usar e voltar
+- **Área de trabalho:** em todos os monitores ou em um só. **Voltar área de trabalho** devolve o papel anterior.
+- **Bloqueio:** muda só o fundo; relógio, senha e estilo continuam. **Voltar bloqueio** devolve o de antes.
+- **Animação:** Leve (estrelas piscando) ou Completa (ela também respira e pisca). Para com janela cobrindo a tela, tela cheia ou bloqueada e, se você deixar assim, na bateria.
+- **Troca automática:** por data, junto com a roupa da Vésper ou por horário, nesta ordem de força. Trocou à mão, o seu papel fica até a próxima mudança.
+
+### Teclas do modo livre
+| Tecla | Ação |
+|---|---|
+| Setas · `Shift` + setas | Mover 1 · 10 pixels |
+| `Ctrl+Z` · `Ctrl+Shift+Z` | Desfazer · refazer |
+| `Ctrl+D` · `Delete` | Duplicar · apagar a camada |
+""", parte="I")
+
+secao("4.2", "PARTE I · 4.2 · CONSTELAÇÃO", "Constelação, o monitor de sistema", """
+Abre com `Ctrl+Shift+Esc`, pelo launcher ou em **App → Sistema → Constelação**. No terminal: `constelacao terminal`.
+""" + img(R / "docs/prints/2026-12-26-constelacao-visao-geral.webp", "Visão geral num ThinkPad L14 Gen 1", 72) + """
+
+| Tela | O que mostra |
+|---|---|
+| **Visão geral** | O notebook por dentro, com a marca e o modelo de cada peça. Clique numa delas para ver o gráfico |
+| **Programas** | O que cada um usa, com pausar, continuar e encerrar. O que derruba a sessão é protegido |
+| **Histórico** | Última hora, dia, semana e mês, com os avisos marcados. Guarda 35 dias |
+| **Hardware** | Peças, saúde da bateria e do SSD, e relatório em texto |
+
+### Bom saber
+- **Posição das peças:** é a real no ThinkPad L14 Gen 1. Nos outros aparelhos, a marca e o modelo são os seus, mas a posição é ilustrativa.
+- **Registrar com a janela fechada:** vem desligado. Ligado, guarda o histórico e avisa de calor, memória cheia e bateria baixa.
+- **Privacidade:** roda sem root e sem internet. O que o aparelho não informa aparece como "—".
+- **Logos:** são os que você escolheu em Sobre o sistema → Logos…; sem eles, aparece o nome da marca.
+
+### Teclas e comandos
+| Tecla ou comando | Ação |
+|---|---|
+| `a` `s` `d` `f` | Trocar de tela |
+| `j` `k` · `n` | Escolher · procurar |
+| `z` · `v` | Pausar · encerrar o programa |
+| `x` · `h` · `c` | Perfil de energia · ajuda · sair |
+| `constelacao relatorio` | Só o texto do hardware |
+| `constelacao registro ligar` · `desligar` | Registro com a janela fechada |
+""", parte="I")
 
 DIAGRAMA = """
 <div class="camadas">
@@ -245,8 +301,8 @@ secao("5", "PARTE II · 5 · ARQUITETURA", "Arquitetura da solução", DIAGRAMA 
 |---|---|---|
 | **Umbriel** | Composição Wayland, janelas, áreas de trabalho, atalhos, animações, canto quente | `sidera.toml` incluído no `config.toml`; `umbriel config validate/set`; `umbriel subscribe` (eventos) |
 | **Noctalia** | Barra, Central, notificações, OSD, widgets, bloqueio, paletas | `noctalia msg config-set` (camada da interface, vence os arquivos); `noctalia config validate` |
-| **sidera_comum.py** | Única fonte de lógica (≈6 300 linhas); app e TUI só desenham | Funções `sc.*`; ajustes declarativos em `sc.AJUSTES` + `sc.EXPLICA` |
-| **sidera-app / sidera** | Telas: 23 seções, busca global, Ajuda offline (lê `docs/*.md`) | Chamam `sc.aplicar_ajustes(grupo, {item: valor})` |
+| **sidera_comum.py** | Única fonte de lógica (≈7 100 linhas); app e TUI só desenham | Funções `sc.*`; ajustes declarativos em `sc.AJUSTES` + `sc.EXPLICA` |
+| **sidera-app / sidera** | Telas: 24 seções, busca global, Ajuda offline (lê `docs/*.md`) | Chamam `sc.aplicar_ajustes(grupo, {item: valor})` |
 | **Ajudante root** | Operações privilegiadas fechadas (PAM, contas, greetd) | `pkexec` → `/usr/local/libexec/sidera-digital-root`, ação polkit `org.sidera.digital` |
 | **Repositório git** | Fonte do código e histórico das configurações | `~/.local/bin/*` são links para `bin/`; commit automático por ação |
 
@@ -270,17 +326,20 @@ secao("6", "PARTE II · 6 · COMPONENTES", "Inventário de componentes", """
 | Firefox (autoconfig) | Navegador | Página inicial do Sidera na nova aba e janela nova | Repositório oficial |
 | fprintd · fprintd-pam | Biometria | Leitor de digital (se presente) | Repositório oficial |
 | snapper · Btrfs Assistant | Backup | Snapshots (só com raiz Btrfs) | Repositório oficial |
+| Constelação 0.2.0 | Monitor | Processador, memória, calor, bateria, disco e programas | Repositório do Sidera (RPM próprio) |
 | Outfit · JetBrains Mono · Symbola | Fontes | Interface, código, símbolos | Instalador / AUR |
 
 ### Artefatos do repositório
 | Artefato | Linhas | Papel |
 |---|---|---|
-| `bin/sidera_comum.py` | ≈6 300 | Lógica comum |
-| `bin/sidera-app` | ≈2 300 | App GTK4 |
-| `bin/sidera` | ≈1 350 | Menu de terminal |
-| `bin/sidera-captura` | ≈770 | Captura e gravação |
-| `instalar.sh` · `sincronizar.sh` | ≈680 · ≈70 | Implantação e sincronização |
-| `sistema/sidera-digital-root` | ≈300 | Ajudante root (PAM, contas, greetd) |
+| `bin/sidera_comum.py` | ≈7 100 | Lógica comum |
+| `bin/sidera-app` | ≈4 500 | App GTK4 |
+| `bin/sidera` | ≈2 500 | Menu de terminal |
+| `bin/sidera-captura` | ≈780 | Captura e gravação |
+| `instalar.sh` · `sincronizar.sh` | ≈810 · ≈90 | Implantação e sincronização |
+| `bin/sidera_papeis*.py` | ≈2 300 | Papéis da Vésper: montar, modo livre, movimento e troca |
+| `constelacao/` | — | Monitor de sistema, com versão própria |
+| `sistema/sidera-digital-root` | ≈340 | Ajudante root (PAM, contas, greetd) |
 | `sistema/*` (udev, hwdb, polkit, snapper, greeter) | — | Integração com o sistema |
 | `docs/*.md` | — | Guias, lidos também pela Ajuda do app e da TUI |
 | `assets/marca/` | — | Logos, ícones, manual de marca, fontes (OFL) |
@@ -306,6 +365,8 @@ secao("7", "PARTE II · 7 · ARQUIVOS", "Mapa de arquivos", """
 | Bateria | regra udev `90-sidera-bateria.rules` | `sistema/` |
 | Tela de login | `/etc/greetd/`, `greeter.toml` | `sistema/greeter.toml` |
 | Página inicial do Firefox | `~/.local/share/sidera/nova-aba/` · `<firefox>/sidera-nova-aba.cfg` | `paginas/nova-aba/` · `sistema/firefox/` |
+| Papéis da Vésper | `~/.config/sidera/papeis.json`, `~/.config/sidera/papeis/` · montados em `~/.local/share/sidera/papeis` | `papeis/` |
+| Constelação | `~/.config/sidera/constelacao.json` · histórico em `~/.local/state/constelacao/` | `constelacao/` |
 | Backups do instalador | `~/backup-sidera-<data>/` · `/root/backup-greeter-<data>/` | — |
 
 **Gerados (não versionados):** cores do Umbriel, do rofi e do Kitty, produzidas pelos templates do
@@ -363,7 +424,7 @@ secao("9", "PARTE II · 9 · IMPLANTAÇÃO", "Instalação e implantação", gra
 
 ### Procedimento
 ```
-git clone https://github.com/EduNas27/sidera.git ~/sidera
+gh repo clone EduNas27/sidera ~/sidera
 cd ~/sidera
 ./instalar.sh --dry-run   # ver o que faria
 ./instalar.sh             # instalar
@@ -436,6 +497,45 @@ gh repo clone EduNas27/sidera ~/sidera
 Vem do Release `vesper-fetch-v4` de `EduNas27/sidera-vesper` (privado: exige `gh auth login`). Na primeira vez, a
 Vésper aparece ao abrir o terminal e no `Ctrl+L`; uma escolha já feita é mantida. `vesper-fetch original` volta ao Fastfetch.
 """ + caixa("info", "Já tem o Sidera instalado?", "Na pasta do repositório: <code>git pull && ./instalar-sidera.sh --so-programas</code>. As suas configurações não mudam."),
+    parte="II")
+
+secao("9.2", "PARTE II · 9.2 · PACOTES RPM", "Pacotes RPM do Fedora", """
+Os pacotes instalam o Sidera como uma sessão da tela de login, sem clonar o repositório. Ficam no Release `sidera-v1.0.9` de
+`EduNas27/sidera`, que é privado: exige `gh auth login`.
+
+| Pacote | O que traz | Precisa? |
+|---|---|---|
+| `sidera` | App, menu de terminal, configurações, fonte, sessão e dependências | Sim |
+| `sidera-papeis` | Papéis de parede da Vésper | Vem junto; pode tirar |
+| `sidera-arte-vesper` | Desenhos em camadas para os Papéis da Vésper | Vem junto; pode tirar |
+| `constelacao` | Monitor de sistema, com versão própria | Recomendado |
+| `sidera-firefox` | Liga a página inicial ao Firefox | Opcional |
+| `sidera-snapshots` | Snapshot antes e depois de cada `dnf` | Só com Btrfs e snapper prontos |
+
+### Instalar no Fedora 45
+```
+sudo dnf install -y gh && gh auth login
+gh release download sidera-v1.0.9 -R EduNas27/sidera -D ~/sidera-rpm
+cd ~/sidera-rpm && sha256sum -c SHA256SUMS
+sudo dnf install --nogpgcheck \\
+  --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
+sudo dnf install ./sidera-1.0.9-*.rpm ./sidera-papeis-*.rpm \\
+  ./sidera-arte-vesper-*.rpm ./constelacao-*.rpm
+```
+Saia da sessão e escolha **Sidera** no login. A conta é configurada na primeira entrada; o que existia vai para `~/backup-sidera-<data>`.
+
+### Operação
+| Tarefa | Como |
+|---|---|
+| Atualizar | Baixar o Release novo e instalar todos os `sidera-*` juntos, na mesma versão; o `dnf` recusa versões misturadas |
+| Configurar a conta antes de sair | `sidera-preparar` (`--dry-run` só mostra) |
+| Voltar ao de fábrica, com backup | `sidera-preparar --refazer` |
+| Remover | `sudo dnf remove sidera constelacao`; as configurações da conta ficam |
+| Gerar os pacotes | `ferramentas/pacotes/gerar.sh` e `constelacao/ferramentas/gerar-rpm.sh`, em contêiner |
+
+O código fica em `/usr/share/sidera` e atualiza pelo `dnf`; as configurações são de cada pessoa e não mudam. O histórico para
+desfazer fica em `~/.local/share/sidera/historico`, só no computador.
+""" + caixa("aviso", "Fica com o instalador:", "tela de login, codecs e drivers do RPM Fusion, zsh como shell, Sidera Música e Vésper no terminal (seção 9.1). A tela de boot vem no pacote, mas só é aplicada em App → Sistema → Tela de boot."),
     parte="II")
 
 secao("10", "PARTE II · 10 · SEGURANÇA", "Segurança e controle de acesso", """
@@ -538,6 +638,8 @@ secao("13", "PARTE II · 13 · LIMITAÇÕES", "Limitações conhecidas", """
 | Altura/alinhamento da Central; slider de brilho na Início | Não existem no Noctalia 5.8 | Brilho fica na aba Monitor |
 | Botão do app nos atalhos rápidos da Central | Tipos fixos na 5.8 | Aguardar Noctalia |
 | Aliases do zsh, starship, fastfetch | Vêm de outro repositório do usuário | Ajustar lá; o Sidera escolhe o prompt |
+| Posição das peças no Constelação | Real só no ThinkPad L14 Gen 1; nos outros, ilustrativa. O sistema não diz o encaixe de cada memória | Incluir a planta de outros modelos |
+| Pacotes RPM | Sem assinatura e sem repositório do `dnf`; testados em contêiner | Assinar e criar o repositório |
 | Udev da bateria, ações do snapper | Precisam de root | Ficam no instalador |
 
 ### Compatibilidade
@@ -574,13 +676,16 @@ secao("14", "PARTE II · 14 · GLOSSÁRIO", "Glossário e referências", grade("
 | Prints de cada tela | `docs/telas.md` |
 | Colinha de atalhos | `<Documentos>/atalhos-sidera.txt` |
 | Página do Firefox | `docs/Sidera — Página inicial do Firefox.pdf` |
+| Apresentação do ecossistema | `docs/Sidera — Apresentação do ecossistema.pdf` |
+| Constelação | `constelacao/README.md` |
+| Pacotes RPM | `docs/pacotes-rpm.md` |
 | Vésper no terminal | `docs/Sidera — Vésper no terminal.pdf` |
 | Sidera Música no terminal | github.com/EduNas27/sidera-music, pasta `docs/` |
 | Manual de marca | `assets/marca/` |
 | Noctalia · Umbriel | github.com/noctalia-dev |
 
 ### Licenças
-Sidera: **MIT**. Marca Sidera e EduNasc: `assets/marca/`. Fontes Outfit e JetBrains Mono: **SIL OFL 1.1**.
+Sidera e Constelação: **MIT**. Arte da Vésper: todos os direitos reservados. Marca Sidera e EduNasc: `assets/marca/`. Fontes Outfit e JetBrains Mono: **SIL OFL 1.1**.
 Noctalia, Umbriel, Luciole, rofi, Textual: MIT; GTK/libadwaita: LGPL-2.1+.
 """), parte="II")
 
@@ -757,6 +862,7 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 ### Histórico de revisões
 | Versão | Data | Descrição |
 |---|---|---|
+| 2.8 | 26/12/2026 | Papéis da Vésper (4.1), Constelação (4.2) e pacotes RPM (9.2); inventário, arquivos e limitações revistos |
 | 2.7 | 26/12/2026 | Seção 9.1: instalador completo do Fedora e Sidera Música com a versão de terminal (`sm`) |
 | 2.6 | 26/12/2026 | Vésper no terminal (ao abrir, no Ctrl+L e tempo da animação) e na capa (395 opções) |
 | 2.2 e 2.3 | 25/12/2026 | Estilos prontos, volta ao padrão, arquivos e mídia, editor da Galeria, aplicativos padrão e Vésper como mascote (391 opções) |
@@ -767,8 +873,8 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 ### Público-alvo
 | Perfil | Leitura recomendada |
 |---|---|
-| Usuário do desktop | Parte I (seções 2 a 4) |
-| Instalação e suporte | Seções 1, 9, 11, 12 e 13 |
+| Usuário do desktop | Parte I (seções 2 a 4.2) |
+| Instalação e suporte | Seções 1, 9 a 9.2, 11, 12 e 13 |
 | Mantenedor / desenvolvedor | Parte II completa |
 | Segurança / auditoria | Seções 5, 8, 10 e 11 |
 
