@@ -416,7 +416,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
-| 26/12/2026 | Constelação 0.2.0: o desenho é o notebook de verdade, com a marca e o lugar de cada peça; atalho, entrada no app e na TUI, instalador e ISO | `Ctrl+Shift+Esc`; App → Sistema → Constelação; TUI → Constelação | `git revert` do commit | — | [janela](constelacao/capturas/janela-visao-geral.webp) |
+| 26/12/2026 | Constelação 0.2.0: o desenho é o notebook de verdade, com a marca e o lugar de cada peça; atalho, entrada no app e na TUI, instalador e ISO | `Ctrl+Shift+Esc`; App → Sistema → Constelação; TUI → Constelação | `git revert` do commit | 7069d6b | [janela](constelacao/capturas/janela-visao-geral.webp) |
 | 26/12/2026 | Constelação 0.1.0, o monitor de sistema do Sidera, em janela e no terminal, com a Vésper; RPM próprio | `constelacao/instalar.sh`; depois, menu → Constelação | `constelacao/instalar.sh --remover` | dfb2181 | [janela](constelacao/capturas/janela-visao-geral.webp), [terminal](constelacao/capturas/terminal-visao-geral.webp) |
 | 26/12/2026 | Banner do launcher com posição livre: arrastar a moldura para qualquer ponto, zoom pelos cantos, setas e + / − no teclado; na TUI, em % | App → Banner do launcher → Livre; TUI → Banner do launcher | `git revert` do commit | a718708 | [banner](docs/prints/2026-12-26-banner-livre.webp) |
 | 26/12/2026 | Apresentação do ecossistema em PDF 16:9 (19 telas): Sidera, Música, Galeria, Vésper, tela de boot, instalação e estado de cada peça | `ferramentas/guia-pdf/ecossistema.py` | `git revert` do commit | f98daf1 | [boot](docs/prints/2026-12-26-boot-ligar.webp) |
