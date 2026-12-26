@@ -23,6 +23,7 @@ from textual.widgets import (Checkbox, Button, Footer, Input, Label, ListItem, L
                              Log, Select, Static, Switch, TextArea)
 
 import sidera_papeis as sp
+import sidera_papeis_livre as spl
 import sidera_comum as sc
 
 
@@ -129,7 +130,6 @@ class PapeisVesper(Sub):
 
     def compose_corpo(self):
         self.modelos = sp.modelos() if sp.roupas() else []
-        self.tamanhos = {"monitor": sp.telas()[0][1:], "celular": sp.CELULAR}
         if not self.modelos:
             yield Label("Falta a arte da Vésper: instale o pacote sidera-arte-vesper (só os desenhos).", classes="aviso")
         self.atual = self.modelos[0][0] if self.modelos else ""
@@ -151,6 +151,26 @@ class PapeisVesper(Sub):
             yield Button("Salvar imagem", id="pv-salvar", disabled=not self.modelos)
             yield Button("Ver prévia", id="pv-previa", disabled=not (self.modelos and em_kitty()),
                          tooltip=None if em_kitty() else "precisa rodar dentro do kitty")
+        with Horizontal(classes="botoes"):
+            yield Button("Editar no modo livre", id="pv-livre", disabled=not self.modelos)
+            yield Button("Continuar o que está no Livre", id="pv-continuar", disabled=not self.modelos)
+            yield Button("Meus", id="pv-meus", disabled=not self.modelos)
+
+    @on(Button.Pressed, "#pv-livre")
+    def livre(self):
+        if self.guardar():
+            _, W, H = sp.telas()[0]
+            if spl.ultimo(W, H).sujo:
+                return self.status("o Livre tem mudanças não guardadas: abra “Continuar o que está no Livre” e guarde ou descarte antes")
+            self.app.push_screen(PapelLivre(spl.Edicao(spl.de_modelo(self.atual), W, H)))
+
+    @on(Button.Pressed, "#pv-continuar")
+    def continuar(self):
+        self.app.push_screen(PapelLivre(spl.ultimo(*sp.telas()[0][1:])))
+
+    @on(Button.Pressed, "#pv-meus")
+    def meus(self):
+        self.app.push_screen(MeusPapeis())
 
     def on_mount(self):
         self.mostrar()
@@ -205,9 +225,8 @@ class PapeisVesper(Sub):
 
     @on(Button.Pressed, "#pv-salvar")
     def salvar(self):
-        t = self.query_one("#pv-medida", Input).value.strip().lower()
         try:
-            W, H = self.tamanhos.get(t or "monitor") or sp.medida(t)
+            W, H = medida_ou_nome(self.query_one("#pv-medida", Input).value)
         except ValueError as e:
             return self.status(str(e))
         if self.guardar():
@@ -222,10 +241,282 @@ class PapeisVesper(Sub):
     @on(Button.Pressed, "#pv-previa")
     def previa(self):
         if self.guardar():
-            with self.app.suspend():
-                os.system("clear")
-                subprocess.run(["kitty", "+kitten", "icat", "--align", "left", str(sp.miniatura(self.atual, 960))])
-                input("\n  Enter para voltar ao menu… ")
+            ver_papel(self.app, self.atual)
+
+
+def ver_papel(app, qual) -> None:
+    """Prévia no kitty, por cima do menu."""
+    with app.suspend():
+        os.system("clear")
+        subprocess.run(["kitty", "+kitten", "icat", "--align", "left", str(sp.miniatura(qual, 960))])
+        input("\n  Enter para voltar ao menu… ")
+
+
+def medida_ou_nome(texto: str) -> tuple[int, int]:
+    """"monitor", "celular" ou "2560x1440"."""
+    return {"": sp.telas()[0][1:], "monitor": sp.telas()[0][1:], "celular": sp.CELULAR}.get(texto.strip().lower()) or sp.medida(texto)
+
+
+class PapelLivre(Sub):
+    """Modo livre: a camada escolhida, um campo de cada vez. As regras estão em sidera_papeis_livre.Edicao."""
+    TITULO = "Papéis da Vésper: modo livre"
+    CSS = """
+    PapelLivre Button { min-width: 11; }
+    PapelLivre .botoes Select { width: 1fr; }
+    PapelLivre #lista { max-height: 11; }
+    """
+    BINDINGS = [Binding("ctrl+z", "passo('desfazer')", "Desfazer"), Binding("ctrl+y", "passo('refazer')", "Refazer")]
+
+    def __init__(self, edicao):
+        super().__init__()
+        self.e = edicao
+
+    def compose_corpo(self):
+        with Horizontal(classes="botoes"):
+            yield Input(self.e.p["nome"], placeholder="nome do projeto", id="pl-nome")
+            yield Button("Guardar em Meus", id="pl-guardar", variant="primary")
+            yield Button("Descartar", id="pl-descartar")
+        yield ListView(id="lista")
+        with Horizontal(classes="botoes"):
+            yield Select(spl.tipos() and [(n, t) for t, n in spl.tipos()], prompt="Adicionar camada", id="pl-novo")
+            for ident, nome in (("frente", "▲ Frente"), ("tras", "▼ Trás"), ("duplicar", "Duplicar"), ("apagar", "Apagar"), ("oculta", "Esconder"), ("trancada", "Bloquear")):
+                yield Button(nome, id=f"pl-{ident}")
+        yield Static("", id="pl-campos", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Select([], prompt="Campo", id="pl-campo")
+            yield Select([], prompt="Escolha", id="pl-opcao")
+            yield Input(placeholder="valor", id="pl-valor")
+            yield Button("Mudar", id="pl-mudar", variant="primary")
+        with Horizontal(classes="botoes"):
+            yield Select([(n, o) for n, o in (("Encostar à esquerda", "esquerda"), ("Centro na horizontal", "centro"), ("Encostar à direita", "direita"),
+                                              ("Encostar em cima", "topo"), ("Centro na vertical", "meio"), ("Encostar embaixo", "base"))], prompt="Alinhar", id="pl-alinhar")
+            yield Button("Outro céu", id="pl-ceu")
+            yield Button("Desfazer", id="pl-desfazer")
+            yield Button("Refazer", id="pl-refazer")
+            yield Button("Ver prévia", id="pl-previa", disabled=not em_kitty(), tooltip=None if em_kitty() else "precisa rodar dentro do kitty")
+        with Horizontal(classes="botoes"):
+            yield Select([("Todos os monitores", "")] + [(f"{n} ({w}x{h})", n) for n, w, h in sp.telas()], value="", allow_blank=False, id="pl-saida")
+            yield Button("Usar na área de trabalho", id="pl-usar", variant="primary")
+            yield Button("Voltar ao de antes", id="pl-voltar")
+        with Horizontal(classes="botoes"):
+            yield Input("monitor", placeholder="monitor, celular ou 2560x1440", id="pl-medida")
+            yield Button("Salvar imagem", id="pl-salvar")
+
+    async def on_mount(self):
+        await self.refazer_lista()
+
+    async def refazer_lista(self):
+        lv = self.query_one("#lista", ListView)
+        await lv.clear()
+        cs = self.e.camadas
+        for c in reversed(cs):
+            nome, detalhe = spl.descricao(c)
+            marcas = " · escondida" * c["oculta"] + " · bloqueada" * c["trancada"]
+            await lv.append(ListItem(Label(f"{nome}  [dim]{detalhe.replace('[', '(')}{marcas}[/dim]")))
+        lv.index = len(cs) - 1 - self.e.sel if cs else None
+        self.mostrar()
+
+    def campos(self) -> list[dict]:
+        c = self.e.atual
+        return spl.campos(c, self.e.W, self.e.H, self.e.p.get("base")) if c else []
+
+    def campo(self) -> dict | None:
+        v = self.query_one("#pl-campo", Select).value
+        return next((f for f in self.campos() if f["chave"] == v), None)
+
+    def mostrar(self):
+        fs, s = self.campos(), self.query_one("#pl-campo", Select)
+        antes = s.value
+        self.query_one("#pl-campos", Static).update(" · ".join(f"{f['nome']}: {spl.mostrar(f) or '—'}" for f in fs).replace("[", "("))
+        s.set_options([(f["nome"], f["chave"]) for f in fs])
+        if antes in [f["chave"] for f in fs]:
+            s.value = antes
+        elif fs:
+            s.value = fs[0]["chave"]
+        self.query_one("#pl-ceu").disabled = not self.e.atual or self.e.atual["tipo"] != "ceu"
+        self.query_one("#pl-voltar").disabled = not sp.pode_voltar()
+        self.mostrar_campo()
+
+    @on(Select.Changed, "#pl-campo")
+    def mostrar_campo(self):
+        f, op, v = self.campo(), self.query_one("#pl-opcao", Select), self.query_one("#pl-valor", Input)
+        lista = [] if not f else f["opcoes"] if f["tipo"] == "escolha" else [("sim", "Sim"), ("não", "Não")] if f["tipo"] == "sim" else [(n, n) for n in sp.fontes()] if f["tipo"] == "fonte" else []
+        op.set_options([(n, k) for k, n in lista])
+        op.disabled, v.disabled = not lista, bool(lista) or not f
+        if f:
+            atual = spl.mostrar(f) if f["tipo"] == "sim" else f["valor"]
+            if atual in dict(lista):
+                op.value = atual
+            v.value = "" if lista else spl.mostrar(f)
+            v.placeholder = f"{round(f['min'] * f['fator'])} a {round(f['max'] * f['fator'])}{f['unidade']}" if f["tipo"] == "num" else "#8fb8ff" if f["tipo"] == "cor" else "~/Imagens/foto.jpg" if f["tipo"] == "arquivo" else ""
+
+    @on(ListView.Highlighted, "#lista")
+    def outra_camada(self):
+        i = self.indice()
+        if i is not None and len(self.query_one("#lista", ListView)) == len(self.e.camadas) and self.e.sel != len(self.e.camadas) - 1 - i:
+            self.e.sel = len(self.e.camadas) - 1 - i
+            self.mostrar()
+
+    async def fazer(self, ok: bool, msg: str = "") -> None:
+        if not ok:
+            return self.status("esta camada está bloqueada" if self.e.atual and self.e.atual["trancada"] else msg or "não dá para fazer isso nesta camada")
+        self.e.rascunho()
+        await self.refazer_lista()
+        self.status("  ".join(a["texto"] for a in self.e.pendencias()) or msg or "Feito.")
+
+    @on(Button.Pressed, "#pl-mudar")
+    async def mudar(self):
+        f = self.campo()
+        if not f:
+            return
+        op = self.query_one("#pl-opcao", Select)
+        try:
+            v = op.value if f["tipo"] in ("escolha", "fonte") else spl.ler(f, str(op.value) if f["tipo"] == "sim" else self.query_one("#pl-valor", Input).value)
+        except ValueError as e:
+            return self.status(str(e))
+        await self.fazer(self.e.mudar(f["chave"], v), f"{f['nome']} mudou." if not f.get("impedido") else "não combina com esta roupa")
+
+    @on(Select.Changed, "#pl-novo")
+    async def adicionar(self, ev):
+        if ev.value in dict(spl.tipos()):
+            ev.select.clear()
+            await self.fazer(self.e.adicionar(ev.value), "Camada adicionada." if ev.value != "imagem" else "Escolha o arquivo no campo Imagem.")
+
+    @on(Select.Changed, "#pl-alinhar")
+    async def alinhar(self, ev):
+        if isinstance(ev.value, str):
+            ev.select.clear()
+            await self.fazer(self.e.alinhar(ev.value))
+
+    @on(Button.Pressed)
+    async def botoes(self, ev):
+        e, k = self.e, (ev.button.id or "").removeprefix("pl-")
+        acao = {"frente": lambda: e.ordem(1), "tras": lambda: e.ordem(-1), "duplicar": e.duplicar, "apagar": e.apagar, "ceu": e.outro_ceu,
+                "oculta": lambda: e.atual and e.mudar("oculta", not e.atual["oculta"]), "trancada": lambda: e.atual and e.mudar("trancada", not e.atual["trancada"])}.get(k)
+        if acao:
+            await self.fazer(acao())
+        elif k in ("desfazer", "refazer"):
+            await self.action_passo(k)
+
+    async def action_passo(self, qual: str):
+        if getattr(self.e, qual)():
+            self.query_one("#pl-nome", Input).value = self.e.p["nome"]
+            await self.fazer(True)
+        else:
+            self.status(f"nada para {qual}")
+
+    @on(Button.Pressed, "#pl-guardar")
+    def guardar(self):
+        self.e.renomear(self.query_one("#pl-nome", Input).value)
+        self.status(self.e.salvar())
+        self.query_one("#pl-nome", Input).value = self.e.p["nome"]
+
+    @on(Button.Pressed, "#pl-descartar")
+    async def descartar(self):
+        """Volta ao que está guardado em Meus ou, se nunca foi guardado, ao modelo Luar."""
+        if not self.e.sujo:
+            return self.status("não há mudanças para descartar")
+        if not getattr(self, "certeza", False):
+            self.certeza = True
+            return self.status("Descartar as mudanças que não foram guardadas? Aperte Descartar de novo.")
+        self.certeza = False
+        self.e = spl.Edicao(spl.abrir(self.e.ident) if self.e.ident else spl.de_modelo(sp.modelos()[0][0]), self.e.W, self.e.H, self.e.ident)
+        self.query_one("#pl-nome", Input).value = self.e.p["nome"]
+        await self.fazer(True, "Mudanças descartadas.")
+
+    def alvo(self) -> dict:
+        return self.e.p | {"id": self.e.ident or "livre"}
+
+    @on(Button.Pressed, "#pl-usar")
+    def usar(self):
+        self.status(sp.usar(self.alvo(), self.query_one("#pl-saida", Select).value))
+        self.query_one("#pl-voltar").disabled = not sp.pode_voltar()
+
+    @on(Button.Pressed, "#pl-voltar")
+    def voltar(self):
+        self.status(sp.voltar())
+
+    @on(Button.Pressed, "#pl-salvar")
+    def salvar(self):
+        try:
+            W, H = medida_ou_nome(self.query_one("#pl-medida", Input).value)
+        except ValueError as e:
+            return self.status(str(e))
+        self.status(sp.salvar(self.alvo(), sc._nome_livre(sc.IMAGENS, sp.nome_sugerido(self.alvo(), W, H).removesuffix(".png"), ".png"), W, H))
+
+    @on(Button.Pressed, "#pl-previa")
+    def previa(self):
+        ver_papel(self.app, self.alvo())
+
+
+class MeusPapeis(Sub):
+    TITULO = "Papéis da Vésper: Meus"
+
+    def compose_corpo(self):
+        yield Label("Os papéis que você guardou. Continuam editáveis.", classes="dica")
+        yield ListView(id="lista")
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="nome novo", id="mp-nome")
+            yield Button("Renomear", id="mp-renomear")
+            yield Button("Duplicar", id="mp-duplicar")
+            yield Button("Apagar", id="mp-apagar", variant="error")
+        with Horizontal(classes="botoes"):
+            yield Button("Abrir no Livre", id="mp-abrir", variant="primary")
+            yield Button("Usar na área de trabalho", id="mp-usar")
+            yield Button("Voltar ao de antes", id="mp-voltar")
+            yield Button("Ver prévia", id="mp-previa", disabled=not em_kitty(), tooltip=None if em_kitty() else "precisa rodar dentro do kitty")
+
+    async def on_screen_resume(self):
+        await self.recarregar()
+
+    async def recarregar(self):
+        lv = self.query_one("#lista", ListView)
+        i = lv.index or 0
+        self.lista = spl.meus()
+        await lv.clear()
+        for _, nome in self.lista:
+            await lv.append(ListItem(Label(nome, markup=False)))
+        lv.index = min(i, len(self.lista) - 1) if self.lista else None
+        if not self.lista:
+            self.status("Nada guardado ainda: monte um papel no modo livre.")
+
+    @on(Button.Pressed)
+    async def botoes(self, ev):
+        k = (ev.button.id or "").removeprefix("mp-")
+        if k == "voltar":
+            return self.status(sp.voltar())
+        i = self.indice()
+        if i is None or i >= len(self.lista):
+            return self.status("escolha um projeto na lista")
+        ident, nome = self.lista[i]
+        if k != "apagar":
+            self.certeza = None
+        try:
+            if k == "apagar":
+                if getattr(self, "certeza", None) != ident:
+                    self.certeza = ident
+                    return self.status(f"Apagar “{nome}”? O projeto não volta. Aperte Apagar de novo.")
+                self.status(spl.apagar(ident))
+            elif k == "renomear":
+                self.status(spl.renomear(ident, self.query_one("#mp-nome", Input).value))
+            elif k == "duplicar":
+                self.status(spl.duplicar(ident))
+            elif k == "usar":
+                return self.status(sp.usar(ident))
+            elif k == "previa":
+                return ver_papel(self.app, ident)
+            elif k == "abrir":
+                _, W, H = sp.telas()[0]
+                aberta = spl.ultimo(W, H)
+                if aberta.sujo and aberta.ident != ident:
+                    return self.status(f"“{aberta.p['nome']}” está no Livre com mudanças não guardadas: guarde ou descarte antes")
+                e = aberta if aberta.ident == ident else spl.Edicao(spl.abrir(ident), W, H, ident)
+                e.rascunho()
+                self.app.push_screen(PapelLivre(e))
+                return
+        except (OSError, ValueError) as e:
+            self.status(str(e))
+        await self.recarregar()
 
 
 class Banner(Sub):
@@ -1911,7 +2202,7 @@ ITENS = [
     ("paleta", "Paleta: Sidera / Yuno / do papel de parede", Paleta),
     ("areas", "Estilo das áreas (pontos / números / símbolos)", Areas),
     ("papel", "Papel de parede", Papel),
-    ("papeis_vesper", "Papéis da Vésper: seis modelos, roupa, expressão e texto", PapeisVesper),
+    ("papeis_vesper", "Papéis da Vésper: modelos prontos, modo livre e os seus", PapeisVesper),
     ("papel_troca", "Papel de parede: transição e troca automática", tela_ajustes("papel_troca")),
     ("janelas", "Janelas: borda, cantos, espaço, transparência, barra de título", tela_ajustes("janelas")),
     ("brilho", "Janelas: brilho da borda", tela_ajustes("brilho")),

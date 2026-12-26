@@ -3,6 +3,7 @@
 Um projeto é {"nome", "camadas": [...]} na base 1600x900 de papeis/modelos.json. `montar` desenha direto no tamanho pedido.
 Só usa os DESENHOS dela (pasta de arte): nada do serviço, da IA ou do aplicativo da Vésper.
 """
+import collections
 import copy
 import functools
 import hashlib
@@ -17,13 +18,16 @@ from pathlib import Path
 import sidera_comum as sc
 
 BASE = (1600, 900)
+BASE_EM_PE = (900, 1600)                                # projeto montado à mão num monitor em pé
 MODELOS = sc.DADOS / "papeis" / "modelos.json"
 CONF = sc.CFG / "sidera" / "papeis.json"                # trocas da pessoa em cada modelo e o papel anterior
 _LOCAL = Path(os.environ.get("XDG_DATA_HOME") or sc.HOME / ".local/share")
 AREA = _LOCAL / "sidera" / "papeis"                     # imagens aplicadas na área de trabalho
 CENARIOS = (sc.DADOS / "papeis" / "cenarios", _LOCAL / "sidera" / "cenarios")
 CELULAR = (1080, 2400)
+MARCAS = {"completa": "Símbolo e nome", "simbolo": "Só o símbolo"}        # papeis/marca/*.webp: o SVG oficial sem o fundo
 _trava = threading.Lock()
+_guardadas: collections.OrderedDict = collections.OrderedDict()   # camadas já desenhadas, só em tamanho de prévia
 
 
 # ================================================================ arte
@@ -128,44 +132,103 @@ def figura(camada: dict):
 
 
 # ================================================================ geometria
-class Quadro:
-    """Leva a base 1600x900 para W×H: o fundo cobre tudo; as figuras não esticam e continuam apoiadas embaixo."""
+def inteira(c: dict) -> bool:
+    """Camada que cobre a tela toda (não tem posição nem tamanho)."""
+    return c["tipo"] in ("ceu", "cenario", "poeira") or (c["tipo"] == "imagem" and not c.get("solta"))
 
-    def __init__(self, W: int, H: int, camadas: list[dict]):
+
+def original(c: dict) -> tuple[int, int]:
+    """Tamanho do desenho ou da imagem no arquivo."""
+    if c["tipo"] == "vesper":
+        return (1254, 1254) if c.get("versao") == "chibi" else (1024, 1536)
+    if c["tipo"] == "marca":
+        return _img(_marca_arquivo(c)).size
+    if not c.get("arquivo"):
+        return BASE
+    return sc.tamanho_imagem(_arquivo_da(c))
+
+
+class Quadro:
+    """Leva a base (1600x900) para W×H: o fundo cobre tudo; as figuras não esticam e continuam apoiadas embaixo.
+    `real` = resolução de verdade quando W×H é só a prévia dela: os limites de tamanho saem de lá."""
+
+    def __init__(self, W: int, H: int, camadas: list[dict], base=None, real: tuple[int, int] | None = None):
         self.W, self.H = W, H
-        kx, ky = W / BASE[0], H / BASE[1]
-        self.fundo = max(kx, ky)
-        delas = [c for c in camadas if c["tipo"] == "vesper"]
-        self.em_pe = W < H
+        self.base = tuple(base or BASE)
+        w, h = real or (W, H)
+        kx, ky = w / self.base[0], h / self.base[1]
+        self.fundo = max(W / BASE[0], H / BASE[1])
+        delas = [c for c in camadas if c["tipo"] == "vesper" and not c.get("oculta")]
+        self.em_pe = w < h and self.base[0] > self.base[1]
         if self.em_pe:
             maior = max((c["largura"] for c in delas if c.get("versao") != "chibi"), default=700)
-            k = min(W / maior * 0.98, H / BASE[1])
+            k = min(w / maior * 0.98, h / self.base[1])
         else:
             k = ky if kx >= ky else math.sqrt(kx * ky)
         self.ideal = k
         for c in delas:                                 # o desenho nunca passa de 100% dos pixels dele
-            k = min(k, (1254 if c.get("versao") == "chibi" else 1024) / c["largura"])
-        self.k = k
+            k = min(k, original(c)[0] / c["largura"])
+        self.k, self.ideal = k * W / w, self.ideal * W / w
         normais = [c for c in delas if c.get("versao") != "chibi"] or delas
         self.normais = any(c.get("versao") != "chibi" for c in delas)
-        self.foco = normais[0]["x"] + normais[0]["largura"] / 2 if normais else BASE[0] / 2
+        self.foco = normais[0]["x"] + normais[0]["largura"] / 2 if normais else self.base[0] / 2
 
     @property
     def limitado(self) -> bool:
         """O desenho ficou menor que o do modelo, para não borrar."""
-        return self.k < self.ideal - 1e-6
+        return self.k < self.ideal * (1 - 1e-6)
 
     def x(self, cx: float) -> float:
-        """Centro horizontal. Em pé, tudo se junta em volta dela; deitado, mantém a fração da tela."""
-        return self.W / 2 + (cx - self.foco) * self.k if self.em_pe else cx * self.W / BASE[0]
+        """Centro horizontal. No celular, tudo se junta em volta dela; no resto, mantém a fração da tela."""
+        return self.W / 2 + (cx - self.foco) * self.k if self.em_pe else cx * self.W / self.base[0]
 
     def y(self, y: float) -> float:
-        return self.H - (BASE[1] - y) * self.k
+        return self.H - (self.base[1] - y) * self.k
 
     def dentro(self, cx: float, meia: float) -> float:
-        """Em pé, puxa para dentro da tela o que ficaria cortado de lado."""
+        """No celular, puxa para dentro da tela o que ficaria cortado de lado."""
         m = meia + self.W * 0.04
         return min(max(cx, m), self.W - m) if self.em_pe and 2 * m <= self.W else cx
+
+
+def quadro(projeto: dict, W: int, H: int, real=None) -> Quadro:
+    return Quadro(W, H, projeto["camadas"], projeto.get("base"), real)
+
+
+def caixa(c: dict, q: Quadro) -> tuple[float, float, float, float]:
+    """(x, y, largura, altura) da camada em pixels da tela, antes do giro. As que cobrem tudo ocupam a tela."""
+    t = c["tipo"]
+    if inteira(c):
+        return 0, 0, q.W, q.H
+    if t == "lua":
+        r = c["raio"] * q.k
+        return q.dentro(q.x(c["x"]), r) - r, q.y(c["y"]) - r, 2 * r, 2 * r
+    if t == "constelacao":
+        pts = _pontos(c, q)
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        m = 16 * q.k
+        return min(xs) - m, min(ys) - m, max(xs) - min(xs) + 2 * m, max(ys) - min(ys) + 2 * m
+    if t == "moldura":
+        larg = c["largura"] * q.k
+        topo = q.y(c["y"])
+        return q.x(c["x"] + c["largura"] / 2) - larg / 2, topo, larg, max(larg / 2, q.H - topo)
+    if t == "texto":
+        _, _, x, base, larg = _medir_texto(c, q)
+        alto = c["tamanho"] * q.k
+        return x, base - alto * 1.07, max(larg, 8), alto * 1.4
+    w, h = original(c)                                  # vesper, marca e imagem solta
+    flutua = t == "vesper" and _flutua(c, q)
+    larg = round(c["largura"] * q.k * (.62 if flutua else 1))
+    if t != "imagem":
+        larg = min(larg, w)
+    alt = round(h * larg / w)
+    if flutua:                                          # celular: a chibi vai para o céu, em vez de cobrir a outra
+        return round(q.W * .38 - larg / 2), round(q.H * .3 - alt / 2), larg, alt
+    return round(q.x(c["x"] + c["largura"] / 2) - larg / 2), round(q.y(c["y"])), larg, alt
+
+
+def _flutua(c: dict, q: Quadro) -> bool:
+    return q.em_pe and c.get("versao") == "chibi" and q.normais
 
 
 # ================================================================ desenho
@@ -221,7 +284,7 @@ def _ceu(c: dict, q: Quadro):
     cr.scale(k, k)
     cr.translate((larg - BASE[0]) / 2, (alt - BASE[1]) / 2)
     al = random.Random(c.get("semente", 1))
-    if c.get("nebulosa"):
+    if c.get("nebulosa") and c.get("forca_nebulosa", 1) > 0:
         n = _rgb(c["nebulosa"])
         for i in range(7):                              # faixa inclinada, de baixo à esquerda para cima à direita
             cx, cy = 200 + i * 200, 550 - i * 70 + al.uniform(-45, 45)
@@ -231,7 +294,7 @@ def _ceu(c: dict, q: Quadro):
             cr.translate(0, cy - 450)
             cr.scale(al.uniform(220, 380), al.uniform(90, 168))
             g = cairo.RadialGradient(0, 0, 0, 0, 0, 1)
-            g.add_color_stop_rgba(0, *n, .5)
+            g.add_color_stop_rgba(0, *n, .5 * c.get("forca_nebulosa", 1))
             g.add_color_stop_rgba(1, *n, 0)
             cr.set_source(g)
             cr.arc(0, 0, 1, 0, math.tau)
@@ -271,14 +334,50 @@ def _exemplo(q: Quadro):
     return _granular(_pil(s).convert("RGB"), 1).convert("RGBA")
 
 
-def _foto(c: dict, q: Quadro):
-    from PIL import Image, ImageOps
-    if not c.get("arquivo"):
-        return _exemplo(q)
+def _arquivo_da(c: dict) -> Path:
     p = Path(c["arquivo"]).expanduser()
     if not p.is_file():
         raise FileNotFoundError(f"a imagem {p.name} não está mais no lugar")
-    return ImageOps.fit(sc._abrir_rgb(p), (q.W, q.H), Image.LANCZOS).convert("RGBA")
+    return p
+
+
+def _foto(c: dict, q: Quadro):
+    from PIL import Image, ImageOps
+    im = ImageOps.fit(sc._abrir_rgb(_arquivo_da(c)), (q.W, q.H), Image.LANCZOS).convert("RGBA") if c.get("arquivo") else _exemplo(q)
+    return ImageOps.mirror(im) if c.get("espelhar") else im
+
+
+def _marca_arquivo(c: dict) -> Path:
+    p = sc.DADOS / "papeis/marca" / f"{c['arte'] if c.get('arte') in MARCAS else 'completa'}.webp"
+    if not p.is_file():
+        raise FileNotFoundError("não achei a marca do Sidera")
+    return p
+
+
+def _poeira(c: dict, q: Quadro):
+    """Pontos de luz macios e alguns brilhos grandes e fracos, espalhados pela tela."""
+    import cairo
+    s, cr = _superficie(q.W, q.H)
+    cr.scale(q.W / BASE[0], q.H / BASE[1])
+    ax, ay = q.fundo * BASE[0] / q.W, q.fundo * BASE[1] / q.H       # desfaz o esticado: os pontos continuam redondos
+    al, cor = random.Random(c.get("semente", 1)), _rgb(c.get("cor", "#ffe3a3"))
+    n = c.get("quantidade", 70)
+    for i in range(n):
+        grande = i < n // 9
+        x, y = al.uniform(0, BASE[0]), BASE[1] * (1 - al.random() ** 1.5)       # mais embaixo que em cima
+        r, a = (al.uniform(28, 70), al.uniform(.05, .14)) if grande else (al.uniform(2, 7), al.uniform(.35, .9))
+        cr.save()
+        cr.translate(x, y)
+        cr.scale(r * ax, r * ay)
+        g = cairo.RadialGradient(0, 0, 0, 0, 0, 1)
+        g.add_color_stop_rgba(0, *cor, a)
+        g.add_color_stop_rgba(.35, *cor, a * (.8 if grande else .45))
+        g.add_color_stop_rgba(1, *cor, 0)
+        cr.set_source(g)
+        cr.arc(0, 0, 1, 0, math.tau)
+        cr.fill()
+        cr.restore()
+    return _pil(s)
 
 
 def _lua(cr, c: dict, q: Quadro):
@@ -300,14 +399,18 @@ def _lua(cr, c: dict, q: Quadro):
         cr.fill()
 
 
-def _constelacao(cr, c: dict, q: Quadro):
+def _pontos(c: dict, q: Quadro) -> list[tuple[float, float]]:
     xs = [p[0] for p in c["pontos"]]
     meio = (min(xs) + max(xs)) / 2
-    cx = q.dentro(q.x(meio), (max(xs) - min(xs)) / 2 * q.k)
-    pts = [(cx + (x - meio) * q.k, q.y(y)) for x, y in c["pontos"]]
     if q.em_pe:                                         # celular: no céu, acima dela
-        cx, topo = q.W / 2, min(y for _, y in c["pontos"])
-        pts = [(cx + (x - meio) * q.k * .8, q.H * .22 + (y - topo) * q.k * .8) for x, y in c["pontos"]]
+        topo = min(y for _, y in c["pontos"])
+        return [(q.W / 2 + (x - meio) * q.k * .8, q.H * .22 + (y - topo) * q.k * .8) for x, y in c["pontos"]]
+    cx = q.x(meio)
+    return [(cx + (x - meio) * q.k, q.y(y)) for x, y in c["pontos"]]
+
+
+def _constelacao(cr, c: dict, q: Quadro):
+    pts = _pontos(c, q)
     cr.move_to(*pts[0])
     for p in pts[1:]:
         cr.line_to(*p)
@@ -324,7 +427,8 @@ def _moldura(cr, c: dict, q: Quadro):
     import cairo
     larg, cor = c["largura"] * q.k, _rgb(c.get("cor", "#f2c14e"))
     x, topo, r = q.x(c["x"] + c["largura"] / 2) - larg / 2, q.y(c["y"]), larg / 2
-    pe = q.H + 40 * q.k
+    u = larg / 600                                      # lua e traços acompanham o tamanho do arco
+    pe = q.H + 40 * u
 
     def arco(folga):
         cr.new_path()
@@ -333,123 +437,217 @@ def _moldura(cr, c: dict, q: Quadro):
         cr.line_to(x - folga, pe)
         cr.close_path()
     arco(0)
-    g = cairo.RadialGradient(x + r, topo + 280 * q.k, 0, x + r, topo + 280 * q.k, 520 * q.k)
+    g = cairo.RadialGradient(x + r, topo + 280 * u, 0, x + r, topo + 280 * u, 520 * u)
     paradas = ((0, "#dfe8ff"), (190 / 520, "#dfe8ff"), (192 / 520, "#4b6fd6"), (1, "#17256b")) if c.get("lua") else ((0, "#4b6fd6"), (1, "#17256b"))
     for p, h in paradas:
         g.add_color_stop_rgb(p, *_rgb(h))
     cr.set_source(g)
     cr.fill()
-    arco(-2.5 * q.k)
+    arco(-2.5 * u)
     cr.set_source_rgb(*cor)
-    cr.set_line_width(5 * q.k)
+    cr.set_line_width(5 * u)
     cr.stroke()
-    arco(15 * q.k)
+    arco(15 * u)
     cr.set_source_rgba(*cor, .53)
-    cr.set_line_width(2 * q.k)
+    cr.set_line_width(2 * u)
     cr.stroke()
 
 
-@functools.lru_cache(maxsize=16)
-def _arquivo_fonte(familia: str) -> str:
-    return sc.run("fc-match", "-f", "%{file}", familia)[1].strip()
+_PESOS = {100: 0, 200: 40, 300: 50, 400: 80, 500: 100, 600: 180, 700: 200, 800: 205, 900: 210}      # CSS → fontconfig
+
+
+@functools.lru_cache(maxsize=32)
+def _arquivo_fonte(familia: str, peso: int) -> tuple[str, int]:
+    nome = "".join("\\" + x if x in "\\-:,=" else x for x in familia)
+    arq, _, indice = sc.run("fc-match", "-f", "%{file}|%{index}", f"{nome}:weight={_PESOS[peso]}")[1].strip().rpartition("|")
+    return arq, int(indice or 0) & 0xFFFF               # os bits altos são a variação, que aqui se escolhe pelo eixo
 
 
 def _fonte(familia: str, tam: float, peso: int):
     from PIL import ImageFont
-    f = ImageFont.truetype(_arquivo_fonte(familia), max(1, tam))
+    arq, indice = _arquivo_fonte(familia, min(max(round(peso / 100) * 100, 100), 900))
+    f = ImageFont.truetype(arq, max(1, tam), index=indice)
     try:
-        f.set_variation_by_axes([peso])
+        f.set_variation_by_axes([min(max(peso, e["minimum"]), e["maximum"]) if e["name"] == b"Weight" else e["default"] for e in f.get_variation_axes()])
     except (OSError, AttributeError, ValueError):
         pass                                            # fonte sem peso variável
     return f
 
 
-def _texto(tela, c: dict, q: Quadro):
-    from PIL import Image, ImageDraw, ImageFilter
-    if not c.get("texto", "").strip():
-        return
+def fontes() -> list[str]:
+    """Famílias instaladas, sem as de ícones."""
+    ok, out = sc.run("fc-list", ":scalable=true", "family")
+    nomes = {x.split(",")[0].replace("\\", "").strip() for x in out.splitlines()} if ok else set()
+    return sorted((n for n in nomes if n and not any(x in n for x in ("Icon", "Emoji", "Symbols", "Awesome", "glyphs"))), key=sc.simples) or ["Outfit"]
+
+
+def _medir_texto(c: dict, q: Quadro):
+    """(fonte, espaço, x, linha de base, largura) do texto na tela."""
     k = q.k
     f, espaco = _fonte(c.get("fonte", "Outfit"), c["tamanho"] * k, c.get("peso", 300)), c.get("espaco", 0) * k
     largura = f.getlength(c["texto"]) + espaco * (len(c["texto"]) - 1)
-    if q.em_pe:                                         # celular: no alto, longe do rosto dela
-        if largura > q.W * .86:
-            f = _fonte(c.get("fonte", "Outfit"), c["tamanho"] * k * q.W * .86 / largura, c.get("peso", 300))
-            espaco *= q.W * .86 / largura
-            largura = q.W * .86
-        x, base = (q.W - largura) / 2, q.H * .16
-    else:
-        x, base = c["x"] * q.W / BASE[0], q.y(c["y"]) + c["tamanho"] * k * 1.07
-    m = Image.new("L", tela.size)
+    if not q.em_pe:
+        return f, espaco, c["x"] * q.W / q.base[0], q.y(c["y"]) + c["tamanho"] * k * 1.07, largura
+    if largura > q.W * .86:                             # celular: no alto, longe do rosto dela
+        f = _fonte(c.get("fonte", "Outfit"), c["tamanho"] * k * q.W * .86 / largura, c.get("peso", 300))
+        espaco *= q.W * .86 / largura
+        largura = q.W * .86
+    return f, espaco, (q.W - largura) / 2, q.H * .16, largura
+
+
+def _girada(im, c: dict):
+    """Espelha e gira em volta do centro; o resultado cresce para caber."""
+    from PIL import Image, ImageOps
+    if c.get("espelhar"):
+        im = ImageOps.mirror(im)
+    return im.rotate(-c["giro"], Image.BICUBIC, expand=True) if c.get("giro") else im
+
+
+def _texto(c: dict, q: Quadro):
+    from PIL import Image, ImageDraw, ImageFilter
+    if not c.get("texto", "").strip():
+        return None
+    f, espaco, x, base, largura = _medir_texto(c, q)
+    k, folga = q.k, math.ceil(c["tamanho"] * q.k * .7 + 44 * q.k)
+    ox, oy = math.floor(x) - folga, math.floor(base - c["tamanho"] * k * 1.07) - folga
+    m = Image.new("L", (math.ceil(largura) + 2 * folga, math.ceil(c["tamanho"] * k * 1.4) + 2 * folga))
     d = ImageDraw.Draw(m)
     if espaco:
-        px = x
+        px = x - ox
         for letra in c["texto"]:
-            d.text((px, base), letra, 255, f, anchor="ls")
+            d.text((px, base - oy), letra, 255, f, anchor="ls")
             px += f.getlength(letra) + espaco
     else:
-        d.text((x, base), c["texto"], 255, f, anchor="ls")
+        d.text((x - ox, base - oy), c["texto"], 255, f, anchor="ls")
+    im = Image.new("RGBA", m.size)
     if c.get("sombra", True):
-        s = Image.new("L", tela.size)
+        s = Image.new("L", m.size)
         s.paste(m, (0, round(4 * k)))
-        s = s.filter(ImageFilter.GaussianBlur(12 * k)).point(lambda v: v * .53)
-        tela.paste((0, 0, 0, 255), (0, 0), s)
-    tela.paste(tuple(round(v * 255) for v in _rgb(c.get("cor", "#f4f6ff"))) + (255,), (0, 0), m)
+        im.putalpha(s.filter(ImageFilter.GaussianBlur(12 * k)).point(lambda v: v * .53))
+    letras = Image.new("RGBA", m.size, tuple(round(v * 255) for v in _rgb(c.get("cor", "#f4f6ff"))) + (255,))
+    letras.putalpha(m)
+    im.alpha_composite(letras)
+    g = _girada(im, c)
+    return g, ox + (im.width - g.width) // 2, oy + (im.height - g.height) // 2
 
 
-def _vesper(tela, c: dict, q: Quadro):
-    from PIL import Image
-    ela = figura(c)
-    flutua = q.em_pe and c.get("versao") == "chibi" and q.normais
-    larg = min(round(c["largura"] * q.k * (.62 if flutua else 1)), ela.width)
-    alt = round(ela.height * larg / ela.width)
-    cx = q.x(c["x"] + c["largura"] / 2)
-    x, y = round(cx - larg / 2), round(q.y(c["y"]))
-    if flutua:                                          # celular: a chibi vai para o céu, em vez de cobrir a outra
-        x, y = round(q.W * .38 - larg / 2), round(q.H * .3 - alt / 2)
-    if (larg, alt) != ela.size:
-        ela = ela.resize((larg, alt), Image.LANCZOS)
-    x0, y0, x1, y1 = max(0, -x), max(0, -y), min(larg, q.W - x), min(alt, q.H - y)
-    if x1 > x0 and y1 > y0:
-        tela.alpha_composite(ela.crop((x0, y0, x1, y1)), (x + x0, y + y0))
+def _solta(c: dict, q: Quadro):
+    """Vésper, marca ou imagem com posição própria: gira no tamanho original, reduz uma vez só e põe o brilho em volta."""
+    from PIL import Image, ImageFilter
+    t = c["tipo"]
+    x, y, larg, alt = caixa(c, q)
+    if t == "vesper":
+        im = figura(c)
+    elif t == "marca":
+        im = _img(_marca_arquivo(c))
+    else:
+        im = sc._abrir_rgba(_arquivo_da(c)) if c.get("arquivo") else _exemplo(Quadro(*BASE, []))
+    ow, oh = im.size
+    im = _girada(im, c)
+    tam = (larg, alt) if im.size == (ow, oh) else (max(1, round(im.width * larg / ow)), max(1, round(im.height * larg / ow)))
+    if tam != im.size:
+        im = im.resize(tam, Image.LANCZOS)
+    x, y = x + round((larg - im.width) / 2), y + round((alt - im.height) / 2)
+    if c.get("brilho"):
+        folga = math.ceil(90 * q.k)
+        halo = Image.new("L", (im.width + 2 * folga, im.height + 2 * folga))
+        halo.paste(im.getchannel("A"), (folga, folga))
+        halo = halo.filter(ImageFilter.GaussianBlur(28 * q.k)).point(lambda v: min(255, v * 1.5) * c["brilho"])
+        fundo = Image.new("RGBA", halo.size, tuple(round(v * 255) for v in _rgb(c.get("cor_brilho", "#8fb8ff"))) + (255,))
+        fundo.putalpha(halo)
+        fundo.alpha_composite(im, (folga, folga))
+        im, x, y = fundo, x - folga, y - folga
+    return im, x, y
 
 
-def montar(projeto: dict, W: int, H: int):
-    """A imagem pronta (PIL, RGB) em W×H, desenhada nesse tamanho. Erros saem com a explicação em português."""
+def _desenhada(c: dict, q: Quadro):
+    """(imagem, x, y) da camada, sem a transparência dela. None = nada a desenhar."""
+    t = c["tipo"]
+    if t in ("ceu", "poeira"):
+        return {"ceu": _ceu, "poeira": _poeira}[t](c, q), 0, 0
+    if inteira(c):
+        return _foto(c, q), 0, 0
+    if t == "texto":
+        return _texto(c, q)
+    if t in ("vesper", "marca", "imagem"):
+        return _solta(c, q)
+    s, cr = _superficie(q.W, q.H)
+    if c.get("giro") or c.get("espelhar"):
+        x, y, w, h = caixa(c, q)
+        cr.translate(x + w / 2, y + h / 2)
+        cr.rotate(math.radians(c.get("giro", 0)))
+        cr.scale(-1 if c.get("espelhar") else 1, 1)
+        cr.translate(-x - w / 2, -y - h / 2)
+    {"lua": _lua, "constelacao": _constelacao, "moldura": _moldura}[t](cr, c, q)
+    return _pil(s), 0, 0
+
+
+def _pronta(c: dict, q: Quadro):
+    """_desenhada com a transparência. Na prévia, guarda o desenho: arrastar uma camada não refaz as outras."""
+    if q.W * q.H > 1_500_000:
+        r = _desenhada(c, q)
+    else:
+        movel = c["tipo"] in ("vesper", "marca", "imagem") and not inteira(c)
+        fora = ("x", "y", "opacidade", "trancada") if movel else ("opacidade", "trancada")
+        data = _arquivo_da(c).stat().st_mtime_ns if c.get("arquivo") else 0
+        chave = json.dumps([{k: v for k, v in c.items() if k not in fora}, q.W, q.H, q.k, q.em_pe, q.foco if q.em_pe else 0, q.normais, q.base, data], sort_keys=True)
+        r = _guardadas.pop(chave, None)
+        aqui = caixa(c, q) if movel else (0, 0)
+        if r is None:
+            r = _desenhada(c, q)
+            r = r and (r[0], r[1] - aqui[0], r[2] - aqui[1])
+        _guardadas[chave] = r
+        while len(_guardadas) > 40:
+            _guardadas.popitem(last=False)
+        r = r and (r[0], r[1] + aqui[0], r[2] + aqui[1])
+    if r and c.get("opacidade", 1) < 1:
+        im = r[0].copy()
+        im.putalpha(im.getchannel("A").point(lambda v: v * c["opacidade"]))
+        r = im, r[1], r[2]
+    return r
+
+
+def montar(projeto: dict, W: int, H: int, real=None, faltas: list | None = None):
+    """A imagem pronta (PIL, RGB) em W×H, desenhada nesse tamanho. Erros saem com a explicação em português.
+    Com `faltas`, a camada que não abre é pulada e o motivo vai para a lista."""
     from PIL import Image
     if not (64 <= W <= 16384 and 64 <= H <= 16384):
         raise ValueError("a medida precisa ficar entre 64 e 16384 pixels")
-    q = Quadro(W, H, projeto["camadas"])
+    q = quadro(projeto, W, H, real)
     tela = Image.new("RGBA", (W, H), "#070b18")
     for c in projeto["camadas"]:
-        t = c["tipo"]
-        if t == "ceu":
-            tela = _ceu(c, q)
-        elif t in ("imagem", "cenario"):
-            tela = _foto(c, q)
-        elif t in ("lua", "constelacao", "moldura"):
-            s, cr = _superficie(W, H)
-            {"lua": _lua, "constelacao": _constelacao, "moldura": _moldura}[t](cr, c, q)
-            tela.alpha_composite(_pil(s))
-        elif t == "vesper":
-            _vesper(tela, c, q)
-        elif t == "texto":
-            _texto(tela, c, q)
+        if c.get("oculta"):
+            continue
+        try:
+            r = _pronta(c, q)
+        except (OSError, ValueError) as e:
+            if faltas is None:
+                raise
+            faltas.append(str(e))
+            continue
+        if not r:
+            continue
+        im, x, y = r
+        x0, y0, x1, y1 = max(0, -x), max(0, -y), min(im.width, W - x), min(im.height, H - y)
+        if x1 > x0 and y1 > y0:
+            tela.alpha_composite(im if (x0, y0, x1, y1) == (0, 0, *im.size) else im.crop((x0, y0, x1, y1)), (x + x0, y + y0))
     return tela.convert("RGB")
 
 
 def avisos(projeto: dict, W: int, H: int) -> list[str]:
     """O que a pessoa precisa saber antes de usar nesse tamanho."""
-    q, r = Quadro(W, H, projeto["camadas"]), []
+    q, r = quadro(projeto, W, H), []
     if q.limitado:
         r.append("A Vésper está no tamanho máximo sem borrar.")
     for c in projeto["camadas"]:
-        if c["tipo"] in ("imagem", "cenario") and c.get("arquivo"):
+        if c["tipo"] in ("imagem", "cenario") and c.get("arquivo") and not c.get("oculta"):
             try:
-                w, h = sc.tamanho_imagem(Path(c["arquivo"]).expanduser())
+                w, h = original(c)
+                _, _, larg, alt = caixa(c, q)
             except OSError:
                 continue
-            if w < W or h < H:
-                r.append(f"Sua imagem ({w}×{h}) é menor que a tela ({W}×{H}) e será ampliada: pode ficar borrada.")
+            if w < larg - 1 or h < alt - 1:
+                r.append(f"Sua imagem ({w}×{h}) é menor que o espaço dela ({round(larg)}×{round(alt)}) e será ampliada: pode ficar borrada.")
     return r
 
 
@@ -522,6 +720,20 @@ def mudou(ident: str) -> bool:
     return modelo(ident) != modelo(ident, original=True)
 
 
+def projeto(x) -> dict:
+    """Modelo (id), projeto salvo em Meus (id) ou o próprio projeto."""
+    if isinstance(x, dict):
+        return x
+    if x in dict(modelos()):
+        return modelo(x)
+    import sidera_papeis_livre as livre
+    return livre.abrir(x)
+
+
+def _id(x) -> str:
+    return x.get("id") or "livre" if isinstance(x, dict) else x
+
+
 def _marca(projeto: dict, W: int, H: int) -> str:
     """Impressão digital do que entra na imagem: projeto, tamanho e a data dos arquivos usados."""
     raiz, cat, datas = pasta_arte(), catalogo(), []
@@ -530,21 +742,24 @@ def _marca(projeto: dict, W: int, H: int) -> str:
             datas.append(Path(c["arquivo"]).expanduser())
         if c["tipo"] == "vesper" and raiz:
             datas += [raiz / "camadas" / x for x in (cat["roupas"].get(c.get("roupa"), {}).get("corpo"), cat["rostos"].get(c.get("expressao"), {}).get("base")) if x]
+            datas += [raiz / f"personagem/chibi/{c.get('pose')}.webp"]
     vistos = [p.stat().st_mtime_ns if p.is_file() else 0 for p in datas]
     codigo = Path(__file__).stat().st_mtime_ns
-    return hashlib.sha1(json.dumps([projeto["camadas"], W, H, str(raiz), vistos, codigo], sort_keys=True).encode()).hexdigest()[:12]
+    return hashlib.sha1(json.dumps([projeto["camadas"], projeto.get("base"), W, H, str(raiz), vistos, codigo], sort_keys=True).encode()).hexdigest()[:12]
 
 
-def miniatura(ident: str, largura: int = 480) -> Path:
-    """Miniatura do modelo como ele está agora, montada de verdade e guardada em cache."""
-    p = modelo(ident)
+def miniatura(qual, largura: int = 480) -> Path:
+    """Miniatura do modelo ou do projeto como ele está agora, montada de verdade e guardada em cache."""
+    p, ident = projeto(qual), _id(qual)
     alt = round(largura * 9 / 16)
+    if p.get("base") and p["base"][0] < p["base"][1]:
+        largura, alt = alt * 9 // 16, alt
     dst = sc.CACHE / "papeis" / f"{ident}-{_marca(p, largura, alt)}.png"
     if not dst.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
         for velho in dst.parent.glob(f"{ident}-*.png"):
             velho.unlink(missing_ok=True)
-        _salvar(montar(p, largura, alt), dst)
+        _salvar(montar(p, largura, alt, faltas=None if ident in dict(modelos()) else []), dst)
     return dst
 
 
@@ -597,14 +812,15 @@ def _limpar(d: dict) -> None:
             p.unlink(missing_ok=True)
 
 
-def usar(ident: str, saida: str = "") -> sc.Resultado:
+def usar(qual, saida: str = "") -> sc.Resultado:
     """Monta na resolução de cada monitor e aplica pelo Noctalia. saida "" = todos."""
     ligadas = telas()
     alvo = [t for t in ligadas if not saida or t[0] == saida]
     if not alvo:
         return False, f"o monitor {saida} não está ligado"
-    p, prontos = modelo(ident), {}
+    prontos = {}
     try:
+        p, ident = projeto(qual), _id(qual)
         for nome, W, H in alvo:
             arq = AREA / f"{ident}-{W}x{H}-{_marca(p, W, H)}.png"
             if not arq.exists():
@@ -676,11 +892,11 @@ def medida(texto: str) -> tuple[int, int]:
     return w, h
 
 
-def nome_sugerido(ident: str, W: int, H: int) -> str:
-    return f"Vésper — {dict(modelos())[ident]} {W}x{H}.png"
+def nome_sugerido(qual, W: int, H: int) -> str:
+    return f"Vésper — {projeto(qual)['nome'].replace('/', '-')} {W}x{H}.png"
 
 
-def salvar(ident: str, destino: Path, W: int, H: int) -> sc.Resultado:
+def salvar(qual, destino: Path, W: int, H: int) -> sc.Resultado:
     """Só grava o arquivo; não muda a área de trabalho."""
     destino = destino.expanduser()
     if destino.suffix.lower() != ".png":
@@ -688,7 +904,7 @@ def salvar(ident: str, destino: Path, W: int, H: int) -> sc.Resultado:
     try:
         if shutil.disk_usage(next(p for p in destino.parents if p.exists())).free < W * H * 4:
             return False, "não há espaço no disco para salvar a imagem"
-        _salvar(montar(modelo(ident), W, H), destino)
+        _salvar(montar(projeto(qual), W, H), destino)
     except (OSError, ValueError, ImportError) as e:
         return False, f"não consegui salvar: {e}"
     return True, f"Imagem salva: {sc.curto(destino)} ({W}×{H})"

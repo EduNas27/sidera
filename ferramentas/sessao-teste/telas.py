@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Abre todas as telas do app e da TUI na sessão isolada e usa os controles. Uso: sessao.sh python3 telas.py app|tui [PASTA dos prints]"""
+"""Abre todas as telas do app e da TUI na sessão isolada e usa os controles. Uso: sessao.sh python3 telas.py app|papeis|tui [PASTA dos prints]
+papeis = a seção Papéis da Vésper do app; as três partes não dependem uma da outra e podem rodar ao mesmo tempo."""
 import importlib.machinery
 import importlib.util
 import os
@@ -13,6 +14,7 @@ if "SIDERA_TESTE" not in os.environ:
 BIN = Path(__file__).resolve().parents[2] / "bin"
 import sidera_comum as sc  # noqa: E402
 import sidera_papeis as sp  # noqa: E402
+import sidera_papeis_livre as spl  # noqa: E402
 
 erros = []
 sc.BANNER = Path(os.environ["SIDERA_TESTE"]) / "launcher-banner.png"      # a pasta de imagens é a de verdade
@@ -31,7 +33,7 @@ def carregar(arq):
     return m
 
 
-def app(pasta):
+def abrir_app(pasta, secao):
     m = carregar("sidera-app")
     from gi.repository import GLib
     ctx = GLib.MainContext.default()
@@ -49,9 +51,171 @@ def app(pasta):
     m.Gtk.Settings.get_default().set_property("gtk-font-name", "Outfit 11")
     a = m.App()
     a.register(None)
-    j = m.Janela(a, "aparencia")
+    j = m.Janela(a, secao)
     j.present()
     girar(1)
+    return m, j, girar, foto
+
+
+def papeis(pasta):
+    m, j, girar, foto = abrir_app(pasta, "aparencia")
+    j.selecionar("papeis_vesper")
+    girar(4)
+    s = j.secoes["papeis_vesper"]
+    confere("papéis: seis miniaturas", len(s.quadros) == 6 and all(q.get_paintable() for q in s.quadros.values()))
+    foto("papeis-vesper")
+    antes = sc.nmsg("wallpaper-get")[1]
+    for ident, nome in sp.modelos():
+        s.escolher(ident)
+        s.usar()
+        girar(3.5)
+        agora = Path(sc.nmsg("wallpaper-get", sp.telas()[0][0])[1])
+        confere(f"papéis: {nome} aplicado", agora.name.startswith(ident + "-") and sc.tamanho_imagem(agora) == sp.telas()[0][1:], agora.name)
+        if pasta:
+            j.set_visible(False)
+            foto(f"area-{ident}")
+            j.set_visible(True)
+    s.voltar()
+    girar(2)
+    confere("papéis: volta ao de antes", Path(sc.nmsg("wallpaper-get", sp.telas()[0][0])[1]).name.startswith("moldura-"))
+    s.voltar()
+    girar(2)
+    confere("papéis: voltar de novo desfaz", Path(sc.nmsg("wallpaper-get", sp.telas()[0][0])[1]).name.startswith("minha_imagem-"))
+    sc.nmsg("wallpaper-set", antes)
+    girar(1)
+    s.escolher("luar")
+    s.usar()
+    girar(3)
+    s.voltar()
+    girar(2)
+    confere("papéis: devolve o papel da pessoa", sc.nmsg("wallpaper-get", sp.telas()[0][0])[1] == antes and sc.nmsg("wallpaper-get")[1] == antes, antes)
+    confere("papéis: pasta limpa", len(list(sp.AREA.glob("*.png"))) <= 2, len(list(sp.AREA.glob("*.png"))))
+    s.trocar(roupa="nerd", expressao="feliz", texto="Oi")
+    girar(1)
+    v = sp.escolhas("luar")
+    confere("papéis: troca guardada", v == {"roupa": "nerd", "expressao": "feliz", "texto": "Oi"} and s.restaurar_modelo.get_visible(), v)
+    confere("papéis: a roupa traz os óculos", sp.acessorios_da(sp._camada(sp.modelo("luar")["camadas"], "vesper"), sp.catalogo()) == ["oculos_redondos"])
+    foto("papeis-trocado")
+    s.original()
+    confere("papéis: volta ao original", not sp.mudou("luar"))
+    livre(m, j, s, girar, foto)
+
+
+def livre(m, j, s, girar, foto):
+    tela = sp.telas()[0][0]
+    s.abrir_livre(spl.de_modelo("luar"))
+    girar(2)
+    L = s.livre
+    e, P = L.e, L.palco
+    confere("livre: abre com prévia", s.aba == "livre" and P.tex is not None and e.atual["tipo"] == "vesper", (P.get_width(), P.get_height()))
+    confere("livre: marca a barra", any(n == "barra" for n, _ in L.cobertas), [n for n, _ in L.cobertas])
+    foto("livre")
+    x, y, w, h = e.caixa()
+    cx, cy = (x + w / 2) / P.m, (y + h * .3) / P.m
+    passos = len(e.antes)
+    P.comeca(None, cx, cy)
+    for d in range(1, 13):
+        P.arrasta(None, -d * 5, 0)
+        girar(.02)
+    P.solta()
+    nx, ny, *_ = e.caixa()
+    confere("livre: arrastar move na escala do monitor", abs(nx - x + 60 * P.m) <= 8 * P.m and ny == y, (x, nx, round(P.m, 2)))
+    confere("livre: um arraste = um desfazer", len(e.antes) == passos + 1)
+    W2 = e.W / 2 / P.m
+    P.comeca(None, (nx + w / 2) / P.m, cy)
+    P.arrasta(None, W2 - (nx + w / 2) / P.m + 3, 0)
+    girar(.2)
+    confere("livre: gruda no centro com guia", any(g[0] == "v" for g in P.guias) and abs(e.caixa()[0] + w / 2 - e.W / 2) <= 1, P.guias)
+    foto("livre-guia")
+    P.solta()
+    antes = e.caixa()
+    ax, ay = P.alcas()[0]
+    P.comeca(None, ax, ay)
+    P.arrasta(None, 40, 60)
+    P.solta()
+    agora = e.caixa()
+    confere("livre: canto muda o tamanho e o oposto fica", agora[2] < antes[2] and abs(agora[0] + agora[2] - antes[0] - antes[2]) <= 2 and abs(agora[1] + agora[3] - antes[1] - antes[3]) <= 2, (antes, agora))
+    x = e.caixa()[0]
+    P.tecla("Right", m.Gdk.ModifierType(0))
+    um = e.caixa()[0]
+    P.tecla("Right", m.Gdk.ModifierType.SHIFT_MASK)
+    confere("livre: setas andam 1 e 10", (um - x, e.caixa()[0] - um) == (1, 10), (x, um, e.caixa()[0]))
+    L.fazer(lambda: e.mover(0, -400))
+    girar(1.2)
+    r = L.recados.get_first_child()
+    confere("livre: avisa que está solta", r is not None and e.solta())
+    foto("livre-solta")
+    L.fazer(e.encostar)
+    girar(.8)
+    confere("livre: encostar resolve", not e.solta() and L.recados.get_first_child() is None)
+    for t, nome in spl.tipos():
+        if t != "imagem":
+            L.adicionar(t)
+            girar(.15)
+            confere(f"livre: adiciona {nome}", e.atual["tipo"] == ("vesper" if t == "chibi" else t) and L.controles.get_first_child() is not None)
+    girar(1)
+    confere("livre: lista acompanha", L.lista.get_selected_row() is not None and L.lista.get_selected_row().indice == e.sel)
+    while e.antes:
+        L.passo(e.desfazer)
+    girar(1)
+    confere("livre: desfaz tudo", not e.sujo and [c["tipo"] for c in e.camadas] == [c["tipo"] for c in sp.modelo("luar")["camadas"]])
+    L.selecionar(next(i for i, c in enumerate(e.camadas) if c["tipo"] == "texto"))
+    L.mudar("texto", "Boa noite")
+    L.mudar("giro", -8)
+    L.selecionar(0)
+    girar(.8)
+    foto("livre-ceu")
+    j.set_default_size(1500, 860)
+    girar(1)
+    foto("livre-grande")
+    j.set_default_size(1040, 680)
+    L.selecionar(next(i for i, c in enumerate(e.camadas) if c["tipo"] == "vesper"))
+    s.get_vadjustment().set_value(9999)
+    foto("livre-controles")
+    L.mudar("roupa", "natal", refaz=True)
+    L.nome.set_text("Teste livre")
+    L.guardar()
+    girar(.5)
+    confere("livre: guarda em Meus", [n for _, n in spl.meus()] == ["Teste livre"] and not e.sujo)
+    antes = sc.nmsg("wallpaper-get", tela)[1]
+    s.usar()
+    girar(3)
+    agora = Path(sc.nmsg("wallpaper-get", tela)[1])
+    confere("livre: usa na resolução do monitor", agora.name.startswith(e.ident) and sc.tamanho_imagem(agora) == (e.W, e.H), agora.name)
+    j.set_visible(False)
+    foto("area-livre")
+    j.set_visible(True)
+    s.voltar()
+    girar(2)
+    confere("livre: volta ao de antes", sc.nmsg("wallpaper-get", tela)[1] == antes)
+    s.nos_meus(spl.duplicar, e.ident)
+    girar(2)
+    confere("meus: mostra os dois", len(s.quadros) == 2 and all(q.get_paintable() for q in s.quadros.values()))
+    foto("meus")
+    s.nos_meus(spl.renomear, e.ident, "Outro nome")
+    confere("meus: renomeia", "Outro nome" in dict(spl.meus()).values())
+    copia = next(i for i, n in spl.meus() if n != "Outro nome")
+    type(s).edicao = None                                 # como fechar e abrir o app
+    s.abrir_aba("livre")
+    girar(1)
+    confere("livre: reabre o que estava aberto", s.edicao.p["nome"] == "Outro nome" and not s.edicao.sujo and any(c.get("roupa") == "natal" for c in s.edicao.camadas))
+    d = spl.abrir(copia)
+    d["camadas"].insert(1, {"tipo": "imagem", "arquivo": "/nao/existe.png"})
+    spl.gravar(d, copia)
+    s.abrir_meu(copia)
+    girar(1.5)
+    confere("livre: arquivo que sumiu só avisa", s.edicao.ident == copia and s.livre.palco.tex is not None and s.livre.recados.get_first_child() is not None)
+    s.nos_meus(spl.apagar, copia)
+    confere("meus: apaga", copia not in dict(spl.meus()))
+    j.buscar("nebulosa")
+    confere("busca acha o Livre", any(i["ancora"] == "papeis_livre" for i in j.res_itens))
+    j.ir_para("papeis_vesper", "papeis_meus")
+    girar(.5)
+    confere("busca abre a aba certa", s.aba == "meus")
+
+
+def app(pasta):
+    m, j, girar, foto = abrir_app(pasta, "aparencia")
     foto("aparencia")
     for chave, _ in m.SECOES:
         t = time.monotonic()
@@ -94,45 +258,6 @@ def app(pasta):
     girar(1.2)
     confere("a busca abre Mais opções", j.secoes["animacoes"].linhas["animacoes"]["a_mover"].dentro.get_expanded())
     foto("mais-opcoes")
-    j.selecionar("papeis_vesper")
-    girar(4)
-    s = j.secoes["papeis_vesper"]
-    confere("papéis: seis miniaturas", len(s.quadros) == 6 and all(q.get_paintable() for q in s.quadros.values()))
-    foto("papeis-vesper")
-    antes = sc.nmsg("wallpaper-get")[1]
-    for ident, nome in sp.modelos():
-        s.escolher(ident)
-        s.usar()
-        girar(3.5)
-        agora = Path(sc.nmsg("wallpaper-get", sp.telas()[0][0])[1])
-        confere(f"papéis: {nome} aplicado", agora.name.startswith(ident + "-") and sc.tamanho_imagem(agora) == sp.telas()[0][1:], agora.name)
-        if pasta:
-            j.set_visible(False)
-            foto(f"area-{ident}")
-            j.set_visible(True)
-    s.voltar()
-    girar(2)
-    confere("papéis: volta ao de antes", Path(sc.nmsg("wallpaper-get", sp.telas()[0][0])[1]).name.startswith("moldura-"))
-    s.voltar()
-    girar(2)
-    confere("papéis: voltar de novo desfaz", Path(sc.nmsg("wallpaper-get", sp.telas()[0][0])[1]).name.startswith("minha_imagem-"))
-    sc.nmsg("wallpaper-set", antes)
-    girar(1)
-    s.escolher("luar")
-    s.usar()
-    girar(3)
-    s.voltar()
-    girar(2)
-    confere("papéis: devolve o papel da pessoa", sc.nmsg("wallpaper-get", sp.telas()[0][0])[1] == antes and sc.nmsg("wallpaper-get")[1] == antes, antes)
-    confere("papéis: pasta limpa", len(list(sp.AREA.glob("*.png"))) <= 2, len(list(sp.AREA.glob("*.png"))))
-    s.trocar(roupa="nerd", expressao="feliz", texto="Oi")
-    girar(1)
-    v = sp.escolhas("luar")
-    confere("papéis: troca guardada", v == {"roupa": "nerd", "expressao": "feliz", "texto": "Oi"} and s.restaurar_modelo.get_visible(), v)
-    confere("papéis: a roupa traz os óculos", sp.acessorios_da(sp._camada(sp.modelo("luar")["camadas"], "vesper"), sp.catalogo()) == ["oculos_redondos"])
-    foto("papeis-trocado")
-    s.original()
-    confere("papéis: volta ao original", not sp.mudou("luar"))
     j.selecionar("banner")
     girar(.5)
     b = j.secoes["banner"]
@@ -219,6 +344,51 @@ async def tui():
         confere("tui papéis: volta", sc.nmsg("wallpaper-get")[1] == antes)
         if pasta:
             a.save_screenshot(str(pasta / "tui-papeis.svg"))
+        t.query_one("#pv-original").press()
+        t.livre()
+        await p.pause()
+        await p.pause()
+        t = a.screen
+        e = t.e
+        confere("tui livre: abre o modelo", isinstance(t, m.PapelLivre) and len(t.query_one("#lista")) == len(e.camadas) and e.atual["tipo"] == "vesper")
+        for chave, valor, espera in (("largura", "50%", 512), ("giro", "40", 40)):
+            t.query_one("#pl-campo").value = chave
+            await p.pause()
+            t.query_one("#pl-valor").value = valor
+            await t.mudar()
+            await p.pause()
+            confere(f"tui livre: muda {chave}", abs(e.atual[chave] - espera) < 1, e.atual[chave])
+        confere("tui livre: avisa que está solta", "solta" in str(t.query_one("#status").render()), t.query_one("#status").render())
+        t.query_one("#pl-campo").value = "roupa"
+        await p.pause()
+        t.query_one("#pl-opcao").value = "sueter"
+        await t.mudar()
+        confere("tui livre: muda a roupa", e.atual["roupa"] == "sueter")
+        t.query_one("#pl-novo").value = "poeira"
+        await p.pause()
+        await p.pause()
+        confere("tui livre: adiciona", e.atual["tipo"] == "poeira" and len(t.query_one("#lista")) == len(e.camadas))
+        await t.action_passo("desfazer")
+        confere("tui livre: desfaz", all(c["tipo"] != "poeira" for c in e.camadas))
+        await p.pause(.3)
+        if pasta:
+            a.save_screenshot(str(pasta / "tui-livre.svg"))
+        t.query_one("#pl-nome").value = "Do terminal"
+        t.guardar()
+        confere("tui livre: guarda", "Do terminal" in dict(spl.meus()).values())
+        a.pop_screen()
+        await p.pause()
+        a.push_screen(m.MeusPapeis())
+        await p.pause()
+        await p.pause()
+        t = a.screen
+        confere("tui meus: lista", len(t.query_one("#lista")) == 1)
+        for ident in ("mp-duplicar", "mp-apagar", "mp-apagar"):
+            t.query_one(f"#{ident}").press()
+            await p.pause()
+            await p.pause()
+        confere("tui meus: duplica e apaga com confirmação", len(spl.meus()) == 1, spl.meus())
+        a.pop_screen()
         a.pop_screen()
         await p.pause()
         a.push_screen(m.Banner())
@@ -252,8 +422,8 @@ async def tui():
 
 
 pasta = Path(sys.argv[2]) if len(sys.argv) > 2 else None
-if sys.argv[1] == "app":
-    app(pasta)
+if sys.argv[1] in ("app", "papeis"):
+    {"app": app, "papeis": papeis}[sys.argv[1]](pasta)
 else:
     import asyncio
     asyncio.run(tui())

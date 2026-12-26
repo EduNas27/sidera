@@ -109,6 +109,11 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   esticar e limita a figura a 100% dos pixels. Arte: `SIDERA_ARTE_VESPER`, `~/.local/share/sidera-arte-vesper`, `/usr/share/sidera-arte-vesper`
   ou o clone vizinho `sidera-vesper/assets`; a lista vem de `camadas/catalogo.json`. Aplicadas em `~/.local/share/sidera/papeis` (o que sai de
   uso é apagado); trocas e papel anterior em `~/.config/sidera/papeis.json`.
+- **Papéis da Vésper, modo livre:** `bin/sidera_papeis_livre.py`. `Edicao` guarda projeto, seleção, desfazer/refazer e as regras (limite de 100%,
+  apoio embaixo, `evita`); `campos(camada)` descreve os controles e app e TUI só os desenham. `validar` conserta projeto estragado; `adaptar`
+  reescreve posições para o monitor (em pé: base 900x1600). Prévia = `montar(..., real=(L, A))`, com cache por camada. Projetos em
+  `~/.config/sidera/papeis/p-*.json`, o aberto em `rascunho.json`. Cenários: imagens em `papeis/cenarios` ou `~/.local/share/sidera/cenarios`
+  (nomes em `cenarios.json`); sem nenhum, a opção não aparece. Marca sem fundo: `papeis/marca/*.webp`, do SVG oficial.
 - **Miniaturas (Luciole):** `~/.config/luciole/settings.toml` → `[browser] thumbnail_policy`
   (`never`/`local`/`all`) e `thumbnail_max_file_mib` (1–1024; vídeo e áudio não têm limite), validado
   com `luciole config validate`. Vídeo = FFmpeg do sistema: o `ffmpeg-free` do Fedora não decodifica
