@@ -12,6 +12,7 @@
 #       ./instalar.sh --sem-externos  Fedora: nunca habilita repositório externo
 #       ./instalar.sh --greeter     troca a tela de login pelo Noctalia Greeter sem perguntar
 #       ./instalar.sh --sem-greeter  mantém a tela de login atual (GDM, SDDM…)
+#       ./instalar.sh --sem-boot    Fedora: não aplica a tela de boot do Sidera (Órbita, com a Vésper)
 #       ./instalar.sh --procurar <pacote…>  Fedora: só procura onde cada pacote existe
 #       ./instalar.sh --sem-firefox  não liga a página inicial do Sidera no Firefox
 #       Desfazer a página inicial do Firefox (e o que mais o desinstalador souber): ./desinstalar.sh
@@ -29,7 +30,7 @@ set -euo pipefail
 R="$(cd "$(dirname "$0")" && pwd)"
 C="${XDG_CONFIG_HOME:-$HOME/.config}"
 BK="$HOME/backup-sidera-$(date +%Y-%m-%d-%H%M%S)"
-DRY=false; SO_CONFIGS=false; SO_FERRAMENTAS=false; SIM=false; EXTERNOS=perguntar; GREETER=perguntar; PROCURAR=(); FIREFOX=perguntar
+DRY=false; SO_CONFIGS=false; SO_FERRAMENTAS=false; SIM=false; EXTERNOS=perguntar; GREETER=perguntar; PROCURAR=(); FIREFOX=perguntar; BOOT=true
 K="$R"; PESSOA=false; LENDO_CONFIGS=false          # K = de onde vêm config/, estado/ e documentos/
 for a in "$@"; do
     if [ "${#PROCURAR[@]}" -gt 0 ] || [ "${PROCURANDO:-}" = 1 ]; then PROCURAR+=("$a"); continue; fi
@@ -42,12 +43,13 @@ for a in "$@"; do
         --greeter)               GREETER=sim ;;
         --sem-greeter)           GREETER=nao ;;
         --sem-firefox)           FIREFOX=nao ;;
+        --sem-boot)              BOOT=false ;;
         --procurar)              PROCURANDO=1 ;;
         --dry-run)               DRY=true ;;
         --so-configs|--sem-sudo) SO_CONFIGS=true ;;
         --ferramentas)           SO_FERRAMENTAS=true ;;
         --sim|-y)                SIM=true ;;
-        -h|--help)               sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)               sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "opção desconhecida: $a (veja --help)" >&2; exit 2 ;;
     esac
 done
@@ -587,6 +589,17 @@ tela_de_login() {
     info "Noctalia → Segurança → Noctalia Greeter → Sincronizar agora (com a sessão Umbriel aberta)."
 }
 
+# Tela de boot (Plymouth, tema Órbita). O script guarda o initramfs anterior, confere o novo antes de trocar e só
+# mexe no kernel do próximo boot. Falhou: o boot fica como estava e a instalação segue.
+tela_de_boot() {
+    { $BOOT && [ "$DISTRO" = fedora ]; } || return 0
+    aviso "Tela de boot (Órbita, com a Vésper)"
+    if ! $DRY && ! { tem dracut && tem plymouth-set-default-theme; }; then info "este sistema não usa o Plymouth com o dracut: pulei"; return 0; fi
+    $DRY || info "Refazendo o arquivo de boot (initramfs): leva um ou dois minutos. Não desligue."
+    faz "${SUDO[@]}" bash "$R/iso/plymouth-sidera/instalar-neste-pc.sh" aplicar \
+        || MANUAL+=("tela de boot do Sidera: não foi aplicada, e o boot continua como estava. Tente em App Sidera → Sistema → Tela de boot")
+}
+
 # ------------------------------------------------------------------ arquivos do tema
 # coloca <origem no repo> <destino>: backup do destino e cópia; arquivos de texto têm os
 # marcadores @HOME@ @IMAGENS@ @DOCUMENTOS@ @SAIDA@ trocados pelos valores detectados.
@@ -766,7 +779,7 @@ if $PESSOA; then
 fi
 if ! $SO_CONFIGS; then
     if [ "${#SUDO[@]}" -gt 0 ] && ! $DRY; then
-        aviso "Vou usar sudo para: pacotes, Flathub, ajustes do sistema (bateria, snapper, fstrim), a tela de login e a página inicial do Firefox."
+        aviso "Vou usar sudo para: pacotes, Flathub, ajustes do sistema (bateria, snapper, fstrim), a tela de login, a tela de boot e a página inicial do Firefox."
     fi
     instala_pacotes
     ajustes_sistema
@@ -776,6 +789,7 @@ fi
 instala_configs
 $SO_CONFIGS || instala_ferramentas
 $SO_CONFIGS || pagina_firefox
+$SO_CONFIGS || tela_de_boot
 recarrega
 
 if [ "${#MANUAL[@]}" -gt 0 ]; then

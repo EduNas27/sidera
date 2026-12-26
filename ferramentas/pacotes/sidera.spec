@@ -107,6 +107,9 @@ install -d $D/docs
 cd %{fonte}/sidera
 cp -R bin config estado documentos aplicativos paginas sistema imagens instalar.sh sincronizar.sh pacotes.conf $D/
 cp docs/*.md $D/docs/
+# tela de boot: só vai para o disco; quem aplica é o app (ou a ISO)
+install -d $D/iso/plymouth-sidera
+cp -R iso/plymouth-sidera/tema iso/plymouth-sidera/instalar-neste-pc.sh $D/iso/plymouth-sidera/
 echo "%{version}" > $D/VERSAO
 # o ajudante com senha de administrador mora em /usr/libexec, não em /usr/local
 sed -i 's|/usr/local/libexec/sidera-digital-root|%{_libexecdir}/sidera/sidera-digital-root|g' $D/sistema/sidera-digital-root $D/sistema/org.sidera.digital.policy

@@ -706,6 +706,35 @@ class Bateria(Sub):
         self.status(sc.bateria_aplicar(ev.button.id))
 
 
+class TelaBoot(Sub):
+    TITULO = "Tela de boot"
+
+    def compose_corpo(self):
+        s = sc.boot_status()
+        yield Label(f"Atual: {s['texto']}", classes="dica")
+        yield Label("Aparece ao ligar, ao desligar e quando o disco pede a senha. Mudar pede a senha de administrador "
+                    "e leva um ou dois minutos: não desligue nesse tempo.", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Button("Usar a do Sidera (Órbita)", id="boot-sim", variant="primary", disabled=not s["pode"] or s["ligada"])
+            yield Button("Voltar à do sistema", id="boot-nao", disabled=not s["pode"] or not s["ligada"])
+
+    @on(Button.Pressed, "#boot-sim, #boot-nao")
+    def mudar(self, ev: Button.Pressed):
+        ligar = ev.button.id == "boot-sim"
+        for b in self.query("#boot-sim, #boot-nao"):
+            b.disabled = True
+        self.status("Refazendo o arquivo de boot… não desligue o PC.")
+
+        def fazer():
+            r = sc.boot_aplicar(ligar)
+
+            async def mostrar():
+                await self.recompose()
+                self.status(r)
+            self.app.call_from_thread(mostrar)
+        self.run_worker(fazer, thread=True)
+
+
 class ConfirmarPrevia(ModalScreen):
     """“Manter?” com contagem; Esc/Voltar ou o tempo acabar = valor anterior.
     Mesmo que o terminal feche, o vigia do sidera_comum volta sozinho no prazo."""
@@ -1264,7 +1293,7 @@ class FotoPerfil(Sub):
 
 
 _TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular, "bloqueio_estilo": BloqueioEstilo, "padroes": Padroes, "navegador": Navegador,
-                                 "sobre_sistema": SobreSistema, "avatar": FotoPerfil}
+                                 "sobre_sistema": SobreSistema, "avatar": FotoPerfil, "boot": TelaBoot}
 
 
 def tela_do_grupo(grupo: str):
@@ -1805,6 +1834,7 @@ ITENS = [
     ("repeticao", "Teclado: repetição e Num Lock", tela_ajustes("teclado")),
     ("sons", "Sons do sistema", tela_ajustes("sons")),
     ("bateria", "Bateria: limite de carga", Bateria),
+    ("boot", "Tela de boot: Órbita (com a Vésper) ou a do sistema", TelaBoot),
     ("avatar", "Sistema: foto do perfil (login, bloqueio, Noctalia, rofi, Firefox)", FotoPerfil),
     ("sobre_sistema", "Sobre o sistema: hardware, rede, uso agora (Simples / Com selos)", SobreSistema),
     ("", "Sidera", None),

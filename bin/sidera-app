@@ -1444,7 +1444,7 @@ class AreaDeTrabalho(Secao):
 
 class Sistema(Secao):
     TITULO, ICONE = "Sistema", "emblem-system-symbolic"
-    GRUPOS = ("teclado", "teclas", "sons", "layouts", "teclados", "avatar")
+    GRUPOS = ("teclado", "teclas", "sons", "layouts", "teclados", "avatar", "boot")
 
     def construir(self):
         self.corpo.append(self.grupo_avatar())
@@ -1475,6 +1475,8 @@ class Sistema(Secao):
         if info["tipo"] and not info.get("gravavel"):
             g2.add(Adw.ActionRow(title="Sem permissão", subtitle="falta a regra udev do Sidera (rode o instalar.sh)"))
         self.corpo.append(g2)
+
+        self.corpo.append(self.grupo_boot())
 
         g3 = Adw.PreferencesGroup(title="Backup e restauração",
                                   description=f"Snapshot do snapper (root e home) + commit em {sc.curto(sc.REPO)}.")
@@ -1525,6 +1527,20 @@ class Sistema(Secao):
             self.aviso("Aplicando a foto do perfil…")
             em_thread(sc.avatar_aplicar, p, pronto=pronto)
         self.escolher_arquivo("Foto do perfil", MIMES_IMAGEM, aplicar)
+
+    def grupo_boot(self) -> Adw.PreferencesGroup:
+        s = sc.boot_status()
+        g = Adw.PreferencesGroup(title="Tela de boot", description="Aparece ao ligar, ao desligar e quando o disco pede a senha. "
+                                 "Mudar pede a senha de administrador e leva um ou dois minutos: não desligue nesse tempo.")
+        self.ancoras["boot"] = g
+        b = botao("Voltar à do sistema" if s["ligada"] else "Usar a do Sidera", lambda: self.mudar_boot(b, not s["ligada"]), "flat")
+        b.set_sensitive(s["pode"])
+        g.add(linha_botao("Tela atual", GLib.markup_escape_text(s["texto"]), b))
+        return g
+
+    def mudar_boot(self, b: Gtk.Button, ligar: bool):
+        b.set_sensitive(False)
+        self.executar(sc.boot_aplicar, ligar, depois=lambda ok: self.montar(), ocupado="Refazendo o arquivo de boot… não desligue o PC.")
 
     def grupo_teclados(self) -> Adw.PreferencesGroup:
         """Teclados conhecidos: layout de cada um (lembrado pelo nome), esquecer e a pergunta automática."""

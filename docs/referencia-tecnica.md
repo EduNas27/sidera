@@ -315,6 +315,10 @@ conflitam com o `mesa-dri-drivers` (o dnf só atualiza o mesa para a mesma vers�
 O ffmpeg do Fedora não decodifica H.264 (só o openh264): para inspecionar uma gravação use o
 `ffprobe -hide_banner arquivo` (o modo JSON falha) ou um player como o mpv/Celluloid.
 
+**Tela de boot (Fedora):** `tela_de_boot` roda `iso/plymouth-sidera/instalar-neste-pc.sh aplicar` no fim da instalação (`--sem-boot` pula).
+O script instala o `plymouth-plugin-script`, guarda o initramfs em `/var/lib/sidera-boot` e refaz só o do kernel do próximo boot (o padrão do
+GRUB). Só troca se o novo tiver o tema e, com disco criptografado, a criptografia. No app: `sc.boot_status`, `sc.boot_aplicar` (pkexec).
+
 **Desinstalar:** `./desinstalar.sh` (`--dry-run`, `--sim`) desfaz, com pergunta, o que já tem
 desinstalação: hoje a página inicial do Firefox (tira os dois arquivos do autoconfig de toda pasta de
 Firefox encontrada, apaga `nova-aba.conf` e `~/.local/share/sidera/nova-aba`). Tarefas e notas ficam

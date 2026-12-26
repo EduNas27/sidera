@@ -7,12 +7,12 @@
 # Terra, Flathub sem filtro), atualização do sistema, codecs (ffmpeg completo) e driver de vídeo,
 # todas as dependências (dnf, flatpak, pip só se faltar algum módulo),
 # e então o ./instalar.sh sem perguntas (Noctalia, Umbriel, Noctalia Greeter, app Sidera + TUI,
-# configs, fontes, temas, rofi), o ajudante root/polkit do app e o app de música (AppImage do
+# configs, fontes, temas, rofi, tela de boot), o ajudante root/polkit do app e o app de música (AppImage do
 # Release do GitHub, com atalho no menu). Pode rodar de novo: o que já existe é pulado.
 # Registro em ~/.local/state/sidera/instalar-<data>.log. No fim: o que precisa de ação manual.
 # Nada de BIOS/firmware.
 #
-# Uso: ./instalar-sidera.sh [--dry-run] [--sem-greeter] [--sem-musica] [--sem-atualizar]
+# Uso: ./instalar-sidera.sh [--dry-run] [--sem-greeter] [--sem-musica] [--sem-atualizar] [--sem-boot]
 set -uo pipefail
 
 R="$(cd "$(dirname "$0")" && pwd)"
@@ -22,13 +22,14 @@ REPO_GH="EduNas27/sidera"
 MUSICA_TAG="musica-v1.2.0"
 MUSICA_ARQ="Sidera-Musica-1.2.0-x86_64.AppImage"
 MUSICA_DIR="$HOME/.local/opt/sidera-musica"
-DRY=false; GREETER=--greeter; MUSICA=true; ATUALIZAR=true
+DRY=false; GREETER=--greeter; MUSICA=true; ATUALIZAR=true; BOOT=true
 for a in "$@"; do
     case "$a" in
         --dry-run) DRY=true ;;
         --sem-greeter) GREETER=--sem-greeter ;;
         --sem-musica) MUSICA=false ;;
         --sem-atualizar) ATUALIZAR=false ;;
+        --sem-boot) BOOT=false ;;
         -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "opção desconhecida: $a (veja --help)" >&2; exit 2 ;;
     esac
@@ -122,6 +123,7 @@ else info "todas presentes"; fi
 aviso "Tema, Noctalia, Umbriel, greeter, app + TUI, configs, fontes, rofi (./instalar.sh)"
 ARGS=(--externos --sim "$GREETER")
 $DRY && ARGS+=(--dry-run)
+$BOOT || ARGS+=(--sem-boot)
 if ! "$R/instalar.sh" "${ARGS[@]}"; then MANUAL+=("o ./instalar.sh terminou com erro: veja o registro $LOG"); fi
 
 # ------------------------------------------------------------------ 5. módulos Python (pip só se faltar)

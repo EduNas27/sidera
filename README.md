@@ -84,7 +84,8 @@ música do Release. Num Fedora limpo, o `instalar-sidera.sh` faz tudo de uma vez
 antes, RPM Fusion, Terra, Flathub, `dnf upgrade`, ffmpeg completo e driver de vídeo (troca os pacotes do
 Fedora que conflitam), dependências, Noctalia, Umbriel, greeter, app + TUI, configs, fontes, rofi, zsh
 como shell, ajudante root e o app de música. Pode rodar de novo; registro em `~/.local/state/sidera/`.
-Opções: `--dry-run`, `--sem-greeter`, `--sem-musica`, `--sem-atualizar`. Outras distros: `./instalar.sh`.
+No fim, aplica a tela de boot do Sidera (Órbita, com a Vésper); para manter a sua, use `--sem-boot`.
+Opções: `--dry-run`, `--sem-greeter`, `--sem-musica`, `--sem-atualizar`, `--sem-boot`. Outras distros: `./instalar.sh`.
 
 Depois, reinicie e entre escolhendo **Umbriel**. Detalhes por distro em [Instalação](#instalação).
 
@@ -205,11 +206,12 @@ manualmente", sem interromper o resto.
 | `--sem-externos` | Fedora: nunca habilita repositório externo; o que faltar vai para "instalar manualmente". |
 | `--greeter` | Troca a tela de login (GDM, SDDM…) pelo Noctalia Greeter sem perguntar. O gerenciador antigo só é desativado; vale no próximo boot. Volta: Ctrl+Alt+F3 → `sudo systemctl disable greetd && sudo systemctl enable --force gdm`. |
 | `--sem-greeter` | Mantém a tela de login atual. Sem nenhuma das duas, o instalador pergunta. |
+| `--sem-boot` | Fedora: não aplica a tela de boot do Sidera. Sem a opção, ela é aplicada; o initramfs anterior fica guardado e os kernels antigos não mudam. Volta: App → Sistema → Tela de boot, ou `./desinstalar.sh`. |
 | `--procurar <pacote…>` | Fedora: só mostra onde cada pacote existe (instalado, repositórios habilitados, Terra, RPM Fusion, COPR). |
 | `--sem-firefox` | Não liga a página inicial do Sidera no Firefox (sem a opção, pergunta; instala o autoconfig com sudo). |
 
 Para desfazer: `./desinstalar.sh` (com `--dry-run` e `--sim`). Hoje ele devolve o Firefox à nova aba e à página
-inicial padrão; o resto do tema volta pelo backup `~/backup-sidera-<data>` e pelo git.
+inicial padrão e a tela de boot anterior; o resto do tema volta pelo backup `~/backup-sidera-<data>` e pelo git.
 
 ### O que é detectado na hora
 
@@ -303,7 +305,7 @@ ponto certo. Os ajustes finos ficam em **Mais opções**, no fim de cada grupo, 
 | Captura | Foto: pasta, PNG ou JPG (qualidade), copiar, salvar, aviso com miniatura, cursor, menu antigo. Vídeo: pasta, áudio padrão, quadros, qualidade. Atalhos do Print. |
 | Atalhos | Clique na tecla e aperte a nova combinação; conflitos são avisados, a mudança é validada e vale como prévia de 15 s. Inclui as teclas Fn e de mídia. |
 | Navegador | Página inicial do Sidera no Firefox (nova aba e janela nova): ligar/desligar, fundo e avatar (com as cores tiradas da imagem), abrir o ⚙ da página (cores, layout, textos, busca, backup em JSON). |
-| Sistema | Teclado (layout, modelo ABNT2, teclados conhecidos, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, bateria, backup e Btrfs Assistant. |
+| Sistema | Teclado (layout, modelo ABNT2, teclados conhecidos, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, bateria, tela de boot, backup e Btrfs Assistant. |
 | Sobre e diagnóstico | Versões (Noctalia, Umbriel, rofi, Kitty…), validar tudo, registros, exportar relatório sem dados pessoais, restaurar o último estado que funcionou; perfis por notebook (salvar, exportar, importar). |
 | Ajuda | O que cada opção faz, offline. |
 

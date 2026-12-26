@@ -25,7 +25,7 @@ Sai em `~/.local/opt/sidera-pacotes`. Usa um contêiner, não instala nada no PC
 
 ```sh
 sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
-sudo dnf install ./sidera-1.0.5-*.rpm ./sidera-papeis-1.0.5-*.rpm
+sudo dnf install ./sidera-1.0.6-*.rpm ./sidera-papeis-1.0.6-*.rpm
 ```
 
 Saia da sessão e escolha **Sidera** na tela de login. A conta é configurada na primeira entrada; o que existia vai para `~/backup-sidera-<data>`. Para preparar antes de sair: `sidera-preparar`.
@@ -35,6 +35,8 @@ Saia da sessão e escolha **Sidera** na tela de login. A conta é configurada na
 | `sidera-preparar` | Configura a sua conta, uma vez só |
 | `sidera-preparar --refazer` | Volta tudo ao de fábrica, com backup |
 | `sidera-preparar --dry-run` | Só mostra o que faria |
+
+A tela de boot vem no pacote, mas não é aplicada sozinha: App Sidera → Sistema → Tela de boot. O `instalar-sidera.sh` e a ISO já aplicam.
 
 ## Como funciona
 

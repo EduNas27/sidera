@@ -1210,6 +1210,40 @@ def bateria_aplicar(chave: str) -> Resultado:
     return True, f"{msg} — feito (no boot a regra udev religa o limite)"
 
 
+# ================================================================ tela de boot (Plymouth)
+BOOT_SCRIPT = DADOS / "iso/plymouth-sidera/instalar-neste-pc.sh"
+
+
+def boot_status() -> dict:
+    """{'pode', 'ligada', 'texto'}: sem root só dá para ler o tema escolhido (o initramfs é só do root)."""
+    if not (shutil.which("plymouth-set-default-theme") and shutil.which("dracut") and shutil.which("dnf")):
+        return {"pode": False, "ligada": False, "texto": "Só no Fedora com o Plymouth: neste sistema o boot fica como está."}
+    ok, tema = run("plymouth-set-default-theme")
+    ligada = ok and tema.strip() == "sidera"
+    return {"pode": BOOT_SCRIPT.is_file(), "ligada": ligada,
+            "texto": "Órbita, com a Vésper" if ligada else f"A do sistema ({tema.strip() or 'padrão'})"}
+
+
+def boot_aplicar(ligar: bool) -> Resultado:
+    """Aplica a tela Órbita ou volta à anterior. Pede a senha (pkexec) e refaz o initramfs: um ou dois minutos."""
+    s = boot_status()
+    if not s["pode"]:
+        return False, s["texto"] if BOOT_SCRIPT.is_file() else "Não achei a tela de boot nesta instalação."
+    if not shutil.which("pkexec"):
+        return False, "Falta o pkexec (pacote polkit)."
+    try:
+        r = subprocess.run(["pkexec", "/bin/bash", str(BOOT_SCRIPT), "aplicar" if ligar else "voltar"],
+                           capture_output=True, text=True)      # sem prazo: cortar no meio do initramfs seria pior
+    except OSError as e:
+        return False, str(e)
+    if r.returncode in (126, 127):
+        return False, "Senha de administrador cancelada."
+    if r.returncode != 0:
+        linhas = [x for x in r.stderr.splitlines() if x.strip() and not x.startswith("dracut")]
+        return False, (linhas[-1] if linhas else "Não deu certo") + " O boot continua como estava."
+    return True, "Tela de boot do Sidera aplicada: aparece no próximo boot." if ligar else "A tela de boot anterior volta no próximo boot."
+
+
 # ================================================================ backup
 def tem_snapper() -> bool:
     return shutil.which("snapper") is not None
@@ -6958,6 +6992,9 @@ EXTRAS_BUSCA += [
     ("avatar", "avatar", "Sistema → Foto do perfil",
      "foto perfil avatar usuário face login bloqueio greeter rofi firefox",
      "Escolhe a foto do perfil e aplica no Noctalia, login/bloqueio, ~/.face, rofi e página nova do Firefox."),
+    ("boot", "boot", "Sistema → Tela de boot",
+     "boot tela de boot plymouth órbita vésper ligar inicialização animação initramfs senha do disco",
+     "Mostra a Vésper ao ligar, desligar e pedir a senha do disco, ou volta à tela do sistema."),
 ]
 
 

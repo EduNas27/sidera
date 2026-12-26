@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sidera — desfaz o que o Sidera colocou fora da pasta pessoal, item por item, com pergunta.
 #
-# Uso:  ./desinstalar.sh             desfaz o que já tem desinstalação (hoje: página inicial do Firefox)
+# Uso:  ./desinstalar.sh             desfaz o que já tem desinstalação (hoje: página inicial do Firefox e tela de boot)
 #       ./desinstalar.sh --dry-run   só mostra o que faria; não muda nada
 #       ./desinstalar.sh --sim       responde "sim" às perguntas
 #
@@ -12,6 +12,7 @@
 #            aba e à página inicial padrão (o Sidera só usava defaultPref: nada ficou no perfil).
 #            Tarefas, notas e atalhos da página ficam no armazenamento do Firefox até você limpar os
 #            dados de sites (ou usar Exportar no ⚙ da página antes).
+#   boot     Tela de boot: volta ao tema de antes do Sidera e refaz o initramfs (Fedora).
 # O resto do tema (configs, pacotes, ajudantes) ainda não tem desinstalação: o instalar.sh guarda
 # o que substituiu em ~/backup-sidera-<data>, e o git do repositório tem o histórico.
 set -euo pipefail
@@ -24,7 +25,7 @@ for a in "$@"; do
     case "$a" in
         --dry-run) DRY=true ;;
         --sim|-y)  SIM=true ;;
-        -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "opção desconhecida: $a (veja --help)" >&2; exit 2 ;;
     esac
 done
@@ -77,9 +78,17 @@ desfaz_firefox() {
     fi
 }
 
+desfaz_boot() {
+    aviso "Tela de boot"
+    if ! tem plymouth-set-default-theme || [ "$(plymouth-set-default-theme)" != sidera ]; then info "não é a do Sidera: nada a desfazer"; return 0; fi
+    pergunta "Voltar à tela de boot anterior (refaz o initramfs, um ou dois minutos)?" || return 0
+    faz "${SUDO[@]}" bash "$R/iso/plymouth-sidera/instalar-neste-pc.sh" voltar
+}
+
 [ -d "$R/sistema/firefox" ] || { echo "rode de dentro do repositório do Sidera" >&2; exit 2; }
-$DRY || { [ "${#SUDO[@]}" -gt 0 ] && aviso "Pode pedir a senha (sudo) para tirar arquivos da pasta do Firefox."; }
+$DRY || { [ "${#SUDO[@]}" -gt 0 ] && aviso "Pode pedir a senha (sudo) para tirar arquivos da pasta do Firefox e refazer o boot."; }
 desfaz_firefox
+desfaz_boot
 
 if $DRY; then aviso "Dry-run concluído: nada foi alterado."
 else aviso "Pronto."
