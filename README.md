@@ -405,6 +405,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 26/12/2026 | Vésper no terminal: animação contínua no GIF e no ASCII, ou parar depois de N segundos; manual 2.5 | App → Terminal e shell; TUI → Shell | ↶ na opção ou `git revert` do commit | c2bef5b | [app](docs/prints/2026-12-26-vesper-terminal-app.webp) |
 | 26/12/2026 | Vésper no terminal: escolha entre Vésper, Fastfetch ou nada, ao abrir e no Ctrl+L; [guia](docs/vesper-fetch.md) e PDF; manual 2.4 | App → Terminal e shell; TUI → Shell | ↶ na opção ou `git revert` do commit | a1a68e5 | [app](docs/prints/2026-12-26-vesper-terminal-app.webp) |
 | 26/12/2026 | O Kitty respeita a escolha do `vesper-fetch` ao abrir: com Vésper ou nada, o Fastfetch antigo não aparece antes | `vesper-fetch menu` | `vesper-fetch original` ou `git revert` do commit | d5b6332 | — |
 | 26/12/2026 | Tela de boot com cenas próprias: ao atualizar, um anel de estrelas acende com a porcentagem; ao desligar, elas entram na estrela, a Vésper fecha os olhos e some | App → Sistema → Tela de boot | Voltar à do sistema, no mesmo lugar | 48dc330 | — |
