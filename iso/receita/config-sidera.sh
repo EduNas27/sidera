@@ -1,0 +1,96 @@
+
+#======================================
+# Sidera
+#--------------------------------------
+if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
+	# tela de login: Noctalia Greeter
+	cat > /etc/greetd/config.toml <<-'EOF'
+	# Sidera: o greetd abre o Noctalia Greeter
+	[terminal]
+	vt = 1
+
+	[default_session]
+	command = "/usr/bin/noctalia-greeter-session"
+	user = "greetd"
+	EOF
+	systemd-tmpfiles --create noctalia-greeter.conf || :
+	install -d -o greetd -g greetd /var/lib/noctalia-greeter
+	sed -e '/^\[user\]/,/^$/d' -e 's/^default = "Umbriel"/default = "Sidera"/' \
+		/usr/share/sidera/sistema/greeter.toml > /var/lib/noctalia-greeter/greeter.toml
+	chown greetd:greetd /var/lib/noctalia-greeter/greeter.toml
+	systemctl enable --force greetd.service
+	# o keytable da receita só vale para o console antigo; os terminais de texto e a tela de login leem o XKB
+	sed -i '/^XKB/d' /etc/vconsole.conf
+	printf 'XKBLAYOUT=br\nXKBMODEL=abnt2\n' >> /etc/vconsole.conf
+	# acesso remoto (SSH) desligado, como manda a regra de desktop do Fedora; quem precisar liga depois
+	systemctl disable sshd.service sshd.socket || :
+	# o instalador regrava o vconsole.conf só com KEYMAP: sem o XKB, o terminal de texto e a tela de login ficam em inglês
+	install -d /usr/share/anaconda/post-scripts
+	cat > /usr/share/anaconda/post-scripts/90-sidera-teclado.ks <<-'EOF'
+	%post --log=/root/sidera-teclado.log
+	V=/etc/vconsole.conf
+	K=$(sed -n 's/^KEYMAP=//p' $V | tr -d '"' | tail -1)
+	if [ -n "$K" ] && ! grep -q '^XKBLAYOUT=' $V; then
+	    awk -v k="$K" '$1 == k { print "XKBLAYOUT=\"" $2 "\""; if ($3 != "-") print "XKBMODEL=\"" $3 "\""; if ($4 != "-") print "XKBVARIANT=\"" $4 "\""; if ($5 != "-") print "XKBOPTIONS=\"" $5 "\""; exit }' /usr/share/systemd/kbd-model-map >> $V
+	fi
+	cat $V
+	%end
+	EOF
+	# o Cockpit vem junto com o instalador: sem o convite dele acima do login de texto
+	ln -sf /dev/null /etc/issue.d/cockpit.issue
+	# contas novas usam o zsh, como o Sidera espera
+	sed -i 's|^SHELL=.*|SHELL=/usr/bin/zsh|' /etc/default/useradd
+	# loja: Flathub completo; o Bazaar entra pelo Flatpak
+	install -d /etc/flatpak/remotes.d
+	curl -fsSL --retry 3 -o /etc/flatpak/remotes.d/flathub.flatpakrepo https://dl.flathub.org/repo/flathub.flatpakrepo
+	flatpak install --system --noninteractive -y flathub io.github.kolunmi.Bazaar
+	flatpak list --system --columns=application,branch,size
+
+	if [[ "$kiwi_profiles" == *"Live"* ]]; then
+		echo 'livesys_session="sidera"' > /etc/sysconfig/livesys
+		# fuso sugerido pelo instalador: sem isto aparece Nova York (dá para trocar na tela "Data e hora")
+		echo 'timezone America/Sao_Paulo --utc' >> /usr/share/anaconda/interactive-defaults.ks
+		# a janela do instalador desiste em 60 s se ele demorar a preparar (PC ou pendrive lento, VM sem aceleração)
+		sed -i 's/^\( *\)timeout=60$/\1timeout=1800/' /usr/libexec/anaconda/webui-desktop
+		grep -q 'timeout=1800' /usr/libexec/anaconda/webui-desktop || echo "AVISO: o instalador mudou, reveja a espera da janela"
+		cat > /usr/libexec/livesys/sessions.d/livesys-sidera <<-'EOF'
+		#!/usr/bin/sh
+		# Sidera: na live, entra direto no desktop, com o instalador à vista
+		cat >> /etc/greetd/config.toml <<-'CONF'
+
+		[initial_session]
+		command = "/usr/libexec/sidera/live-sessao"
+		user = "liveuser"
+		CONF
+		usermod -s /usr/bin/zsh liveuser
+		# o terminal de texto do 1º boot abre antes de o serviço de idioma responder: fixa o layout (só na live)
+		printf 'xkb-layout=br\nxkb-model=abnt2\n' > /etc/kmscon/kmscon.conf
+		sed -i -e 's/NoDisplay=true/NoDisplay=false/' /usr/share/applications/liveinst.desktop
+		# chaveiro sem senha: a live não tem senha, e sem isto apareceria um pedido em inglês
+		install -d -m 700 /home/liveuser/.local/share/keyrings
+		printf '[keyring]\ndisplay-name=Login\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' > /home/liveuser/.local/share/keyrings/login.keyring
+		echo login > /home/liveuser/.local/share/keyrings/default
+		chmod 600 /home/liveuser/.local/share/keyrings/login.keyring
+		EOF
+		cat > /usr/libexec/sidera/live-sessao <<-'EOF'
+		#!/usr/bin/bash
+		# Só na live: prepara a conta, põe "Instalar o Sidera" na barra e abre o desktop.
+		# O botão entra no arquivo antes de o Noctalia abrir: num PC lento, pedir a ele falha.
+		L="$HOME/.local/state"; mkdir -p "$L/sidera"
+		/usr/bin/sidera-preparar --se-preciso >>"$L/sidera/preparar.log" 2>&1 || true
+		S="$L/noctalia/settings.toml"
+		if [ -f "$S" ] && ! grep -q sidera_instalar "$S"; then
+		    sed -i '0,/^end = \[ /s//end = [ "sidera_instalar", /' "$S"
+		    printf '\n[widget.sidera_instalar]\nglyph = "device-desktop-down"\ntooltip = "Instalar o Sidera neste computador"\ntype = "custom_button"\n\n[widget.sidera_instalar.actions]\nleft = "exec liveinst"\n' >> "$S"
+		fi
+		# a janela do instalador nasce pequena demais: abre centralizada, ocupando quase a tela toda
+		U="$HOME/.config/umbriel/sidera.toml"
+		if [ -f "$U" ] && ! grep -q liveinst "$U"; then
+		    printf '\n[[window_rule]]\nmatch.app_id = "^liveinst$"\ndefault_floating = true\ndefault_floating_size = { width = 0.9, height = 0.86 }\ndefault_position = { x = 0, y = 0, anchor = "center" }\n' >> "$U"
+		fi
+		( for _ in $(seq 60); do sleep 5; notify-send -a Sidera "Bem-vindo ao Sidera" "Você está só experimentando: nada muda no computador. Para instalar, use o primeiro botão do lado direito da barra." && break; done ) &
+		exec /usr/libexec/sidera/sessao
+		EOF
+		chmod 755 /usr/libexec/sidera/live-sessao
+	fi
+fi

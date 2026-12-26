@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Sidera Órbita
+Description=A Vésper segura a estrela, que pisca no centro da órbita
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/sidera
+ScriptFile=/usr/share/plymouth/themes/sidera/sidera.script

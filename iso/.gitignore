@@ -1,0 +1,6 @@
+/saida/
+/obra/
+*.iso
+*.qcow2
+*.rpm
+/testes/teclas-*.txt
