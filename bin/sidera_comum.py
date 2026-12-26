@@ -1299,7 +1299,7 @@ def constelacao_instalado() -> bool:
                for p in (Path(__file__).resolve().parent.parent / "constelacao", Path("/usr/share/constelacao")))
 
 
-def _constelacao(*args: str) -> Resultado:
+def _constelacao_cmd(*args: str) -> Resultado:
     return run(str(Path(__file__).resolve().parent / "constelacao"), *args)
 
 
@@ -1313,11 +1313,11 @@ def constelacao_abrir(terminal: bool = False) -> Resultado:
 
 def constelacao_registro() -> bool:
     """Se o serviço que guarda o histórico com a janela fechada está ligado."""
-    return constelacao_instalado() and _constelacao("registro")[1].strip() == "ligado"
+    return constelacao_instalado() and _constelacao_cmd("registro")[1].strip() == "ligado"
 
 
 def constelacao_registrar(ligar: bool) -> Resultado:
-    return _constelacao("registro", "ligar" if ligar else "desligar")
+    return _constelacao_cmd("registro", "ligar" if ligar else "desligar")
 
 
 def abrir_btrfs_assistant() -> Resultado:
