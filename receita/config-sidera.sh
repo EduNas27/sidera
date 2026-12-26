@@ -48,6 +48,8 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 
 	if [[ "$kiwi_profiles" == *"Live"* ]]; then
 		echo 'livesys_session="sidera"' > /etc/sysconfig/livesys
+		# fuso sugerido pelo instalador: sem isto aparece Nova York (dá para trocar na tela "Data e hora")
+		echo 'timezone America/Sao_Paulo --utc' >> /usr/share/anaconda/interactive-defaults.ks
 		# a janela do instalador desiste em 60 s se ele demorar a preparar (PC ou pendrive lento, VM sem aceleração)
 		sed -i 's/^\( *\)timeout=60$/\1timeout=1800/' /usr/libexec/anaconda/webui-desktop
 		grep -q 'timeout=1800' /usr/libexec/anaconda/webui-desktop || echo "AVISO: o instalador mudou, reveja a espera da janela"
