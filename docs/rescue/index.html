@@ -40,6 +40,7 @@ footer{color:var(--suave);font-size:14px;padding:6px 0 34px}
 <section><h2>Depois, desfaça a tela de boot</h2>
 <p>Abra um terminal, rode a linha abaixo e reinicie. A palavra <code>voltar</code> no fim é o que desfaz.</p>
 <pre>sudo bash ~/Projetos/sidera-iso/plymouth-sidera/instalar-neste-pc.sh voltar</pre>
+<p>Instalou o Sidera pelo GitHub? O caminho é outro: <code>sudo bash ~/sidera/iso/plymouth-sidera/instalar-neste-pc.sh voltar</code></p>
 <p>Dentro do Claude Code, coloque <code>! </code> antes. Sem o <code>voltar</code>, a mesma linha instala a tela da Vésper.</p></section>
 <section><h2>Se o rescue não abrir, ligue sem animação</h2><ol>
 <li>No menu, pare na primeira linha e aperte <kbd>e</kbd>.</li>
@@ -56,7 +57,7 @@ footer{color:var(--suave);font-size:14px;padding:6px 0 34px}
 <section><h2>O que o rescue não faz</h2><p>Ele não recupera arquivos apagados, não troca a senha do disco e não conserta um SSD com defeito. Também não substitui um backup. Ele usa a mesma senha e abre os mesmos arquivos.</p></section>
 <section class="claude"><h2>Para o Claude web, se for ajudar</h2>
 <p>Fedora 45 com Sidera, UEFI, GRUB e disco criptografado (LUKS), com a raiz em btrfs. <code>/boot</code> fica fora da criptografia.</p>
-<p>O instalador da tela de boot coloca o pacote <code>plymouth-plugin-script</code> e o tema <code>sidera</code>, e refaz o initramfs só do kernel em uso. Ele guarda uma cópia do anterior em <code>/var/lib/sidera-boot</code> e só troca se o novo tiver a criptografia e o tema. Não altera GRUB, kernel, LUKS nem a entrada de rescue.</p>
+<p>O instalador da tela de boot coloca o pacote <code>plymouth-plugin-script</code> e o tema <code>sidera</code>, e refaz o initramfs só do kernel que vai ligar no próximo boot. Ele guarda uma cópia do anterior em <code>/var/lib/sidera-boot</code> e só troca se o novo tiver a criptografia e o tema. Não altera GRUB, kernel, LUKS nem a entrada de rescue.</p>
 <p>O <code>voltar</code> devolve o tema anterior e refaz o initramfs de todos os kernels instalados.</p>
 <p>Não sugira formatar, reinstalar, mexer na BIOS ou alterar o LUKS. Peça uma foto da tela antes de propor um comando.</p></section>
 <footer>Sidera 45 (Andrômeda), 25/12/2026. Instale a tela de boot só depois que o Claude Code disser que os testes passaram.</footer>

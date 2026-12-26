@@ -38,6 +38,10 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 	EOF
 	# o Cockpit vem junto com o instalador: sem o convite dele acima do login de texto
 	ln -sf /dev/null /etc/issue.d/cockpit.issue
+	# tela de boot Órbita (vem no pacote sidera); o initramfs da live e o do instalado são gerados depois daqui
+	install -d /usr/share/plymouth/themes/sidera
+	install -m644 /usr/share/sidera/iso/plymouth-sidera/tema/* /usr/share/plymouth/themes/sidera/
+	plymouth-set-default-theme sidera
 	# contas novas usam o zsh, como o Sidera espera
 	sed -i 's|^SHELL=.*|SHELL=/usr/bin/zsh|' /etc/default/useradd
 	# loja: Flathub completo; o Bazaar entra pelo Flatpak
