@@ -1626,6 +1626,7 @@ class Sobre(Sub):
     TITULO = "Sobre e diagnóstico"
 
     def compose_corpo(self):
+        yield Label("✦ Vésper, a mascote do Sidera, está por aqui.", classes="dica")
         yield Static("\n".join(f"{n:<14} {v}" for n, v in sc.versoes()), markup=False)
         ult = sc.ultimo_funcionando()
         yield Label(f"Último funcionando: {ult or 'ainda não marcado (no próximo login com tudo válido)'}",

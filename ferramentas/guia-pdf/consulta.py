@@ -272,6 +272,10 @@ figcaption {{ font-family: JBM; font-size: 7pt; letter-spacing: .08em; color: #6
 .capa {{ background: radial-gradient(ellipse 80% 55% at 50% 38%, #1b2a66 0%, #0f1736 45%, #0A0E1A 80%); }}
 .capa .centro {{ position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }}
 .capa .logo {{ width: 128mm; }}
+.capa .mascote {{ width: 76mm; margin-top: 6mm; }}
+.pagina.capa:not(.contra) .logo {{ width: 84mm; }}
+.pagina.capa:not(.contra) .eyebrow {{ margin-top: 5mm; }}
+.pagina.capa:not(.contra) .centro {{ bottom: 34mm; }}
 .capa .eyebrow {{ font-family: JBM; font-size: 8pt; letter-spacing: .45em; color: #8FB8FF; margin-top: 16mm; }}
 .capa h1 {{ font-size: 30pt; color: #DCE6FF; margin: 4mm 0 3mm; font-weight: 700; line-height: 1.1; }}
 .capa .sub {{ font-size: 11.5pt; color: #9fb0dc; max-width: 130mm; }}
@@ -319,6 +323,7 @@ def rodape(n, total):
 total = len(PAGINAS) + 2
 partes = [f"""<section class="pagina capa">{estrelas(7)}<div class="centro">
 <img class="logo" src="{(M / 'Sidera/Logo-completo/sidera-logo-completo-fundo-escuro.svg').as_uri()}">
+<img class="mascote" src="{(R / 'imagens/mascote/vesper-acenando.png').as_uri()}">
 <div class="eyebrow">GUIA RÁPIDO DE CONSULTA</div>
 <h1>Ferramentas de<br>gerenciamento</h1>
 <div class="sub">App Sidera, menu de terminal, Noctalia, Central de controle, launcher e Print: para que serve cada um, onde mudar cada coisa e todos os atalhos.</div>

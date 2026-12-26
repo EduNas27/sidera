@@ -144,6 +144,7 @@ desktop-file-validate %{buildroot}%{_datadir}/sidera/aplicativos/*.desktop
 %{_libexecdir}/sidera
 %{_datadir}/sidera
 %exclude %{_datadir}/sidera/imagens/Wallpapers/Vesper
+%exclude %{_datadir}/sidera/imagens/mascote
 %{_datadir}/fonts/sidera-outfit
 %{_datadir}/wayland-sessions/sidera.desktop
 %{_datadir}/polkit-1/actions/org.sidera.digital.policy
@@ -152,6 +153,7 @@ desktop-file-validate %{buildroot}%{_datadir}/sidera/aplicativos/*.desktop
 /usr/lib/systemd/user/umbriel.service.d
 
 %files papeis
+%{_datadir}/sidera/imagens/mascote
 %{_datadir}/sidera/imagens/Wallpapers/Vesper
 
 %files firefox

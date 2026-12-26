@@ -238,6 +238,7 @@ def feito(ok: bool, msg_commit: str, erro: str = "") -> Resultado:
     return (True, commit(msg_commit)) if ok else (False, f"erro: {erro}" if erro else "erro")
 
 
+MASCOTE = DADOS / "imagens/mascote/vesper-acenando.png"      # no RPM vem no sidera-papeis: pode não existir
 PAPEIS_VESPER = WALLS / "Vesper"                    # a mascote; ferramentas/papeis-vesper/gerar.py
 
 

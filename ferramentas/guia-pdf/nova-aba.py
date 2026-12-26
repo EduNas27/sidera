@@ -23,8 +23,8 @@ R = AQUI.parents[1]
 M = R / "assets/marca"
 PR = R / "docs/prints"
 
-VERSAO = "1.1"
-DATA = "20/12/2026"
+VERSAO = "1.2"
+DATA = "26/12/2026"
 CODIGO = "SID-NAV-001"
 TITULO = "Página inicial do Firefox"
 PLATAFORMA = "Fedora 45 · Arch Linux · Firefox 158"
@@ -464,6 +464,7 @@ por_id = {s["id"]: s for s in SECOES}
 
 capa = f"""<section class="pagina escura capa">{estrelas(13)}<div class="centro">
 <img class="logo" src="{SIMB}">
+<img class="mascote" src="{(R / 'imagens/mascote/vesper-acenando.png').as_uri()}">
 <div class="eyebrow">DOCUMENTAÇÃO OFICIAL</div>
 <h1>Página inicial<br>do Firefox</h1>
 <div class="sub">Nova aba e janela nova do Sidera: guia rápido de uso e referência técnica da integração com o Firefox.</div>
@@ -489,6 +490,7 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 ### Histórico de revisões
 | Versão | Data | Descrição |
 |---|---|---|
+| 1.2 | 26/12/2026 | Vésper, a mascote do Sidera, na capa |
 | 1.1 | 20/12/2026 | Estilos Elegante e Minimalista; fundo em canvas e vidro sem desfoque por padrão (controles voltaram a responder); controle deslizante próprio; textos valem ao digitar; aviso quando o Firefox não guarda dados |
 | 1.0 | 20/12/2026 | Primeira versão: página inicial (nova aba + janela nova), seção Navegador do app e da TUI, autoconfig, `desinstalar.sh` (commits `25f8a67`, `cbc11df`) |
 

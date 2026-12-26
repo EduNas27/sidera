@@ -226,7 +226,8 @@ As preferências ficam em **App → Arquivos e mídia → Sidera Galeria**.
 ## Vésper, a mascote
 
 A Vésper tem 50 papéis de parede em **App → Papel de parede**, nos grupos Vésper, Natal e Yandere. Mais dois
-fundos feitos para o bloqueio aparecem só em **Tela de bloqueio**. A companheira de tela é um pacote à parte e opcional.
+fundos feitos para o bloqueio aparecem só em **Tela de bloqueio**. Ela também recebe você em **App → Sobre e
+diagnóstico**, na Galeria quando a pasta está vazia, na tela de boot, na capa dos guias em PDF e, se quiser, no terminal. A companheira de tela é um pacote à parte e opcional.
 
 ## Bloqueio Constelação
 

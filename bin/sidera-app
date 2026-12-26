@@ -2407,6 +2407,22 @@ class Sobre(Secao):
     DICA = "Versões, validação, registros, relatório, perfis por notebook e volta ao último estado que funcionou."
 
     def construir(self):
+        if sc.MASCOTE.is_file():
+            ola = caixa(False, 18)
+            ola.add_css_class("card")
+            arte = Gtk.Picture.new_for_filename(str(sc.MASCOTE))
+            arte.set_alternative_text("Vésper, a mascote do Sidera, acenando")
+            arte.set_size_request(190, 170)
+            arte.set_can_shrink(True)
+            arte.set_margin_start(14)
+            arte.set_margin_top(10)
+            ola.append(arte)
+            texto = caixa(espaco=4)
+            texto.set_valign(Gtk.Align.CENTER)
+            texto.append(rotulo("Vésper", "titulo-secao"))
+            texto.append(rotulo("A mascote do Sidera", "dica"))
+            ola.append(texto)
+            self.corpo.append(ola)
         g = Adw.PreferencesGroup(title="Versões")
         self.ancoras["versoes"] = g
         for nome, v in sc.versoes():

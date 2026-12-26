@@ -22,7 +22,7 @@ R = AQUI.parents[1]
 M = R / "assets/marca"
 CAP = R / "capturas"
 
-VERSAO = "2.5"
+VERSAO = "2.6"
 DATA = "26/12/2026"
 CODIGO = "SID-MAN-001"
 PLATAFORMA = "Fedora 45 · Noctalia 5.8 · Umbriel 1.1"
@@ -625,6 +625,10 @@ tr:nth-child(even) td {{ background: #f6f8fe; }}
 .estrelas {{ position: absolute; inset: 0; opacity: .55; }}
 .capa .centro {{ position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }}
 .capa .logo {{ width: 120mm; }}
+.capa .mascote {{ width: 76mm; margin-top: 6mm; }}
+.pagina.capa:not(.contra) .logo {{ width: 84mm; }}
+.pagina.capa:not(.contra) .eyebrow {{ margin-top: 5mm; }}
+.pagina.capa:not(.contra) .centro {{ bottom: 34mm; }}
 .capa .eyebrow {{ font-family: JBM; font-size: 7.8pt; letter-spacing: .45em; color: #8FB8FF; margin-top: 14mm; }}
 .capa h1 {{ font-size: 30pt; color: #DCE6FF; margin: 4mm 0 3mm; font-weight: 700; line-height: 1.1; }}
 .capa .sub {{ font-size: 11pt; color: #9fb0dc; max-width: 135mm; }}
@@ -682,6 +686,7 @@ por_id = {s["id"]: s for s in SECOES}
 
 capa = f"""<section class="pagina escura capa">{estrelas(7)}<div class="centro">
 <img class="logo" src="{SIMB}">
+<img class="mascote" src="{(R / 'imagens/mascote/vesper-acenando.png').as_uri()}">
 <div class="eyebrow">DOCUMENTAÇÃO OFICIAL</div>
 <h1>Manual técnico<br>e guia rápido</h1>
 <div class="sub">Arquitetura, implantação, operação, segurança e recuperação do ambiente de desktop Sidera.</div>
@@ -707,7 +712,7 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 ### Histórico de revisões
 | Versão | Data | Descrição |
 |---|---|---|
-| 2.5 | 26/12/2026 | Vésper no terminal: o que aparece ao abrir e no Ctrl+L, animação contínua ou com tempo (395 opções) |
+| 2.6 | 26/12/2026 | Vésper no terminal: o que aparece ao abrir e no Ctrl+L, animação contínua ou com tempo (395 opções); Vésper na capa |
 | 2.3 | 25/12/2026 | Arquivos e mídia, editor da Sidera Galeria, aplicativos padrão, Vésper como mascote (391 opções) |
 | 2.2 | 25/12/2026 | Interface com 293 opções, estilos prontos e volta ao padrão |
 | 2.1 | 20/12/2026 | Página inicial do Firefox (seção Navegador, `--sem-firefox`, arquivos); Firefox e ferramentas de PDF como dependências do instalador |
