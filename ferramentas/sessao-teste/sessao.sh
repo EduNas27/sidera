@@ -8,7 +8,7 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}"; est="${XDG_STATE_HOME:-$HOME/.local/sta
 d="$(mktemp -d /tmp/sidera-teste.XXXXXX)"; chmod 700 "$d"; mkdir -p "$d"/{cfg,est/noctalia,cache,rt}; chmod 700 "$d/rt"
 for p in "$cfg"/*; do n="$(basename "$p")"; case "$n" in umbriel|noctalia|rofi|kitty|sidera|luciole|mimeapps.list) cp -RL "$p" "$d/cfg/";; *) ln -s "$p" "$d/cfg/$n";; esac; done
 dados="${XDG_DATA_HOME:-$HOME/.local/share}"; mkdir "$d/dados"
-for p in "$dados"/*; do n="$(basename "$p")"; if [[ $n = luciole ]]; then cp -RL "$p" "$d/dados/"; else ln -s "$p" "$d/dados/$n"; fi; done
+for p in "$dados"/*; do n="$(basename "$p")"; if [[ $n = luciole || $n = sidera ]]; then cp -RL "$p" "$d/dados/"; else ln -s "$p" "$d/dados/$n"; fi; done
 cp -L "$est/noctalia/settings.toml" "$d/est/noctalia/" 2>/dev/null || true
 export SIDERA_TESTE="$d" SIDERA_SEM_COMMIT=1 PYTHONPATH="$aqui/bin" PYTHONDONTWRITEBYTECODE=1
 python3 - "$d" <<'P'
@@ -18,10 +18,13 @@ t = re.sub(r"^autostart\s*=.*$", 'autostart = ["noctalia"]', t, count=1, flags=r
 saida = re.search(r"^\[output\.([\w-]+)\]", t, re.M); nome = saida.group(1) if saida else "eDP-1"
 u.write_text(t.replace(f"[output.{nome}]", '[output.HEADLESS-1]\nmode = "1920x1080"'))
 c = d / "cfg/umbriel/config.toml"; c.write_text(c.read_text().replace("~/.config/umbriel/", f"{d}/cfg/umbriel/"))      # senão ele leria (e rodaria) o de verdade
+for c in (d / "cfg/noctalia").glob("*.toml"):      # modelos que gravam na pasta de dados: vão para a cópia
+    c.write_text(c.read_text().replace('"~/.local/share/sidera/', f'"{d}/dados/sidera/'))
 (d / "cfg/noctalia/99-teste.toml").write_text("[shell]\nsetup_wizard_enabled = false\n")
 s = d / "est/noctalia/settings.toml"
 if s.exists():
-    s.write_text(s.read_text().replace(f'"{nome}"', '"HEADLESS-1"').replace(f"@{nome}", "@HEADLESS-1"))
+    t = s.read_text().replace(f'"{nome}"', '"HEADLESS-1"').replace(f"@{nome}", "@HEADLESS-1")
+    s.write_text(re.sub(r"^(\s*enable_community_templates\s*=).*$", r"\1 false", t, flags=re.M))      # eles gravam no perfil real do navegador
 P
 real="$XDG_RUNTIME_DIR"
 export XDG_CONFIG_HOME="$d/cfg" XDG_STATE_HOME="$d/est" XDG_CACHE_HOME="$d/cache" XDG_DATA_HOME="$d/dados" XDG_RUNTIME_DIR="$d/rt" PIPEWIRE_RUNTIME_DIR="$real"
