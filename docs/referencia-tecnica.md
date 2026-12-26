@@ -113,6 +113,15 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   `lockscreen.blurred_desktop`; os dois valores antigos ficam em `bloqueio_anterior` (`papeis.json`). A limpeza de `~/.local/share/sidera/papeis`
   poupa o que o bloqueio, o "Meu atual" e os perfis usam. Cabelo: campo `curto` de cada roupa no catálogo e `cabelo` na camada; a antiga
   roupa `cabelo_curto` abre como vestido com cabelo curto.
+- **Papéis da Vésper animados:** o Noctalia 5.8 não aceita papel animado. `bin/sidera-papel-vivo` (GTK4 + gtk4-layer-shell) põe uma janela
+  `sidera-papel-vivo` na camada `background`, acima do papel e abaixo dos widgets, sem receber cliques. A cena vem de `sidera_papeis_vivo.cena`, que
+  separa o papel em partes; no instante zero elas somadas são o papel parado. O projeto de cada imagem aplicada fica em `projetos` (`papeis.json`).
+  12 quadros por segundo na Leve e 24 na Completa. Tudo por aviso: janelas e camadas por `umbriel subscribe`, bateria pelo UPower, bloqueio pelo
+  logind e confirmado em `noctalia msg status` (a marca `LockedHint` sozinha pode ficar presa). Unidade `sidera-papel-vivo.service`, criada ao ligar
+  e apagada ao desligar. Medido em 1920x1080 na sessão de teste: 5 a 6% de um núcleo na Completa, 3% na Leve, 0% parada; cerca de 210 MB.
+- **Papéis da Vésper, troca automática:** `bin/sidera_papeis_troca.py`, sem processo rodando: `sidera-papel-troca.timer` nas horas das regras e
+  `.path` nas opções da Vésper chamam `agora`. Cada regra tem uma chave e só há troca quando ela muda. A roupa vem de `vesper roupa`. Quando nenhuma
+  regra vale mais, volta o papel de antes, se ninguém trocou à mão. As trocas automáticas não fazem commit.
 - **Papéis da Vésper, modo livre:** `bin/sidera_papeis_livre.py`. `Edicao` guarda projeto, seleção, desfazer/refazer e as regras (limite de 100%,
   apoio embaixo, `evita`); `campos(camada)` descreve os controles e app e TUI só os desenham. `validar` conserta projeto estragado; `adaptar`
   reescreve posições para o monitor (em pé: base 900x1600). Prévia = `montar(..., real=(L, A))`, com cache por camada. Projetos em

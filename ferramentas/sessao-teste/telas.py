@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Abre todas as telas do app e da TUI na sessão isolada e usa os controles. Uso: sessao.sh python3 telas.py app|papeis|tui [PASTA dos prints]
-papeis = a seção Papéis da Vésper do app; as três partes não dependem uma da outra e podem rodar ao mesmo tempo."""
+"""Abre todas as telas do app e da TUI na sessão isolada e usa os controles. Uso: sessao.sh python3 telas.py app|papeis|movimento|tui [PASTA dos prints]
+papeis = a seção Papéis da Vésper do app; movimento = animação e troca automática; as partes não dependem uma da outra e podem rodar ao mesmo tempo."""
 import importlib.machinery
 import importlib.util
 import os
@@ -15,6 +15,8 @@ BIN = Path(__file__).resolve().parents[2] / "bin"
 import sidera_comum as sc  # noqa: E402
 import sidera_papeis as sp  # noqa: E402
 import sidera_papeis_livre as spl  # noqa: E402
+import sidera_papeis_troca as spt  # noqa: E402
+import sidera_papeis_vivo as spv  # noqa: E402
 
 erros = []
 sc.BANNER = Path(os.environ["SIDERA_TESTE"]) / "launcher-banner.png"      # a pasta de imagens é a de verdade
@@ -118,6 +120,101 @@ def papeis(pasta):
     s.original()
     confere("papéis: volta ao original", not sp.mudou("luar"))
     livre(m, j, s, girar, foto)
+
+
+def movimento(pasta):
+    """Animação e troca automática, pela aba Movimento."""
+    import datetime as dt
+    teste = Path(os.environ["SIDERA_TESTE"])
+    bateria = teste / "bateria"
+    os.environ["SIDERA_VIVO_BATERIA"] = str(bateria)
+    sp.usar("moldura")
+    m, j, girar, foto = abrir_app(pasta, "papeis_vesper")
+    s = j.secoes["papeis_vesper"]
+    s.rolar_ate("papeis_movimento")
+    girar(.5)
+    confere("movimento: a busca abre a aba", s.aba == "movimento")
+    confere("movimento: de fábrica, nenhum processo", not spv._processos and spv.conf()["nivel"] == "parado" and not spt.ligada())
+
+    def linhas(tipo, w=None):
+        w = w or s.folha
+        r, f = [w] if isinstance(w, tipo) else [], w.get_first_child()
+        while f:
+            r += linhas(tipo, f)
+            f = f.get_next_sibling()
+        return r
+
+    def cpu(pid):
+        f = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        return (int(f[11]) + int(f[12])) / os.sysconf("SC_CLK_TCK")
+
+    def uso(pid, t=2.5):
+        a = cpu(pid)
+        girar(t)
+        return round((cpu(pid) - a) / t * 100, 1)
+    nivel = next(x for x in linhas(m.Adw.ComboRow) if x.get_title() == "Movimento")
+    nivel.set_selected(2)
+    girar(5)
+    j.set_visible(False)
+    girar(1)
+    foto("movimento-a")
+    girar(1.5)
+    foto("movimento-b")
+    pid = spv._processos["vivo"].pid
+    confere("movimento: anima", spv.estado() == "Animando agora.", spv.estado())
+    u = uso(pid)
+    confere("movimento: gasta pouco", 0 < u < 15, f"{u}% de um núcleo")
+    bateria.write_text("x")
+    girar(1)
+    confere("movimento: para na bateria", "bateria" in spv.estado() and uso(pid) < .5, spv.estado())
+    bateria.unlink()
+    girar(1)
+    k = subprocess.Popen(["kitty", "--start-as=fullscreen", "sleep", "60"], stderr=subprocess.DEVNULL)
+    girar(2.5)
+    confere("movimento: para em tela cheia", "janela" in spv.estado() and uso(pid) < .5, spv.estado())
+    k.terminate()
+    k.wait()
+    k = subprocess.Popen(["kitty", "sleep", "60"], stderr=subprocess.DEVNULL)
+    girar(2)
+    confere("movimento: janela pequena não para", spv.estado() == "Animando agora.", spv.estado())
+    subprocess.run(["umbriel", "msg", "window-toggle-maximize"], check=False)
+    girar(1.5)
+    confere("movimento: para com a tela coberta", "janela" in spv.estado(), spv.estado())
+    k.terminate()
+    k.wait()
+    j.set_visible(True)
+    girar(1)
+    foto("movimento-aba")
+    # troca automática, pela tela
+    antes = sc.nmsg("wallpaper-get")[1]
+    data = next(x for x in linhas(m.Adw.ExpanderRow) if x.get_title() == spt.NOMES["data"])
+    hoje = f"{dt.date.today():%d/%m}"
+    s.regra("data", regras=[{"de": hoje, "ate": hoje, "qual": "duas"}], refazer=True)
+    girar(2)
+    data = next(x for x in linhas(m.Adw.ExpanderRow) if x.get_title() == spt.NOMES["data"])
+    data.set_enable_expansion(True)
+    girar(4)
+    agora = lambda: Path(sc.nmsg("wallpaper-get")[1]).name  # noqa: E731
+    confere("troca: por data aplica", agora().startswith("duas-"), agora())
+    sp.usar("lado_b")
+    spt.aplicar()
+    confere("troca: a escolha à mão fica", agora().startswith("lado_b-"), agora())
+    sp.voltar()
+    amanha = dt.datetime.now() + dt.timedelta(days=1)
+    spt.aplicar(amanha)
+    confere("troca: no fim volta o de antes", sc.nmsg("wallpaper-get")[1] == antes, agora())
+    s.rolar_ate("papeis_vesper")
+    girar(.5)
+    s.rolar_ate("papeis_movimento")
+    girar(1)
+    s.get_vadjustment().set_value(9999)
+    foto("movimento-troca")
+    spt.mudar("data", ligada=False)
+    sc.nmsg("session", "lock")
+    girar(3)
+    confere("movimento: para com a tela bloqueada", "bloqueada" in spv.estado(), spv.estado())
+    ok, _ = spv.mudar(nivel="parado")
+    confere("movimento: desligar encerra o processo", ok and not spv._processos and not Path(f"/proc/{pid}").exists())
 
 
 def livre(m, j, s, girar, foto):
@@ -415,6 +512,26 @@ async def tui():
         confere("tui livre: guarda", "Do terminal" in dict(spl.meus()).values())
         a.pop_screen()
         await p.pause()
+        a.push_screen(m.MovimentoPapeis())
+        await p.pause()
+        await p.pause()
+        t = a.screen
+        t.query_one("#mv-comeco").value, t.query_one("#mv-qual").value = "9h", "natal"
+        t.query_one("#mv-adicionar").press()
+        await p.pause(.5)
+        confere("tui movimento: adiciona horário", any("09:00" in x[2] for x in t.regras) and len(t.query_one("#lista")) == len(t.regras), t.regras)
+        t.query_one("#mv-comeco").value = "99"
+        t.query_one("#mv-adicionar").press()
+        await p.pause(.3)
+        confere("tui movimento: recusa hora errada", "18:30" in str(t.query_one("#status").render()))
+        if pasta:
+            a.save_screenshot(str(pasta / "tui-movimento.svg"))
+        n = len(t.regras)
+        t.query_one("#mv-tirar").press()
+        await p.pause(.5)
+        confere("tui movimento: tira regra", len(t.regras) == n - 1)
+        a.pop_screen()
+        await p.pause()
         a.push_screen(m.MeusPapeis())
         await p.pause()
         await p.pause()
@@ -459,8 +576,8 @@ async def tui():
 
 
 pasta = Path(sys.argv[2]) if len(sys.argv) > 2 else None
-if sys.argv[1] in ("app", "papeis"):
-    {"app": app, "papeis": papeis}[sys.argv[1]](pasta)
+if sys.argv[1] in ("app", "papeis", "movimento"):
+    {"app": app, "papeis": papeis, "movimento": movimento}[sys.argv[1]](pasta)
 else:
     import asyncio
     asyncio.run(tui())

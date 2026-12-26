@@ -1,0 +1,390 @@
+#!/usr/bin/env python3
+"""sidera-papel-vivo — anima o papel da Vésper numa camada atrás das janelas e dos widgets.
+
+Só roda com a animação ligada (Sidera → Papéis da Vésper → Movimento). Para de desenhar com janela cobrindo a tela,
+tela cheia, tela bloqueada e, se a pessoa quiser, na bateria. Avisado pelo compositor: nada é consultado de tempo em tempo.
+"""
+import ctypes
+import json
+import math
+import os
+import random
+import signal
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+ctypes.CDLL("libgtk4-layer-shell.so.0", mode=ctypes.RTLD_GLOBAL)       # tem de vir antes do Wayland
+import gi  # noqa: E402
+
+for nome, versao in (("Gtk", "4.0"), ("Gdk", "4.0"), ("Graphene", "1.0"), ("Gtk4LayerShell", "1.0")):
+    gi.require_version(nome, versao)
+import cairo  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
+from gi.repository import Gtk4LayerShell as LS  # noqa: E402
+
+import sidera_comum as sc  # noqa: E402
+import sidera_papeis as sp  # noqa: E402
+import sidera_papeis_vivo as spv  # noqa: E402
+
+LIBC = ctypes.CDLL(None)
+RESPIRO = 4.2                                           # segundos; o mesmo ritmo da companheira
+PONTOS = [(x / 23, y / 13) for x in range(24) for y in range(14)]
+
+
+def textura(im) -> Gdk.Texture:
+    im = im.convert("RGBA")
+    return Gdk.MemoryTexture.new(im.width, im.height, Gdk.MemoryFormat.R8G8B8A8, GLib.Bytes.new(im.tobytes()), im.width * 4)
+
+
+def ret(x, y, w, h):
+    return Graphene.Rect().init(x, y, w, h)
+
+
+class Desenho(Gtk.Widget):
+    """As partes da cena. As contas são em pixels do monitor; a escala da tela entra uma vez só."""
+
+    def __init__(self):
+        super().__init__(hexpand=True, vexpand=True)
+        self.partes, self.W, self.t, self.nova = [], 1, 0.0, 0.0
+        self.pisca = 3.0
+
+    def por(self, partes, W):
+        self.partes, self.W, self.t, self.nova = partes, W, 0.0, 0.0
+        self.pisca = random.uniform(2, 5)
+        self.queue_draw()
+
+    def andar(self, dt: float):
+        self.t += dt
+        if self.t > self.pisca + .14:
+            self.pisca = self.t + (.22 if random.random() < .15 else random.uniform(3, 7.5))        # às vezes, duas seguidas
+        self.queue_draw()
+
+    def do_snapshot(self, sn):
+        k, t = self.get_width() / self.W, self.t
+        sn.scale(k, k)
+        for p in self.partes:
+            tipo = p["parte"]
+            if tipo == "parada":
+                sn.append_texture(p["tex"], p["onde"])
+            elif tipo == "estrelas":
+                for tex, onde, periodo, forca, fase in p["lista"]:
+                    a = 1 - forca * max(0.0, math.sin(max(0.0, t - fase) * math.tau / periodo)) ** 2 if t > fase else 1
+                    sn.push_opacity(round(a, 2))
+                    sn.append_texture(tex, onde)
+                    sn.pop()
+            elif tipo == "vesper":
+                f = 1 + .008 * (1 - math.cos(t * math.tau / RESPIRO)) / 2
+                (ax, ay) = p["apoio"]
+                sn.save()
+                sn.translate(Graphene.Point().init(ax, ay))
+                sn.scale(1 + (f - 1) * .4, f)
+                sn.translate(Graphene.Point().init(-ax, -ay))
+                sn.append_texture(p["fechada"] if p["fechada"] and self.pisca <= t < self.pisca + .14 else p["tex"], p["onde"])
+                sn.restore()
+            else:
+                H = self.get_height() / k
+                entra = min(1, t / 4) if p["nova"] else 1
+                for x, y, r, a, g, sobe, lado, periodo, fase in p["lista"]:
+                    yy = (y + r - sobe * t) % (H + 2 * r) - r
+                    xx = x + lado * (math.sin(fase + t * math.tau / periodo) - math.sin(fase))
+                    brilho = 1 - .35 * (1 - math.cos(t * math.tau / periodo)) / 2
+                    sn.push_opacity(a * entra * brilho)
+                    sn.append_texture(p["tex"][g], ret(xx - r, yy - r, 2 * r, 2 * r))
+                    sn.pop()
+
+
+class Tela:
+    """Um monitor: a janela na camada de fundo e o que ela mostra."""
+
+    def __init__(self, vivo, monitor):
+        self.vivo, self.monitor, self.nome = vivo, monitor, monitor.get_connector()
+        self.arquivo, self.pedido, self.coberta = None, 0, False
+        self.pronta = self.montando = False
+        self.desenho = Desenho()
+        w = self.janela = Gtk.Window(child=self.desenho, decorated=False)
+        w.add_css_class("papel-vivo")
+        LS.init_for_window(w)
+        LS.set_namespace(w, "sidera-papel-vivo")
+        LS.set_layer(w, LS.Layer.BACKGROUND)            # acima do papel do Noctalia, abaixo dos widgets
+        LS.set_monitor(w, monitor)
+        LS.set_exclusive_zone(w, -1)
+        LS.set_keyboard_mode(w, LS.KeyboardMode.NONE)
+        for lado in (LS.Edge.TOP, LS.Edge.BOTTOM, LS.Edge.LEFT, LS.Edge.RIGHT):
+            LS.set_anchor(w, lado, True)
+        w.connect("map", lambda *_: w.get_surface().set_input_region(cairo.Region()))      # o clique passa direto
+
+    def conferir(self):
+        """Mostra a cena do papel que está no monitor; se for outro papel, some."""
+        ok, arq = sc.nmsg("wallpaper-get", self.nome)
+        arq = arq.strip() if ok else ""
+        nivel = self.vivo.conf["nivel"]
+        if (arq, nivel) == self.arquivo:
+            return
+        primeira = self.arquivo is None
+        self.arquivo, self.pronta = (arq, nivel), False
+        self.pedido += 1
+        n = self.pedido
+        self.janela.set_visible(False)                  # deixa ver a transição do Noctalia
+        projeto = sp._conf()["projetos"].get(arq)
+        if not projeto or nivel == "parado":
+            self.montando = False
+            return self.vivo.avaliar()
+        self.montando = True
+        tam = next((t[1:] for t in sp.telas() if t[0] == self.nome), None)
+        if not tam:
+            return
+        comeco = time.monotonic()
+
+        def montar():
+            try:
+                partes = spv.cena(projeto, *tam, nivel)
+            except Exception as e:                       # noqa: BLE001 — arte ou imagem que sumiu: fica o papel parado
+                print(f"sidera-papel-vivo: {e}", file=sys.stderr)
+                self.montando = False
+                GLib.idle_add(lambda: self.vivo.avaliar() and False)
+                return
+            espera = 0 if primeira else max(0, 2.2 - (time.monotonic() - comeco))
+            GLib.timeout_add(int(espera * 1000), lambda: self.mostrar(n, partes, tam[0]) and False)
+        threading.Thread(target=montar, daemon=True).start()
+
+    def mostrar(self, n, partes, W):
+        if n != self.pedido:
+            return
+        for p in partes:
+            if p["parte"] in ("parada", "vesper"):
+                im = p.pop("im")
+                p["tex"], p["onde"] = textura(im), ret(p["x"], p["y"], im.width, im.height)
+                if p["parte"] == "vesper":
+                    fechada = p.pop("pisca")
+                    p["fechada"] = textura(fechada) if fechada else None
+            elif p["parte"] == "estrelas":
+                p["lista"] = [(textura(im), ret(x, y, im.width, im.height), *resto) for im, x, y, *resto in p["lista"]]
+            else:
+                p["tex"] = {g: textura(im) for g, im in p.pop("graos").items()}
+        self.desenho.por(partes, W)
+        self.pronta, self.montando = True, False
+        self.janela.present()
+        GLib.timeout_add(1000, lambda: LIBC.malloc_trim(0) and False)      # devolve ao sistema o que a montagem usou
+        self.vivo.avaliar()
+
+
+class Vivo:
+    def __init__(self):
+        self.conf = spv.conf()
+        self.telas: dict[str, Tela] = {}
+        self.janelas: list[dict] = []
+        self.saidas: list[dict] = []
+        self.dono_papel = None
+        self.bloqueada = self.bateria = False
+        self.relogio = self.releitura = 0
+        self.antes = 0.0
+        self.frase = ""
+        css = Gtk.CssProvider()
+        css.load_from_string("window.papel-vivo { background: transparent; }")
+        self.tela_gdk = Gdk.Display.get_default()
+        Gtk.StyleContext.add_provider_for_display(self.tela_gdk, css, 600)
+        self.monitores = self.tela_gdk.get_monitors()
+        self.monitores.connect("items-changed", lambda *_: self.ver_monitores())
+        sp.CONF.parent.mkdir(parents=True, exist_ok=True)
+        estado = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "noctalia"
+        self.vigias = []
+        for pasta, nomes in ((sp.CONF.parent, {sp.CONF.name}), (estado, {"settings.toml"})):
+            m = Gio.File.new_for_path(str(pasta)).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+            m.connect("changed", lambda _m, a, b, _e, ns=nomes: ({a.get_basename(), b and b.get_basename()} & ns) and self.reler_logo())
+            self.vigias.append(m)
+        self.ver_bateria()
+        self.ver_bloqueio()
+        self.ouvir()
+        self.ver_monitores()
+
+    # ---- avisos de fora
+    def ouvir(self):
+        """Janelas, monitores e camadas, pelo Umbriel."""
+        self.fonte = subprocess.Popen(["umbriel", "subscribe", "windows,outputs,layers"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+        def ler():
+            for linha in self.fonte.stdout:
+                try:
+                    d = json.loads(linha)
+                except ValueError:
+                    continue
+                GLib.idle_add(lambda d=d: self.evento(d) and False)
+            GLib.idle_add(lambda: sair(1))              # o compositor saiu: o systemd decide se volta
+        threading.Thread(target=ler, daemon=True).start()
+
+    def evento(self, d: dict):
+        if d.get("event") == "windows":
+            self.janelas = d.get("data") or []
+        elif d.get("event") == "outputs":
+            self.saidas = d.get("data") or []
+        elif d.get("event") == "layers":
+            donos = {(c.get("output"), c.get("pid")) for c in d.get("data") or [] if c.get("namespace") == "noctalia-wallpaper"}
+            if self.dono_papel and donos and donos != self.dono_papel:     # o Noctalia reabriu: o papel novo ficou na nossa frente
+                for t in self.telas.values():
+                    t.arquivo = None
+                self.reler_logo()
+            self.dono_papel = donos or self.dono_papel
+        self.avaliar()
+
+    def ver_bateria(self):
+        if "SIDERA_VIVO_BATERIA" in os.environ:         # testes: um arquivo no lugar da bateria
+            arq = Gio.File.new_for_path(os.environ["SIDERA_VIVO_BATERIA"])
+            self.vigia_bateria = arq.monitor_file(Gio.FileMonitorFlags.NONE, None)
+
+            def leu(*_):
+                self.bateria = arq.query_exists(None)
+                self.avaliar()
+            self.vigia_bateria.connect("changed", leu)
+            return leu()
+        try:
+            self.energia = Gio.DBusProxy.new_for_bus_sync(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, None, "org.freedesktop.UPower",
+                                                          "/org/freedesktop/UPower", "org.freedesktop.UPower", None)
+        except GLib.Error:
+            return
+
+        def mudou(*_):
+            v = self.energia.get_cached_property("OnBattery")
+            self.bateria = bool(v and v.unpack())
+            self.avaliar()
+        self.energia.connect("g-properties-changed", mudou)
+        mudou()
+
+    def ver_bloqueio(self):
+        """O logind avisa que mudou; quem diz se está bloqueada é o Noctalia (a marca do logind pode ficar presa)."""
+        try:
+            def proxy(caminho, parte):
+                return Gio.DBusProxy.new_for_bus_sync(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, None, "org.freedesktop.login1",
+                                                      f"/org/freedesktop/login1{caminho}", f"org.freedesktop.login1.{parte}", None)
+            ident = proxy("/session/auto", "Session").get_cached_property("Id")        # os avisos saem do endereço definitivo, não do "auto"
+            if not ident:
+                return
+            sessao = proxy(proxy("", "Manager").call_sync("GetSession", GLib.Variant("(s)", (ident.unpack(),)), 0, 2000, None).unpack()[0]
+                           .removeprefix("/org/freedesktop/login1"), "Session")
+        except GLib.Error:
+            return
+
+        def conferir():
+            ok, s = sc.nmsg("status")
+            try:
+                self.bloqueada = ok and bool(json.loads(s).get("locked"))
+            except ValueError:
+                self.bloqueada = False
+            self.avaliar()
+            return False
+
+        def mudou(*_):
+            for espera in (50, 1500):                    # o aviso pode chegar antes de o Noctalia terminar de travar ou abrir
+                GLib.timeout_add(espera, conferir)
+        sessao.connect("g-properties-changed", mudou)
+        self.sessao = sessao
+        mudou()
+
+    def ver_monitores(self):
+        agora = {m.get_connector(): m for m in (self.monitores.get_item(i) for i in range(self.monitores.get_n_items())) if m and m.get_connector()}
+        for nome in [n for n in self.telas if n not in agora or self.telas[n].monitor is not agora[n]]:
+            self.telas.pop(nome).janela.destroy()
+        for nome, m in agora.items():
+            if nome not in self.telas:
+                self.telas[nome] = Tela(self, m)
+        self.reler_logo()
+
+    def reler_logo(self):
+        if self.releitura:
+            GLib.source_remove(self.releitura)
+
+        def agora():
+            self.releitura = 0
+            self.conf = spv.conf()
+            if self.conf["nivel"] == "parado":
+                return sair(0)
+            if not sc.nmsg("wallpaper-get")[0]:         # começo da sessão: o Noctalia ainda não subiu
+                self.releitura = GLib.timeout_add(2000, agora)
+                return False
+            for t in self.telas.values():
+                t.conferir()
+            self.avaliar()
+            return False
+        self.releitura = GLib.timeout_add(250, agora)
+
+    # ---- andar ou parar
+    def coberta(self, nome: str) -> bool:
+        """Uma janela em tela cheia, ou as janelas à vista, tampam o monitor (fora a barra)."""
+        s = next((s for s in self.saidas if s.get("name") == nome), None)
+        js = [j for j in self.janelas if j.get("output") == nome and j.get("visible") and not j.get("minimized")]
+        if any(j.get("fullscreen") for j in js):
+            return True
+        if not s or not js:
+            return False
+        u, p = s["usable_area"], s.get("position", {"x": 0, "y": 0})
+        fora = 0
+        for fx, fy in PONTOS:
+            x, y = u["x"] + 1 + fx * (u["width"] - 2), u["y"] + 1 + fy * (u["height"] - 2)
+            fora += not any(j["x"] - p["x"] <= x <= j["x"] - p["x"] + j["w"] and j["y"] - p["y"] <= y <= j["y"] - p["y"] + j["h"] for j in js)
+        return fora <= len(PONTOS) * .3 and self.so_bordas(js, u, p)
+
+    @staticmethod
+    def so_bordas(js, u, p) -> bool:
+        """Só sobra o respiro entre as janelas e a borda (até 24 pixels de cada lado)."""
+        for fx, fy in PONTOS:
+            x, y = u["x"] + 24 + fx * (u["width"] - 48), u["y"] + 24 + fy * (u["height"] - 48)
+            if not any(j["x"] - p["x"] - 8 <= x <= j["x"] - p["x"] + j["w"] + 8 and j["y"] - p["y"] - 8 <= y <= j["y"] - p["y"] + j["h"] + 8 for j in js):
+                return False
+        return True
+
+    def avaliar(self):
+        prontas = [t for t in self.telas.values() if t.pronta]
+        for t in self.telas.values():
+            t.coberta = self.coberta(t.nome)
+        motivo = ("montando a cena" if not prontas and any(t.montando for t in self.telas.values()) else "o papel de agora não é um dos montados aqui" if not prontas else "a tela está bloqueada" if self.bloqueada
+                  else "na bateria" if self.bateria and self.conf["bateria"] == "parar" else "há janela cobrindo a tela" if all(t.coberta for t in prontas) else "")
+        if motivo and self.relogio:
+            GLib.source_remove(self.relogio)
+            self.relogio = 0
+        elif not motivo and not self.relogio:
+            self.antes = time.monotonic()
+            self.relogio = GLib.timeout_add(1000 // spv.QUADROS[self.conf["nivel"]], self.quadro)
+        self.anotar(f"Parada: {motivo}." if motivo else "Animando agora.")
+
+    def quadro(self):
+        agora = time.monotonic()
+        dt, self.antes = min(agora - self.antes, .2), agora
+        for t in self.telas.values():
+            if t.pronta and not t.coberta:
+                t.desenho.andar(dt)
+        return True
+
+    def anotar(self, frase: str):
+        if frase != self.frase:
+            self.frase = frase
+            tmp = spv.ESTADO.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"frase": frase, "pid": os.getpid()}, ensure_ascii=False))
+            tmp.replace(spv.ESTADO)
+
+
+laco = GLib.MainLoop()
+vivo = None
+codigo = 0
+
+
+def sair(c: int = 0):
+    global codigo
+    codigo = c
+    laco.quit()
+    return False
+
+
+if __name__ == "__main__":
+    if spv.conf()["nivel"] == "parado":
+        sys.exit(0)
+    if not Gtk.init_check() or not LS.is_supported():
+        sys.exit("sidera-papel-vivo: esta sessão não aceita camadas (layer-shell)")
+    for s in (signal.SIGTERM, signal.SIGINT):
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, s, sair)
+    vivo = Vivo()
+    laco.run()
+    vivo.fonte.terminate()
+    spv.ESTADO.unlink(missing_ok=True)
+    sys.exit(codigo)

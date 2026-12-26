@@ -4,7 +4,9 @@ Um projeto é {"nome", "camadas": [...]} na base 1600x900 de papeis/modelos.json
 Só usa os DESENHOS dela (pasta de arte): nada do serviço, da IA ou do aplicativo da Vésper.
 """
 import collections
+import contextlib
 import copy
+import fcntl
 import functools
 import hashlib
 import json
@@ -26,7 +28,19 @@ AREA = _LOCAL / "sidera" / "papeis"                     # imagens aplicadas na �
 CENARIOS = (sc.DADOS / "papeis" / "cenarios", _LOCAL / "sidera" / "cenarios")
 CELULAR = (1080, 2400)
 MARCAS = {"completa": "Símbolo e nome", "simbolo": "Só o símbolo"}        # papeis/marca/*.webp: o SVG oficial sem o fundo
-_trava = threading.Lock()
+_so_um = threading.Lock()
+
+
+@contextlib.contextmanager
+def _trava():
+    """Uma escrita por vez em papeis.json, entre as linhas de execução e entre os processos (app, terminal, troca automática)."""
+    with _so_um:
+        CONF.parent.mkdir(parents=True, exist_ok=True)
+        with open(CONF.with_suffix(".trava"), "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            yield
+
+
 _guardadas: collections.OrderedDict = collections.OrderedDict()   # camadas já desenhadas, só em tamanho de prévia
 
 
@@ -125,6 +139,16 @@ def _img(p: Path):
     return _abrir(str(p), p.stat().st_mtime_ns)
 
 
+def piscada(camada: dict) -> str | None:
+    """O rosto de olhos fechados da expressão, se foi desenhado."""
+    cara, raiz = camada.get("expressao", "neutra"), pasta_arte()
+    r = catalogo()["rostos"].get(cara)
+    if r is None or camada.get("versao") == "chibi":
+        return None
+    rel = r.get("piscando") or (f"rostos/{cara}__piscando.webp" if Path(r.get("base", "")).stem == cara else "")
+    return rel if rel and (raiz / "camadas" / rel).is_file() else None
+
+
 def figura(camada: dict):
     """A Vésper da camada no tamanho original: corpo, UM rosto e acessórios, sem deslocar nada."""
     raiz, cat = pasta_arte(), catalogo()
@@ -141,7 +165,9 @@ def figura(camada: dict):
     if cara not in cat["rostos"]:
         raise FileNotFoundError(f"a expressão “{cara}” não está na arte da Vésper")
     pecas = [corpo_da({"roupa": roupa, "cabelo": camada.get("cabelo")}, cat)]
-    if cara != "neutra":
+    if camada.get("pisca"):                             # olhos fechados, só na animação
+        pecas.append(piscada(camada))
+    elif cara != "neutra":
         pecas.append(cat["rostos"][cara]["base"])
     pecas += [cat["acessorios"][a]["arquivo"] for a in acessorios_da(camada, cat)]
     ela = _img(raiz / "camadas" / pecas[0]).copy()
@@ -297,7 +323,8 @@ def _degrade(cr, cores, meio, H):
     cr.paint()
 
 
-def _ceu(c: dict, q: Quadro):
+def _ceu(c: dict, q: Quadro, piscam: list | None = None):
+    """Com `piscam`, as estrelas mais vivas não são pintadas: vão para a lista, em pixels da tela, para a animação."""
     import cairo
     s, cr = _superficie(q.W, q.H)
     _degrade(cr, c["cores"], .6, q.H)
@@ -327,11 +354,19 @@ def _ceu(c: dict, q: Quadro):
     cheio = (1 + 2 * folga_x / BASE[0]) * (1 + 2 * folga_y / BASE[1])
     for _ in range(round(c.get("estrelas", 200) * cheio)):
         x, y = al.uniform(-folga_x, BASE[0] + folga_x), al.uniform(-folga_y, BASE[1] + folga_y)
-        cr.set_source_rgba(*_rgb(cor), al.uniform(.3, .95))
-        cr.arc(x, y, al.choice((.8, .8, 1, 1, 1.3, 1.3, 1.8, 2.4)), 0, math.tau)
+        a, r = al.uniform(.3, .95), al.choice((.8, .8, 1, 1, 1.3, 1.3, 1.8, 2.4))
+        if piscam is not None and r >= 1.8 and len(piscam) < 60:
+            piscam.append(("ponto", *cr.user_to_device(x, y), r * k, cor, a))
+            continue
+        cr.set_source_rgba(*_rgb(cor), a)
+        cr.arc(x, y, r, 0, math.tau)
         cr.fill()
     for _ in range(9 if c.get("estrelas", 200) else 0):
-        _estrela4(cr, al.uniform(150, 1550), al.uniform(35, 520), al.choice((7, 7, 10, 14)), cor, .9)
+        x, y, r = al.uniform(150, 1550), al.uniform(35, 520), al.choice((7, 7, 10, 14))
+        if piscam is not None:
+            piscam.append(("estrela", *cr.user_to_device(x, y), r * k, cor, .9))
+            continue
+        _estrela4(cr, x, y, r, cor, .9)
     return _granular(_pil(s).convert("RGB"), c.get("semente", 1)).convert("RGBA")
 
 
@@ -376,18 +411,24 @@ def _marca_arquivo(c: dict) -> Path:
     return p
 
 
+def graos(c: dict) -> list[tuple[float, float, float, float, bool]]:
+    """(x, y, raio, força, grande) de cada ponto da poeira, na base 1600x900."""
+    al, n, r = random.Random(c.get("semente", 1)), c.get("quantidade", 70), []
+    for i in range(n):
+        grande = i < n // 9
+        x, y = al.uniform(0, BASE[0]), BASE[1] * (1 - al.random() ** 1.5)       # mais embaixo que em cima
+        r.append((x, y, *((al.uniform(28, 70), al.uniform(.05, .14)) if grande else (al.uniform(2, 7), al.uniform(.35, .9))), grande))
+    return r
+
+
 def _poeira(c: dict, q: Quadro):
     """Pontos de luz macios e alguns brilhos grandes e fracos, espalhados pela tela."""
     import cairo
     s, cr = _superficie(q.W, q.H)
     cr.scale(q.W / BASE[0], q.H / BASE[1])
     ax, ay = q.fundo * BASE[0] / q.W, q.fundo * BASE[1] / q.H       # desfaz o esticado: os pontos continuam redondos
-    al, cor = random.Random(c.get("semente", 1)), _rgb(c.get("cor", "#ffe3a3"))
-    n = c.get("quantidade", 70)
-    for i in range(n):
-        grande = i < n // 9
-        x, y = al.uniform(0, BASE[0]), BASE[1] * (1 - al.random() ** 1.5)       # mais embaixo que em cima
-        r, a = (al.uniform(28, 70), al.uniform(.05, .14)) if grande else (al.uniform(2, 7), al.uniform(.35, .9))
+    cor = _rgb(c.get("cor", "#ffe3a3"))
+    for x, y, r, a, grande in graos(c):
         cr.save()
         cr.translate(x, y)
         cr.scale(r * ax, r * ay)
@@ -679,7 +720,7 @@ def _conf() -> dict:
         d = json.loads(CONF.read_text())
     except (OSError, json.JSONDecodeError):
         d = {}
-    return {"trocas": {}, "anterior": {}, "bloqueio_anterior": {}} | (d if isinstance(d, dict) else {})
+    return {"trocas": {}, "anterior": {}, "bloqueio_anterior": {}, "projetos": {}, "animacao": "parado", "bateria": "parar", "troca": {}} | (d if isinstance(d, dict) else {})
 
 
 def _gravar(d: dict) -> None:
@@ -727,14 +768,14 @@ def escolhas(ident: str) -> dict:
 
 def trocar(ident: str, **novos) -> None:
     """Guarda a troca num modelo. O modelo original não muda."""
-    with _trava:
+    with _trava():
         d = _conf()
         d["trocas"].setdefault(ident, {}).update(novos)
         _gravar(d)
 
 
 def restaurar(ident: str) -> None:
-    with _trava:
+    with _trava():
         d = _conf()
         d["trocas"].pop(ident, None)
         _gravar(d)
@@ -831,7 +872,7 @@ def _por(saida: str, arq: str) -> tuple[bool, str]:
 def _limpar(d: dict) -> None:
     """Apaga da pasta AREA (só imagens feitas aqui) o que não está em uso nem guardado para voltar."""
     usados = set(d["anterior"].values()) | set(_papeis_agora([n for n, *_ in telas()]).values())
-    usados |= {d["bloqueio_anterior"].get("wallpaper"), sc.cfg_get("lockscreen.wallpaper")}
+    usados |= {d["bloqueio_anterior"].get("wallpaper"), sc.cfg_get("lockscreen.wallpaper"), *(d["troca"].get("antes") or {}).values()}
     guardados = ""                                      # "Meu atual" do bloqueio e os perfis também podem apontar para cá
     for arq in [sc.BLOQUEIO_CONF, *(p for p in (sc.CFG / "sidera" / "perfis").rglob("*") if p.is_file())]:
         try:
@@ -841,10 +882,14 @@ def _limpar(d: dict) -> None:
     for p in AREA.glob("*.png"):
         if str(p) not in usados and p.name not in guardados:
             p.unlink(missing_ok=True)
+    sobra = [a for a in d["projetos"] if not Path(a).is_file()]
+    if sobra:
+        d["projetos"] = {a: p for a, p in d["projetos"].items() if a not in sobra}
+        _gravar(d)
 
 
-def usar(qual, saida: str = "") -> sc.Resultado:
-    """Monta na resolução de cada monitor e aplica pelo Noctalia. saida "" = todos."""
+def usar(qual, saida: str = "", sozinho: bool = False) -> sc.Resultado:
+    """Monta na resolução de cada monitor e aplica pelo Noctalia. saida "" = todos. sozinho = troca automática (sem commit)."""
     ligadas = telas()
     alvo = [t for t in ligadas if not saida or t[0] == saida]
     if not alvo:
@@ -859,7 +904,7 @@ def usar(qual, saida: str = "") -> sc.Resultado:
             prontos[nome] = str(arq)
     except (OSError, ValueError, ImportError) as e:
         return False, f"não consegui montar: {e}"
-    with _trava:
+    with _trava():
         antes = _papeis_agora([n for n, *_ in ligadas])
         if not antes:
             return False, "não consegui ler o papel de parede atual; nada foi mudado"
@@ -869,11 +914,14 @@ def usar(qual, saida: str = "") -> sc.Resultado:
             if not ok:
                 _repor(antes)
                 return False, f"o Noctalia recusou: {out}. Voltei ao que estava."
+        d = _conf()
+        d["projetos"] |= {a: {k: v for k, v in p.items() if k != "id"} for a in prontos.values()}      # a animação lê daqui
         if any(antes.get(n) != a for n, a in prontos.items()):
-            d = _conf()
             d["anterior"] = antes
-            _gravar(d)
-            _limpar(d)
+        _gravar(d)
+        _limpar(d)
+    if sozinho:
+        return True, p["nome"]
     return True, sc.commit(f"Papel de parede da Vésper: {p['nome']}")
 
 
@@ -892,7 +940,7 @@ def pode_voltar() -> bool:
 
 def voltar() -> sc.Resultado:
     """Devolve o papel que estava antes. Usar de novo desfaz a volta."""
-    with _trava:
+    with _trava():
         d = _conf()
         ligadas = [n for n, *_ in telas()]
         alvo = {n: p for n, p in d["anterior"].items() if not n or n in ligadas}
@@ -937,7 +985,7 @@ def usar_bloqueio(qual) -> sc.Resultado:
             _salvar(montar(p, W, H), arq)
     except (OSError, ValueError, ImportError) as e:
         return False, f"não consegui montar: {e}"
-    with _trava:
+    with _trava():
         antes = _bloqueio_agora()
         if antes is None:
             return False, "não consegui ler o fundo do bloqueio; nada foi mudado"
@@ -965,7 +1013,7 @@ def pode_voltar_bloqueio() -> bool:
 
 def voltar_bloqueio() -> sc.Resultado:
     """Devolve o fundo que o bloqueio tinha. Usar de novo desfaz a volta."""
-    with _trava:
+    with _trava():
         d = _conf()
         if not d["bloqueio_anterior"]:
             return False, "não há fundo de bloqueio anterior guardado"

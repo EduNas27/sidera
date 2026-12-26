@@ -30,6 +30,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango  # noqa: E40
 
 import sidera_papeis as sp
 import sidera_papeis_livre as spl
+import sidera_papeis_troca as spt  # noqa: E402
+import sidera_papeis_vivo as spv  # noqa: E402
 import sidera_comum as sc  # noqa: E402
 
 APP_ID = "local.sidera.Ajustes"
@@ -1335,11 +1337,12 @@ class PapeisVesper(Secao):
     GRUPOS = ("papeis_vesper",)
     LARGURA = 1180
     DICA = "Use um modelo pronto, monte o seu por camadas ou reabra um que você guardou."
-    ABAS = (("modelos", "Modelos"), ("livre", "Livre"), ("meus", "Meus"))
+    ABAS = (("modelos", "Modelos"), ("livre", "Livre"), ("meus", "Meus"), ("movimento", "Movimento"))
     escolhido = None
     aba = "modelos"
     edicao: "spl.Edicao | None" = None
     _fontes: list[str] = []
+    relogio_estado = 0                                  # só com a aba Movimento à vista
     cobre = 0                                           # tracejado do Livre: área de trabalho, bloqueio ou nada
 
     def fontes(self) -> list[str]:
@@ -1347,7 +1350,7 @@ class PapeisVesper(Secao):
         return self._fontes
 
     def rolar_ate(self, chave: str):
-        alvo = {"papeis_livre": "livre", "papeis_meus": "meus", "papeis_vesper": "modelos"}.get(chave)
+        alvo = {"papeis_movimento": "movimento", "papeis_livre": "livre", "papeis_meus": "meus", "papeis_vesper": "modelos"}.get(chave)
         if alvo:
             self.abrir_aba(alvo)
 
@@ -1376,7 +1379,7 @@ class PapeisVesper(Secao):
             self.folha.remove(f)
         self.quadros = {}
         self.ancoras = {"papeis_vesper": self.folha}
-        {"modelos": self.aba_modelos, "livre": self.aba_livre, "meus": self.aba_meus}[aba]()
+        {"modelos": self.aba_modelos, "livre": self.aba_livre, "meus": self.aba_meus, "movimento": self.aba_movimento}[aba]()
 
     # ---- Livre
     def aba_livre(self):
@@ -1410,6 +1413,92 @@ class PapeisVesper(Secao):
         d.set_close_response("nao")
         d.connect("response", lambda _d, r: r != "nao" and (r == "sim" and aberta.salvar(), abrir()))
         d.present(self.janela)
+
+    # ---- Movimento: animação e troca automática
+    def aba_movimento(self):
+        c = spv.conf()
+        g = Adw.PreferencesGroup(title="Animação", description="Uma camada atrás das janelas. Para com janela cobrindo a tela, tela cheia ou tela bloqueada.")
+        g.add(self.escolha("Movimento", spv.NIVEIS, c["nivel"], lambda v: self.executar(lambda: spv.mudar(nivel=v), depois=self.ver_estado),
+                             "Na completa ela respira e pisca, e a poeira sobe"))
+        g.add(self.escolha("Na bateria", spv.BATERIA, c["bateria"], lambda v: self.executar(lambda: spv.mudar(bateria=v), depois=self.ver_estado)))
+        self.l_vivo = Adw.ActionRow(title="Agora", css_classes=["property"])
+        g.add(self.l_vivo)
+        self.folha.append(g)
+        t = spt.conf()
+        g = Adw.PreferencesGroup(title="Troca automática", description="Se duas valerem juntas, vence a data, depois a roupa, depois o horário. "
+                                 "Se você trocar à mão, ela espera até a próxima mudança.")
+        self.l_troca = Adw.ActionRow(title="Agora", css_classes=["property"])
+        g.add(self.l_troca)
+        self.folha.append(g)
+        papeis = spt.papeis()
+        for tipo, dica in (("data", "O papel de um período, todo ano"), ("roupa", "O papel escolhido, com a roupa e o cabelo que ela estiver usando"), ("horario", "Cada papel vale até a hora do próximo")):
+            if tipo == "roupa" and not spt.comando_vesper():
+                continue
+            e = Adw.ExpanderRow(title=spt.NOMES[tipo], subtitle=dica, show_enable_switch=True, enable_expansion=t[tipo]["ligada"], expanded=t[tipo]["ligada"])
+            e.connect("notify::enable-expansion", lambda r, _p, k=tipo: self.regra(k, ligada=r.get_enable_expansion()))
+            if tipo == "roupa":
+                e.add_row(self.escolha("Papel", papeis, t[tipo]["qual"], lambda v: self.regra("roupa", qual=v)))
+            else:
+                self.linhas_regras(e, tipo, t[tipo]["regras"], papeis)
+            g.add(e)
+        self.ver_estado()
+
+    def linhas_regras(self, grupo: Adw.ExpanderRow, tipo: str, regras: list[dict], papeis: list):
+        campos = (("de", "de"), ("ate", "até")) if tipo == "data" else (("hora", "às"),)
+
+        def guardar(i, **novo):
+            self.regra(tipo, regras=[r | novo if j == i else r for j, r in enumerate(regras)], refazer=True)
+        for i, r in enumerate(regras):
+            linha = self.escolha("", papeis, r["qual"], lambda v, i=i: guardar(i, qual=v))
+            cx = caixa(False, espaco=6, valign=Gtk.Align.CENTER)
+            for chave, nome in campos:
+                campo = Gtk.Entry(text=r[chave], width_chars=5, max_width_chars=5, max_length=5, tooltip_text="Enter para guardar")
+                campo.connect("activate", lambda w, i=i, k=chave: guardar(i, **{k: w.get_text()}))
+                foco = Gtk.EventControllerFocus()
+                foco.connect("leave", lambda _f, w=campo, i=i, k=chave, era=r[chave]: w.get_text() != era and guardar(i, **{k: w.get_text()}))
+                campo.add_controller(foco)
+                cx.append(rotulo(nome, "dica"))
+                cx.append(campo)
+            linha.add_prefix(cx)
+            linha.add_suffix(PapelLivre.icone("user-trash-symbolic", "Tirar esta regra", lambda i=i: self.regra(tipo, regras=[x for j, x in enumerate(regras) if j != i], refazer=True)))
+            grupo.add_row(linha)
+        mais = Adw.ButtonRow(title="Adicionar período" if tipo == "data" else "Adicionar horário", start_icon_name="list-add-symbolic")
+        mais.connect("activated", lambda *_: self.regra(tipo, regras=[*regras, spt.nova(tipo, regras)], refazer=True))
+        grupo.add_row(mais)
+
+    @staticmethod
+    def escolha(titulo: str, opcoes: list, valor: str, ao_mudar, dica: str = "") -> Adw.ComboRow:
+        """Lista de (valor, nome). Um papel que sumiu aparece como “(apagado)”, sem trocar sozinho."""
+        if valor not in dict(opcoes):
+            opcoes = [*opcoes, (valor, "(apagado)")]
+        r = Adw.ComboRow(title=titulo, subtitle=dica, model=Gtk.StringList.new([n for _, n in opcoes]), selected=[v for v, _ in opcoes].index(valor))
+        r.connect("notify::selected", lambda w, _p: ao_mudar(opcoes[w.get_selected()][0]))
+        return r
+
+    def regra(self, tipo: str, refazer: bool = False, **novos):
+        def depois(_ok=True):
+            if self.aba == "movimento":
+                GLib.idle_add(lambda: self.abrir_aba("movimento") and False) if refazer else self.ver_estado()
+        self.executar(lambda: spt.mudar(tipo, **novos), depois=depois)
+
+    def ver_estado(self, _ok=True):
+        def por():
+            if self.aba == "movimento" and self.l_vivo.get_mapped():
+                self.l_vivo.set_subtitle(spv.estado())
+                self.l_troca.set_subtitle(spt.estado())
+                return True
+            return False
+        self.l_vivo.set_subtitle(spv.estado())
+        self.l_troca.set_subtitle(spt.estado())
+        if self.relogio_estado:
+            GLib.source_remove(self.relogio_estado)
+
+        def tique():
+            if por():
+                return True
+            type(self).relogio_estado = 0
+            return False
+        type(self).relogio_estado = GLib.timeout_add(1500, tique)
 
     # ---- Meus
     def aba_meus(self):

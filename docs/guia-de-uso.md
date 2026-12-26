@@ -248,6 +248,11 @@ diagnóstico**, na Galeria quando a pasta está vazia, na tela de boot, na capa 
 - **Meus:** o que você guardou com **Guardar em Meus**. Abra, renomeie, duplique, apague (com confirmação), use ou salve em PNG.
 - **Cabelo:** longo ou curto, em todas as roupas, nos modelos e no Livre.
 - **Usar no bloqueio:** põe o papel como fundo da tela de bloqueio. Relógio, senha e estilo continuam os mesmos; **Voltar bloqueio** devolve o fundo anterior. No Livre, escolha **Mostrar: bloqueio** para ver onde ficam o relógio e a senha.
+- **Movimento:** aba com a animação e a troca automática, as duas desligadas de fábrica.
+  - Animação **Leve** (estrelas piscando) ou **Completa** (ela também respira e pisca, e a poeira sobe). Só anima papéis aplicados por esta seção.
+    Para com janela cobrindo a tela, tela cheia, tela bloqueada e, se você deixar assim, na bateria.
+  - Troca automática **por data**, **junto com a roupa da Vésper** (só com a companheira instalada) ou **por horário**, nesta ordem de força.
+    Se você trocar à mão, o seu papel fica até a próxima mudança.
 - **Usar na área de trabalho:** em todos os monitores ou em um só. O bloqueio e o login não mudam.
 - **Voltar ao de antes:** devolve o papel anterior. Clicar de novo desfaz a volta.
 - **Sem borrar:** o desenho dela nunca é ampliado. Numa tela 4K ela aparece menor, e o app avisa.

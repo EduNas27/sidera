@@ -24,6 +24,8 @@ from textual.widgets import (Checkbox, Button, Footer, Input, Label, ListItem, L
 
 import sidera_papeis as sp
 import sidera_papeis_livre as spl
+import sidera_papeis_troca as spt
+import sidera_papeis_vivo as spv
 import sidera_comum as sc
 
 
@@ -160,6 +162,7 @@ class PapeisVesper(Sub):
             yield Button("Editar no modo livre", id="pv-livre", disabled=not self.modelos)
             yield Button("Continuar o que está no Livre", id="pv-continuar", disabled=not self.modelos)
             yield Button("Meus", id="pv-meus", disabled=not self.modelos)
+            yield Button("Movimento", id="pv-movimento", disabled=not self.modelos)
 
     @on(Button.Pressed, "#pv-livre")
     def livre(self):
@@ -172,6 +175,10 @@ class PapeisVesper(Sub):
     @on(Button.Pressed, "#pv-continuar")
     def continuar(self):
         self.app.push_screen(PapelLivre(spl.ultimo(*sp.telas()[0][1:])))
+
+    @on(Button.Pressed, "#pv-movimento")
+    def movimento(self):
+        self.app.push_screen(MovimentoPapeis())
 
     @on(Button.Pressed, "#pv-meus")
     def meus(self):
@@ -467,6 +474,82 @@ class PapelLivre(Sub):
     @on(Button.Pressed, "#pl-previa")
     def previa(self):
         ver_papel(self.app, self.alvo())
+
+
+class MovimentoPapeis(Sub):
+    """Animação e troca automática. A lógica está em sidera_papeis_vivo e sidera_papeis_troca."""
+    TITULO = "Papéis da Vésper: Movimento"
+
+    def compose_corpo(self):
+        c, t, papeis = spv.conf(), spt.conf(), [(n, k) for k, n in spt.papeis()]
+        yield Label("Animação: para com janela cobrindo a tela, tela cheia ou tela bloqueada.", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Select([(n, k) for k, n in spv.NIVEIS], value=c["nivel"], allow_blank=False, id="mv-nivel")
+            yield Select([(f"Na bateria: {n.lower()}", k) for k, n in spv.BATERIA], value=c["bateria"], allow_blank=False, id="mv-bateria")
+            yield Button("Aplicar", id="mv-animar", variant="primary")
+        yield Label("", id="mv-vivo", classes="dica")
+        yield Label("Troca automática: a data vence a roupa, que vence o horário.", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Button("", id="mv-data")
+            yield Button("", id="mv-horario")
+            if spt.comando_vesper():
+                yield Button("", id="mv-roupa")
+                yield Select(papeis, value=t["roupa"]["qual"] if t["roupa"]["qual"] in [k for _, k in papeis] else Select.NULL, prompt="Papel da roupa", id="mv-qual-roupa")
+        yield ListView(id="lista")
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="24/12 ou 18:30", id="mv-comeco")
+            yield Input(placeholder="até (só data)", id="mv-fim")
+            yield Select(papeis, prompt="Papel", id="mv-qual")
+            yield Button("Adicionar", id="mv-adicionar")
+            yield Button("Tirar", id="mv-tirar")
+        yield Label("", id="mv-troca", classes="dica")
+
+    async def on_mount(self):
+        await self.recarregar()
+        self.set_interval(2, self.estados)
+
+    def estados(self):
+        self.query_one("#mv-vivo", Label).update(f"Agora: {spv.estado()}")
+        self.query_one("#mv-troca", Label).update(f"Agora: {spt.estado()}")
+
+    async def recarregar(self):
+        c = spt.conf()
+        for k, nome in (("data", "Por data"), ("horario", "Por horário"), ("roupa", "Com a roupa dela")):
+            for b in self.query(f"#mv-{k}").results(Button):
+                b.label = f"{nome}: {'ligada' if c[k]['ligada'] else 'desligada'}"
+                b.variant = "primary" if c[k]["ligada"] else "default"
+        lv = self.query_one("#lista", ListView)
+        i = lv.index or 0
+        self.regras = spt.lista()
+        await lv.clear()
+        for _, _, frase in self.regras:
+            await lv.append(ListItem(Label(frase, markup=False)))
+        lv.index = min(i, len(self.regras) - 1) if self.regras else None
+        self.estados()
+
+    @on(Select.Changed, "#mv-qual-roupa")
+    def papel_da_roupa(self, ev):
+        if ev.value is not Select.NULL and ev.value != spt.conf()["roupa"]["qual"]:
+            self.status(spt.mudar("roupa", qual=ev.value))
+
+    @on(Button.Pressed)
+    async def botoes(self, ev):
+        k = (ev.button.id or "").removeprefix("mv-")
+        if k == "animar":
+            self.status(spv.mudar(nivel=self.query_one("#mv-nivel", Select).value, bateria=self.query_one("#mv-bateria", Select).value))
+        elif k in spt.NOMES:
+            self.status(spt.mudar(k, ligada=not spt.conf()[k]["ligada"]))
+        elif k == "adicionar":
+            qual = self.query_one("#mv-qual", Select).value
+            if qual is Select.NULL:
+                return self.status("escolha o papel da regra")
+            self.status(spt.adicionar(self.query_one("#mv-comeco", Input).value, self.query_one("#mv-fim", Input).value, qual))
+        elif k == "tirar":
+            i = self.indice()
+            if i is None or i >= len(self.regras):
+                return self.status("escolha uma regra na lista")
+            self.status(spt.tirar(*self.regras[i][:2]))
+        await self.recarregar()
 
 
 class MeusPapeis(Sub):
