@@ -16,6 +16,7 @@ Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no termin
 - [Arquivos (Luciole)](#arquivos-luciole)
 - [Vésper, a mascote](#vésper-a-mascote)
 - [Bloqueio Constelação](#bloqueio-constelação)
+- [Constelação, o monitor de sistema](#constelação-o-monitor-de-sistema)
 - [Perfis por notebook](#perfis-por-notebook)
 - [Desfazer e recuperar](#desfazer-e-recuperar)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
@@ -249,6 +250,19 @@ Se a tela não destravar: `Ctrl+Alt+F3`, entre com a sua conta e rode `loginctl 
 Para outro computador: `ferramentas/pacotes-galeria/gerar.sh` gera o `.rpm` (`sudo dnf install ./arquivo.rpm`)
 e a AppImage em `~/.local/opt/sidera-galeria`. A AppImage usa o GTK 4, o GStreamer e o glycin do sistema e
 avisa o que falta.
+
+## Constelação, o monitor de sistema
+
+`Ctrl+Shift+Esc`, "Constelação" no launcher, ou **App → Sistema → Constelação** (no menu do terminal, item "Constelação").
+No terminal: `constelacao terminal`.
+
+- **Visão geral:** o seu notebook por dentro, com a marca e o modelo de cada peça. Clique numa delas para ver o gráfico.
+- **Programas:** o que cada um usa, com pausar e encerrar.
+- **Histórico:** calor, processador, memória e bateria por hora, dia e semana.
+- **Hardware:** peças, saúde da bateria e do SSD, e relatório em texto.
+- **Registrar com a janela fechada** vem desligado. Ligado, guarda o histórico e avisa de calor, memória cheia e bateria baixa.
+
+Os logos nas peças são os que você escolheu em Sobre o sistema → Logos…; sem eles, aparece o nome da marca. Teclas e detalhes: [Constelação](../constelacao/README.md).
 
 ## Perfis por notebook
 

@@ -621,6 +621,11 @@ coloca() {
     fi
 }
 
+coloca_constelacao() {
+    if $DRY; then info "[dry-run] ${1#"$R"/} → $2"; return; fi
+    mkdir -p "$(dirname "$2")"; sed "s|@BIN@|$(esc_sub "$HOME/.local/bin/constelacao")|g" "$1" > "$2"
+}
+
 # O código das ferramentas é editado neste repositório (a fonte). Em ~/.local/bin ficam
 # links simbólicos para cá: o que muda aqui vale na próxima vez que a ferramenta abrir, e o
 # commit automático do app nunca copia código de volta (só grava configurações).
@@ -648,6 +653,11 @@ instala_ferramentas() {
     cmp -s "$R/aplicativos/sidera-sobre.desktop" "$d" || coloca aplicativos/sidera-sobre.desktop "$d"
     d="$HOME/.local/share/applications/sidera-galeria.desktop"
     cmp -s "$R/aplicativos/sidera-galeria.desktop" "$d" || coloca aplicativos/sidera-galeria.desktop "$d"
+    # Constelação, o monitor de sistema: entrada no menu e ícone (o RPM dele já traz os seus)
+    if [ -f "$R/constelacao/constelacao.py" ]; then
+        coloca_constelacao "$R/constelacao/aplicativos/local.sidera.Constelacao.desktop" "$HOME/.local/share/applications/local.sidera.Constelacao.desktop"
+        coloca_constelacao "$R/constelacao/aplicativos/local.sidera.Constelacao.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/local.sidera.Constelacao.svg"
+    fi
     # a Galeria aparece no "Abrir com" (não vira o app padrão)
     if tem update-desktop-database; then faz update-desktop-database "$HOME/.local/share/applications" || true; fi
     # página inicial do Firefox: links para paginas/nova-aba + pasta dados/ (não liga nada no Firefox)

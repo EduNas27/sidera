@@ -1285,6 +1285,33 @@ def listar_pontos(n: int = 15) -> str:
     return "\n".join(partes)
 
 
+# Constelação, o monitor de sistema (pasta constelacao/ deste repositório ou o pacote RPM)
+def constelacao_instalado() -> bool:
+    return any((p / "constelacao.py").is_file()
+               for p in (Path(__file__).resolve().parent.parent / "constelacao", Path("/usr/share/constelacao")))
+
+
+def _constelacao(*args: str) -> Resultado:
+    return run(str(Path(__file__).resolve().parent / "constelacao"), *args)
+
+
+def constelacao_abrir(terminal: bool = False) -> Resultado:
+    if not constelacao_instalado():
+        return False, "O Constelação não está instalado (pacote constelacao)."
+    prog = str(Path(__file__).resolve().parent / "constelacao")
+    abrir(*(["kitty", prog, "terminal"] if terminal else [prog]))
+    return True, "Constelação aberto" + (" no terminal." if terminal else ".")
+
+
+def constelacao_registro() -> bool:
+    """Se o serviço que guarda o histórico com a janela fechada está ligado."""
+    return constelacao_instalado() and _constelacao("registro")[1].strip() == "ligado"
+
+
+def constelacao_registrar(ligar: bool) -> Resultado:
+    return _constelacao("registro", "ligar" if ligar else "desligar")
+
+
 def abrir_btrfs_assistant() -> Resultado:
     if not tem_btrfs_assistant():
         return False, "Btrfs Assistant não instalado"
@@ -1398,6 +1425,7 @@ NOMES_TECLAS = {"comma": ",", "period": ".", "slash": "/", "space": "Espaço", "
 # Nomes amigáveis para as ações do Sidera (o resto mostra a ação crua).
 ACOES = [
     (r"sidera-launcher", "Launcher (rofi)"),
+    (r"bin/constelacao", "Constelação: monitor de sistema"),
     (r"sidera-ajuda", "Ajuda: lista de atalhos (com busca)"),
     (r"sidera-captura gravar", "Gravar a tela direto (de novo: para)"),
     (r"sidera-captura", "Captura: foto e vídeo da tela"),
@@ -3357,7 +3385,7 @@ if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] == "vigia":
 # ================================================================ ajuda de atalhos (Super+F1 / Super+?)
 # Gerada na hora a partir dos atalhos ATIVOS do Umbriel (pacote + Sidera): nunca escrita à mão.
 GRUPOS_AJUDA = [
-    ("Essenciais", r"sidera-|overview|control-center|settings-|cheatsheet|clipboard|window-switcher|show-desktop|desktop-widgets"),
+    ("Essenciais", r"sidera-|bin/constelacao|overview|control-center|settings-|cheatsheet|clipboard|window-switcher|show-desktop|desktop-widgets"),
     ("Janelas", r"^window-|^column-"),
     ("Áreas de trabalho", r"^workspace-"),
     ("Apps", r"^spawn (?!noctalia)"),
@@ -7071,6 +7099,9 @@ EXTRAS_BUSCA += [
     ("boot", "boot", "Sistema → Tela de boot",
      "boot tela de boot plymouth órbita vésper ligar inicialização animação initramfs senha do disco",
      "Mostra a Vésper ao ligar, desligar e pedir a senha do disco, ou volta à tela do sistema."),
+    ("constelacao", "constelacao", "Sistema → Constelação, o monitor de sistema",
+     "constelação monitor sistema gerenciador de tarefas processos programas cpu memória temperatura uso histórico avisos btop",
+     "Abre o monitor na janela ou no terminal e liga o histórico com a janela fechada."),
 ]
 
 

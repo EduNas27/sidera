@@ -769,6 +769,32 @@ class TelaBoot(Sub):
         self.run_worker(fazer, thread=True)
 
 
+class Constelacao(Sub):
+    TITULO = "Constelação, o monitor de sistema"
+
+    def compose_corpo(self):
+        tem, reg = sc.constelacao_instalado(), sc.constelacao_registro()
+        yield Label("Peças, programas, histórico e hardware, com a Vésper. Atalho: Ctrl+Shift+Esc." if tem
+                    else "Não está instalado (pacote constelacao).", classes="dica" if tem else "aviso")
+        with Horizontal(classes="botoes"):
+            yield Button("Abrir no terminal", id="cst-term", variant="primary", disabled=not tem)
+            yield Button("Abrir a janela", id="cst-janela", disabled=not tem)
+        yield Label(f"Registrar com a janela fechada: {'ligado' if reg else 'desligado'}. Guarda o histórico e avisa de calor, "
+                    "memória cheia e bateria baixa.", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Button("Desligar o registro" if reg else "Ligar o registro", id="cst-reg", disabled=not tem)
+
+    @on(Button.Pressed, "#cst-term, #cst-janela")
+    def abrir(self, ev: Button.Pressed):
+        self.status(sc.constelacao_abrir(ev.button.id == "cst-term"))
+
+    @on(Button.Pressed, "#cst-reg")
+    async def registrar(self):
+        r = sc.constelacao_registrar(not sc.constelacao_registro())
+        await self.recompose()
+        self.status(r)
+
+
 class ConfirmarPrevia(ModalScreen):
     """“Manter?” com contagem; Esc/Voltar ou o tempo acabar = valor anterior.
     Mesmo que o terminal feche, o vigia do sidera_comum volta sozinho no prazo."""
@@ -1327,7 +1353,7 @@ class FotoPerfil(Sub):
 
 
 _TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular, "bloqueio_estilo": BloqueioEstilo, "padroes": Padroes, "navegador": Navegador,
-                                 "sobre_sistema": SobreSistema, "avatar": FotoPerfil, "boot": TelaBoot}
+                                 "sobre_sistema": SobreSistema, "avatar": FotoPerfil, "boot": TelaBoot, "constelacao": Constelacao}
 
 
 def tela_do_grupo(grupo: str):
@@ -1858,6 +1884,7 @@ ITENS = [
     ("shell", "Shell: Vésper, fastfetch, Ctrl+L e prompt", tela_ajustes("shell")),
     ("navegador", "Navegador: página inicial do Firefox (fundo, avatar, ligar)", Navegador),
     ("", "Computador", None),
+    ("constelacao", "Constelação: o monitor de sistema", Constelacao),
     ("tela", "Tela: escala e tamanho da interface (com prévia)", Tela),
     ("luz", "Luz noturna", tela_ajustes("luz")),
     ("bloqueio_estilo", "Tela de bloqueio: estilo, Vésper e botões", BloqueioEstilo),

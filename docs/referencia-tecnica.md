@@ -27,6 +27,7 @@ ainda não muda pela interface.
 | `sidera_comum.py` | Toda a lógica: ler, aplicar, validar, desfazer, prévia, commit, perfis, diagnóstico. |
 | `sidera-app` | App GTK4/libadwaita: só telas, chama o `sidera_comum`. |
 | `sidera` | Menu no terminal (Textual): só telas, a mesma lógica. |
+| `constelacao` | Abre o Constelação, o monitor de sistema, da pasta `constelacao/` ou do pacote RPM. O app e a TUI usam `sc.constelacao_*`. |
 | Scripts | `sidera-launcher`, `sidera-rapido`, `sidera-captura`, `sidera-ajuda`, `sidera-widgets`, `sidera-rofi-*`. |
 | `sidera-galeria` | Galeria GTK4: miniaturas do cache do sistema (GnomeDesktop), fotos e GIFs pelo glycin, vídeo por GStreamer (`uridecodebin3` → `gtk4paintablesink`). Zoom no `Quadro` (desenho pela GPU); editor com `ffmpeg`, sempre em cópia; `--editar ARQUIVO` abre direto nele. Opções em `~/.config/sidera/galeria.json` (fora do repo), no app e na TUI. |
 

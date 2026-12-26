@@ -18,6 +18,7 @@ Uma página: os atalhos que mais se usa e as tarefas mais comuns pela interface.
 | `Super` (sozinha) | Janelas da área atual |
 | `Super+Espaço` ou mouse no canto superior esquerdo | Visão geral de todas as áreas |
 | `Super+I` | App Sidera (`Ctrl+F` busca qualquer opção) |
+| `Ctrl+Shift+Esc` | Constelação, o monitor de sistema |
 | `Super+A` | Central de controle |
 | `Super+D` | Mostrar a área de trabalho |
 | `Super+1` … `7` | Ir para a área 1 … 7 |

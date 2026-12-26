@@ -251,6 +251,7 @@ app aparece lá sem editar nada. A colinha fica em `~/Documentos/atalhos-sidera.
 | `Super+Espaço` | Visão geral de todas as áreas |
 | `Super+I` | App Sidera |
 | `Super+Shift+Enter` | Menu Sidera no terminal |
+| `Ctrl+Shift+Esc` | Constelação, o monitor de sistema |
 | `Super+F1` / `Super+?` | Ajuda: todos os atalhos, com busca |
 | `Super+A` | Central de controle |
 | `Super+D` | Mostrar a área de trabalho (ou os widgets; escolha no app) |
@@ -379,7 +380,7 @@ Aplicar e Desfazer. Como o terminal não recebe a tecla Super, em Atalhos a comb
 | `imagens/` | Papéis de parede, banner, GIF e avatar criados para o Sidera |
 | `sistema/` | Regra udev da bateria, ações do snapper no dnf, ajudante da digital e o autoconfig do Firefox (`sistema/firefox/`) |
 | `paginas/nova-aba/` | Página inicial do Firefox (HTML, CSS, JS e a fonte Outfit) |
-| `constelacao/` | Constelação, o monitor de sistema (programa à parte, com instalador próprio) |
+| `constelacao/` | Constelação, o monitor de sistema; também tem RPM próprio |
 | `pacotes.conf` | Nomes dos pacotes em cada distro |
 | `instalar.sh` / `sincronizar.sh` / `desinstalar.sh` | Instalação, cópia das configurações atuais para o repositório (nunca código) e desinstalação |
 
@@ -415,7 +416,8 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
-| 26/12/2026 | Constelação 0.1.0, o monitor de sistema do Sidera, em janela e no terminal, com a Vésper; RPM próprio. Ainda sem atalho nem entrada no app Sidera | `constelacao/instalar.sh`; depois, menu → Constelação | `constelacao/instalar.sh --remover` | dfb2181 | [janela](constelacao/capturas/janela-visao-geral.webp), [terminal](constelacao/capturas/terminal-visao-geral.webp) |
+| 26/12/2026 | Constelação 0.2.0: o desenho é o notebook de verdade, com a marca e o lugar de cada peça; atalho, entrada no app e na TUI, instalador e ISO | `Ctrl+Shift+Esc`; App → Sistema → Constelação; TUI → Constelação | `git revert` do commit | — | [janela](constelacao/capturas/janela-visao-geral.webp) |
+| 26/12/2026 | Constelação 0.1.0, o monitor de sistema do Sidera, em janela e no terminal, com a Vésper; RPM próprio | `constelacao/instalar.sh`; depois, menu → Constelação | `constelacao/instalar.sh --remover` | dfb2181 | [janela](constelacao/capturas/janela-visao-geral.webp), [terminal](constelacao/capturas/terminal-visao-geral.webp) |
 | 26/12/2026 | Banner do launcher com posição livre: arrastar a moldura para qualquer ponto, zoom pelos cantos, setas e + / − no teclado; na TUI, em % | App → Banner do launcher → Livre; TUI → Banner do launcher | `git revert` do commit | a718708 | [banner](docs/prints/2026-12-26-banner-livre.webp) |
 | 26/12/2026 | Apresentação do ecossistema em PDF 16:9 (19 telas): Sidera, Música, Galeria, Vésper, tela de boot, instalação e estado de cada peça | `ferramentas/guia-pdf/ecossistema.py` | `git revert` do commit | f98daf1 | [boot](docs/prints/2026-12-26-boot-ligar.webp) |
 | 26/12/2026 | Manual do Sidera Música no terminal em PDF (`SID-MUS-001`) e manual técnico 2.7, com o instalador completo, o Sidera Música e o `sm` | `docs/`; App → Ajuda | `git revert` do commit | ad5bbf7 | — |

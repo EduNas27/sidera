@@ -11,6 +11,8 @@ Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escol
 | `sidera-firefox` | A ligação da página inicial com o Firefox | Opcional |
 | `sidera-snapshots` | Snapshot antes e depois de cada `dnf` | Só com Btrfs e snapper prontos |
 
+O Constelação, o monitor de sistema, tem pacote próprio, recomendado pelo `sidera`: `constelacao/ferramentas/gerar-rpm.sh`. Instale o arquivo dele junto.
+
 A Sidera Galeria também tem [pacote próprio](guia-de-uso.md#sidera-galeria), para quem quer só ela.
 
 ## Gerar

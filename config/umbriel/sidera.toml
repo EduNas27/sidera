@@ -211,6 +211,7 @@ default_floating_size = { width = 0.6, height = 0.7 }
 "Mod+Shift+Return" = { action = "spawn kitty --class sidera-tui --title Sidera sh -c '$HOME/.local/bin/sidera'", repeat = false }
 "Mod+I"          = { action = "spawn sh -c '$HOME/.local/bin/sidera-app'", repeat = false }   # app Sidera (janela)
 "Mod+Shift+I"    = { action = "spawn sh -c '$HOME/.local/bin/sidera-app --sobre'", repeat = false }   # Sobre o sistema (janela própria)
+"Ctrl+Shift+Escape" = { action = "spawn sh -c '$HOME/.local/bin/constelacao'", repeat = false }   # Constelação, o monitor de sistema
 "Mod+D"          = { action = "workspace-toggle-show-desktop", repeat = false }
 "Mod+F1"         = { action = "spawn sh -c '$HOME/.local/bin/sidera-ajuda'", repeat = false }   # ajuda (substitui o foco do pacote)
 "Mod+Shift+Slash" = { action = "spawn sh -c '$HOME/.local/bin/sidera-ajuda'", repeat = false }  # Super+?

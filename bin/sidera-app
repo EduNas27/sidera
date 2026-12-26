@@ -1512,10 +1512,11 @@ class AreaDeTrabalho(Secao):
 
 class Sistema(Secao):
     TITULO, ICONE = "Sistema", "emblem-system-symbolic"
-    GRUPOS = ("teclado", "teclas", "sons", "layouts", "teclados", "avatar", "boot")
+    GRUPOS = ("teclado", "teclas", "sons", "layouts", "teclados", "avatar", "boot", "constelacao")
 
     def construir(self):
         self.corpo.append(self.grupo_avatar())
+        self.corpo.append(self.grupo_constelacao())
         g = Adw.PreferencesGroup(title="Teclado", description=f"Ativos: {sc.layouts_ativos()}")
         self.ancoras["layouts"] = g
         tem_us = "English" in sc.layouts_ativos()
@@ -1595,6 +1596,22 @@ class Sistema(Secao):
             self.aviso("Aplicando a foto do perfil…")
             em_thread(sc.avatar_aplicar, p, pronto=pronto)
         self.escolher_arquivo("Foto do perfil", MIMES_IMAGEM, aplicar)
+
+    def grupo_constelacao(self) -> Adw.PreferencesGroup:
+        tem = sc.constelacao_instalado()
+        g = Adw.PreferencesGroup(title="Constelação", description="O monitor de sistema, com a Vésper. Atalho: Ctrl+Shift+Esc."
+                                 if tem else "O monitor de sistema. Não está instalado (pacote constelacao).")
+        self.ancoras["constelacao"] = g
+        for titulo, sub, term in (("Abrir a janela", "Peças, programas, histórico e hardware", False),
+                                  ("Abrir no terminal", "As mesmas telas, no Kitty", True)):
+            b = botao("Abrir", lambda t=term: self.executar(sc.constelacao_abrir, t, ocupado="Abrindo…"), "flat")
+            b.set_sensitive(tem)
+            g.add(linha_botao(titulo, sub, b))
+        r = Adw.SwitchRow(title="Registrar com a janela fechada", active=sc.constelacao_registro(), sensitive=tem,
+                          subtitle="Guarda o histórico e avisa de calor, memória cheia e bateria baixa")
+        r.connect("notify::active", lambda w, _p: self.executar(sc.constelacao_registrar, w.get_active()))
+        g.add(r)
+        return g
 
     def grupo_boot(self) -> Adw.PreferencesGroup:
         s = sc.boot_status()

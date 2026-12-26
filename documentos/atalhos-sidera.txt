@@ -59,6 +59,8 @@ APPS
   Ctrl+Alt+A .................. AyuGram (reservado: avisa enquanto não instalado)
   Super+I ..................... app Sidera (todas as seções; Ctrl+F busca)
   Super+Shift+I ............... Sobre o sistema (janela própria)
+  Ctrl+Shift+Esc .............. Constelação, o monitor de sistema
+                                (no terminal: constelacao terminal)
   Super+Shift+Enter ........... menu "sidera" no terminal (mesmas opções)
 
 SISTEMA
