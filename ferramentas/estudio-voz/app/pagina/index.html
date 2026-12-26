@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estúdio de Voz da Vésper</title>
+<link rel="icon" href="icone.svg">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <img src="icone.svg" alt="" width="40" height="40">
+  <h1>Estúdio de Voz da Vésper</h1>
+  <p id="memoria" class="fraco" title="Memória livre no computador"></p>
+</header>
+<nav role="tablist" aria-label="Seções">
+  <button role="tab" id="t-criar" aria-controls="criar" aria-selected="true">Criar voz</button>
+  <button role="tab" id="t-vozes" aria-controls="vozes" aria-selected="false" tabindex="-1">Minhas vozes</button>
+  <button role="tab" id="t-falar" aria-controls="falar" aria-selected="false" tabindex="-1">Testar fala</button>
+</nav>
+
+<main>
+<section id="criar" role="tabpanel" aria-labelledby="t-criar" class="duas">
+  <form id="f-criar" class="vidro">
+    <label for="descricao">Como ela soa</label>
+    <textarea id="descricao" rows="4" maxlength="1000"></textarea>
+    <div class="fichas" id="ajustes" role="group" aria-label="Acrescentar à descrição"></div>
+    <p class="dica">Em inglês o modelo costuma entender melhor. Clicar de novo num ajuste tira ele. <button type="button" class="link" id="restaurar">Voltar à descrição original</button></p>
+    <label for="fala">O que ela diz</label>
+    <textarea id="fala" rows="4" maxlength="600"></textarea>
+    <p class="dica"><span id="letras"></span></p>
+    <div class="linha">
+      <div><label for="quantidade">Quantas vozes</label>
+        <select id="quantidade"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></div>
+      <div><label for="qualidade">Qualidade</label>
+        <select id="qualidade"><option value="rapida">Rápida</option><option value="normal" selected>Normal</option><option value="alta">Alta</option></select></div>
+    </div>
+    <label class="marca"><input type="checkbox" id="repetir"> Repetir uma semente</label>
+    <div id="caixa-semente" hidden>
+      <label for="semente">Semente</label>
+      <input id="semente" type="number" min="1" max="999999999" inputmode="numeric">
+      <p class="dica">Mesma semente, descrição, texto e qualidade dão a mesma voz. Com mais de uma voz, as próximas usam as sementes seguintes.</p>
+    </div>
+    <button class="principal" id="gerar">Gerar</button>
+    <p class="dica" id="previsao"></p>
+  </form>
+  <div class="vidro">
+    <div class="topo"><h2>Fila</h2><button type="button" class="link" id="limpar" hidden>Limpar terminadas</button></div>
+    <ul id="fila"></ul>
+    <p class="vazio" id="fila-vazia">Nada na fila. Descreva a voz e clique em Gerar. Pode fechar a página enquanto gera.</p>
+  </div>
+</section>
+
+<section id="vozes" role="tabpanel" aria-labelledby="t-vozes" hidden>
+  <p class="vidro escolhida" id="escolhida"></p>
+  <ul id="lista"></ul>
+  <p class="vazio vidro" id="lista-vazia" hidden>Você ainda não criou nenhuma voz.</p>
+</section>
+
+<section id="falar" role="tabpanel" aria-labelledby="t-falar" hidden>
+  <form id="f-falar" class="vidro">
+    <label for="qual">Voz</label>
+    <select id="qual"></select>
+    <label for="texto">O que ela vai falar</label>
+    <textarea id="texto" rows="5" maxlength="2000">Boa noite. Que bom que você apareceu. Me conta, como foi o seu dia?</textarea>
+    <div class="fichas" id="frases" role="group" aria-label="Frases de teste"></div>
+    <div class="linha botoes">
+      <button class="principal" id="falar-ja">Falar</button>
+      <button type="button" id="comparar">Falar com o Kokoro Voz 3</button>
+      <button type="button" id="calar" hidden>Parar</button>
+    </div>
+    <p id="situacao" role="status"></p>
+    <audio id="ultima" controls hidden></audio>
+    <p class="dica">Aqui o Kokoro fala e o OpenVoice põe o timbre da voz escolhida. O ritmo e o sotaque são os do Kokoro.</p>
+  </form>
+  <div class="vidro"><h2>Comparação</h2>
+    <table><thead><tr><th>Voz</th><th>Começou a falar</th><th>Fala inteira</th><th>Ouvir</th></tr></thead><tbody id="medidas"></tbody></table>
+    <p class="vazio" id="sem-medidas">Os tempos de cada teste aparecem aqui.</p></div>
+</section>
+</main>
+
+<dialog id="confirmar"><form method="dialog"><h2 id="c-titulo"></h2><p id="c-texto"></p>
+  <div class="linha botoes"><button value="nao" autofocus>Cancelar</button><button value="sim" class="perigo" id="c-sim">Excluir</button></div></form></dialog>
+<p id="recado" role="status" aria-live="polite"></p>
+<script src="pagina.js"></script>
+</body>
+</html>

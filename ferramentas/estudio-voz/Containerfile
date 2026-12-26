@@ -1,0 +1,14 @@
+# Estúdio de Voz da Vésper: tudo dentro do contêiner, nada instalado no sistema.
+FROM docker.io/library/python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libsndfile1 && rm -rf /var/lib/apt/lists/*
+# PyTorch só para processador, fixo em 2.11: versões mais novas tiraram o torch.jit.script e o voxcpm 2.0.3 não abre
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch==2.11.*" "torchaudio==2.11.*" "torchcodec==0.11.*"
+RUN pip install --no-cache-dir voxcpm==2.0.3 kokoro==0.9.4 "torch==2.11.*" "torchaudio==2.11.*" "torchcodec==0.11.*"
+# OpenVoice V2: só o conversor de timbre (o pacote inteiro traz dependências antigas que brigam com o resto)
+ARG OPENVOICE=74a1d147b17a8c3092dd5430504bd83ef6c7eb23
+RUN mkdir -p /opt/ov/openvoice && touch /opt/ov/openvoice/__init__.py && \
+    python -c "import urllib.request as u; [u.urlretrieve(f'https://raw.githubusercontent.com/myshell-ai/OpenVoice/${OPENVOICE}/openvoice/{a}.py', f'/opt/ov/openvoice/{a}.py') for a in ('models','modules','commons','attentions','transforms','mel_processing')]"
+ENV HF_HOME=/modelos PYTHONPATH=/opt/ov PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HF_HUB_DISABLE_TELEMETRY=1
+WORKDIR /app
+COPY app /app
+CMD ["uvicorn", "servidor:app", "--host", "0.0.0.0", "--port", "8000", "--log-level", "warning"]

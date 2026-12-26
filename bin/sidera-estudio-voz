@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Estúdio de Voz da Vésper: cria e testa vozes num contêiner, com a página só neste computador.
+#   sidera-estudio-voz            abre (na 1ª vez monta tudo, uns 7 GB de download)
+#   sidera-estudio-voz parar      para e libera a memória
+#   sidera-estudio-voz espaco     mostra quanto ocupa
+#   sidera-estudio-voz remover    apaga contêiner e modelos; os áudios e a voz escolhida ficam
+set -euo pipefail
+
+IMAGEM=localhost/vesper-estudio:1
+NOME=vesper-estudio
+VOLUME=vesper-modelos
+FONTE="$(dirname "$(readlink -f "$0")")/../ferramentas/estudio-voz"
+AUDIOS="$HOME/Projetos/sidera-material/vesper/vesper-vozes"
+PORTA_CONF="${XDG_RUNTIME_DIR:-/tmp}/sidera-estudio-voz.porta"
+
+avisar() { echo "$1"; [ -t 1 ] || notify-send -a "Estúdio de Voz" -i audio-input-microphone "Estúdio de Voz da Vésper" "$1" 2>/dev/null || true; }
+falhar() { avisar "$1"; exit 1; }
+rodando() { [ "$(podman inspect -f '{{.State.Running}}' "$NOME" 2>/dev/null)" = true ]; }
+porta_livre() { [ -z "$(ss -Hltn "sport = :$1")" ]; }
+seguro=(--security-opt no-new-privileges --cap-drop all)
+
+montar() {
+    local livre
+    livre=$(df -Pk "$HOME" | awk 'NR==2{print int($4/1048576)}')
+    [ "$livre" -ge 25 ] || falhar "Só há $livre GB livres. Libere pelo menos 25 GB antes de instalar."
+    avisar "Preparando pela primeira vez: uns 7 GB de download. Pode levar 30 minutos; aviso quando terminar."
+    podman image exists "$IMAGEM" || podman build -t "$IMAGEM" "$FONTE" || falhar "Não consegui montar o contêiner."
+    podman run --rm "${seguro[@]}" -v "$VOLUME":/modelos "$IMAGEM" python modelos.py || falhar "Não consegui baixar os modelos. Confira a internet e abra de novo."
+}
+modelos_prontos() { podman volume exists "$VOLUME" && [ -e "$(podman volume inspect -f '{{.Mountpoint}}' "$VOLUME")/pronto-v1" ]; }
+
+abrir() {
+    command -v podman >/dev/null || falhar "Falta o Podman. Instale com: sudo dnf install podman"
+    mkdir -p "$AUDIOS"
+    exec 9>"${XDG_RUNTIME_DIR:-/tmp}/sidera-estudio-voz.trava"
+    flock -n 9 || falhar "O estúdio já está sendo aberto."
+    if ! rodando; then
+        if ! podman image exists "$IMAGEM" || ! modelos_prontos; then montar; fi
+        podman rm -f "$NOME" >/dev/null 2>&1 || true
+        local porta=8765
+        while ! porta_livre $porta; do porta=$((porta + 1)); [ $porta -lt 8800 ] || falhar "Não achei uma porta livre."; done
+        # Porta só em 127.0.0.1; 14 GB de teto; modelos só para leitura; sem consultar a internet
+        podman run -d --rm --name "$NOME" --tz local -p "127.0.0.1:$porta:8000" --memory 14g --memory-swap 16g --cpu-shares 512 \
+            "${seguro[@]}" -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
+            -v "$VOLUME":/modelos:ro -v "$AUDIOS":/audios:Z "$IMAGEM" 9>&- >/dev/null || falhar "O contêiner não iniciou."
+        echo $porta > "$PORTA_CONF"
+    fi
+    local url
+    url="http://127.0.0.1:$(cat "$PORTA_CONF")"
+    for _ in $(seq 60); do curl -fs -o /dev/null "$url/api/estado" && break; sleep 0.5; done
+    curl -fs -o /dev/null "$url/api/estado" || falhar "O estúdio não respondeu. Tente abrir de novo."
+    echo "$url"
+    if [ "${1:-}" != --sem-navegador ]; then xdg-open "$url" >/dev/null 2>&1 9>&- & fi
+}
+
+parar() {
+    if rodando; then podman stop -t 5 "$NOME" >/dev/null; avisar "Estúdio parado. A memória foi liberada."; else avisar "O estúdio já estava parado."; fi
+}
+
+espaco() {
+    local modelos=0 imagem=0 audios=0
+    podman volume exists "$VOLUME" && modelos=$(du -sb "$(podman volume inspect -f '{{.Mountpoint}}' "$VOLUME")" | cut -f1)
+    imagem=$(podman image inspect -f '{{.Size}}' "$IMAGEM" 2>/dev/null || echo 0)
+    [ -d "$AUDIOS" ] && audios=$(du -sb "$AUDIOS" | cut -f1)
+    awk -v m="$modelos" -v i="$imagem" -v a="$audios" 'BEGIN{printf "Modelos: %.1f GB\nContêiner: %.1f GB\nSeus áudios: %.0f MB\n", m/1e9, i/1e9, a/1e6}'
+}
+
+remover() {
+    podman rm -f -t 5 "$NOME" >/dev/null 2>&1 || true
+    podman rmi -f "$IMAGEM" >/dev/null 2>&1 || true
+    podman volume rm -f "$VOLUME" >/dev/null 2>&1 || true
+    rm -f "$PORTA_CONF"
+    avisar "Estúdio removido. Seus áudios e a voz da Vésper continuam em Projetos/sidera-material/vesper/vesper-vozes."
+}
+
+case "${1:-abrir}" in
+    abrir) abrir "${2:-}" ;;
+    parar) parar ;;
+    espaco) espaco ;;
+    remover) remover ;;
+    *) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac
