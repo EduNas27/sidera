@@ -424,7 +424,7 @@ secao("9", "PARTE II · 9 · IMPLANTAÇÃO", "Instalação e implantação", gra
 
 ### Procedimento
 ```
-gh repo clone EduNas27/sidera ~/sidera
+git clone https://github.com/EduNas27/sidera.git ~/sidera
 cd ~/sidera
 ./instalar.sh --dry-run   # ver o que faria
 ./instalar.sh             # instalar
@@ -462,8 +462,8 @@ Num Fedora limpo, o `instalar-sidera.sh` faz tudo de uma vez, sem perguntas. Ele
 seção 9 e acrescenta o que é do sistema e os programas do Sidera.
 
 ```
-sudo dnf install -y git gh && gh auth login
-gh repo clone EduNas27/sidera ~/sidera
+sudo dnf install -y git
+git clone https://github.com/EduNas27/sidera.git ~/sidera
 ~/sidera/instalar-sidera.sh
 ```
 
@@ -472,7 +472,7 @@ gh repo clone EduNas27/sidera ~/sidera
 | 1 | Snapshot do snapper antes de mexer em qualquer coisa |
 | 2 | RPM Fusion, Terra e Flathub; `dnf upgrade`; ffmpeg completo e driver de vídeo |
 | 3 | Dependências, `instalar.sh`, zsh como shell e ajudante root |
-| 4 | Sidera Música em RPM e Vésper no terminal, conferidos por sha256 |
+| 4 | Sidera Música em RPM, conferido por sha256, e Vésper no terminal |
 | 5 | Tela de boot Órbita e a lista do que fica para você fazer |
 
 ### Opções
@@ -494,14 +494,14 @@ gh repo clone EduNas27/sidera ~/sidera
 | Remover | `sudo dnf remove sidera-musica` |
 
 ### Vésper no terminal
-Vem do Release `vesper-fetch-v4` de `EduNas27/sidera-vesper` (privado: exige `gh auth login`). Na primeira vez, a
+Vem na pasta `vesper-fetch/` do repositório, e o instalador monta o programa. Na primeira vez, a
 Vésper aparece ao abrir o terminal e no `Ctrl+L`; uma escolha já feita é mantida. `vesper-fetch original` volta ao Fastfetch.
 """ + caixa("info", "Já tem o Sidera instalado?", "Na pasta do repositório: <code>git pull && ./instalar-sidera.sh --so-programas</code>. As suas configurações não mudam."),
     parte="II")
 
 secao("9.2", "PARTE II · 9.2 · PACOTES RPM", "Pacotes RPM do Fedora", """
 Os pacotes instalam o Sidera como uma sessão da tela de login, sem clonar o repositório. Ficam no Release `sidera-v1.0.9` de
-`EduNas27/sidera`, que é privado: exige `gh auth login`.
+`EduNas27/sidera`.
 
 | Pacote | O que traz | Precisa? |
 |---|---|---|
@@ -514,9 +514,12 @@ Os pacotes instalam o Sidera como uma sessão da tela de login, sem clonar o rep
 
 ### Instalar no Fedora 45
 ```
-sudo dnf install -y gh && gh auth login
-gh release download sidera-v1.0.9 -R EduNas27/sidera -D ~/sidera-rpm
-cd ~/sidera-rpm && sha256sum -c SHA256SUMS
+mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
+R=https://github.com/EduNas27/sidera/releases/download/sidera-v1.0.9
+curl -fL --remote-name-all "$R/{SHA256SUMS,sidera-1.0.9-1.fc45.noarch.rpm}" \\
+  "$R/sidera-{papeis,arte-vesper}-1.0.9-1.fc45.noarch.rpm" \\
+  "$R/constelacao-0.2.0-1.fc45.noarch.rpm"
+sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck \\
   --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
 sudo dnf install ./sidera-1.0.9-*.rpm ./sidera-papeis-*.rpm \\

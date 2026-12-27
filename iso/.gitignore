@@ -4,3 +4,4 @@
 *.qcow2
 *.rpm
 /testes/teclas-*.txt
+__pycache__/

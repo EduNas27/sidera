@@ -46,9 +46,9 @@ _guardadas: collections.OrderedDict = collections.OrderedDict()   # camadas já 
 
 # ================================================================ arte
 def pasta_arte() -> Path | None:
-    """A arte fica num lugar só: SIDERA_ARTE_VESPER, o pacote sidera-arte-vesper (da pessoa ou do sistema) ou o clone vizinho da Vésper."""
+    """A arte fica num lugar só: SIDERA_ARTE_VESPER, o pacote sidera-arte-vesper (da pessoa ou do sistema) ou papeis/arte, no repositório."""
     for p in (os.environ.get("SIDERA_ARTE_VESPER"), _LOCAL / "sidera-arte-vesper", "/usr/share/sidera-arte-vesper",
-              sc.REPO.resolve().parent / "sidera-vesper" / "assets"):
+              sc.DADOS / "papeis" / "arte"):
         if p and (Path(p) / "camadas" / "catalogo.json").is_file():
             return Path(p)
     return None

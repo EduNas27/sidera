@@ -75,7 +75,10 @@ banner-vazio1 { padding: 120px 0 0 0; }   /* 14 + 120 + 52 + 14 = banner de ~200
 icon-avatar {
     expand:   false;
     filename: "~/.face";
-    size:     52px;
+    size:     48px;
+    border:        2px;              /* moldura redonda, como na Central; 48 + 2 + 2 = 52 px */
+    border-color:  @sd-primaria;
+    border-radius: 26px;
 }
 banner-dir {
     orientation: vertical;

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Copia da arte da Vésper só o que os Papéis da Vésper usam. Uso: arte_vesper.py <assets da Vésper> <destino>"""
+"""Atualiza papeis/arte quando a arte da Vésper muda: copia só o que os Papéis da Vésper usam.
+
+Uso: arte_vesper.py <assets da Vésper> <destino>
+"""
 import json
 import shutil
 import sys

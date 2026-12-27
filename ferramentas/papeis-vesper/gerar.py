@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Papéis de parede da Vésper, a mascote do Sidera: um cenário por versão dela.
 
-Uso: gerar.py REPO_DA_VESPER [SAIDA] [NOME…]
-A personagem vem do repositório sidera-vesper e nunca é ampliada. O cenário é todo desenhado aqui.
+Uso: gerar.py [SAIDA] [NOME…]
+A personagem vem de papeis/arte e nunca é ampliada. O cenário é todo desenhado aqui.
 """
 import math
 import random
@@ -14,28 +14,29 @@ import cairo
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 RAIZ = Path(__file__).resolve().parents[2]
-VESPER = Path(sys.argv[1]).expanduser().resolve() if len(sys.argv) > 1 else RAIZ.parent / "sidera-vesper"
-SAIDA = Path(sys.argv[2]) if len(sys.argv) > 2 else RAIZ / "imagens/Wallpapers/Vesper"
+ARTE, AQUI = RAIZ / "papeis/arte", Path(__file__).resolve().parent / "arte"
+COM_OCULOS = {"formal", "nerd", "perolas"}
+SAIDA = Path(sys.argv[1]) if __name__ in ("__main__", "__mp_main__") and len(sys.argv) > 1 else RAIZ / "imagens/Wallpapers/Vesper"
 L, A = 2560, 1440
 AZUL = ("#070b18", "#142250", "#4F8CFF")
 
-# nome: (roupa, opções da Vésper, estado, cores do céu, motivo)
+# nome: (roupa, cabelo ou idade, rosto, cores do céu, motivo)
 VERSOES = {
-    "vestido": ("vestido", {}, "carinhosa", AZUL, "planeta"),
-    "formal": ("formal", {}, "carinhosa", ("#080b16", "#1b2140", "#d9b45a"), "cidade"),
-    "nerd": ("nerd", {}, "carinhosa", ("#0b0d1e", "#231f52", "#b79bff"), "constelacoes"),
-    "perolas": ("perolas", {}, "carinhosa", ("#0a0c1c", "#2a2b5c", "#dfe4ff"), "lua"),
+    "vestido": ("vestido", {}, "", AZUL, "planeta"),
+    "formal": ("formal", {}, "", ("#080b16", "#1b2140", "#d9b45a"), "cidade"),
+    "nerd": ("nerd", {}, "", ("#0b0d1e", "#231f52", "#b79bff"), "constelacoes"),
+    "perolas": ("perolas", {}, "", ("#0a0c1c", "#2a2b5c", "#dfe4ff"), "lua"),
     "pijama": ("pijama", {}, "sonolenta", ("#05070f", "#101a40", "#8FB8FF"), "crescente"),
     "sueter": ("sueter", {}, "feliz", ("#0b1020", "#2b3b66", "#cfdcff"), "neve"),
-    "moletom": ("moletom_caneca", {}, "carinhosa", ("#070a16", "#1a2350", "#ffb870"), "chuva"),
-    "cabelo-curto": ("vestido", {"cabelo": "curto"}, "carinhosa", ("#060d1a", "#0f3a5c", "#62d0ff"), "aneis"),
-    "natal": ("natal", {}, "carinhosa", ("#070d18", "#17364a", "#ff6b6b"), "natal"),
+    "moletom": ("moletom_caneca", {}, "", ("#070a16", "#1a2350", "#ffb870"), "chuva"),
+    "cabelo-curto": ("vestido", {"cabelo": "curto"}, "", ("#060d1a", "#0f3a5c", "#62d0ff"), "aneis"),
+    "natal": ("natal", {}, "", ("#070d18", "#17364a", "#ff6b6b"), "natal"),
     "ano-novo": ("ano_novo", {}, "feliz", ("#060814", "#1d1f4d", "#ffd98a"), "fogos"),
     "festa-junina": ("festa_junina", {}, "feliz", ("#0a0b1c", "#3a2450", "#ffb347"), "bandeirinhas"),
-    "aniversario": ("aniversario", {}, "carinhosa", ("#0b0a1e", "#33245e", "#ff9fd0"), "confete"),
-    "yandere": ("yandere", {}, "carinhosa", ("#0a0408", "#3d0d1f", "#ff3b5c"), "lua"),
-    "jovem": ("vestido", {"visual": "jovem"}, "neutra", ("#070d1e", "#1a3f7a", "#9fd0ff"), "cometas"),
-    "madura": ("vestido", {"visual": "madura"}, "neutra", ("#08060f", "#2c1a4a", "#c792ea"), "eclipse"),
+    "aniversario": ("aniversario", {}, "", ("#0b0a1e", "#33245e", "#ff9fd0"), "confete"),
+    "yandere": ("yandere", {}, "", ("#0a0408", "#3d0d1f", "#ff3b5c"), "lua"),
+    "jovem": ("vestido", {"visual": "jovem"}, "", ("#070d1e", "#1a3f7a", "#9fd0ff"), "cometas"),
+    "madura": ("vestido", {"visual": "madura"}, "", ("#08060f", "#2c1a4a", "#c792ea"), "eclipse"),
 }
 
 
@@ -293,29 +294,33 @@ def por(fundo, ela, x, y, cor):
     fundo.alpha_composite(camada)
 
 
-def figura(op, estado):
-    from vesper import arte
-    return arte.abrir(arte.arquivos(arte.pose(op, estado))["base"]).convert("RGBA")
-
-
-def opcoes_dela(**k):
-    from vesper import opcoes
-    return {a: e["padrao"] for a, e in opcoes.ESQUEMA.items()} | {"data_natal": False, "data_ano_novo": False, "data_festa_junina": False,
-                                                                   "visual": "adulta"} | k
+def figura(roupa, rosto="", cabelo="", visual="", oculos=None):
+    """Ela inteira, 1024x1536, com as camadas de papeis/arte e, para o que os Papéis não usam, da pasta arte/ ao lado."""
+    if roupa == "yandere":
+        return Image.open(AQUI / "yandere.webp").convert("RGBA")
+    corpo = "cabelo_curto" if cabelo == "curto" else {"moletom_caneca": "moletom"}.get(roupa, roupa)
+    partes = [ARTE / f"camadas/corpos/{corpo}.webp"]
+    if visual:
+        partes += [p for p in (AQUI / f"{visual}_mecha.webp", AQUI / f"{visual}_neutra.webp") if p.is_file()]
+    if rosto:
+        partes.append(ARTE / f"camadas/rostos/{rosto}.webp")
+    if roupa in COM_OCULOS if oculos is None else oculos:
+        partes.append(ARTE / "camadas/acessorios/oculos_redondos.webp")
+    ela = Image.open(partes[0]).convert("RGBA")
+    for p in partes[1:]:
+        ela.alpha_composite(Image.open(p).convert("RGBA"))
+    return ela
 
 
 def fazer(nome):
-    import gi
-    gi.require_version("Gdk", "4.0")
-    sys.path.insert(0, str(VESPER))
     semente = sum(map(ord, nome))
     if nome in VERSOES:
         roupa, extra, estado, cores, desenho = VERSOES[nome]
-        ela = figura(opcoes_dela(roupa=roupa, **extra), estado)
+        ela = figura(roupa, estado, **extra)
         f = ceu(cores, desenho, semente)
         por(f, ela, 1860 - ela.width // 2, 40 if ela.getbbox()[1] > 8 else 20, cores[2])
     elif nome == "ilustracao":                          # o desenho termina no topo e embaixo: encosta em cima e some na névoa
-        ela = Image.open(VESPER / "assets/ilustracao/vesper_bloqueio.webp").convert("RGBA")
+        ela = Image.open(AQUI / "ilustracao.webp").convert("RGBA")
         m = Image.linear_gradient("L").resize((ela.width, 260)).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
         a = Image.new("L", ela.size, 255)
         a.paste(m, (0, ela.height - 260))
@@ -329,7 +334,7 @@ def fazer(nome):
         esfera(cr, 1700, 1560, 640, "#4F8CFF", "#0c1638")
         f.alpha_composite(Image.frombuffer("RGBA", (L, A), bytes(s.get_data()), "raw", "BGRa", s.get_stride(), 1).copy())
         for pose, alt, x, y in (("sentada_na_borda", 900, 1700, 250), ("dormindo", 420, 420, 860), ("musica", 420, 950, 330)):
-            i = Image.open(VESPER / f"assets/personagem/chibi/{pose}.webp").convert("RGBA")
+            i = Image.open(ARTE / f"personagem/chibi/{pose}.webp").convert("RGBA")
             i = i.crop(i.getbbox())
             i.thumbnail((alt * 2, alt), Image.LANCZOS)
             por(f, i, x - i.width // 2, y, "#8FB8FF")
@@ -339,7 +344,7 @@ def fazer(nome):
         fundo, frente = ordem[::2], ordem[1::2]
         for fila, alt, y, passo, x0 in ((fundo, 1080, 90, 385, 225), (frente, 1130, 400, 385, 415)):
             for i, r in enumerate(fila):
-                ela = figura(opcoes_dela(roupa=r), "carinhosa").resize((round(alt * 1024 / 1536), alt), Image.LANCZOS)
+                ela = figura(r).resize((round(alt * 1024 / 1536), alt), Image.LANCZOS)
                 por(f, ela, x0 + i * passo - ela.width // 2, y, AZUL[2])
         chao = cairo.ImageSurface(cairo.FORMAT_ARGB32, L, A)      # escurece embaixo: esconde onde acaba a fila de trás
         cr = cairo.Context(chao)
@@ -377,9 +382,7 @@ def previas():
 
 
 if __name__ == "__main__":
-    if not (VESPER / "vesper/arte.py").is_file():
-        sys.exit("Uso: gerar.py REPO_DA_VESPER [SAIDA] [NOME…]")
-    nomes = sys.argv[3:] or [*VERSOES, "ilustracao", "chibi", "elenco"]
+    nomes = sys.argv[2:] or [*VERSOES, "ilustracao", "chibi", "elenco"]
     with ProcessPoolExecutor(5) as ex:
         for n in ex.map(fazer, nomes):
             print("feito", n)
