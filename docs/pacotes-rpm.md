@@ -1,6 +1,6 @@
 # O Sidera em pacotes do Fedora (RPM)
 
-Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escolher **Sidera** na tela de login. Os pacotes prontos ficam no [Release do GitHub](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.0.9), privado como o repositório.
+Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escolher **Sidera** na tela de login. Os pacotes prontos ficam no [Release do GitHub](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.0.9).
 
 ## Os pacotes
 
@@ -22,13 +22,14 @@ ferramentas/pacotes/gerar.sh
 constelacao/ferramentas/gerar-rpm.sh
 ```
 
-Sai em `~/.local/opt/sidera-pacotes`. Usa um contêiner, não instala nada no PC e só inclui o que está no git. A arte em camadas vem do repositório da Vésper, ao lado deste (`VESPER=pasta` para outro lugar). Mudou o Sidera: suba `VERSAO` no começo do script.
+Sai em `~/.local/opt/sidera-pacotes`. Usa um contêiner, não instala nada no PC e só inclui o que está no git. A arte em camadas está em `papeis/arte`. Mudou o Sidera: suba `VERSAO` no começo do script.
 
 ## Instalar em outro Fedora 45
 
 ```sh
-sudo dnf install -y gh && gh auth login
-gh release download sidera-v1.0.9 -R EduNas27/sidera -D ~/sidera-rpm && cd ~/sidera-rpm && sha256sum -c SHA256SUMS
+mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
+curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.0.9/{SHA256SUMS,sidera-1.0.9-1.fc45.noarch.rpm,sidera-papeis-1.0.9-1.fc45.noarch.rpm,sidera-arte-vesper-1.0.9-1.fc45.noarch.rpm,constelacao-0.2.0-1.fc45.noarch.rpm}"
+sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
 sudo dnf install ./sidera-1.0.9-*.rpm ./sidera-papeis-*.rpm ./sidera-arte-vesper-*.rpm ./constelacao-*.rpm
 ```

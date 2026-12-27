@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Sidera — instalação completa num Fedora limpo, de uma vez (o repositório é privado: o gh faz o login):
-#   sudo dnf install -y git gh && gh auth login
-#   gh repo clone EduNas27/sidera ~/sidera && ~/sidera/instalar-sidera.sh
+# Sidera — instalação completa num Fedora limpo, de uma vez:
+#   sudo dnf install -y git
+#   git clone https://github.com/EduNas27/sidera.git ~/sidera && ~/sidera/instalar-sidera.sh
 #
 # Faz, nesta ordem: snapshot do snapper (antes de tudo), repositórios (RPM Fusion free e nonfree,
 # Terra, Flathub sem filtro), atualização do sistema, codecs (ffmpeg completo) e driver de vídeo,
 # todas as dependências (dnf, flatpak, pip só se faltar algum módulo),
 # e então o ./instalar.sh sem perguntas (Noctalia, Umbriel, Noctalia Greeter, app Sidera + TUI,
 # configs, fontes, temas, rofi, tela de boot), o ajudante root/polkit do app, o Sidera Música (app e versão de
-# terminal, no mesmo RPM) e a Vésper no terminal (vesper-fetch, no lugar do fastfetch ao abrir e no Ctrl+L), baixados
-# dos Releases do GitHub e conferidos por sha256. Pode rodar de novo: o que já existe é pulado.
+# terminal, no mesmo RPM, baixado do Release público e conferido por sha256) e a Vésper no terminal (vesper-fetch, no
+# lugar do fastfetch ao abrir e no Ctrl+L), montada da pasta vesper-fetch/. Pode rodar de novo: o que já existe é pulado.
 # Registro em ~/.local/state/sidera/instalar-<data>.log. No fim: o que precisa de ação manual.
 # Nada de BIOS/firmware.
 #
@@ -24,8 +24,6 @@ LOG="$LOGDIR/instalar-$(date +%Y-%m-%d-%H%M%S).log"
 MUSICA_GH="EduNas27/sidera-music"; MUSICA_VER="1.3.2"; MUSICA_TAG="v1.3.2"
 MUSICA_ARQ="Sidera-Musica-1.3.2-x86_64.rpm"
 MUSICA_SHA="a5d9f17cbd6264918eba340e6c2bcfcc1375298cc0cc3d7239116b53f6652953"
-VF_GH="EduNas27/sidera-vesper"; VF_TAG="vesper-fetch-v4"; VF_ARQ="vesper-fetch.pyz"
-VF_SHA="cd97fabdd284994c6a345c81f201a8153674f7c30e04235eda9d21303ee6894e"
 DRY=false; GREETER=--greeter; MUSICA=true; VESPER_FETCH=true; ATUALIZAR=true; BOOT=true; SO_PROGRAMAS=false
 for a in "$@"; do
     case "$a" in
@@ -154,12 +152,11 @@ fi
 
 fi   # --so-programas
 
-# ------------------------------------------------------------------ 7. Sidera Música e vesper-fetch (Releases)
+# ------------------------------------------------------------------ 7. Sidera Música (Release) e vesper-fetch (deste repositório)
 confere() { echo "$2  $1" | sha256sum -c --status 2>/dev/null; }
-baixa_release() {   # baixa_release <dono/repo> <tag> <arquivo> <sha256> <destino>: público pelo curl; privado, com o login do gh
+baixa_release() {   # baixa_release <dono/repo> <tag> <arquivo> <sha256> <destino>
     local repo="$1" tag="$2" arq="$3" sha="$4" destino="$5"
     curl -fL --retry 2 --progress-bar -o "$destino" "https://github.com/$repo/releases/download/$tag/$arq" 2>/dev/null \
-        || { tem gh && gh release download "$tag" -R "$repo" -p "$arq" -O "$destino" --clobber; } \
         || { rm -f "$destino"; info "não consegui baixar $arq de $repo ($tag)"; return 1; }
     confere "$destino" "$sha" || { rm -f "$destino"; info "$arq: o sha256 não confere, descartei"; return 1; }
 }
@@ -202,10 +199,11 @@ try: v = json.load(open(sys.argv[1])).get(sys.argv[2])
 except Exception: v = None
 print(v if v in ("vesper", "original", "nada") else "vesper")' "$VF_CONF" "$1"; }
     VF=""
-    if confere "$VF_BIN" "$VF_SHA"; then info "já instalado"; VF="$VF_BIN"
-    elif $DRY; then info "[dry-run] baixaria $VF_ARQ de $VF_GH ($VF_TAG) para $VF_BIN"
-    elif baixa_release "$VF_GH" "$VF_TAG" "$VF_ARQ" "$VF_SHA" "$TMP_REL/$VF_ARQ"; then VF="$TMP_REL/$VF_ARQ"
-    else MANUAL+=("Vésper no terminal: rode 'gh auth login' (o repositório é privado) e depois ./instalar-sidera.sh --so-programas"); fi
+    if $DRY; then info "[dry-run] montaria a Vésper de $R/vesper-fetch em $VF_BIN"
+    elif python3 "$R/vesper-fetch/empacotar.py" "$TMP_REL/vesper-fetch.pyz" >/dev/null; then
+        VF="$TMP_REL/vesper-fetch.pyz"
+        if cmp -s "$VF" "$VF_BIN"; then info "já instalado"; VF="$VF_BIN"; fi
+    else MANUAL+=("Vésper no terminal: a pasta $R/vesper-fetch está incompleta; rode git pull e ./instalar-sidera.sh --so-programas"); fi
     if [ -n "$VF" ]; then   # põe também os blocos no ~/.zshrc, que o instalar.sh acabou de gravar
         faz python3 "$VF" --instalar --inicio "$(vf_escolha inicio)" --ctrl-l "$(vf_escolha ctrl_l)" \
             || MANUAL+=("Vésper no terminal: vesper-fetch ligar")

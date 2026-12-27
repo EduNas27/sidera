@@ -144,17 +144,14 @@ e **Ctrl+L limpa e mostra o fastfetch** só valem quando a escolha é o Fastfetc
 O `instalar-sidera.sh` já instala e liga a Vésper ao abrir e no Ctrl+L. Quem tem o Sidera instalado usa
 `./instalar-sidera.sh --so-programas`, que mantém as escolhas já feitas. Para instalar à mão:
 
-O programa é um arquivo só, `vesper-fetch.pyz`. O código-fonte fica no repositório da Vésper
-(`EduNas27/sidera-vesper`, pasta `vesper-fetch/`), não no do Sidera.
+O programa é um arquivo só, `vesper-fetch.pyz`, montado com o código e os desenhos da pasta `vesper-fetch/` deste repositório:
 
-**Baixar:** [Release vesper-fetch 4](https://github.com/EduNas27/sidera-vesper/releases/tag/vesper-fetch-v4). O repositório é privado: entre no GitHub com uma conta que tenha
-acesso. Pelo terminal, com o `gh` conectado:
-
-    gh release download vesper-fetch-v4 -R EduNas27/sidera-vesper
-    python3 vesper-fetch.pyz --instalar
+    cd ~/sidera
+    python3 vesper-fetch/empacotar.py
+    python3 vesper-fetch/build/vesper-fetch.pyz --instalar
     vesper-fetch menu
 
-Baixar uma versão nova não atualiza a instalada: rode o `--instalar` de novo.
+Um `git pull` não atualiza o programa instalado: rode `./instalar-sidera.sh --so-programas` depois.
 
 ### Remover
 

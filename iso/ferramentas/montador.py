@@ -18,7 +18,7 @@ ANDAMENTO, REGISTRO = SAIDA / "andamento.json", SAIDA / "sidera-iso.log"
 ISO = SAIDA / "Sidera-45-Andromeda.iso"
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "sidera-iso" / "escolhas.json"
 SIDERA = Path(os.environ.get("SIDERA") or (RAIZ.parent if (RAIZ.parent / "bin/sidera_comum.py").is_file() else Path.home() / "Projetos/sidera-dotfiles"))
-VESPER, MUSICA = SIDERA.parent / "sidera-vesper", SIDERA.parent / "sidera-musica/dist"
+MUSICA = SIDERA.parent / "sidera-musica/dist"
 UNIDADE, CONTEINER = "sidera-iso-geracao", "sidera-iso-obra"
 BAZAAR = "io.github.kolunmi.Bazaar"
 IMAGENS = {"localhost/sidera-iso-pacotes:45": "FROM localhost/sidera-montagem:45\nRUN dnf -y install createrepo_c && dnf clean packages\n", "localhost/sidera-iso-ferramentas:45": ""}      # vazio = ferramentas/Containerfile
@@ -136,7 +136,7 @@ def novidades() -> dict:
     antes = next((g["dados"].get("sidera") for g in historico() if g["dados"].get("sidera")), "")
     ok2, lista = rodar("git", "log", "--no-merges", "--format=%s", f"{antes}..HEAD", cwd=SIDERA) if antes else (False, "")
     soltos = {}
-    for nome, pasta in (("Sidera", SIDERA), ("Vésper", VESPER)):
+    for nome, pasta in (("Sidera", SIDERA),):
         ok3, out = rodar("git", "status", "--porcelain", cwd=pasta)
         if ok3 and out:
             soltos[nome] = len(out.splitlines())
@@ -160,8 +160,8 @@ def conferir(e: dict, completa: bool = True) -> tuple[list[str], list[str]]:
             continue
         if p["nosso"] and not v[p["nosso"]]:
             erros.append(f"{p['nome']}: não achei os arquivos dela neste PC. Desligue a peça ou gere o pacote")
-        if p["id"] == "arte" and not (VESPER / "assets/camadas/catalogo.json").is_file():
-            erros.append(f"{p['nome']}: falta o repositório da Vésper em {VESPER}")
+        if p["id"] == "arte" and not (SIDERA / "papeis/arte/camadas/catalogo.json").is_file():
+            erros.append(f"{p['nome']}: falta a arte dela em {SIDERA}/papeis/arte")
         for x in p["precisa"]:
             if x in fora:
                 erros.append(f"{p['nome']} precisa de {next(q['nome'] for q in pecas() if q['id'] == x)}")
@@ -288,7 +288,7 @@ class Geracao:
         nossos = {p["nosso"] for p in ligadas}
         self.entrar("pacotes")
         commit = rodar("git", "rev-parse", "--short", "HEAD", cwd=SIDERA)[1]
-        self.passo(SIDERA / "ferramentas/pacotes/gerar.sh", rpms, registro=REGISTRO, VESPER=VESPER)
+        self.passo(SIDERA / "ferramentas/pacotes/gerar.sh", rpms, registro=REGISTRO)
         if "constelacao" in nossos:
             self.passo(SIDERA / "constelacao/ferramentas/gerar-rpm.sh", rpms, registro=REGISTRO)
         if "musica" in nossos:

@@ -621,6 +621,16 @@ coloca() {
     fi
 }
 
+# A Vésper que conversa é um programa à parte. Sem ele neste PC, os botões dela na barra e na Central não teriam o que abrir.
+tira_companheira() {
+    local p
+    for p in "$C/systemd/user" /etc/systemd/user /usr/lib/systemd/user; do [ ! -e "$p/sidera-vesper.service" ] || return 0; done
+    if $DRY; then info "[dry-run] sem os botões da Vésper que conversa (programa à parte)"; return; fi
+    rm -f "$C/noctalia/90-sidera-vesper.toml"
+    sed -i -e '/^start = \[/s/, "vesper"//' -e '/{ type = "sidera\/vesper:botao" }/d' -e 's/^enabled = \[ "sidera\/vesper" \]/enabled = [ ]/' \
+        "$HOME/.local/state/noctalia/settings.toml"
+}
+
 coloca_constelacao() {
     if $DRY; then info "[dry-run] ${1#"$R"/} → $2"; return; fi
     mkdir -p "$(dirname "$2")"; sed "s|@BIN@|$(esc_sub "$HOME/.local/bin/constelacao")|g" "$1" > "$2"
@@ -676,6 +686,7 @@ instala_configs() {
         coloca "${f#"$K"/}" "$C/noctalia/${f#"$K"/config/noctalia/}"
     done
     coloca estado/noctalia-settings.toml        "$HOME/.local/state/noctalia/settings.toml"
+    tira_companheira
     # o tema já vem escolhido: sem as boas-vindas do Noctalia por cima (o próprio Noctalia cria este arquivo no fim delas)
     [ -e "${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/.setup-complete" ] || faz touch "${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/.setup-complete"
     for f in config.toml sidera.toml; do coloca "config/umbriel/$f" "$C/umbriel/$f"; done

@@ -105,11 +105,11 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   os tipos que o programa declara. A Galeria não declara áudio, para não virar o tocador de música sem ninguém pedir.
 - **Vídeo destacado e compartilhamento:** `sc.REGRAS`, `regra_valor()` e `regra_trocar()` editam só esses dois blocos
   `[[window_rule]]` do `sidera.toml`, com a validação de sempre.
-- **Vésper (mascote):** papéis em `imagens/Wallpapers/Vesper/`, gerados por `ferramentas/papeis-vesper/gerar.py REPO_DA_VESPER`.
+- **Vésper (mascote):** papéis em `imagens/Wallpapers/Vesper/`, gerados por `ferramentas/papeis-vesper/gerar.py`.
 - **Papéis da Vésper montados:** `bin/sidera_papeis.py` (sem GTK; app e TUI chamam dele). Projeto = lista de camadas na base 1600x900
   (`papeis/modelos.json`); `montar(projeto, L, A)` desenha direto no tamanho pedido (cairo e Pillow). `Quadro` adapta a outras proporções sem
   esticar e limita a figura a 100% dos pixels. Arte: `SIDERA_ARTE_VESPER`, `~/.local/share/sidera-arte-vesper`, `/usr/share/sidera-arte-vesper`
-  ou o clone vizinho `sidera-vesper/assets`; a lista vem de `camadas/catalogo.json`. Aplicadas em `~/.local/share/sidera/papeis` (o que sai de
+  ou `papeis/arte`, no repositório; a lista vem de `camadas/catalogo.json`. Aplicadas em `~/.local/share/sidera/papeis` (o que sai de
   uso é apagado); trocas e papel anterior em `~/.config/sidera/papeis.json`.
 - **Papéis da Vésper no bloqueio e cabelo curto:** `usar_bloqueio` monta na resolução do monitor em foco, grava `lockscreen.wallpaper` e desliga
   `lockscreen.blurred_desktop`; os dois valores antigos ficam em `bloqueio_anterior` (`papeis.json`). A limpeza de `~/.local/share/sidera/papeis`

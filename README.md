@@ -75,13 +75,12 @@ Ela também existe como companheira de tela, que conversa e roda só no seu comp
 ### ✦ Comece em 3 comandos
 
 ```sh
-sudo dnf install -y git gh && gh auth login
-gh repo clone EduNas27/sidera ~/sidera
+sudo dnf install -y git
+git clone https://github.com/EduNas27/sidera.git ~/sidera
 ~/sidera/instalar-sidera.sh
 ```
 
-O repositório é privado: o `gh auth login` (pelo navegador) serve para clonar e para baixar a Vésper
-do terminal. Num Fedora limpo, o `instalar-sidera.sh` faz tudo de uma vez, sem perguntas: snapshot
+Não precisa de conta no GitHub. Num Fedora limpo, o `instalar-sidera.sh` faz tudo de uma vez, sem perguntas: snapshot
 antes, RPM Fusion, Terra, Flathub, `dnf upgrade`, ffmpeg completo e driver de vídeo (troca os pacotes do
 Fedora que conflitam), dependências, Noctalia, Umbriel, greeter, app + TUI, configs, fontes, rofi, zsh
 como shell, ajudante root, o [Sidera Música](https://github.com/EduNas27/sidera-music) (app e versão de terminal,
@@ -187,13 +186,14 @@ Para só saber onde um pacote existe, sem mudar nada: `./instalar.sh --procurar 
 [Sidera 1.0.9](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.0.9), com o Constelação 0.2.0:
 
 ```sh
-sudo dnf install -y gh && gh auth login
-gh release download sidera-v1.0.9 -R EduNas27/sidera -D ~/sidera-rpm && cd ~/sidera-rpm && sha256sum -c SHA256SUMS
+mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
+curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.0.9/{SHA256SUMS,sidera-1.0.9-1.fc45.noarch.rpm,sidera-papeis-1.0.9-1.fc45.noarch.rpm,sidera-arte-vesper-1.0.9-1.fc45.noarch.rpm,constelacao-0.2.0-1.fc45.noarch.rpm}"
+sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
 sudo dnf install ./sidera-1.0.9-*.rpm ./sidera-papeis-*.rpm ./sidera-arte-vesper-*.rpm ./constelacao-*.rpm
 ```
 
-Depois, escolha **Sidera** na tela de login. O repositório é privado, por isso o `gh auth login`. O que cada pacote traz, como
+Depois, escolha **Sidera** na tela de login. O que cada pacote traz, como
 atualizar e como gerar os seus: [O Sidera em pacotes](docs/pacotes-rpm.md).
 
 ### Arch Linux (e derivados)
@@ -428,6 +428,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
 | 27/12/2026 | Launcher: a foto de perfil no banner ficou redonda, com o anel azul da Central (a cor segue a paleta) | A foto troca em App → Sistema → Foto do perfil; TUI → Foto do perfil | `git revert` do commit | 63bfc47 | — |
+| 27/12/2026 | Tudo da Vésper que o Sidera usa agora vem no repositório: a arte dos Papéis (`papeis/arte`), o gerador dos papéis prontos e a Vésper no terminal (`vesper-fetch/`). Instala só com `git clone`, sem conta no GitHub. Os botões da Vésper que conversa só entram em quem tem esse programa | `instalar-sidera.sh`; App → Papéis da Vésper; App → Terminal | `git revert` do commit | — | — |
 | 26/12/2026 | Correção: trocar o estilo da tela de bloqueio para Constelação (ou mudar Vésper e botões) voltou a funcionar | App → Tela de bloqueio → Estilo; TUI → Tela de bloqueio | `git revert` do commit | a60cde6 | — |
 | 26/12/2026 | Programa Sidera ISO: escolher as peças e os programas a mais, gerar, comparar versões, testar na máquina virtual e mandar para o pendrive | Menu → Sidera ISO (depois de `iso/sidera-iso atalho`); [como usar](iso/README.md) | `git revert -m 1` do commit | 5b1c948 | — |
 | 26/12/2026 | Página inicial em estilos (Elegante, Minimalista, Completo, Meu, Constelação, Órbita, Visual novel, Diário, Trabalho, Terminal e Yandere): cada módulo liga, move e muda de tamanho na própria página, com desfazer; Vésper, céu do Sidera ou papel de parede atual; cores do tema. Zen Browser: janela de vidro, lateral que some sozinha | Página → ✦ (estilos), ✎ (editar), ⚙; `~/.config/sidera/zen.conf` | `git revert` do commit; `python3 bin/sidera_zen.py restaurar` | cb8d2aa | |
@@ -517,7 +518,7 @@ README são geradas por `ferramentas/readme/gerar.py` a partir dos logos.
 
 O Sidera (scripts, configurações, app e imagens deste repositório) é distribuído sob a
 [licença MIT](LICENSE). As imagens foram geradas para o próprio tema. A personagem Vésper e a arte dela
-(papéis de parede e imagens do README) não entram na MIT: todos os direitos reservados à EduNasc.
+(papéis de parede, `papeis/arte`, `vesper-fetch/hd`, `vesper-fetch/ascii` e imagens do README) não entram na MIT: todos os direitos reservados à EduNasc.
 
 A marca (logos, símbolos e ícones do Sidera e da EduNasc, o manual de marca em PDF e as fontes
 Outfit e JetBrains Mono com as licenças) fica em [`assets/marca/`](assets/marca/); veja o

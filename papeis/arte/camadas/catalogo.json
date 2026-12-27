@@ -1,0 +1,172 @@
+{
+ "tela": [
+  1024,
+  1536
+ ],
+ "roupas": {
+  "vestido": {
+   "nome": "Vestido estrelado",
+   "corpo": "corpos/vestido.webp",
+   "curto": "corpos/cabelo_curto.webp",
+   "acessorios": []
+  },
+  "formal": {
+   "nome": "Formal",
+   "corpo": "corpos/formal.webp",
+   "curto": "corpos/curto_formal.webp",
+   "acessorios": [
+    "oculos_redondos"
+   ]
+  },
+  "perolas": {
+   "nome": "Pérolas",
+   "corpo": "corpos/perolas.webp",
+   "curto": "corpos/curto_perolas.webp",
+   "acessorios": [
+    "oculos_redondos"
+   ]
+  },
+  "nerd": {
+   "nome": "Nerd",
+   "corpo": "corpos/nerd.webp",
+   "curto": "corpos/curto_nerd.webp",
+   "acessorios": [
+    "oculos_redondos"
+   ]
+  },
+  "pijama": {
+   "nome": "Pijama",
+   "corpo": "corpos/pijama.webp",
+   "curto": "corpos/curto_pijama.webp",
+   "acessorios": []
+  },
+  "sueter": {
+   "nome": "Suéter",
+   "corpo": "corpos/sueter.webp",
+   "curto": "corpos/curto_sueter.webp",
+   "acessorios": []
+  },
+  "moletom": {
+   "nome": "Moletom com caneca",
+   "corpo": "corpos/moletom.webp",
+   "curto": "corpos/curto_moletom.webp",
+   "acessorios": []
+  },
+  "natal": {
+   "nome": "Natal",
+   "corpo": "corpos/natal.webp",
+   "curto": "corpos/curto_natal.webp",
+   "acessorios": []
+  },
+  "ano_novo": {
+   "nome": "Ano-Novo",
+   "corpo": "corpos/ano_novo.webp",
+   "curto": "corpos/curto_ano_novo.webp",
+   "acessorios": []
+  },
+  "festa_junina": {
+   "nome": "Festa junina",
+   "corpo": "corpos/festa_junina.webp",
+   "curto": "corpos/curto_festa_junina.webp",
+   "acessorios": []
+  },
+  "aniversario": {
+   "nome": "Aniversário",
+   "corpo": "corpos/aniversario.webp",
+   "curto": "corpos/curto_aniversario.webp",
+   "acessorios": []
+  }
+ },
+ "rostos": {
+  "neutra": {
+   "falando_leve": "rostos/neutra__falando_leve.webp",
+   "falando": "rostos/neutra__falando.webp",
+   "piscando": "rostos/neutra__piscando.webp"
+  },
+  "feliz": {
+   "base": "rostos/feliz.webp",
+   "falando_leve": "rostos/feliz__falando_leve.webp"
+  },
+  "brava": {
+   "base": "rostos/brava.webp",
+   "falando_leve": "rostos/brava__falando_leve.webp",
+   "piscando": "rostos/brava__piscando.webp"
+  },
+  "preocupada": {
+   "base": "rostos/preocupada.webp",
+   "falando_leve": "rostos/preocupada__falando_leve.webp",
+   "piscando": "rostos/preocupada__piscando.webp"
+  },
+  "triste": {
+   "base": "rostos/triste.webp",
+   "falando_leve": "rostos/triste__falando_leve.webp",
+   "piscando": "rostos/triste__piscando.webp"
+  },
+  "surpresa": {
+   "base": "rostos/surpresa.webp",
+   "falando_leve": "rostos/surpresa__falando_leve.webp"
+  },
+  "envergonhada": {
+   "base": "rostos/envergonhada.webp",
+   "falando_leve": "rostos/envergonhada__falando_leve.webp",
+   "falando": "rostos/envergonhada__falando.webp"
+  },
+  "sonolenta": {
+   "base": "rostos/sonolenta.webp",
+   "falando_leve": "rostos/sonolenta__falando_leve.webp",
+   "falando": "rostos/sonolenta__falando.webp",
+   "piscando": "rostos/sonolenta__piscando.webp"
+  },
+  "mandona": {
+   "base": "rostos/mandona.webp",
+   "falando_leve": "rostos/mandona__falando_leve.webp",
+   "falando": "rostos/mandona__falando.webp",
+   "piscando": "rostos/mandona__piscando.webp"
+  },
+  "yandere": {
+   "base": "rostos/yandere.webp",
+   "falando_leve": "rostos/yandere__falando_leve.webp",
+   "falando": "rostos/yandere__falando.webp",
+   "piscando": "rostos/yandere__piscando.webp"
+  },
+  "yandere_riso": {
+   "base": "rostos/yandere_riso_papel.webp"
+  }
+ },
+ "acessorios": {
+  "oculos_redondos": {
+   "nome": "Óculos redondos",
+   "arquivo": "acessorios/oculos_redondos.webp",
+   "evita": []
+  },
+  "colar_perolas": {
+   "nome": "Colar de pérolas",
+   "arquivo": "acessorios/colar_perolas.webp",
+   "evita": [
+    "natal",
+    "perolas"
+   ]
+  }
+ },
+ "chibi": [
+  "acenando",
+  "alerta",
+  "andando_1",
+  "andando_2",
+  "andando_3",
+  "arrastada",
+  "cansada",
+  "comemorando",
+  "confusa",
+  "dormindo",
+  "musica",
+  "ouvindo",
+  "parada",
+  "pensando",
+  "procurando",
+  "recebendo_carinho",
+  "se_abanando",
+  "trabalhando",
+  "yandere"
+ ]
+}

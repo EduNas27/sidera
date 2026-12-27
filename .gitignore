@@ -8,3 +8,6 @@ sidera-config.md
 documentos/trocar-de-notebook.txt
 config/sidera/
 config/umbriel/sidera-teclados.toml
+
+# gerado por vesper-fetch/empacotar.py
+vesper-fetch/build/
