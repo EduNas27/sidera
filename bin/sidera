@@ -26,6 +26,7 @@ import sidera_papeis as sp
 import sidera_papeis_livre as spl
 import sidera_papeis_troca as spt
 import sidera_papeis_vivo as spv
+import sidera_atualizacoes as sa
 import sidera_zen as sz
 import sidera_zen_perfis as szp
 import sidera_comum as sc
@@ -1766,6 +1767,118 @@ class Navegador(Sub):
         self.call_after_refresh(self.status, r)
 
 
+class Atualizacoes(Sub):
+    """O mesmo que a seção Atualizações do app."""
+    TITULO = "Atualizações"
+
+    def compose_corpo(self):
+        self.certeza, self.dados, self.vigia = "", None, None
+        yield Label("Procurar não muda nada no computador.", classes="dica")
+        yield Static("", id="at-resumo", markup=False)
+        with VerticalScroll(id="rolagem"):
+            yield Static("", id="at-lista", markup=False)
+        with Horizontal(classes="botoes"):
+            yield Button("Procurar", id="at-procurar")
+            yield Button("Atualizar", id="at-tudo", variant="primary")
+            yield Button("Só segurança", id="at-seguranca")
+            yield Button("Atualizar apps", id="at-apps")
+        with Horizontal(classes="botoes"):
+            yield Button("Reiniciar e instalar", id="at-reiniciar", variant="warning")
+            yield Button("Descartar o baixado", id="at-descartar")
+            yield Button("Baixar o Fedora novo", id="at-versao")
+        with Horizontal(classes="botoes"):
+            yield Button("Opções", id="at-opcoes")
+            yield Button("Últimas atualizações", id="at-historico")
+            yield Button("Firmware (fwupd)", id="at-firmware")
+
+    def on_mount(self):
+        if not sa.tem_dnf():
+            for b in self.query(Button):
+                b.disabled = True
+            return self.status("Esta parte usa o dnf do Fedora, e ele não está neste sistema.")
+        if sa.rodando():
+            return self.acompanhar()
+        d = sa.guardado()
+        if d:
+            self.mostrar(d)
+        else:
+            self.procurar()
+
+    def procurar(self):
+        self.status("Procurando no Fedora, no Flatpak e no firmware…")
+        self.run_worker(lambda: self.app.call_from_thread(self.mostrar, sa.procurar()), thread=True)
+
+    def mostrar(self, d: dict):
+        if not self.is_mounted:
+            return
+        self.dados, t = d, sa.resumo(d)
+        self.query_one("#at-resumo", Static).update("\n".join(filter(None, t)))
+        pronta = sa.preparado()
+        ha = not d.get("erro")
+        for k, v in {"tudo": ha and d["itens"] and not pronta, "seguranca": ha and not pronta and any(i["seguranca"] for i in d["itens"]), "apps": ha and d["apps"], "reiniciar": pronta,
+                     "descartar": pronta, "versao": ha and d["fedora"]["nova"] and not pronta, "firmware": ha and d["firmware"]}.items():
+            self.query_one(f"#at-{k}", Button).disabled = not v
+        if not ha:
+            return self.status(d["erro"])
+        r = []
+        for k, nome in sa.GRUPOS.items():
+            meus = [i for i in d["itens"] if i["grupo"] == k]
+            if meus:
+                r += [f"{nome} ({len(meus)})"] + [f"  {i['nome']}  {sa.versoes(i)}" + (f"  [{sa.gravidade(i)}]" if i["seguranca"] else "") for i in meus] + [""]
+        r += (["Apps Flatpak"] + [f"  {a['nome']}  {a['versao']}" for a in d["apps"]] + [""]) if d["apps"] else []
+        r += (["Firmware"] + [f"  {x['nome']}  {x['de']} → {x['para']}" for x in d["firmware"]] + [""]) if d["firmware"] else []
+        f = d["fedora"]
+        r += [f"Fedora {f['atual']}" + (f", com atualizações até {'/'.join(reversed(f['ate'].split('-')))}" if f["ate"] else "") + (f". O Fedora {f['nova']} já saiu." if f["nova"] else "")]
+        self.query_one("#at-lista", Static).update("\n".join(r))
+        self.status("Tudo baixado: falta reiniciar para instalar." if pronta else "Reinicie quando puder: parte do sistema já foi trocada." if d["reinicio"] else f"Conferido {sa.quando(d['quando'])}.")
+
+    def acompanhar(self):
+        for b in self.query(Button):
+            b.disabled = True
+        self.vigia = self.vigia or self.set_interval(.7, self.olhar)
+
+    def olhar(self):
+        p = sa.progresso()
+        self.paradas = 0 if p["fim"] is not None or sa.rodando() else getattr(self, "paradas", 0) + 1
+        if p["fim"] is None and self.paradas < 5:
+            return self.status(f"{p['parte'] * 100:.0f}% · {p['linha'] or 'começando'}. Pode sair desta tela: a atualização continua.")
+        self.vigia.stop()
+        self.vigia = None
+        for b in self.query(Button):
+            b.disabled = False
+        if p["fim"] != 0:
+            return self.status("A atualização não terminou: " + (p["linha"] or "parou antes do fim"))
+        self.procurar()
+
+    @on(Button.Pressed)
+    def apertar(self, ev: Button.Pressed):
+        b = (ev.button.id or "").removeprefix("at-")
+        perguntas = {"reiniciar": "O computador reinicia agora: salve tudo e deixe o carregador ligado. Aperte de novo para confirmar.",
+                     "versao": "Baixa alguns GB; nada muda até reiniciar. Faça antes uma cópia dos seus arquivos. Aperte de novo para confirmar."}
+        if b in perguntas and self.certeza != b:
+            self.certeza = b
+            return self.status(perguntas[b])
+        self.certeza = ""
+        if b == "opcoes":
+            return self.app.push_screen(tela_ajustes("atualizacoes")())
+        if b == "procurar":
+            return self.procurar()
+        if b == "historico":
+            return self.query_one("#at-lista", Static).update("\n".join(f"{sa.quando(x['quando'])}: {x['pacotes']} pacotes" + ("" if x["ok"] else ", não terminou") + f"  ({x['comando']})" for x in sa.historico(20)) or "Nada ainda.")
+        fazer = {"tudo": sa.instalar, "seguranca": lambda: sa.instalar(True), "versao": lambda: sa.instalar(versao=self.dados["fedora"]["nova"]), "apps": sa.atualizar_apps,
+                 "reiniciar": sa.reiniciar_e_instalar, "descartar": sa.descartar, "firmware": sa.abrir_firmware}.get(b)
+        if fazer:
+            self.status("Um momento… (a senha é pedida numa janela)" if b not in ("apps", "firmware") else "Um momento…")
+            self.run_worker(lambda: self.app.call_from_thread(self.feito, b, fazer()), thread=True)
+
+    def feito(self, b: str, r):
+        self.status(r)
+        if r[0] and b in ("tudo", "seguranca", "versao"):
+            self.acompanhar()
+        elif r[0] and b in ("descartar", "apps"):
+            self.procurar()
+
+
 class SobreSistema(Sub):
     """Sobre o sistema: as mesmas informações e opções do app (visual e "Uso agora" ficam na config)."""
     TITULO = "Sobre o sistema"
@@ -1852,7 +1965,7 @@ class SobreSistema(Sub):
                                 stderr=subprocess.DEVNULL).returncode == 0 if shutil.which("wl-copy") else True
             self.status("Informações copiadas (sem nº de série nem IP)." if ok else "não consegui copiar")
         elif b == "so-atualizar":
-            self.status(sc.sobre_atualizacoes())
+            self.app.push_screen(Atualizacoes())
 
 
 class SobreLogos(Sub):
@@ -1988,7 +2101,7 @@ class FotoPerfil(Sub):
         self.status(resumo)
 
 
-_TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular, "bloqueio_estilo": BloqueioEstilo, "padroes": Padroes, "navegador": Navegador, "zen": Zen,
+_TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular, "bloqueio_estilo": BloqueioEstilo, "padroes": Padroes, "navegador": Navegador, "zen": Zen, "atualizacoes": Atualizacoes, "atualizacoes_lista": Atualizacoes,
                                  "sobre_sistema": SobreSistema, "avatar": FotoPerfil, "boot": TelaBoot, "constelacao": Constelacao}
 
 
@@ -2536,6 +2649,7 @@ ITENS = [
     ("bateria", "Bateria: limite de carga", Bateria),
     ("boot", "Tela de boot: Órbita (com a Vésper) ou a do sistema", TelaBoot),
     ("avatar", "Sistema: foto do perfil (login, bloqueio, Noctalia, rofi, Firefox)", FotoPerfil),
+    ("atualizacoes", "Atualizações: Fedora, Flatpak, firmware e versão nova", Atualizacoes),
     ("sobre_sistema", "Sobre o sistema: hardware, rede, uso agora (Simples / Com selos)", SobreSistema),
     ("", "Sidera", None),
     ("perfis", "Perfis por notebook (salvar, exportar, importar)", Perfis),

@@ -5,9 +5,9 @@ Mesma lógica da TUI `sidera`: tudo vem de sidera_comum.py. Cada mudança aplica
 valida e faz commit automático no repositório do Sidera. As ações rodam numa thread
 para a janela não travar; o resultado aparece num aviso (toast) embaixo.
 
-Uso: sidera-app --sobre   (só o Sobre o sistema, numa janela própria)
+Uso: sidera-app --sobre | --atualizacoes   (só essa seção, numa janela própria)
      sidera-app [papel|bloqueio|banner|aparencia|tela|barra|launcher|janelas|widgets|notificacoes|
-                 terminal|atalhos|sistema|sobre_sistema|sobre|ajuda]
+                 terminal|atalhos|sistema|atualizacoes|sobre_sistema|sobre|ajuda]
 Cada ajuste vale na hora, com "Desfazer" no aviso; escala e atalhos voltam sozinhos em 15 s
 sem confirmação. Ctrl+F busca qualquer opção em qualquer seção.
 """
@@ -32,6 +32,7 @@ import sidera_papeis as sp
 import sidera_papeis_livre as spl
 import sidera_papeis_troca as spt  # noqa: E402
 import sidera_papeis_vivo as spv  # noqa: E402
+import sidera_atualizacoes as sa
 import sidera_zen as sz
 import sidera_zen_perfis as szp
 import sidera_comum as sc  # noqa: E402
@@ -124,6 +125,9 @@ def css_da_paleta() -> str:
     .sobre-sugestao {{ padding: 2px 12px; min-height: 24px; font-size: 9.5pt; }}
     .sobre-mini {{ background: #0A0E1A; border: 1px solid #4F8CFF; border-radius: 6px; color: #8FB8FF;
                   box-shadow: 0 0 8px alpha(#4F8CFF, 0.4); }}
+    .at-titulo {{ font-size: 20pt; font-weight: 600; }}
+    .at-grave, .at-leve {{ border-radius: 999px; padding: 2px 10px; font-size: 9.5pt; background: alpha({c['sd-secundaria']}, 0.14); }}
+    .at-grave {{ background: alpha(#FF8A65, 0.18); color: #FFB59C; }}
     .avatar {{ border-radius: 999px; }}
     .estilo {{ padding: 14px 16px; border-radius: 12px; }}
     .estilo.atual {{ box-shadow: inset 0 0 0 2px {c['sd-primaria']}; }}
@@ -3974,6 +3978,238 @@ AJUDA_EXTRA = [
      "interface e atalhos são prévias: sem confirmar em 15 s voltam sozinhos, mesmo com o app fechado."),
 ]
 
+# ================================================================ atualizações
+class Atualizacoes(Secao):
+    TITULO, ICONE = "Atualizações", "software-update-available-symbolic"
+    GRUPOS = ("atualizacoes",)
+    DICA = "Pacotes do Fedora, apps Flatpak, firmware e a próxima versão do Fedora. Procurar não muda nada no computador."
+
+    def construir(self):
+        self.vigia = getattr(self, "vigia", 0)
+        self.dados = getattr(self, "dados", None)
+        if not sa.tem_dnf():
+            self.corpo.append(Adw.StatusPage(icon_name=self.ICONE, title="Só no Fedora", description="Esta parte usa o dnf, e ele não está neste sistema."))
+            return
+        self.topo = caixa(False, espaco=20)
+        self.topo.add_css_class("sobre-heroi")
+        self.ancoras["atualizacoes_lista"] = self.topo
+        texto = caixa(espaco=4, hexpand=True, valign=Gtk.Align.CENTER)
+        self.l_titulo, self.l_detalhe, self.l_quando = rotulo("", "at-titulo", wrap=True), rotulo("", wrap=True), rotulo("", "dica", wrap=True)
+        for x in (self.l_titulo, self.l_detalhe, self.l_quando):
+            texto.append(x)
+        self.barra = Gtk.ProgressBar(visible=False, margin_top=8)
+        texto.append(self.barra)
+        self.topo.append(texto)
+        self.botoes = caixa(espaco=8, valign=Gtk.Align.CENTER)
+        self.topo.append(self.botoes)
+        self.corpo.append(self.topo)
+        self.listas = caixa(espaco=14)
+        self.corpo.append(self.listas)
+        self.corpo.append(self.grupo_ajustes("atualizacoes"))
+        self.historico()
+        if self.vigia or sa.rodando():
+            self.acompanhar()
+        elif (d := self.dados or sa.guardado()):
+            self.mostrar(d)
+        else:
+            self.procurar()
+
+    # ---------------------------------------------------------------- topo
+    def topo_diz(self, titulo: str, detalhe: str = "", quando: str = "", *botoes: Gtk.Widget, parte: float | None = None):
+        for lb, t in ((self.l_titulo, titulo), (self.l_detalhe, detalhe), (self.l_quando, quando)):
+            lb.set_text(t)
+            lb.set_visible(bool(t))
+        self.barra.set_visible(parte is not None)
+        if parte is not None:
+            self.barra.set_fraction(parte)
+        while (f := self.botoes.get_first_child()) is not None:
+            self.botoes.remove(f)
+        for b in botoes:
+            self.botoes.append(b)
+
+    def procurar(self):
+        self.topo_diz("Procurando…", "Fedora, Flatpak e firmware. Costuma levar menos de um minuto.", "", Adw.Spinner(width_request=32, height_request=32))
+        em_thread(sa.procurar, pronto=lambda d: self.mostrar({"erro": d[1]} if isinstance(d, tuple) else d))
+
+    def mostrar(self, d: dict):
+        if self.vigia:                                   # começou a instalar enquanto procurava
+            return
+        self.dados = None if d.get("erro") else d
+        while (f := self.listas.get_first_child()) is not None:
+            self.listas.remove(f)
+        de_novo = botao("Procurar de novo", self.procurar)
+        titulo, detalhe = sa.resumo(d)
+        if d.get("erro"):
+            return self.topo_diz(titulo, detalhe, "", de_novo)
+        quando = f"Conferido {sa.quando(d['quando'])}"
+        pronta = sa.preparado()
+        if pronta:
+            nome = f"O Fedora {pronta} está pronto para instalar" if pronta != sa.versao_atual() else "Tudo baixado, falta reiniciar"
+            self.topo_diz(nome, "Ao reiniciar, o Fedora instala antes de abrir a sessão e liga de novo sozinho. Não desligue no meio.", "",
+                          botao("Reiniciar e instalar…", self.perguntar_reinicio, "suggested-action"), botao("Descartar", lambda: self.executar(sa.descartar, depois=self.refazer), "flat"))
+        elif d["itens"]:
+            seg = any(i["seguranca"] for i in d["itens"])
+            self.topo_diz(titulo, detalhe, quando, botao("Baixar" if sa.conf()["MODO"] == "reiniciar" else "Atualizar agora", self.instalar, "suggested-action"),
+                          *([botao("Só as de segurança", lambda: self.instalar(True))] if seg else []), de_novo)
+        else:
+            self.topo_diz(titulo, detalhe, quando, de_novo)
+        if d["reinicio"] and not pronta:
+            g = Adw.PreferencesGroup()
+            g.add(Adw.ActionRow(title="Reinicie quando puder", subtitle="Uma parte do sistema já foi trocada e só passa a valer depois de reiniciar.", icon_name="system-reboot-symbolic"))
+            self.listas.append(g)
+        self.lista_fedora(d["itens"])
+        self.lista_outros(d)
+
+    def lista_fedora(self, itens: list[dict]):
+        if not itens:
+            return
+        g = Adw.PreferencesGroup(title="Pacotes do Fedora", description="Toque em um item para ver o que mudou.")
+        for k, nome in sa.GRUPOS.items():
+            meus = [i for i in itens if i["grupo"] == k]
+            if not meus:
+                continue
+            e = Adw.ExpanderRow(title=nome, subtitle=f"{len(meus)} · {sa.tamanho(sum(i['tamanho'] for i in meus))}")
+            e.add_prefix(Gtk.Image.new_from_icon_name({"seguranca": "security-high-symbolic", "area": "video-display-symbolic", "nucleo": "application-x-firmware-symbolic"}.get(k, "application-x-executable-symbolic")))
+            e.connect("notify::expanded", self.encher, meus)
+            g.add(e)
+        self.listas.append(g)
+
+    def encher(self, e, _p, itens: list[dict]):
+        """As linhas só nascem ao abrir o grupo: são centenas."""
+        if getattr(e, "cheio", False):
+            return
+        e.cheio = True
+        for i in itens:
+            r = Adw.ActionRow(title=GLib.markup_escape_text(i["nome"]), subtitle=GLib.markup_escape_text(f"{sa.versoes(i)}\n{i['resumo']}"), activatable=True)
+            if i["seguranca"]:
+                selo = rotulo(sa.gravidade(i), "at-grave" if i["peso"] >= 3 else "at-leve")
+                selo.set_valign(Gtk.Align.CENTER)
+                r.add_suffix(selo)
+            r.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+            r.connect("activated", lambda _r, i=i: self.detalhes(i))
+            e.add_row(r)
+
+    def detalhes(self, i: dict):
+        dlg = Adw.Dialog(title=i["nome"], content_width=560, content_height=520)
+        c = caixa(espaco=12, margin_top=6, margin_bottom=24, margin_start=24, margin_end=24)
+        c.append(rotulo(i["resumo"], "heading", wrap=True))
+        c.append(rotulo(f"{sa.versoes(i)} · {sa.tamanho(i['tamanho'])} · repositório {i['repo']}", "dica", wrap=True))
+        nota = rotulo("Lendo as notas…", wrap=True)
+        nota.set_selectable(True)
+        c.append(nota)
+        c.append(rotulo("Pacotes: " + ", ".join(p["nome"] for p in i["pacotes"]), "dica", wrap=True))
+        v = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=c, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        v.add_top_bar(Adw.HeaderBar())
+        dlg.set_child(v)
+        dlg.present(self.janela)
+        em_thread(sa.notas, i, pronto=lambda t: nota.set_text(t if isinstance(t, str) else t[1]))
+
+    def lista_outros(self, d: dict):
+        if d["apps"]:
+            g = Adw.PreferencesGroup(title="Apps Flatpak", description="Atualizam na hora, sem reiniciar.")
+            g.set_header_suffix(botao("Atualizar apps", lambda: self.executar(sa.atualizar_apps, depois=self.apps_prontos, ocupado="Atualizando os apps…"), "flat"))
+            for a in d["apps"]:
+                g.add(Adw.ActionRow(title=GLib.markup_escape_text(a["nome"]), subtitle=GLib.markup_escape_text(" · ".join(filter(None, (a["versao"], a["origem"]))))))
+            self.listas.append(g)
+        g, f = Adw.PreferencesGroup(title="Versão do Fedora"), d["fedora"]
+        self.ancoras["atualizacoes_versao"] = g
+        ate = ""
+        if f["ate"]:
+            a, m, dia = f["ate"].split("-")
+            ate = f"Recebe atualizações até {dia}/{m}/{a}. "
+        if f["nova"]:
+            g.add(linha_botao(f"O Fedora {f['nova']} já saiu", f"Este é o {f['atual']}. {ate}", botao("Baixar…", lambda: self.perguntar_versao(f["nova"]), "flat")))
+        elif f["atual"]:
+            g.add(Adw.ActionRow(title=f"Fedora {f['atual']}", subtitle=ate + ("É a versão mais nova." if ate else "Não consegui ver o calendário do Fedora agora.")))
+        self.listas.append(g)
+        if d["firmware"]:
+            g = Adw.PreferencesGroup(title="Firmware", description="BIOS e outras peças do computador. Fica fora da atualização comum: só instale com o carregador ligado.")
+            g.set_header_suffix(botao("Abrir o fwupd…", lambda: self.executar(sa.abrir_firmware, ocupado="Abrindo…"), "flat"))
+            for x in d["firmware"]:
+                g.add(Adw.ActionRow(title=GLib.markup_escape_text(x["nome"]), subtitle=f"{x['de']} → {x['para']}" + (" · urgente, segundo o fabricante" if x["urgente"] else "")))
+            self.listas.append(g)
+
+    def historico(self):
+        e = Adw.ExpanderRow(title="Últimas atualizações", subtitle="o que o dnf já instalou neste computador")
+        g = Adw.PreferencesGroup()
+        g.add(e)
+        self.corpo.append(g)
+        self.ancoras["atualizacoes_historico"] = e
+
+        def pronto(h):
+            for x in h if isinstance(h, list) else []:
+                r = Adw.ActionRow(title=f"{sa.quando(x['quando'])[0].upper()}{sa.quando(x['quando'])[1:]}", subtitle=GLib.markup_escape_text(x["comando"]))
+                r.add_suffix(rotulo(f"{x['pacotes']} pacotes" if x["ok"] else "não terminou", "dica" if x["ok"] else "at-grave"))
+                e.add_row(r)
+            e.set_sensitive(bool(h) and isinstance(h, list))
+        em_thread(sa.historico, pronto=pronto)
+
+    # ---------------------------------------------------------------- instalar
+    def refazer(self, _ok=True):
+        self.dados = None
+        self.montar()
+
+    def apps_prontos(self, ok):
+        if ok:
+            self.refazer()
+
+    def conferir(self, chave: str):
+        super().conferir(chave)
+        if getattr(self, "dados", None) and not self.vigia and sa.conf()["MODO"] != getattr(self, "modo", ""):       # o botão diz o que vai acontecer
+            self.modo = sa.conf()["MODO"]
+            self.mostrar(self.dados)
+
+    def instalar(self, so_seguranca: bool = False, versao: int = 0):
+        def comecou(ok):
+            if ok:
+                self.acompanhar()
+        self.executar(sa.instalar, so_seguranca, versao, depois=comecou, ocupado="Esperando a senha…")
+
+    def acompanhar(self):
+        while (f := self.listas.get_first_child()) is not None:
+            self.listas.remove(f)
+        self.topo_diz("Atualizando…", "Começando", "Pode fechar esta janela: a atualização continua. Não desligue o computador.", parte=0.0)
+        if not self.vigia:
+            self.vigia = GLib.timeout_add(700, self.olhar)
+
+    def olhar(self):
+        p = sa.progresso()
+        if p["fim"] is None:
+            self.paradas = 0 if sa.rodando() else getattr(self, "paradas", 0) + 1
+            if self.paradas < 5:
+                self.l_detalhe.set_text(p["linha"] or "Começando")
+                self.l_detalhe.set_visible(True)
+                self.barra.set_fraction(p["parte"])
+                return True
+            p = {"fim": 1, "linha": "A atualização parou antes do fim. Procure de novo."}
+        self.vigia = self.paradas = 0
+        if p["fim"]:
+            self.topo_diz("A atualização não terminou", p["linha"], "", botao("Procurar de novo", self.refazer))
+        else:
+            self.refazer()
+            self.aviso("Baixado. Falta reiniciar." if sa.preparado() else "Sistema atualizado.")
+        return False
+
+    def perguntar(self, titulo: str, texto: str, sim: str, fazer):
+        a = Adw.AlertDialog(heading=titulo, body=texto)
+        a.add_response("nao", "Agora não")
+        a.add_response("sim", sim)
+        a.set_response_appearance("sim", Adw.ResponseAppearance.SUGGESTED)
+        a.set_default_response("nao")
+        a.set_close_response("nao")
+        a.connect("response", lambda _a, r: fazer() if r == "sim" else None)
+        a.present(self.janela)
+
+    def perguntar_reinicio(self):
+        self.perguntar("Reiniciar agora?", "Salve o que estiver aberto. O computador reinicia, instala e liga de novo. Deixe o carregador ligado."
+                       + (" O dnf cria um ponto de restauração antes." if sa.ponto_antes() else ""), "Reiniciar e instalar",
+                       lambda: self.executar(sa.reiniciar_e_instalar, ocupado="Reiniciando…"))
+
+    def perguntar_versao(self, n: int):
+        self.perguntar(f"Baixar o Fedora {n}?", "São alguns GB. Nada muda até você reiniciar. Se algum programa ainda não tiver pacote para essa versão, o dnf para e avisa, sem remover nada. "
+                       "Faça antes uma cópia dos seus arquivos importantes.", "Baixar", lambda: self.instalar(versao=n))
+
+
 class DesenhoNotebook(Gtk.DrawingArea):
     """Desenho genérico de notebook (visual Simples e sem foto): linhas na cor do Sidera."""
 
@@ -4440,10 +4676,11 @@ class LogosDialog(Adw.Dialog):
 
 
 class JanelaSobre(Adw.ApplicationWindow):
-    """`sidera-app --sobre`: só o Sobre o sistema, numa janela própria."""
+    """`sidera-app --sobre` e `--atualizacoes`: uma seção só, numa janela própria."""
 
-    def __init__(self, app: Adw.Application):
-        super().__init__(application=app, title="Sobre o sistema", default_width=1280, default_height=900)
+    def __init__(self, app: Adw.Application, secao=None):
+        secao = secao or SobreSistema
+        super().__init__(application=app, title=secao.TITULO, default_width=1280 if secao is SobreSistema else 860, default_height=900)
         self.css = Gtk.CssProvider()
         self.css.load_from_string(css_da_paleta())
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.css,
@@ -4452,7 +4689,7 @@ class JanelaSobre(Adw.ApplicationWindow):
         self.toasts = Adw.ToastOverlay()
         vista = Adw.ToolbarView()
         vista.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="")))
-        vista.set_content(SobreSistema(self))
+        vista.set_content(secao(self))
         self.toasts.set_child(vista)
         self.set_content(self.toasts)
 
@@ -4469,6 +4706,7 @@ MENU = [("Visual", [("aparencia", Aparencia), ("papel", Papel), ("papeis_vesper"
         ("Uso", [("arquivos", Arquivos), ("ponteiro", Ponteiro), ("atalhos", Atalhos), ("captura", Captura), ("notificacoes", Notificacoes),
                  ("terminal", Terminal), ("navegador", Navegador)]),
         ("Computador", [("tela", Tela), ("bloqueio", Bloqueio), ("digital", Digital), ("sistema", Sistema),
+                        ("atualizacoes", Atualizacoes),
                         ("sobre_sistema", SobreSistema)]),
         ("Sidera", [("sobre", Sobre), ("ajuda", Ajuda)])]
 SECOES = [x for _, xs in MENU for x in xs]
@@ -4637,8 +4875,8 @@ class Janela(Adw.ApplicationWindow):
 
 
 class App(Adw.Application):
-    def __init__(self, so_sobre: bool = False):
-        super().__init__(application_id=APP_ID + (".Sobre" if so_sobre else ""),
+    def __init__(self, so_sobre: str = ""):
+        super().__init__(application_id=APP_ID + (f".{so_sobre}" if so_sobre else ""),
                          flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self.inicial = "papel"
         self.so_sobre = so_sobre
@@ -4658,10 +4896,12 @@ class App(Adw.Application):
                 win.selecionar(self.inicial)
             win.present()
             return
-        (JanelaSobre(self) if self.so_sobre else Janela(self, self.inicial)).present()
+        (JanelaSobre(self, {"Atualizacoes": Atualizacoes}.get(self.so_sobre)) if self.so_sobre else Janela(self, self.inicial)).present()
 
 
 if __name__ == "__main__":
     if "--sobre" in sys.argv:                  # Sobre o sistema numa janela própria (atalho Super+Shift+I)
-        sys.exit(App(so_sobre=True).run([a for a in sys.argv if a != "--sobre"]))
+        sys.exit(App(so_sobre="Sobre").run([a for a in sys.argv if a != "--sobre"]))
+    if "--atualizacoes" in sys.argv:
+        sys.exit(App(so_sobre="Atualizacoes").run([a for a in sys.argv if a != "--atualizacoes"]))
     sys.exit(App().run(sys.argv))

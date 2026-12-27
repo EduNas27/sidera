@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Atualizações
+GenericName=Atualizações do sistema
+Comment=Pacotes do Fedora, apps Flatpak, firmware e versão nova (Sidera)
+Exec=sh -c "\\$HOME/.local/bin/sidera-app --atualizacoes"
+Icon=system-software-update
+Terminal=false
+StartupWMClass=local.sidera.Ajustes.Atualizacoes
+Categories=Settings;System;
+Keywords=atualizar;atualizações;update;fedora;dnf;flatpak;segurança;firmware;sidera;

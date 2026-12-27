@@ -661,6 +661,8 @@ instala_ferramentas() {
     cmp -s "$R/aplicativos/sidera.desktop" "$d" || coloca aplicativos/sidera.desktop "$d"
     d="$HOME/.local/share/applications/sidera-sobre.desktop"
     cmp -s "$R/aplicativos/sidera-sobre.desktop" "$d" || coloca aplicativos/sidera-sobre.desktop "$d"
+    d="$HOME/.local/share/applications/sidera-atualizacoes.desktop"
+    cmp -s "$R/aplicativos/sidera-atualizacoes.desktop" "$d" || coloca aplicativos/sidera-atualizacoes.desktop "$d"
     d="$HOME/.local/share/applications/sidera-galeria.desktop"
     cmp -s "$R/aplicativos/sidera-galeria.desktop" "$d" || coloca aplicativos/sidera-galeria.desktop "$d"
     # Constelação, o monitor de sistema: entrada no menu e ícone (o RPM dele já traz os seus)

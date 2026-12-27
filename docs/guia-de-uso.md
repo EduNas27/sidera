@@ -20,6 +20,7 @@ Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no termin
 - [Perfis por notebook](#perfis-por-notebook)
 - [Desfazer e recuperar](#desfazer-e-recuperar)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
+- [Atualizações](#atualizações)
 - [Sobre o sistema e foto do perfil](#sobre-o-sistema-e-foto-do-perfil)
 
 ## Como o app funciona
@@ -314,6 +315,21 @@ perfil deste notebook, exportar (um arquivo `.json` em Documentos) e importar.
 
 A lista completa, com o motivo e o plano de cada item, está na
 [Referência técnica](referencia-tecnica.md#o-que-não-muda-pela-interface).
+
+## Atualizações
+
+App → Atualizações, "Atualizações" no launcher, ou a TUI (item "Atualizações"). Acompanha o que o Fedora publica.
+
+![A seção Atualizações do app Sidera](prints/2026-12-27-atualizacoes.webp)
+
+- **Procurar** não pede senha e não muda nada. Mostra os pacotes do Fedora em quatro grupos (Segurança, Área de trabalho do Sidera, Núcleo e drivers, Programas e bibliotecas), os apps Flatpak e o firmware. Toque em um pacote para ler as notas.
+- **Instalar ao reiniciar** é o padrão: baixa agora, e o Fedora instala antes de abrir a sessão. Dá para trocar por **Agora, com o sistema em uso**, ou instalar só as de segurança. Pede a senha de administrador; fechar a janela no meio não interrompe.
+- **Apps Flatpak** atualizam na hora, sem reiniciar.
+- **Versão nova do Fedora:** aparece quando sai, com a data em que a atual deixa de receber atualizações. Baixar não muda nada até reiniciar. Se algum programa não tiver pacote para ela, o dnf para e avisa.
+- **Firmware** fica fora da atualização comum: o botão abre o fwupd no terminal, que pergunta antes.
+- **Aviso:** desligado de fábrica. Pode procurar todo dia ou toda semana e notificar, inclusive só para segurança. Nunca instala sozinho.
+
+Com o snapper configurado, o dnf cria um ponto de restauração antes de cada atualização. Só funciona no Fedora.
 
 ## Sobre o sistema e foto do perfil
 

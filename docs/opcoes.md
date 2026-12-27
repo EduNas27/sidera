@@ -1,6 +1,6 @@
 # Todas as opções do Sidera
 
-São 404 opções em 42 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
+São 407 opções em 43 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
 
 O sinal + marca o que fica em **Mais opções** no app. No terminal (`sidera`) aparece tudo.
 
@@ -645,6 +645,16 @@ Passo do volume/brilho nas teclas Fn, Caps Lock, Alt+Tab, Super sozinho e Super+
 |  | Alt+Tab: só janelas da área atual | liga ou desliga | ligado | Alt+Tab mostra só as janelas da área atual. |
 |  | Super sozinho: só janelas da área atual | liga ou desliga | ligado | Super sozinho mostra só as janelas da área atual. |
 |  | Super+D faz | Mostrar a área de trabalho (minimiza as janelas), Mostrar/esconder os widgets, Área de trabalho e widgets juntos | Mostrar a área de trabalho (minimiza as janelas) | O que o Super+D faz: área de trabalho, widgets, ou os dois. |
+
+## Como atualizar
+
+Vale para os pacotes do Fedora. Os apps Flatpak atualizam sempre na hora.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Instalar | Ao reiniciar (mais seguro), Agora, com o sistema em uso | Ao reiniciar (mais seguro) | Ao reiniciar, nada muda com programas abertos. Agora é mais rápido, mas o que está aberto pode precisar reabrir. |
+|  | Procurar e avisar | Nunca, Todo dia, Toda semana | Nunca | Procura em segundo plano e mostra uma notificação. Nunca instala sozinho. |
+|  | Avisar só as de segurança | liga ou desliga | desligado | Fica em silêncio quando não há correção de falha de segurança. |
 
 ## Zen: janela e página
 

@@ -2824,6 +2824,11 @@ AJUSTES: dict[str, dict] = {
          ("umbriel_inv", "overview.spread.all_workspaces")),
         ("super_d", "Super+D faz", "escolha", SUPER_D_OPCOES, None, None, ("acao", "")),
     ]},
+    "atualizacoes": {"titulo": "Como atualizar", "dica": "Vale para os pacotes do Fedora. Os apps Flatpak atualizam sempre na hora.", "itens": [
+        ("at_modo", "Instalar", "escolha", [("reiniciar", "Ao reiniciar (mais seguro)"), ("agora", "Agora, com o sistema em uso")], None, None, ("atualizacoes", "MODO")),
+        ("at_aviso", "Procurar e avisar", "escolha", [("nunca", "Nunca"), ("dia", "Todo dia"), ("semana", "Toda semana")], None, None, ("atualizacoes", "AVISO")),
+        ("at_so_seg", "Avisar só as de segurança", "bool", 0, 1, 1, ("atualizacoes", "SO_SEG")),
+    ]},
     "zen": {"titulo": "Zen: janela e página", "dica": "Aparência do Zen Browser e onde a página do Sidera aparece. Vale ao reiniciar o Zen.", "itens": [
         ("z_cores", "Cores do Sidera", "bool", 0, 1, 1, ("zen", "CORES")),
         ("z_fonte", "Fonte do Sidera", "bool", 0, 1, 1, ("zen", "FONTE")),
@@ -3069,6 +3074,10 @@ def ajustes_atuais(grupo: str) -> dict:
         elif origem == "zen":
             import sidera_zen                          # ele usa este módulo: só dá para trazer aqui dentro
             v = _WEST.setdefault("zen", sidera_zen.conf())[alvo]
+            v = v == "1" if tipo == "bool" else v
+        elif origem == "atualizacoes":
+            import sidera_atualizacoes
+            v = _WEST.setdefault("atualizacoes", sidera_atualizacoes.conf())[alvo]
             v = v == "1" if tipo == "bool" else v
         elif origem == "prompt":
             v = prompt_atual()
@@ -3369,6 +3378,11 @@ def _aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
         if not ok:
             return False, out
         recado = out.removeprefix("Zen configurado.").strip()
+    if por_origem.get("atualizacoes"):
+        import sidera_atualizacoes
+        ok, out = sidera_atualizacoes.aplicar(**{alvo: str(int(v)) if tipo != "escolha" else v for _, _, tipo, v, (_, alvo) in por_origem["atualizacoes"]})
+        if not ok:
+            return False, out
 
     if por_origem.get("conf"):
         d = captura_conf()
@@ -5436,6 +5450,9 @@ if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] == "checar-logi
 
 # ================================================================ explicações curtas ("Saiba mais" → Ajuda do app)
 EXPLICA = {
+    "at_modo": "Ao reiniciar, nada muda com programas abertos. Agora é mais rápido, mas o que está aberto pode precisar reabrir.",
+    "at_aviso": "Procura em segundo plano e mostra uma notificação. Nunca instala sozinho.",
+    "at_so_seg": "Fica em silêncio quando não há correção de falha de segurança.",
     "z_cores": "O Zen segue a paleta em uso. Desligado, ficam as cores do próprio Zen.",
     "z_fonte": "Outfit nas abas, nos menus e na barra de endereço. Os sites não mudam.",
     "z_inicio": "A página do Sidera aparece ao abrir o Zen e no botão de início.",
@@ -5822,6 +5839,7 @@ PADRAO = {
     "qualidade_jpg": 90, "copiar_foto": True, "salvar_foto": True, "notificar_foto": True, "cursor_captura": False,
     "menu_antigo": False, "audio_grav": "sistema", "fps_grav": "60", "qualidade_grav": "high", "largura": 46,
     "fonte_rofi": 11, "rofi_linhas": 6, "rofi_banner": 200, "rofi_colunas": 1, "rofi_icone": 26, "rofi_cantos": 16,
+    "at_modo": "reiniciar", "at_aviso": "nunca", "at_so_seg": False,
     "z_cores": True, "z_fonte": True, "z_inicio": True, "z_nova": True, "z_lateral": "some", "z_vidro": 30, "z_igual": False, "z_cantos": 12, "z_visual": True,
 }
 
@@ -7216,11 +7234,8 @@ def sobre_abrir_logos() -> Resultado:
 
 
 def sobre_atualizacoes() -> Resultado:
-    if shutil.which("gnome-software"):
-        abrir("gnome-software", "--mode=updates")
-        return True, "GNOME Software aberto em Atualizações."
-    abrir("kitty", "--hold", "sh", "-c", "dnf check-update; flatpak remote-ls --updates")
-    return True, "Atualizações listadas no terminal."
+    abrir(sys.executable, str(Path(__file__).resolve().with_name("sidera-app")), "--atualizacoes")
+    return True, "Abrindo as Atualizações."
 
 
 # ================================================================ foto do perfil (20/12)
@@ -7272,6 +7287,9 @@ def avatar_aplicar(src: Path) -> tuple[bool, list[tuple[str, bool, str]], str]:
 
 
 EXTRAS_BUSCA += [
+    ("atualizacoes", "atualizacoes_lista", "Atualizações",
+     "atualizar atualização update upgrade dnf fedora flatpak firmware bios fwupd segurança pacote kernel versão nova histórico reiniciar",
+     "Procura o que há de novo no Fedora, no Flatpak e no firmware, mostra o que muda e instala."),
     ("sobre_sistema", "sobre_sistema", "Sobre o sistema",
      "sobre sistema hardware processador memória ram vídeo disco ssd bateria rede wifi ip série hostname nome do pc "
      "renomear selos foto logos atualizações copiar imagem",

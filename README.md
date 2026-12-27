@@ -114,6 +114,7 @@ Depois, reinicie e entre escolhendo **Umbriel**. Detalhes por distro em [Instala
 - [Histórico](#histórico)
 - [Identidade visual](#identidade-visual)
 - [Licença e créditos](#licença-e-créditos)
+- [Atualizações](#atualizações)
 - [Sobre o sistema e foto do perfil](#sobre-o-sistema-e-foto-do-perfil)
 
 ## Documentação
@@ -333,6 +334,7 @@ ponto certo. Os ajustes finos ficam em **Mais opções**, no fim de cada grupo, 
 | Terminal e shell | Kitty: fonte, tamanho, opacidade, espaço interno, cursor, histórico. zsh: fastfetch ao abrir janela ou aba, Ctrl+L com ou sem fastfetch, prompt (o EDU BLUE ou um preset do starship). |
 | Captura | Foto: pasta, PNG ou JPG (qualidade), copiar, salvar, aviso com miniatura, cursor, menu antigo. Vídeo: pasta, áudio padrão, quadros, qualidade. Atalhos do Print. |
 | Atalhos | Clique na tecla e aperte a nova combinação; conflitos são avisados, a mudança é validada e vale como prévia de 15 s. Inclui as teclas Fn e de mídia. |
+| Atualizações | Pacotes do Fedora (com os de segurança à parte), apps Flatpak, firmware e versão nova do Fedora; instalar ao reiniciar ou na hora e aviso opcional |
 | Navegador | Página inicial do Sidera no Firefox (nova aba e janela nova): ligar/desligar, fundo e avatar (com as cores tiradas da imagem), abrir o ⚙ da página (cores, layout, textos, busca, backup em JSON). |
 | Sistema | Teclado (layout, modelo ABNT2, teclados conhecidos, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, bateria, tela de boot, backup e Btrfs Assistant. |
 | Sobre e diagnóstico | Versões (Noctalia, Umbriel, rofi, Kitty…), validar tudo, registros, exportar relatório sem dados pessoais, restaurar o último estado que funcionou; perfis por notebook (salvar, exportar, importar). |
@@ -434,6 +436,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 27/12/2026 | Atualizações: pacotes do Fedora por grupo e com notas, só segurança, apps Flatpak, firmware, versão nova do Fedora, instalar ao reiniciar ou na hora, histórico e aviso opcional | App → Atualizações; menu → Atualizações; TUI → Atualizações | `git revert` do commit | — | [app](docs/prints/2026-12-27-atualizacoes.webp) |
 | 27/12/2026 | Zen Browser no app Sidera: navegador padrão, cores, fonte, lateral, vidro e cantos, estilos da página, perfis com troca à mão, por horário ou pela área, exportar e importar, reiniciar para aplicar e restaurar o original | App → Navegador; TUI → Navegador: Zen | `git revert` do commit; App → Navegador → Restaurar o Zen original | — | — |
 | 27/12/2026 | Vídeo do sistema funcionando no README, com prévia animada e link para o site | [Vídeo](https://sidera.boahost.srv.br/#video) | `git revert` do commit | — | — |
 | 27/12/2026 | Launcher: a foto de perfil no banner ficou redonda, com o anel azul da Central (a cor segue a paleta) | A foto troca em App → Sistema → Foto do perfil; TUI → Foto do perfil | `git revert` do commit | 63bfc47 | — |
@@ -561,6 +564,21 @@ próprias licenças:
     <img src="assets/marca/EduNasc/Logo-completo/edunasc-logo-completo-fundo-claro.svg" alt="EduNasc" width="160">
   </picture>
 </p>
+
+## Atualizações
+
+App → Atualizações, "Atualizações" no launcher, ou a TUI (item "Atualizações"). Acompanha o que o Fedora publica.
+
+![A seção Atualizações do app Sidera](docs/prints/2026-12-27-atualizacoes.webp)
+
+- **Procurar** não pede senha e não muda nada. Mostra os pacotes do Fedora em quatro grupos (Segurança, Área de trabalho do Sidera, Núcleo e drivers, Programas e bibliotecas), os apps Flatpak e o firmware. Toque em um pacote para ler as notas.
+- **Instalar ao reiniciar** é o padrão: baixa agora, e o Fedora instala antes de abrir a sessão. Dá para trocar por **Agora, com o sistema em uso**, ou instalar só as de segurança. Pede a senha de administrador; fechar a janela no meio não interrompe.
+- **Apps Flatpak** atualizam na hora, sem reiniciar.
+- **Versão nova do Fedora:** aparece quando sai, com a data em que a atual deixa de receber atualizações. Baixar não muda nada até reiniciar. Se algum programa não tiver pacote para ela, o dnf para e avisa.
+- **Firmware** fica fora da atualização comum: o botão abre o fwupd no terminal, que pergunta antes.
+- **Aviso:** desligado de fábrica. Pode procurar todo dia ou toda semana e notificar, inclusive só para segurança. Nunca instala sozinho.
+
+Com o snapper configurado, o dnf cria um ponto de restauração antes de cada atualização. Só funciona no Fedora.
 
 ## Sobre o sistema e foto do perfil
 
