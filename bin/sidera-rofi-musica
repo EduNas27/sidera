@@ -6,6 +6,8 @@
 set -u
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/sidera/player.conf"
 NOME="" CMD="" APPID=""
+# O rofi só aparece depois que este script responde: um player congelado não pode segurar o launcher.
+pc() { timeout -k 0.1 0.3 playerctl "$@" 2>/dev/null; }
 # shellcheck source=/dev/null
 [ -r "$CONF" ] && . "$CONF"
 
@@ -30,15 +32,16 @@ for w in json.load(sys.stdin):
 # Player ativo: o primeiro tocando; senão o primeiro pausado; senão o primeiro da lista.
 escolher() {
     command -v playerctl >/dev/null || return
-    local p pausado="" primeiro=""
+    local p st pausado="" primeiro=""
     while read -r p; do
         [ -n "$p" ] || continue
+        st=$(pc -p "$p" status </dev/null) || continue      # não respondeu: fica de fora
         [ -n "$primeiro" ] || primeiro="$p"
-        case "$(playerctl -p "$p" status 2>/dev/null)" in
+        case "$st" in
             Playing) echo "$p"; return ;;
             Paused)  [ -n "$pausado" ] || pausado="$p" ;;
         esac
-    done < <(playerctl -l 2>/dev/null)
+    done < <(pc -l)
     echo "${pausado:-$primeiro}"
 }
 
@@ -47,7 +50,7 @@ P=$(escolher)
 if [ "${ROFI_RETV:-0}" = 1 ]; then
     case "${ROFI_INFO:-}" in
         abrir) abrir_player; exit 0 ;;                       # sem saída: o rofi fecha
-        play-pause|previous|next) [ -n "$P" ] && playerctl -p "$P" "$ROFI_INFO" >/dev/null 2>&1; sleep 0.3 ;;
+        play-pause|previous|next) [ -n "$P" ] && pc -p "$P" "$ROFI_INFO" >/dev/null; sleep 0.3 ;;
     esac
 fi
 
@@ -61,15 +64,15 @@ if ! command -v playerctl >/dev/null; then
     exit 0
 fi
 
-st=$( [ -n "$P" ] && playerctl -p "$P" status 2>/dev/null )
+st=$( [ -n "$P" ] && pc -p "$P" status )
 if [ -z "$P" ] || [ -z "$st" ] || [ "$st" = Stopped ]; then
     printf '\0message\x1f<b>Nada tocando</b>\n'
     printf '%s\0icon\x1fmultimedia-player\x1finfo\x1fabrir\n' "$rotulo"
     exit 0
 fi
 
-titulo=$(playerctl -p "$P" metadata title 2>/dev/null)
-artista=$(playerctl -p "$P" metadata artist 2>/dev/null)
+titulo=$(pc -p "$P" metadata title)
+artista=$(pc -p "$P" metadata artist)
 esc() { local t=${1//&/&amp;}; t=${t//</&lt;}; printf '%s' "${t//>/&gt;}"; }
 estado=$([ "$st" = Playing ] && echo "tocando" || echo "pausado")
 nomep="${P%%.instance*}"; nomep="${nomep##*.}"            # org.gnome.Decibels → Decibels
