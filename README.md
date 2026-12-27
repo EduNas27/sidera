@@ -44,7 +44,7 @@ zsh + starship e um **app próprio** (com versão de terminal) para ajustar tudo
 
 ### ✦ Funcionando, do boot ao bloqueio
 
-<p align="center"><a href="https://sidera.boahost.srv.br/#video"><img src="assets/readme/volta.webp" width="100%" alt="Prévia animada do Sidera: boot com a Vésper, login, terminal, launcher, janelas, temas, música, Constelação e bloqueio"></a></p>
+<p align="center"><a href="https://sidera.boahost.srv.br/#video"><img src="assets/readme/volta.webp" width="100%" alt="Prévia animada do Sidera: boot com a Vésper, login, terminal, launcher, app Sidera mudando papel de parede, bordas e barra na hora, janelas, temas, música, Constelação e bloqueio"></a></p>
 
 <p align="center"><a href="https://sidera.boahost.srv.br/#video"><b>▶ Ver o vídeo completo, em 1080p</b></a> · <sub>Gravações reais, com um usuário de demonstração</sub></p>
 
