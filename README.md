@@ -15,6 +15,7 @@
 
 <p align="center">
   <a href="#-comece-em-3-comandos"><b>Instalar</b></a> ·
+  <a href="https://sidera.boahost.srv.br/#video"><b>Vídeo</b></a> ·
   <a href="docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf"><b>Manual (PDF)</b></a> ·
   <a href="docs/Sidera%20%E2%80%94%20Apresenta%C3%A7%C3%A3o%20do%20ecossistema.pdf"><b>Ecossistema (PDF)</b></a> ·
   <a href="docs/guia-rapido.md"><b>Guia rápido</b></a> ·
@@ -40,6 +41,12 @@ zsh + starship e um **app próprio** (com versão de terminal) para ajustar tudo
 > Cada ajuste feito pelo app é **aplicado, validado, desfeito sozinho se der erro e gravado como um
 > commit** no seu clone deste repositório. Escala e atalhos entram como prévia: sem confirmação,
 > voltam sozinhos em 15 s.
+
+### ✦ Funcionando, do boot ao bloqueio
+
+<p align="center"><a href="https://sidera.boahost.srv.br/#video"><img src="assets/readme/volta.webp" width="100%" alt="Prévia animada do Sidera: boot com a Vésper, login, terminal, launcher, janelas, temas, música, Constelação e bloqueio"></a></p>
+
+<p align="center"><a href="https://sidera.boahost.srv.br/#video"><b>▶ Ver o vídeo completo, em 1080p</b></a> · <sub>Gravações reais, com um usuário de demonstração</sub></p>
 
 | Área de trabalho | Launcher |
 |---|---|
@@ -427,6 +434,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 27/12/2026 | Vídeo do sistema funcionando no README, com prévia animada e link para o site | [Vídeo](https://sidera.boahost.srv.br/#video) | `git revert` do commit | — | — |
 | 27/12/2026 | Launcher: a foto de perfil no banner ficou redonda, com o anel azul da Central (a cor segue a paleta) | A foto troca em App → Sistema → Foto do perfil; TUI → Foto do perfil | `git revert` do commit | 63bfc47 | — |
 | 27/12/2026 | Tudo da Vésper que o Sidera usa agora vem no repositório: a arte dos Papéis (`papeis/arte`), o gerador dos papéis prontos e a Vésper no terminal (`vesper-fetch/`). Instala só com `git clone`, sem conta no GitHub. Os botões da Vésper que conversa só entram em quem tem esse programa | `instalar-sidera.sh`; App → Papéis da Vésper; App → Terminal | `git revert` do commit | — | — |
 | 26/12/2026 | Correção: trocar o estilo da tela de bloqueio para Constelação (ou mudar Vésper e botões) voltou a funcionar | App → Tela de bloqueio → Estilo; TUI → Tela de bloqueio | `git revert` do commit | a60cde6 | — |
@@ -518,7 +526,7 @@ README são geradas por `ferramentas/readme/gerar.py` a partir dos logos.
 
 O Sidera (scripts, configurações, app e imagens deste repositório) é distribuído sob a
 [licença MIT](LICENSE). As imagens foram geradas para o próprio tema. A personagem Vésper e a arte dela
-(papéis de parede, `papeis/arte`, `vesper-fetch/hd`, `vesper-fetch/ascii` e imagens do README) não entram na MIT: todos os direitos reservados à EduNasc.
+(papéis de parede, a prévia em vídeo, `papeis/arte`, `vesper-fetch/hd`, `vesper-fetch/ascii` e imagens do README) não entram na MIT: todos os direitos reservados à EduNasc.
 
 A marca (logos, símbolos e ícones do Sidera e da EduNasc, o manual de marca em PDF e as fontes
 Outfit e JetBrains Mono com as licenças) fica em [`assets/marca/`](assets/marca/); veja o
