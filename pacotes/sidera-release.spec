@@ -1,8 +1,12 @@
+# edicao e codinome vêm do pedido (programa sidera-iso, aba Editar)
+%{!?edicao:%global edicao Andrômeda}
+%{!?codinome:%global codinome Andromeda}
+%{!?codenome:%global codenome andromeda}
 # Identidade do sistema: ocupa o lugar de fedora-release*. Modelo: generic-release do Fedora.
 Name:           sidera-release
 Version:        45
 Release:        %{rev}%{?dist}
-Summary:        Identidade do Sidera 45 (Andrômeda)
+Summary:        Identidade do Sidera 45 (%{edicao})
 License:        MIT
 URL:            https://github.com/EduNas27/sidera
 BuildArch:      noarch
@@ -25,19 +29,19 @@ Diz ao sistema que ele é o Sidera 45. Os pacotes e as atualizações continuam 
 %install
 L=%{buildroot}/usr/lib; E=%{buildroot}/etc
 install -d $L/rpm/macros.d $E %{buildroot}/usr/share/dnf/plugins %{buildroot}/usr/share/dnf5/libdnf.conf.d %{buildroot}/etc/issue.d %{buildroot}/etc/anaconda/profile.d
-echo "Sidera release 45 (Andromeda)" > $L/fedora-release
+echo "Sidera release 45 (%{codinome})" > $L/fedora-release
 echo "cpe:/o:edunasc:sidera:45" > $L/system-release-cpe
 printf '\\S\nKernel \\r on an \\m (\\l)\n\n' > $L/issue
 printf '\\S\nKernel \\r on an \\m (\\l)\n' > $L/issue.net
 cat > $L/os-release <<'F'
 NAME="Sidera"
-VERSION="45 (Andrômeda)"
+VERSION="45 (%{edicao})"
 RELEASE_TYPE=stable
 ID=sidera
 ID_LIKE=fedora
 VERSION_ID=45
-VERSION_CODENAME=andromeda
-PRETTY_NAME="Sidera 45 (Andrômeda)"
+VERSION_CODENAME=%{codenome}
+PRETTY_NAME="Sidera 45 (%{edicao})"
 PLATFORM_ID="platform:f45"
 ANSI_COLOR="0;38;2;91;140;255"
 LOGO=sidera-logo-icon

@@ -21,7 +21,12 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 	systemctl enable --force greetd.service
 	# o keytable da receita só vale para o console antigo; os terminais de texto e a tela de login leem o XKB
 	sed -i '/^XKB/d' /etc/vconsole.conf
-	printf 'XKBLAYOUT=br\nXKBMODEL=abnt2\n' >> /etc/vconsole.conf
+	printf 'XKBLAYOUT=%s\nXKBMODEL=%s\n' "$SIDERA_XKB" "$SIDERA_XKB_MODELO" >> /etc/vconsole.conf
+	[ -z "$SIDERA_XKB_VARIANTE" ] || echo "XKBVARIANT=$SIDERA_XKB_VARIANTE" >> /etc/vconsole.conf
+	# o mesmo teclado no desktop e na tela de login (os valores vêm da aba Editar do programa sidera-iso)
+	sed -i "/^\[input.keyboard\]/,/^\[input.touchpad\]/{s/^layout .*/layout       = \"$SIDERA_DESKTOP\"/;s/^variant .*/variant      = \"$SIDERA_DESKTOP_VARIANTE\"/;s/^model .*/model        = \"$SIDERA_XKB_MODELO\"/}" \
+		/usr/share/sidera/config/umbriel/sidera.toml
+	sed -i "/^\[keyboard\]/,/^\[idle\]/s/^layout .*/layout = \"$SIDERA_XKB\"/" /var/lib/noctalia-greeter/greeter.toml
 	# acesso remoto (SSH) desligado, como manda a regra de desktop do Fedora; quem precisar liga depois
 	systemctl disable sshd.service sshd.socket || :
 	# o instalador regrava o vconsole.conf só com KEYMAP: sem o XKB, o terminal de texto e a tela de login ficam em inglês
@@ -55,7 +60,7 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 	if [[ "$kiwi_profiles" == *"Live"* ]]; then
 		echo 'livesys_session="sidera"' > /etc/sysconfig/livesys
 		# fuso sugerido pelo instalador: sem isto aparece Nova York (dá para trocar na tela "Data e hora")
-		echo 'timezone America/Sao_Paulo --utc' >> /usr/share/anaconda/interactive-defaults.ks
+		echo "timezone $SIDERA_FUSO --utc" >> /usr/share/anaconda/interactive-defaults.ks
 		# a janela do instalador desiste em 60 s se ele demorar a preparar (PC ou pendrive lento, VM sem aceleração)
 		sed -i 's/^\( *\)timeout=60$/\1timeout=1800/' /usr/libexec/anaconda/webui-desktop
 		grep -q 'timeout=1800' /usr/libexec/anaconda/webui-desktop || echo "AVISO: o instalador mudou, reveja a espera da janela"
@@ -78,6 +83,7 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 		echo login > /home/liveuser/.local/share/keyrings/default
 		chmod 600 /home/liveuser/.local/share/keyrings/login.keyring
 		EOF
+		sed -i "s/xkb-layout=br.nxkb-model=abnt2/xkb-layout=$SIDERA_XKB\\\\nxkb-model=$SIDERA_XKB_MODELO${SIDERA_XKB_VARIANTE:+\\\\nxkb-variant=$SIDERA_XKB_VARIANTE}/" /usr/libexec/livesys/sessions.d/livesys-sidera
 		cat > /usr/libexec/sidera/live-sessao <<-'EOF'
 		#!/usr/bin/bash
 		# Só na live: prepara a conta, põe "Instalar o Sidera" na barra e abre o desktop.
@@ -98,5 +104,11 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 		exec /usr/libexec/sidera/sessao
 		EOF
 		chmod 755 /usr/libexec/sidera/live-sessao
+	fi
+	# comandos da pessoa (aba Editar): rodam por último; se um falhar, a geração para
+	if [ -n "$SIDERA_COMANDOS" ]; then
+		echo "$SIDERA_COMANDOS" | base64 -d > /tmp/sidera-comandos.sh
+		bash -e /tmp/sidera-comandos.sh || { echo "Error: um dos comandos da aba Editar falhou"; exit 1; }
+		rm -f /tmp/sidera-comandos.sh
 	fi
 fi

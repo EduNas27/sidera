@@ -6,7 +6,12 @@ COMMIT=daf3593; NOME=Sidera-45-Andromeda; ESPELHO="${ESPELHO:-https://fedora.c3s
 [ -d /obra/receita ] || git clone -q -b f45 https://forge.fedoraproject.org/releng/kiwi-descriptions /obra/receita
 R=/obra/receita-sidera; rm -rf "$R"; git -C /obra/receita worktree prune
 git clone -q /obra/receita "$R"; git -C "$R" checkout -qf "$COMMIT"
+. /saida/pedido/opcoes.sh
 cp /projeto/receita/Sidera.kiwi "$R/"; cp /saida/pedido/sidera.xml "$R/teams/"; cp /projeto/receita/repositorios.xml "$R/repositories/sidera.xml"
+sed -i -e "s|<keytable>.*</keytable>|<keytable>$SIDERA_KEYTABLE</keytable>|; s|<timezone>.*</timezone>|<timezone>$SIDERA_FUSO</timezone>|" \
+    -e "s|Sidera 45 Andromeda|Sidera 45 $SIDERA_CODINOME|" "$R/Sidera.kiwi"
+# papel de parede e arquivos escolhidos na aba Editar: o KIWI copia root/ para a imagem, como dono root, antes do config.sh
+[ ! -d /saida/pedido/raiz ] || cp -RT /saida/pedido/raiz "$R/root"
 # os pacotes extras do Sidera entram antes do fim do config.sh oficial
 sed -i '/^exit 0$/d' "$R/config.sh"; cat /saida/pedido/opcoes.sh /projeto/receita/config-sidera.sh >> "$R/config.sh"
 sed -i -e "s|https://mirrors.fedoraproject.org/metalink?repo=fedora-\$releasever&amp;arch=\$basearch|$ESPELHO/releases/45/Everything/x86_64/os/|" \

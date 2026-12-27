@@ -11,6 +11,8 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 import montador as m  # noqa: E402
+from tela_editar import Editar  # noqa: E402
+from tela_nuvem import Nuvem  # noqa: E402
 
 CSS = """
 window { font-family: Outfit, sans-serif; background: #0A0E1A; color: #DCE6FF; }
@@ -20,6 +22,9 @@ list.boxed-list, .boxed-list { background: #1A2238; box-shadow: none; }
 .sugestao, button.suggested-action { background: #4F8CFF; color: #0A0E1A; }
 progressbar progress { background: #4F8CFF; }
 switch:checked { background: #4F8CFF; }
+dialog sheet, popover contents { background: #0E1426; }
+.comandos { background: #1A2238; border-radius: 12px; padding: 10px; }
+.comandos textview, .comandos text { background: transparent; }
 """
 
 
@@ -40,12 +45,14 @@ def botao(icone, dica, fn, *classes):
     return b
 
 
-class Janela(Adw.ApplicationWindow):
+class Janela(Editar, Nuvem, Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Sidera ISO", default_width=760, default_height=760)
+        super().__init__(application=app, title="Sidera ISO", default_width=800, default_height=780)
         self.e, self.chaves, self.mexendo, self.estado = m.escolhas(), {}, False, ""
         self.pilha = Adw.ViewStack(vexpand=True)
         self.pilha.add_titled_with_icon(self.rolagem(self.montar()), "montar", "Montar", "view-list-symbolic")
+        self.pilha.add_titled_with_icon(self.rolagem(self.editar()), "editar", "Editar", "document-edit-symbolic")
+        self.pilha.add_titled_with_icon(self.rolagem(self.nuvem()), "nuvem", "Nuvem", "folder-remote-symbolic")
         self.prontas = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         self.pilha.add_titled_with_icon(self.rolagem(self.prontas), "prontas", "ISOs prontas", "media-optical-symbolic")
         topo = Adw.HeaderBar(title_widget=Adw.ViewSwitcher(stack=self.pilha, policy=Adw.ViewSwitcherPolicy.WIDE))
@@ -66,6 +73,7 @@ class Janela(Adw.ApplicationWindow):
         return Gtk.ScrolledWindow(child=Adw.Clamp(child=filho, maximum_size=680), hscrollbar_policy=Gtk.PolicyType.NEVER)
 
     def aviso(self, texto):
+        self.avisos.dismiss_all()
         self.avisos.add_toast(Adw.Toast(title=GLib.markup_escape_text(texto), timeout=5))
 
     # ---- montar
@@ -95,7 +103,7 @@ class Janela(Adw.ApplicationWindow):
         self.listar_mais()
         g = Adw.PreferencesGroup(title="Geração")
         opcoes = list(m.COMPACTAR)
-        r = Adw.ComboRow(title="Compactação", model=Gtk.StringList.new(list(m.COMPACTAR.values())), selected=opcoes.index(self.e["compactar"]))
+        self.r_compactar = r = Adw.ComboRow(title="Compactação", model=Gtk.StringList.new(list(m.COMPACTAR.values())), selected=opcoes.index(self.e["compactar"]))
         r.connect("notify::selected", lambda w, _p: self.guardar(compactar=opcoes[w.get_selected()]))
         g.add(r)
         n = Adw.EntryRow(title="Nota desta versão (opcional)", text=self.e["nota"])
@@ -207,6 +215,7 @@ class Janela(Adw.ApplicationWindow):
         return cx
 
     def olhar(self):
+        self.olhar_envio()
         a = m.andamento()
         gerando = a["estado"] == "gerando"
         if gerando:
@@ -257,6 +266,7 @@ class Janela(Adw.ApplicationWindow):
         while (f := self.prontas.get_first_child()):
             self.prontas.remove(f)
         lista = m.historico()
+        self.tamanhos = [(x["n"], x["tamanho"]) for x in lista]
         if not lista:
             return self.prontas.append(Adw.StatusPage(icon_name="media-optical-symbolic", title="Nenhuma ISO ainda", description="Escolha as peças em Montar e clique em Gerar ISO."))
         g = Adw.PreferencesGroup(title="ISOs prontas", description=f"{m.tamanho(sum(x['tamanho'] for x in lista))} em {m.SAIDA}")
@@ -267,6 +277,7 @@ class Janela(Adw.ApplicationWindow):
             quando = dt.datetime.fromisoformat(d["quando"])
             r = Adw.ExpanderRow(title=f"Geração {x['n']}" + (" · a mais nova" if i == 0 else ""),
                                 subtitle=GLib.markup_escape_text(" · ".join(t for t in (f"{quando:%d/%m/%Y %H:%M}", m.tamanho(x["tamanho"]), d.get("nota", "")) if t)))
+            r.add_suffix(self.botao_enviar(x["n"]))
             r.add_suffix(botao("media-playback-start-symbolic", "Testar na máquina virtual", lambda n=x["n"]: self.aviso(m.testar(n)[1])))
             r.add_suffix(botao("drive-removable-media-symbolic", "Gravar num pendrive", lambda a=x["arquivo"]: self.pendrive(a)))
             r.add_suffix(botao("user-trash-symbolic", "Mandar para a lixeira", lambda x=x: self.apagar(x)))
@@ -276,6 +287,12 @@ class Janela(Adw.ApplicationWindow):
                                   (f"Atualizou ({len(mud.get('atualizou', []))})", "\n".join(mud.get("atualizou", [])[:40]))):
                 if texto:
                     r.add_row(Adw.ActionRow(title=titulo, subtitle=GLib.markup_escape_text(texto), css_classes=["property"], subtitle_selectable=True))
+            self.linhas_envios(r, x["n"])
+            if d.get("receita"):
+                u = Adw.ActionRow(title="Usar estas escolhas", subtitle="Volta Montar e Editar para como estavam nesta geração", activatable=True)
+                u.add_suffix(Gtk.Image(icon_name="edit-undo-symbolic"))
+                u.connect("activated", lambda _r, e=d["receita"]: self.usar_receita(e))
+                r.add_row(u)
             g.add(r)
         self.prontas.append(g)
 
