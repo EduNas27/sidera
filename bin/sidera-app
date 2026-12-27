@@ -32,6 +32,8 @@ import sidera_papeis as sp
 import sidera_papeis_livre as spl
 import sidera_papeis_troca as spt  # noqa: E402
 import sidera_papeis_vivo as spv  # noqa: E402
+import sidera_zen as sz
+import sidera_zen_perfis as szp
 import sidera_comum as sc  # noqa: E402
 
 APP_ID = "local.sidera.Ajustes"
@@ -3670,11 +3672,205 @@ class Ajuda(Secao):
 
 class Navegador(Secao):
     TITULO, ICONE = "Navegador", "web-browser-symbolic"
-    GRUPOS = ("navegador",)
-    DICA = ("Página inicial do Sidera no Firefox: nova aba e janela nova com relógio, busca, atalhos, "
-            "tarefas e notas. O resto (cores, layout, textos) se ajusta no ⚙ da própria página.")
+    GRUPOS = ("navegador", "zen")
+    DICA = "Zen Browser e Firefox com a página inicial do Sidera: aparência, estilos, perfis e navegador padrão."
 
     def construir(self):
+        self.construir_padrao()
+        if sz.instalado():
+            self.construir_zen()
+        else:
+            g = Adw.PreferencesGroup(title="Zen Browser")
+            g.add(linha_botao("O Zen não está instalado", "abre a loja de programas na página dele",
+                              botao("Ver na loja", lambda: sc.abrir("xdg-open", f"appstream://{sz.APP}"), "flat")))
+            self.corpo.append(g)
+        self.construir_firefox()
+
+    def refazer(self, _ok=True):
+        self.montar()
+
+    def construir_padrao(self):
+        atual, ops = sc.navegador_padrao()
+        g = Adw.PreferencesGroup()
+        self.ancoras["zen_padrao"] = g
+        r = Adw.ComboRow(title="Navegador padrão", subtitle="abre os links dos outros programas", model=Gtk.StringList.new([n for _, n in ops]))
+        r.set_selected(next((i for i, (a, _) in enumerate(ops) if a == atual), 0))
+        r.set_sensitive(len(ops) > 1)
+
+        def mudou(row, _p):
+            self.janela.desfazer_depois(lambda: self.executar(sc.padrao_app_definir, "web", atual, depois=self.refazer, ocupado="Desfazendo…"))
+            self.executar(sc.padrao_app_definir, "web", ops[row.get_selected()][0], depois=self.refazer)
+        r.connect("notify::selected", mudou)
+        g.add(r)
+        self.corpo.append(g)
+
+    # ---- Zen
+    def construir_zen(self):
+        aberto = sz.rodando()
+        self.aviso_zen = Adw.PreferencesGroup(visible=aberto and sz.pendente())
+        self.aviso_zen.add(linha_botao("Há mudanças esperando o Zen reiniciar", "ele fecha, aplica e abre de novo com as suas abas",
+                                       botao("Reiniciar o Zen", lambda: self.executar(sz.reiniciar, depois=self.refazer, ocupado="Reiniciando o Zen…"), "suggested-action")))
+        self.corpo.append(self.aviso_zen)
+        self.corpo.append(self.grupo_ajustes("zen"))
+
+        g = Adw.PreferencesGroup(title="Zen: estilo e módulos da página", description="Cada perfil guarda o seu estilo. O que você escolher aqui vale no perfil em uso no Zen.")
+        self.ancoras["zen_pagina"] = g
+        for tela, nome, dica, texto in (("estilos", "Galeria de estilos", "ver com miniatura e prévia, salvar os seus, renomear e apagar", "Abrir"),
+                                        ("editar", "Módulos", "ligar, mover e mudar o tamanho na própria página", "Editar"),
+                                        ("config-vesper", "Vésper", "mostrar, roupa, pose, tamanho e falas", "Abrir"),
+                                        ("config-fundo", "Fundo", "céu do Sidera, papel de parede ou imagem", "Abrir")):
+            g.add(linha_botao(nome, dica, botao(texto, lambda t=tela: self.executar(sz.abrir_pagina, t, ocupado="Abrindo no Zen…"), "flat")))
+        self.corpo.append(g)
+        fb = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, min_children_per_line=3, column_spacing=8, row_spacing=8, homogeneous=True)
+        for k, e in sorted(sc.nova_aba_estilos().items(), key=lambda x: x[1].get("ordem", 99)):
+            b = botao(e["nome"], lambda k=k: self.executar(sz.abrir_pagina, f"usar={k}", ocupado="Trocando no Zen…"))
+            b.set_tooltip_text(e.get("falta") or e.get("resumo", ""))
+            b.set_sensitive(not e.get("falta"))
+            fb.append(b)
+        self.corpo.append(fb)
+
+        self.construir_perfis(aberto)
+
+        g = Adw.PreferencesGroup(title="Zen: guardar e restaurar")
+        self.ancoras["zen_manter"] = g
+        g.add(linha_botao("Atalho para abrir e buscar", "abre o Zen com uma nova aba; a tecla se troca em Atalhos",
+                          botao("Ver em Atalhos", lambda: self.janela.ir_para("atalhos"), "flat")))
+        g.add(linha_botao("Exportar", "opções, nomes dos perfis e regras de troca; sem contas nem senhas",
+                          botao("Exportar", lambda: self.executar(sz.exportar, ocupado="Exportando…"), "flat")))
+        g.add(linha_botao("Importar", "um arquivo exportado aqui", botao("Escolher…", self.importar_zen, "flat")))
+        g.add(linha_botao("Exportar ou importar a página", "estilos, atalhos e notas, na própria página",
+                          botao("Abrir", lambda: self.executar(sz.abrir_pagina, "config-busca", ocupado="Abrindo no Zen…"), "flat")))
+        g.add(linha_botao("Restaurar o Zen original", "tira só o que o Sidera pôs", botao("Restaurar…", self.restaurar_zen, "destructive-action")))
+        self.corpo.append(g)
+
+    def conferir(self, chave: str):
+        super().conferir(chave)
+        if chave == "zen" and getattr(self, "aviso_zen", None):
+            em_thread(sz.pendente, pronto=lambda p: self.aviso_zen.set_visible(p is True))
+
+    def importar_zen(self):
+        self.escolher_arquivo("Configuração do Zen", ["application/json"],
+                              lambda p: self.executar(sz.importar, p, depois=self.refazer, ocupado="Importando…"))
+
+    def perguntar(self, titulo: str, corpo: str, acao: str, fazer, perigo=True, extra=None):
+        d = Adw.AlertDialog(heading=titulo, body=corpo, extra_child=extra)
+        d.add_response("nao", "Cancelar")
+        d.add_response("sim", acao)
+        d.set_response_appearance("sim", Adw.ResponseAppearance.DESTRUCTIVE if perigo else Adw.ResponseAppearance.SUGGESTED)
+        d.set_default_response("nao" if perigo else "sim")
+        d.set_close_response("nao")
+        d.connect("response", lambda _d, r: r == "sim" and fazer())
+        d.present(self.janela)
+
+    def restaurar_zen(self):
+        self.perguntar("Restaurar o Zen original?", "Sai o que o Sidera pôs: cores, fonte, página, atalho dos perfis e trocas automáticas. "
+                       "Favoritos, senhas, histórico, extensões, perfis e abas ficam. O Zen precisa estar fechado.",
+                       "Restaurar", lambda: self.executar(sz.restaurar, depois=self.refazer, ocupado="Restaurando…"))
+
+    # ---- perfis
+    def construir_perfis(self, aberto: bool):
+        e, c = szp.estado(), szp.conf()
+        perfis, espera = e.get("perfis", []), szp.pendentes()
+        g = Adw.PreferencesGroup(title="Zen: perfis", description="Cada perfil tem abas, contas, atalhos e página próprios. Trocar nunca fecha abas.")
+        self.ancoras["zen_perfis"] = g
+        if not szp.pronto():
+            g.add(linha_botao("Falta preparar o Zen", "aplica a configuração do Sidera nele",
+                              botao("Preparar", lambda: self.executar(sz.aplicar, depois=self.refazer), "suggested-action")))
+            return self.corpo.append(g)
+        for p in perfis:
+            r = Adw.ActionRow(title=GLib.markup_escape_text(p["nome"]), subtitle="em uso no Zen" if aberto and p["id"] == e.get("ativo") else "")
+            for icone, dica, fazer, liga in (("go-jump-symbolic", "Trocar para este perfil", self.trocar_perfil, aberto and p["id"] != e.get("ativo")),
+                                             ("document-edit-symbolic", "Renomear", self.renomear_perfil, True), ("user-trash-symbolic", "Apagar", self.apagar_perfil, len(perfis) > 1)):
+                b = Gtk.Button(icon_name=icone, tooltip_text=f"{dica}: {p['nome']}", valign=Gtk.Align.CENTER, sensitive=liga)
+                b.add_css_class("flat")
+                b.connect("clicked", lambda _b, f=fazer, p=p: f(p))
+                r.add_suffix(b)
+            g.add(r)
+        if espera:
+            nomes = ", ".join(dict.fromkeys(x["nome"] for x in espera if x.get("nome")))
+            g.add(Adw.ActionRow(title="Esperando o Zen abrir", subtitle=GLib.markup_escape_text(nomes or "mudanças nos perfis")))
+        tem = {p["nome"].lower() for p in perfis} | {x["nome"].lower() for x in espera if x["op"] == "criar"}
+        if any(n.lower() not in tem for n, *_ in szp.INICIAIS) and len(perfis) < 2 and not espera:
+            g.add(linha_botao("Começar com três perfis", "Pessoal, Trabalho e Leitura",
+                              botao("Criar", lambda: self.executar(szp.iniciar, depois=self.refazer, ocupado="Criando os perfis…"), "suggested-action")))
+        g.add(linha_botao("Novo perfil", "com nome e estilo de página", botao("Criar…", self.novo_perfil, "flat")))
+
+        ops = list(szp.TROCAS.items())
+        r = Adw.ComboRow(title="Troca de perfil", subtitle="a automática age uma vez a cada mudança; o que você trocar à mão depois fica",
+                         model=Gtk.StringList.new([n for _, n in ops]), sensitive=len(perfis) > 1)
+        r.set_selected(next(i for i, (k, _) in enumerate(ops) if k == c["troca"]))
+        r.connect("notify::selected", lambda row, _p: self.executar(lambda: szp.mudar(troca=ops[row.get_selected()][0]), depois=self.refazer))
+        g.add(r)
+        self.corpo.append(g)
+        if len(perfis) > 1 and c["troca"] != "manual":
+            self.corpo.append(self.regras_hora(perfis, c) if c["troca"] == "horario" else self.regras_area(perfis, c))
+
+    def regras_hora(self, perfis, c):
+        g = Adw.PreferencesGroup(title="Horários", description="Vale o perfil da última hora que passou.")
+        regras, ids = c["horario"], [p["id"] for p in perfis]
+
+        def gravar(novas):
+            self.executar(lambda: szp.mudar(horario=novas), depois=self.refazer)
+        for i, h in enumerate(regras):
+            r = Adw.EntryRow(title="A partir de (HH:MM)", show_apply_button=True)
+            r.set_text(h["hora"])
+            r.connect("apply", lambda w, i=i: gravar([{**x, "hora": w.get_text().strip()} if n == i else x for n, x in enumerate(regras)]))
+            q = Gtk.DropDown(model=Gtk.StringList.new([p["nome"] for p in perfis]), valign=Gtk.Align.CENTER)
+            q.set_selected(ids.index(szp.achar(h["perfil"])) if szp.achar(h["perfil"]) in ids else Gtk.INVALID_LIST_POSITION)
+            q.connect("notify::selected", lambda w, _p, i=i: gravar([{**x, "perfil": ids[w.get_selected()]} if n == i else x for n, x in enumerate(regras)]))
+            b = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text=f"Tirar o horário das {h['hora']}", valign=Gtk.Align.CENTER)
+            b.add_css_class("flat")
+            b.connect("clicked", lambda _b, i=i: gravar([x for n, x in enumerate(regras) if n != i]))
+            r.add_suffix(q)
+            r.add_suffix(b)
+            g.add(r)
+        livre = next((h for h in ("08:00", "18:00", "22:00", "12:00", *(f"{n:02}:30" for n in range(24))) if h not in {x["hora"] for x in regras}), None)
+        g.add(linha_botao("Novo horário", "", botao("Pôr", lambda: gravar([*regras, {"hora": livre, "perfil": ids[0]}]), "flat")))
+        return g
+
+    def regras_area(self, perfis, c):
+        g = Adw.PreferencesGroup(title="Áreas de trabalho", description="Ao entrar numa área onde o Zen está aberto, ele troca para o perfil dela.")
+        for n in map(str, range(1, szp.AREAS + 1)):
+            r = Adw.ComboRow(title=f"Área {n}", model=Gtk.StringList.new(["Não trocar", *(p["nome"] for p in perfis)]))
+            pid = szp.achar(c["areas"].get(n, ""))
+            r.set_selected(next((i for i, p in enumerate(perfis, 1) if p["id"] == pid), 0))
+
+            def mudou(row, _p, n=n):
+                areas = {k: v for k, v in szp.conf()["areas"].items() if k != n}
+                if row.get_selected():
+                    areas[n] = perfis[row.get_selected() - 1]["id"]
+                self.executar(lambda: szp.mudar(areas=areas))
+            r.connect("notify::selected", mudou)
+            g.add(r)
+        return g
+
+    def trocar_perfil(self, p):
+        self.executar(szp.trocar, p["id"], depois=lambda ok: GLib.timeout_add(900, lambda: self.montar() or False), ocupado="Trocando…")
+
+    def renomear_perfil(self, p):
+        campo = Adw.EntryRow(title="Nome")
+        campo.set_text(p["nome"])
+        g = Adw.PreferencesGroup()
+        g.add(campo)
+        self.perguntar("Renomear perfil", "", "Renomear", lambda: self.executar(szp.renomear, p["id"], campo.get_text(), depois=self.refazer), perigo=False, extra=g)
+
+    def apagar_perfil(self, p):
+        self.perguntar(f"Apagar o perfil “{p['nome']}”?", "As abas e os logins deste perfil são perdidos e não voltam. Os outros perfis não mudam.",
+                       "Apagar", lambda: self.executar(szp.apagar, p["id"], depois=self.refazer, ocupado="Apagando…"))
+
+    def novo_perfil(self):
+        estilos = sorted(((k, e["nome"]) for k, e in sc.nova_aba_estilos().items() if not e.get("falta") and k != "meu"), key=lambda x: x[1])
+        campo = Adw.EntryRow(title="Nome")
+        qual = Adw.ComboRow(title="Estilo da página", model=Gtk.StringList.new([n for _, n in estilos]))
+        qual.set_selected(next((i for i, (k, _) in enumerate(estilos) if k == "elegante"), 0))
+        g = Adw.PreferencesGroup()
+        g.add(campo)
+        g.add(qual)
+        self.perguntar("Novo perfil", "", "Criar", lambda: self.executar(szp.criar, campo.get_text(), estilos[qual.get_selected()][0], depois=self.refazer, ocupado="Criando…"),
+                       perigo=False, extra=g)
+
+    # ---- Firefox
+    def construir_firefox(self):
         s = sc.nova_aba_status()
         g = Adw.PreferencesGroup(title="Página inicial do Firefox", description=GLib.markup_escape_text(sc.nova_aba_resumo(s)))
         g.set_header_suffix(self.saiba_mais("navegador"))
@@ -3758,6 +3954,10 @@ class Navegador(Secao):
 
 
 AJUDA_EXTRA = [
+    ("zen", "Zen Browser",
+     "O Sidera põe no Zen as cores, a fonte, a página inicial e os perfis, sem extensão e sem mexer em favoritos, senhas ou histórico. "
+     "Quase tudo vale ao reiniciar o Zen: quando for preciso, aparece o botão Reiniciar, que traz as abas de volta. O estilo da página é de cada "
+     "perfil. Restaurar tira só o que o Sidera pôs."),
     ("navegador", "Página inicial do Firefox",
      "Liga a página do Sidera na nova aba e na janela nova do Firefox (autoconfig, sem extensão). Fundo e avatar "
      "escolhidos aqui são copiados para ~/.local/share/sidera/nova-aba/dados e as cores são calculadas pelo app. "

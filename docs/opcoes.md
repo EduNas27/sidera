@@ -1,6 +1,6 @@
 # Todas as opções do Sidera
 
-São 395 opções em 41 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
+São 404 opções em 42 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
 
 O sinal + marca o que fica em **Mais opções** no app. No terminal (`sidera`) aparece tudo.
 
@@ -645,6 +645,22 @@ Passo do volume/brilho nas teclas Fn, Caps Lock, Alt+Tab, Super sozinho e Super+
 |  | Alt+Tab: só janelas da área atual | liga ou desliga | ligado | Alt+Tab mostra só as janelas da área atual. |
 |  | Super sozinho: só janelas da área atual | liga ou desliga | ligado | Super sozinho mostra só as janelas da área atual. |
 |  | Super+D faz | Mostrar a área de trabalho (minimiza as janelas), Mostrar/esconder os widgets, Área de trabalho e widgets juntos | Mostrar a área de trabalho (minimiza as janelas) | O que o Super+D faz: área de trabalho, widgets, ou os dois. |
+
+## Zen: janela e página
+
+Aparência do Zen Browser e onde a página do Sidera aparece. Vale ao reiniciar o Zen.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Cores do Sidera | liga ou desliga | ligado | O Zen segue a paleta em uso. Desligado, ficam as cores do próprio Zen. |
+|  | Fonte do Sidera | liga ou desliga | ligado | Outfit nas abas, nos menus e na barra de endereço. Os sites não mudam. |
+|  | Página do Sidera ao abrir | liga ou desliga | ligado | A página do Sidera aparece ao abrir o Zen e no botão de início. |
+|  | Página do Sidera em nova aba | liga ou desliga | ligado | Ctrl+T abre a página do Sidera, com o cursor pronto para digitar. |
+|  | Barra lateral | Some sozinha, Só ícones, Sempre aberta | Some sozinha | Onde ficam as abas. “Some sozinha” volta ao encostar o mouse na borda. |
+|  | Transparência do vidro (%) | 0 a 40 | 30 | Quanto o papel de parede aparece atrás da barra lateral. 0 = cor sólida. |
+|  | Cantos iguais aos das outras janelas | liga ou desliga | desligado | Usa o mesmo raio escolhido em Janelas e acompanha quando ele mudar. |
+|  | Cantos da página (px) | 0 a 32 | 12 | Raio dos cantos do site dentro da janela. A borda e o brilho da janela ficam em Janelas. |
+| + | Abas e busca no visual do Sidera | liga ou desliga | ligado | Aba ativa em azul translúcido e busca flutuante no centro. |
 
 ## Foto
 

@@ -608,12 +608,13 @@ async def tui():
         confere("tui volta ao padrão", sc.ajustes_atuais("vidro")["v_raio"] == sc.PADRAO["v_raio"])
 
 
-pasta = Path(sys.argv[2]) if len(sys.argv) > 2 else None
-if sys.argv[1] in ("app", "papeis", "movimento", "monitores"):
-    {"app": app, "papeis": papeis, "movimento": movimento, "monitores": monitores}[sys.argv[1]](pasta)
-else:
-    import asyncio
-    asyncio.run(tui())
-print(f"{len(erros)} falhas" + (": " + ", ".join(erros) if erros else ""))
-sys.stdout.flush()
-os._exit(bool(erros))
+if __name__ == "__main__":
+    pasta = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+    if sys.argv[1] in ("app", "papeis", "movimento", "monitores"):
+        {"app": app, "papeis": papeis, "movimento": movimento, "monitores": monitores}[sys.argv[1]](pasta)
+    else:
+        import asyncio
+        asyncio.run(tui())
+    print(f"{len(erros)} falhas" + (": " + ", ".join(erros) if erros else ""))
+    sys.stdout.flush()
+    os._exit(bool(erros))

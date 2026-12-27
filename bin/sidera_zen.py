@@ -26,8 +26,8 @@ CORES = Path(os.environ.get("XDG_CACHE_HOME") or sc.HOME / ".cache") / "noctalia
 CONF = sc.CFG / "sidera" / "zen.conf"
 ORIGEM = sc.DADOS / "sistema" / "zen"
 MODELO = "zen-browser"                                        # id do modelo da comunidade no Noctalia
-# VIDRO = transparência em % (0 = sólido); LATERAL = some | icones | aberta; CANTOS = raio da página em px
-PADRAO = {"CORES": "1", "FONTE": "1", "INICIO": "1", "NOVA_ABA": "1", "VISUAL": "1", "VIDRO": "30", "LATERAL": "some", "CANTOS": "12"}
+# VIDRO = transparência em % (0 = sólido); LATERAL = some | icones | aberta; CANTOS = raio da página em px; IGUAL = usar o raio das janelas
+PADRAO = {"CORES": "1", "FONTE": "1", "INICIO": "1", "NOVA_ABA": "1", "VISUAL": "1", "VIDRO": "30", "LATERAL": "some", "CANTOS": "12", "IGUAL": "0"}
 VIDRO_MAX = 40                                                # acima disto o texto some sobre um papel branco
 LATERAIS = {                                                  # aplicadas uma vez a cada troca: depois vale o que a pessoa mudar no Zen
     "some": {"zen.view.compact.enable-at-startup": True, "zen.view.compact.hide-tabbar": True, "zen.view.compact.hide-toolbar": True, "zen.view.sidebar-expanded": True},
@@ -176,7 +176,7 @@ def _autoconfig(c: dict) -> dict[Path, str]:
     dados = {"pedidos": "/app/etc/zen/sidera-perfis.json", "url": sc.nova_aba_url() if "1" in (c["INICIO"], c["NOVA_ABA"]) else "", "inicio": c["INICIO"] == "1", "novaAba": c["NOVA_ABA"] == "1", "prefs": dict(PREFS), "lateral": {"nome": c["LATERAL"], "prefs": LATERAIS[c["LATERAL"]]}}
     if c["CORES"] == "1" and c["VIDRO"] != "0":               # o vidro usa as cores do tema
         dados["prefs"] |= {"zen.widget.linux.transparency": True, "zen.theme.acrylic-sidebar": True}
-    dados["prefs"]["zen.theme.border-radius"] = int(c["CANTOS"])
+    dados["prefs"]["zen.theme.border-radius"] = int(sc._umbriel_valor("appearance.corner_radius", 10) if c["IGUAL"] == "1" else c["CANTOS"])
     if dados["novaAba"]:
         dados["prefs"]["zen.urlbar.replace-newtab"] = False   # senão Ctrl+T abre a barra de endereço no lugar da página
     if dados["inicio"]:
@@ -250,7 +250,7 @@ def aplicar(**mudar: str) -> sc.Resultado:
     ok, msg = sc.nova_aba_preparar()
     if not ok:
         return ok, msg
-    _gravar(CONF, "# Sidera — Zen Browser (app Sidera → Navegador). 1 = ligado. VIDRO = transparência (0 a 40 %);\n# LATERAL = some, icones ou aberta; CANTOS = arredondamento da página em px.\n" + "".join(f'{k}="{v}"\n' for k, v in c.items()))
+    _gravar(CONF, "# Sidera — Zen Browser (app Sidera → Navegador). 1 = ligado. VIDRO = transparência (0 a 40 %);\n# LATERAL = some, icones ou aberta; CANTOS = arredondamento da página em px; IGUAL = 1 usa o das outras janelas.\n" + "".join(f'{k}="{v}"\n' for k, v in c.items()))
     avisos = []
     ok, msg = _modelo_noctalia(c["CORES"] == "1")
     if not ok:
@@ -266,7 +266,7 @@ def aplicar(**mudar: str) -> sc.Resultado:
         avisos.append("Abra o Zen uma vez para ele criar o perfil e aplique de novo.")
     elif not _perfil_em_dia(p, c):
         if rodando():
-            avisos.append("Feche o Zen e aplique de novo para terminar: o perfil só é alterado com ele fechado.")
+            avisos.append("Falta reiniciar o Zen: parte da mudança só entra com ele fechado.")
         else:
             _gravar_perfil(p, c)
             _janela_inicial(p)
@@ -300,6 +300,119 @@ def restaurar() -> sc.Resultado:
     ok, msg = _modelo_noctalia(False)
     CONF.unlink(missing_ok=True)
     return ok, "O Zen voltou ao original." if ok else msg
+
+
+# ================================================================ Zen aberto: página, reinício e o que ainda não vale
+PAGINAS = {"estilos": "Galeria de estilos", "editar": "Editar os módulos", "config-vesper": "Vésper", "config-fundo": "Fundo",
+           "config-layout": "Layout", "config-textos": "Textos e fonte", "config-busca": "Busca, exportar e importar"}
+
+
+def _entende(comando: str) -> bool:
+    """O autoconfig instalado já tem esse comando? (o Zen antigo o ignoraria em silêncio)"""
+    try:
+        return f'nome === "{comando}"' in (EXTENSAO / "sidera.cfg").read_text()
+    except OSError:
+        return False
+
+
+def abrir_pagina(tela: str) -> sc.Resultado:
+    """Abre a página do Sidera no perfil em uso do Zen, já na tela pedida. `usar=<estilo>` troca o estilo dela."""
+    if tela not in PAGINAS and tela.removeprefix("usar=") not in sc.nova_aba_estilos():
+        return False, "Essa tela da página não existe."
+    if not _entende("pagina"):
+        return False, "Aplique antes a configuração do Zen."
+    c = conf()
+    if "1" not in (c["INICIO"], c["NOVA_ABA"]):
+        return False, "Ligue antes a página do Sidera no Zen (ao abrir ou em nova aba)."
+    sc.abrir("flatpak", "run", APP, "--sidera", f"pagina={tela}")
+    return True, "Aberto no Zen, no perfil em uso."
+
+
+def _aberto_desde() -> float | None:
+    """Hora em que o Zen abriu (o processo mais antigo dele)."""
+    ok, out = sc.run("flatpak", "ps", "--columns=application,pid")
+    horas = []
+    for app, pid in (x.split() for x in (out.splitlines() if ok else []) if len(x.split()) == 2):
+        try:
+            if app == APP:
+                ligou = float(next(x for x in Path("/proc/stat").read_text().splitlines() if x.startswith("btime")).split()[1])
+                horas.append(ligou + int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19]) / os.sysconf("SC_CLK_TCK"))
+        except (OSError, ValueError):
+            pass
+    return min(horas, default=None)
+
+
+def pendente() -> bool:
+    """O Zen aberto ainda mostra o de antes? Vale para as opções daqui e para a paleta trocada no Sidera."""
+    desde, p, c = _aberto_desde(), perfil(), conf()
+    if desde is None:
+        return False
+    if p and not _perfil_em_dia(p, c):
+        return True
+    novo = _autoconfig(c)
+    if any(f.exists() and f.read_text() != t for f, t in novo.items()):
+        return True
+    vistos = [*novo, *([p / "chrome" / "sidera.css"] if p else []), *(CORES.glob("*.css") if c["CORES"] == "1" else [])]
+    return any(f.exists() and f.stat().st_mtime > desde + 1 for f in vistos)
+
+
+def reiniciar() -> sc.Resultado:
+    """Fecha o Zen pelo próprio Zen (as abas voltam), aplica o que faltava e abre. Só quando a pessoa pede."""
+    if rodando():
+        if not _entende("sair"):
+            return False, "Feche o Zen à mão desta vez: o que está aberto ainda não conhece esse pedido."
+        sc.run("flatpak", "run", APP, "--sidera", "sair")
+        for _ in range(60):
+            if not rodando():
+                break
+            time.sleep(.25)
+        else:
+            return False, "O Zen não fechou. Veja se ele está perguntando algo (um download, por exemplo) ou feche-o à mão."
+    ok, msg = aplicar()
+    if ok:
+        sc.abrir("flatpak", "run", APP)
+    return ok, "Zen reiniciado, com as suas abas." if ok else msg
+
+
+# ================================================================ levar para outro notebook
+def exportar() -> sc.Resultado:
+    """Opções, nomes dos perfis e regras de troca. Sem contas, senhas, abas nem histórico."""
+    import sidera_zen_perfis as szp
+    c, nomes = szp.conf(), {p["id"]: p["nome"] for p in szp.estado().get("perfis", [])}
+    d = {"sidera_zen": 1, "conf": conf(), "perfis": list(nomes.values()), "troca": c["troca"],
+         "horario": [{"hora": h["hora"], "perfil": nomes[h["perfil"]]} for h in c["horario"] if h["perfil"] in nomes],
+         "areas": {k: nomes[v] for k, v in c["areas"].items() if v in nomes}}
+    f = sc.DOCUMENTOS / f"sidera-zen-{time.strftime('%Y%m%d-%H%M')}.json"
+    _gravar(f, json.dumps(d, ensure_ascii=False, indent=1) + "\n")
+    return True, f"Guardado em {sc.curto(f)}. A página se exporta nela mesma: ⚙ → Busca → Backup."
+
+
+def importar(f: Path) -> sc.Resultado:
+    import sidera_zen_perfis as szp
+    try:
+        d = json.loads(Path(f).read_text())
+        if d["sidera_zen"] != 1:
+            raise ValueError
+        novos = {k: str(v) for k, v in d["conf"].items() if k in PADRAO}
+        nomes = [szp._nome(n) for n in d.get("perfis", []) if isinstance(n, str) and szp._nome(n)]
+        regras = {"troca": d.get("troca", "manual"), "horario": [{"hora": h["hora"], "perfil": str(h["perfil"])} for h in d.get("horario", [])],
+                  "areas": {str(k): str(v) for k, v in d.get("areas", {}).items()}}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False, "Esse arquivo não é uma configuração do Zen exportada pelo Sidera."
+    ok, msg = aplicar(**novos)
+    if not ok:
+        return ok, msg
+    ha = {p["nome"].lower() for p in szp.estado().get("perfis", [])} | {p["nome"].lower() for p in szp.pendentes() if p["op"] == "criar"}
+    for n in dict.fromkeys(nomes):
+        if n.lower() not in ha:
+            ok, m = szp.criar(n)
+            if not ok:
+                return False, m
+    # perfil que ainda vai nascer entra pelo nome; o vigia acha dos dois jeitos
+    regras["horario"] = [{**h, "perfil": szp.achar(h["perfil"]) or h["perfil"]} for h in regras["horario"]]
+    regras["areas"] = {k: szp.achar(v) or v for k, v in regras["areas"].items()}
+    ok, m = szp.mudar(**regras)
+    return ok, "Configuração importada. " + msg.removeprefix("Zen configurado.").strip() if ok else m
 
 
 def status() -> dict:

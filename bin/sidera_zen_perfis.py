@@ -169,8 +169,9 @@ def mudar(**novos) -> sc.Resultado:
         return False, "Forma de troca desconhecida."
     _gravar(c)
     if c["troca"] == "manual":
-        return spv.unidade(UNIDADE, None)
-    return spv.unidade(UNIDADE, f"""[Unit]
+        ok, msg = spv.unidade(UNIDADE, None)
+        return ok, "Regras guardadas." if ok else msg
+    ok, msg = spv.unidade(UNIDADE, f"""[Unit]
 Description=Sidera: troca automática de perfil do Zen
 PartOf=graphical-session.target
 After=graphical-session.target
@@ -184,6 +185,7 @@ Nice=10
 [Install]
 WantedBy=graphical-session.target
 """)
+    return ok, "Regras guardadas." if ok else msg
 
 
 def _pela_hora(c: dict, agora: dt.datetime) -> str:
@@ -222,8 +224,8 @@ class Vigia:
         return quer if mudou else ""
 
     def agir(self) -> None:
-        quer = self.decidir()
-        if not quer or not achar(quer):
+        quer = achar(self.decidir())                          # a regra importada guarda o nome até o perfil existir
+        if not quer:
             return
         for _ in range(20):                                   # a janela aparece antes de o Zen aceitar comandos
             _mandar(f"perfil={quer}")

@@ -822,7 +822,11 @@ def aplicar_paleta(chave: str) -> Resultado:
     ok, out = nmsg("color-scheme-set", *alvo)
     if ok:
         nmsg("templates-apply")
-    return feito(ok, f"Paleta: {nome}", out)
+    r = feito(ok, f"Paleta: {nome}", out)
+    import sidera_zen                                  # ele usa este módulo
+    if ok and sidera_zen.CONF.exists() and sidera_zen.conf()["CORES"] == "1" and sidera_zen.rodando():
+        return True, f"Paleta {nome} em uso. No Zen, as cores novas entram ao reiniciar o navegador."
+    return r
 
 
 # ================================================================ áreas de trabalho
@@ -2820,6 +2824,17 @@ AJUSTES: dict[str, dict] = {
          ("umbriel_inv", "overview.spread.all_workspaces")),
         ("super_d", "Super+D faz", "escolha", SUPER_D_OPCOES, None, None, ("acao", "")),
     ]},
+    "zen": {"titulo": "Zen: janela e página", "dica": "Aparência do Zen Browser e onde a página do Sidera aparece. Vale ao reiniciar o Zen.", "itens": [
+        ("z_cores", "Cores do Sidera", "bool", 0, 1, 1, ("zen", "CORES")),
+        ("z_fonte", "Fonte do Sidera", "bool", 0, 1, 1, ("zen", "FONTE")),
+        ("z_inicio", "Página do Sidera ao abrir", "bool", 0, 1, 1, ("zen", "INICIO")),
+        ("z_nova", "Página do Sidera em nova aba", "bool", 0, 1, 1, ("zen", "NOVA_ABA")),
+        ("z_lateral", "Barra lateral", "escolha", [("some", "Some sozinha"), ("icones", "Só ícones"), ("aberta", "Sempre aberta")], None, None, ("zen", "LATERAL")),
+        ("z_vidro", "Transparência do vidro (%)", "int", 0, 40, 5, ("zen", "VIDRO")),
+        ("z_igual", "Cantos iguais aos das outras janelas", "bool", 0, 1, 1, ("zen", "IGUAL")),
+        ("z_cantos", "Cantos da página (px)", "int", 0, 32, 1, ("zen", "CANTOS")),
+        ("z_visual", "Abas e busca no visual do Sidera", "bool", 0, 1, 1, ("zen", "VISUAL")),
+    ]},
     "captura": {"titulo": "Foto",
                 "dica": "Onde a foto fica e o que acontece depois da captura. Vale na próxima captura.",
                 "itens": [
@@ -3051,6 +3066,10 @@ def ajustes_atuais(grupo: str) -> dict:
             v = regra_valor(alvo)
         elif origem == "shellconf":
             v = shell_conf().get(alvo, "1") == "1"
+        elif origem == "zen":
+            import sidera_zen                          # ele usa este módulo: só dá para trazer aqui dentro
+            v = _WEST.setdefault("zen", sidera_zen.conf())[alvo]
+            v = v == "1" if tipo == "bool" else v
         elif origem == "prompt":
             v = prompt_atual()
         elif origem == "vesper_fetch":
@@ -3343,6 +3362,14 @@ def _aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
         if not ok:
             return False, out
 
+    recado = ""
+    if por_origem.get("zen"):
+        import sidera_zen
+        ok, out = sidera_zen.aplicar(**{alvo: str(int(v)) if tipo != "escolha" else v for _, _, tipo, v, (_, alvo) in por_origem["zen"]})
+        if not ok:
+            return False, out
+        recado = out.removeprefix("Zen configurado.").strip()
+
     if por_origem.get("conf"):
         d = captura_conf()
         for _, _, _, v, (_, chave) in por_origem["conf"]:
@@ -3384,7 +3411,13 @@ def _aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
     opcoes = {i[0]: i[3] for i in g["itens"]}
     resumo = ", ".join(f"{rot.split(' (')[0].lower()} {_texto_valor(tipo, v, opcoes.get(ident))}"
                        for ident, rot, tipo, v, _ in mud)
-    return True, commit(f"{g['titulo']}: {resumo}")
+    if "cantos" in {m[0] for m in mud}:                  # o Zen pode estar seguindo os cantos das janelas
+        import sidera_zen
+        if sidera_zen.CONF.exists() and sidera_zen.conf()["IGUAL"] == "1":
+            _LIDO.clear()                                # senão lê o raio de antes
+            sidera_zen.aplicar()
+    feito_agora = commit(f"{g['titulo']}: {resumo}")
+    return True, f"{resumo[0].upper()}{resumo[1:]}. {recado}" if recado else feito_agora
 
 
 if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] == "vigia":
@@ -4288,6 +4321,18 @@ def padrao_app_definir(ident: str, app: str) -> Resultado:
         return False, f"{apps[app][0]} não abre {nome.lower()}"
     ok, out = run("xdg-mime", "default", app, *meus)
     return feito(ok, f"Aplicativo padrão de {nome.lower()}: {apps[app][0]}", out)
+
+
+NAVEGADORES = (("app.zen_browser.zen.desktop", "Zen"), ("org.mozilla.firefox.desktop", "Firefox"), ("firefox.desktop", "Firefox"))
+
+
+def navegador_padrao() -> tuple[str, list[tuple[str, str]]]:
+    """(o .desktop em uso, [(.desktop, nome)] entre Zen e Firefox instalados, mais o atual se for outro)."""
+    atual, apps = run("xdg-mime", "query", "default", "x-scheme-handler/https")[1].strip(), _apps_por_tipo()
+    ops = [(a, n) for a, n in NAVEGADORES if a in apps]
+    if atual and atual not in dict(ops):
+        ops.insert(0, (atual, apps[atual][0] if atual in apps else atual.removesuffix(".desktop")))
+    return atual, ops
 
 
 # ---------------------------------------------------------------- regras de janela com controle (sidera.toml)
@@ -5391,6 +5436,15 @@ if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] == "checar-logi
 
 # ================================================================ explicações curtas ("Saiba mais" → Ajuda do app)
 EXPLICA = {
+    "z_cores": "O Zen segue a paleta em uso. Desligado, ficam as cores do próprio Zen.",
+    "z_fonte": "Outfit nas abas, nos menus e na barra de endereço. Os sites não mudam.",
+    "z_inicio": "A página do Sidera aparece ao abrir o Zen e no botão de início.",
+    "z_nova": "Ctrl+T abre a página do Sidera, com o cursor pronto para digitar.",
+    "z_lateral": "Onde ficam as abas. “Some sozinha” volta ao encostar o mouse na borda.",
+    "z_vidro": "Quanto o papel de parede aparece atrás da barra lateral. 0 = cor sólida.",
+    "z_cantos": "Raio dos cantos do site dentro da janela. A borda e o brilho da janela ficam em Janelas.",
+    "z_igual": "Usa o mesmo raio escolhido em Janelas e acompanha quando ele mudar.",
+    "z_visual": "Aba ativa em azul translúcido e busca flutuante no centro.",
     "borda": "Linha colorida em volta de cada janela; a da janela em foco usa a cor de destaque da paleta.",
     "borda_ext": "Contorno fino por fora da borda, para separar janelas de fundo parecido. 0 = sem contorno.",
     "brilho": "Efeito de luz na borda da janela em foco: fixo ou pulsando devagar (shader do Umbriel).",
@@ -5768,6 +5822,7 @@ PADRAO = {
     "qualidade_jpg": 90, "copiar_foto": True, "salvar_foto": True, "notificar_foto": True, "cursor_captura": False,
     "menu_antigo": False, "audio_grav": "sistema", "fps_grav": "60", "qualidade_grav": "high", "largura": 46,
     "fonte_rofi": 11, "rofi_linhas": 6, "rofi_banner": 200, "rofi_colunas": 1, "rofi_icone": 26, "rofi_cantos": 16,
+    "z_cores": True, "z_fonte": True, "z_inicio": True, "z_nova": True, "z_lateral": "some", "z_vidro": 30, "z_igual": False, "z_cantos": 12, "z_visual": True,
 }
 
 # Itens que ficam em "Mais opções" no app (a TUI mostra todos) e quem depende de quem (apagado quando não faz efeito).
@@ -5786,7 +5841,7 @@ MAIS = set("""borda_ext titulo titulo_alt titulo_lado brilho_alcance brilho_toda
     arq_discos arq_rede arq_recente arq_status arq_abas arq_abas_meio arq_caminho arq_b_lateral arq_b_acima arq_b_busca arq_b_nova arq_b_ordem
     arq_b_visao arq_b_tarefas arq_menu_curto arq_menu_icones arq_fechar arq_titulo arq_ssd arq_parado
     arq_c_created arq_c_accessed arq_c_owner arq_c_group arq_c_permissions arq_c_location arq_c_items
-    esc_inverter esc_ocultos esc_lado gal_mudo""".split())
+    esc_inverter esc_ocultos esc_lado gal_mudo z_visual""".split())
 DEPENDE = {**{k: "brilho" for k in ("brilho_int", "brilho_alcance", "brilho_todas")},
            **{k: "desfoque" for k in ("v_raio", "v_passes", "v_luz", "v_contraste", "v_cor", "v_grao")},
            **{k: "sombra" for k in ("sombra_tam", "sombra_y", "sombra_x")},
@@ -5795,7 +5850,7 @@ DEPENDE = {**{k: "brilho" for k in ("brilho_int", "brilho_alcance", "brilho_toda
            **{k: "titulo" for k in ("titulo_alt", "titulo_lado")}, **{k: "foco_mouse" for k in ("foco_sobe", "foco_espera")},
            **{f"{k}_atraso": k for k in ("quente", "quente_top_right", "quente_bottom_left", "quente_bottom_right")},
            "b_esperta": "b_esconder", "b_raio": "b_fundo", "b_sombra": "b_fundo", "p_vel": "p_anim", "p_tela_raio": "p_tela",
-           "w_minutos": "w_auto", "w_ordem": "w_auto", "w_cheia": "w_auto", "i_bloquear_min": "i_bloquear", "i_tela_min": "i_tela",
+           "z_vidro": "z_cores", "z_visual": "z_cores", "z_cantos": "!z_igual", "w_minutos": "w_auto", "w_ordem": "w_auto", "w_cheia": "w_auto", "i_bloquear_min": "i_bloquear", "i_tela_min": "i_tela",
            "i_suspender_min": "i_suspender", "bl_desfoque": "bl_janelas", "vf_segundos": "!vf_continua",
            "arq_previa_larg": "arq_previa", "arq_medir_max": "arq_medir",
            **{k: "arq_lateral" for k in ("arq_lateral_larg", "arq_arvore", "arq_discos", "arq_rede", "arq_recente")}}
@@ -6283,6 +6338,14 @@ EXTRAS_BUSCA = [
     ("padroes", "padroes", "Arquivos → Aplicativos padrão",
      "app aplicativo programa padrão abrir com navegador pastas fotos vídeos músicas pdf texto zip compactados email",
      "Qual programa abre cada tipo de arquivo."),
+    ("navegador", "zen_padrao", "Navegador → Navegador padrão", "navegador padrão zen firefox abrir links", "Qual navegador abre os links dos outros programas."),
+    ("navegador", "zen_pagina", "Navegador → Estilos e módulos da página",
+     "zen página inicial estilo galeria elegante minimalista completo constelação órbita visual novel diário trabalho terminal yandere módulos editar vésper fundo",
+     "Trocar o estilo, editar os módulos, a Vésper e o fundo da página no Zen."),
+    ("navegador", "zen_perfis", "Navegador → Perfis do Zen", "zen perfil perfis pessoal trabalho leitura contas espaço contêiner horário área",
+     "Abas, contas e página separadas por perfil; troca à mão, por horário ou pela área de trabalho."),
+    ("navegador", "zen_manter", "Navegador → Guardar e restaurar o Zen", "zen reiniciar exportar importar restaurar original backup",
+     "Reiniciar para aplicar, levar para outro notebook ou voltar o Zen ao original."),
     ("navegador", "navegador", "Navegador → Página inicial do Firefox",
      "firefox navegador nova aba janela página inicial homepage início relógio busca atalhos tarefas notas",
      "Liga a página do Sidera na nova aba e na janela nova do Firefox; fundo, avatar e as configurações da página."),

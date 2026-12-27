@@ -434,6 +434,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 27/12/2026 | Zen Browser no app Sidera: navegador padrão, cores, fonte, lateral, vidro e cantos, estilos da página, perfis com troca à mão, por horário ou pela área, exportar e importar, reiniciar para aplicar e restaurar o original | App → Navegador; TUI → Navegador: Zen | `git revert` do commit; App → Navegador → Restaurar o Zen original | — | — |
 | 27/12/2026 | Vídeo do sistema funcionando no README, com prévia animada e link para o site | [Vídeo](https://sidera.boahost.srv.br/#video) | `git revert` do commit | — | — |
 | 27/12/2026 | Launcher: a foto de perfil no banner ficou redonda, com o anel azul da Central (a cor segue a paleta) | A foto troca em App → Sistema → Foto do perfil; TUI → Foto do perfil | `git revert` do commit | 63bfc47 | — |
 | 27/12/2026 | Tudo da Vésper que o Sidera usa agora vem no repositório: a arte dos Papéis (`papeis/arte`), o gerador dos papéis prontos e a Vésper no terminal (`vesper-fetch/`). Instala só com `git clone`, sem conta no GitHub. Os botões da Vésper que conversa só entram em quem tem esse programa | `instalar-sidera.sh`; App → Papéis da Vésper; App → Terminal | `git revert` do commit | — | — |

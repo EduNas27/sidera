@@ -34,7 +34,11 @@ A página lê tema, papel e energia de novo ao voltar para a aba. Qualquer um po
 
 ## Janela do Zen
 
-`~/.config/sidera/zen.conf`: `VIDRO` (transparência, 0 a 40 %), `LATERAL` (`some`, `icones`, `aberta`), `CANTOS` (px), `VISUAL`, `FONTE`,
+No app Sidera ou na TUI: **Navegador**. Além das opções abaixo, lá ficam o navegador padrão, a galeria e a troca de estilo da página, os perfis,
+exportar e importar (opções, nomes dos perfis e regras; nunca contas ou senhas), o **Reiniciar o Zen**, que só aparece quando há mudança
+esperando e traz as abas de volta, e o **Restaurar o Zen original**. O Sidera nunca fecha o Zen sem você pedir.
+
+`~/.config/sidera/zen.conf`: `VIDRO` (transparência, 0 a 40 %), `LATERAL` (`some`, `icones`, `aberta`), `CANTOS` (px), `IGUAL` (1 = cantos iguais aos das janelas), `VISUAL`, `FONTE`,
 `CORES`, `INICIO`, `NOVA_ABA`. Aplicar com o Zen fechado: `python3 bin/sidera_zen.py aplicar`. Voltar ao original: `restaurar`.
 
 ## Perfis do Zen
@@ -51,7 +55,8 @@ navegador guarda os dados da página por contêiner. Favoritos, senhas, extensõ
 | `trocar PERFIL` | Troca no Zen aberto. Nunca fecha abas |
 | `modo manual\|horario\|area` | Forma de troca. As regras ficam em `~/.config/sidera/zen-perfis.json` |
 
-- Não há extensão: `sistema/zen/sidera.cfg` dá ao Zen o comando `zen --sidera busca | perfil=<id> | sincronizar`.
+- Não há extensão: `sistema/zen/sidera.cfg` dá ao Zen o comando `zen --sidera busca | perfil=<id> | pagina=<tela> | sincronizar | sair`.
+  `pagina` abre a página no perfil em uso: `estilos`, `editar`, `config-fundo`, `config-vesper`, `config-busca` ou `usar=<estilo>`.
 - Pedidos feitos com o Zen fechado esperam a próxima abertura (`sidera-perfis.json`, ao lado do `sidera.cfg`).
 - A troca automática é um serviço pequeno (`sidera-zen-perfis.service`), que só existe quando ligada. Age uma vez a cada mudança de área ou de
   hora; o que você trocar à mão depois fica.

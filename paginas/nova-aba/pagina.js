@@ -1111,6 +1111,11 @@ function pelaHash() {
   const m = location.hash.match(/^#config(?:-(fundo|layout|vesper|textos|busca))?$/);
   if (location.hash === "#editar") editar(true);
   if (location.hash === "#estilos") abrirGaleria();
+  const usar = location.hash.match(/^#usar=([\w-]+)$/);      // o app Sidera troca o estilo por aqui
+  if (usar) {
+    history.replaceState(null, "", location.pathname);
+    if (estiloDe(usar[1]) && !estiloDe(usar[1]).falta) { trocarEstilo(usar[1]); aviso(`Estilo “${nomeEstilo(ativo)}” em uso`); }
+  }
   if (!m) return;
   if (m[1]) { abaAtual = m[1]; document.querySelectorAll("#config nav button").forEach((x) => x.setAttribute("aria-selected", x.dataset.aba === abaAtual)); }
   abrirConfig();

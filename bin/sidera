@@ -26,6 +26,8 @@ import sidera_papeis as sp
 import sidera_papeis_livre as spl
 import sidera_papeis_troca as spt
 import sidera_papeis_vivo as spv
+import sidera_zen as sz
+import sidera_zen_perfis as szp
 import sidera_comum as sc
 
 
@@ -1580,6 +1582,135 @@ class Celular(Sub):
         self.call_after_refresh(self.status, r)
 
 
+class Zen(Sub):
+    """Zen: navegador padrão, página, reinício, exportar, importar e restaurar. As opções ficam na tela de ajustes."""
+    TITULO = "Zen Browser"
+
+    def compose_corpo(self):
+        atual, ops = sc.navegador_padrao()
+        ha, self.certeza = sz.instalado(), False
+        yield Label("O estilo e os módulos valem no perfil em uso no Zen." if ha else "O Zen não está instalado: procure “Zen” no Bazaar.", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Label("Navegador padrão", classes="rot")
+            yield Select([(n, a) for a, n in ops], value=atual if atual in dict(ops) else Select.NULL, id="zen-padrao")
+        if not ha:
+            return
+        with Horizontal(classes="botoes"):
+            yield Button("Aparência do Zen", id="zen-ajustes", variant="primary")
+            yield Button("Perfis", id="zen-perfis")
+            yield Button("Reiniciar para aplicar", id="zen-reiniciar", variant="warning", disabled=not sz.pendente())
+        with Horizontal(classes="botoes"):
+            for tela in ("estilos", "editar", "config-vesper", "config-fundo", "config-busca"):
+                yield Button(sz.PAGINAS[tela], id=f"zenp-{tela}")
+        with Horizontal(classes="botoes"):
+            yield Select([(e["nome"], k) for k, e in sorted(sc.nova_aba_estilos().items(), key=lambda x: x[1].get("ordem", 99)) if not e.get("falta")],
+                         value="elegante", allow_blank=False, id="zen-estilo")
+            yield Button("Usar este estilo", id="zen-usar")
+        with Horizontal(classes="botoes"):
+            yield Button("Exportar", id="zen-exportar")
+            yield Input(placeholder="~/Documentos/sidera-zen-….json", id="zen-arq")
+            yield Button("Importar", id="zen-importar")
+        with Horizontal(classes="botoes"):
+            yield Button("Restaurar o Zen original", id="zen-restaurar", variant="error")
+
+    @on(Select.Changed, "#zen-padrao")
+    def padrao(self, ev: Select.Changed):
+        if ev.value != Select.NULL and ev.value != sc.navegador_padrao()[0]:
+            self.status(sc.padrao_app_definir("web", ev.value))
+
+    @on(Button.Pressed)
+    def apertar(self, ev: Button.Pressed):
+        b = ev.button.id or ""
+        if b == "zen-ajustes":
+            return self.app.push_screen(tela_ajustes("zen")())
+        if b == "zen-perfis":
+            return self.app.push_screen(ZenPerfis())
+        if b == "zen-restaurar" and not self.certeza:
+            self.certeza = True
+            return self.status("Tira só o que o Sidera pôs; favoritos, senhas e abas ficam. Aperte de novo para confirmar.")
+        self.certeza = False
+        arq = caminho(self.query_one("#zen-arq", Input).value) if b == "zen-importar" else None
+        fazer = {"zen-reiniciar": sz.reiniciar, "zen-exportar": sz.exportar, "zen-restaurar": sz.restaurar,
+                 "zen-importar": lambda: sz.importar(arq) if arq.is_file() else (False, "arquivo não encontrado"),
+                 "zen-usar": lambda: sz.abrir_pagina("usar=" + self.query_one("#zen-estilo", Select).value)}.get(b)
+        if b.startswith("zenp-"):
+            fazer = lambda: sz.abrir_pagina(b.removeprefix("zenp-"))  # noqa: E731
+        if fazer:
+            self.status("Um momento…")
+            self.run_worker(lambda: self.app.call_from_thread(self.status, fazer()), thread=True)
+
+
+class ZenPerfis(Sub):
+    """Perfis do Zen: criar, renomear, apagar, trocar e a troca automática."""
+    TITULO = "Perfis do Zen"
+
+    def compose_corpo(self):
+        e, c = szp.estado(), szp.conf()
+        self.perfis, self.certeza = e.get("perfis", []), ""
+        nomes = {p["id"]: p["nome"] for p in self.perfis}
+        espera = len(szp.pendentes())
+        yield Label("Abas, contas e página separadas. Trocar nunca fecha abas." + (f" {espera} mudança(s) esperando o Zen abrir." if espera else ""), classes="dica")
+        yield ListView(*[ListItem(Label(p["nome"] + ("  (em uso)" if p["id"] == e.get("ativo") else ""), markup=False)) for p in self.perfis], id="lista")
+        with Horizontal(classes="botoes"):
+            yield Button("Trocar para ele", id="zf-trocar", variant="primary")
+            yield Button("Apagar", id="zf-apagar", variant="error", disabled=len(self.perfis) < 2)
+            yield Button("Criar Pessoal, Trabalho e Leitura", id="zf-iniciar", disabled=len(self.perfis) > 1)
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="nome", id="zf-nome")
+            yield Button("Criar com esse nome", id="zf-criar")
+            yield Button("Renomear o escolhido", id="zf-renomear")
+        with Horizontal(classes="botoes"):
+            yield Label("Troca", classes="rot")
+            yield Select([(n, k) for k, n in szp.TROCAS.items()], value=c["troca"], allow_blank=False, id="zf-troca")
+        yield Label("Horários (HH:MM=Perfil, separados por vírgula) e áreas (1 a 7 =Perfil):", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Input(", ".join(f"{h['hora']}={nomes.get(h['perfil'], h['perfil'])}" for h in c["horario"]), placeholder="08:00=Trabalho, 18:00=Pessoal", id="zf-horas")
+            yield Input(", ".join(f"{k}={nomes.get(v, v)}" for k, v in sorted(c["areas"].items())), placeholder="1=Pessoal, 2=Trabalho", id="zf-areas")
+            yield Button("Guardar regras", id="zf-regras")
+
+    def _regras(self):
+        def pares(campo):
+            r = []
+            for x in filter(None, (y.strip() for y in self.query_one(campo, Input).value.split(","))):
+                a, _, nome = x.partition("=")
+                pid = szp.achar(nome.strip()) if nome.strip() else None
+                if not pid:
+                    raise ValueError(f"“{x}”: não há esse perfil")
+                r.append((a.strip(), pid))
+            return r
+        try:
+            horas, areas = pares("#zf-horas"), dict(pares("#zf-areas"))
+        except ValueError as e:
+            return False, str(e)
+        if any(k not in map(str, range(1, szp.AREAS + 1)) for k in areas):
+            return False, f"As áreas vão de 1 a {szp.AREAS}."
+        ok, msg = szp.mudar(troca=self.query_one("#zf-troca", Select).value, horario=[{"hora": h, "perfil": p} for h, p in horas], areas=areas)
+        return ok, "Regras guardadas." if ok else msg
+
+    @on(Button.Pressed)
+    def apertar(self, ev: Button.Pressed):
+        b, i = ev.button.id or "", self.indice()
+        if not b.startswith("zf-"):
+            return
+        p = self.perfis[i] if i is not None and i < len(self.perfis) else None
+        nome = self.query_one("#zf-nome", Input).value
+        if b in ("zf-trocar", "zf-apagar", "zf-renomear") and not p:
+            return self.status("Escolha um perfil na lista.")
+        if b == "zf-apagar" and self.certeza != p["id"]:
+            self.certeza = p["id"]
+            return self.status(f"As abas e os logins de “{p['nome']}” são perdidos e não voltam. Aperte Apagar de novo para confirmar.")
+        if b == "zf-regras":
+            return self.status(self._regras())
+        fazer = {"zf-trocar": lambda: szp.trocar(p["id"]), "zf-apagar": lambda: szp.apagar(p["id"]), "zf-renomear": lambda: szp.renomear(p["id"], nome),
+                 "zf-criar": lambda: szp.criar(nome), "zf-iniciar": szp.iniciar}[b]
+        self.status("Um momento…")
+
+        def fim(r):
+            self.refresh(recompose=True)
+            self.call_after_refresh(self.status, r)
+        self.run_worker(lambda: self.app.call_from_thread(fim, fazer()), thread=True)
+
+
 class Navegador(Sub):
     """Página inicial do Firefox (nova aba + janela nova)."""
     TITULO = "Página inicial do Firefox"
@@ -1857,7 +1988,7 @@ class FotoPerfil(Sub):
         self.status(resumo)
 
 
-_TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular, "bloqueio_estilo": BloqueioEstilo, "padroes": Padroes, "navegador": Navegador,
+_TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular, "bloqueio_estilo": BloqueioEstilo, "padroes": Padroes, "navegador": Navegador, "zen": Zen,
                                  "sobre_sistema": SobreSistema, "avatar": FotoPerfil, "boot": TelaBoot, "constelacao": Constelacao}
 
 
@@ -2388,6 +2519,7 @@ ITENS = [
     ("central_atalhos", "Central: atalhos rápidos da aba Início", tela_ajustes("central_atalhos")),
     ("terminal", "Terminal (Kitty): fonte, tamanho, cursor, opacidade", tela_ajustes("terminal")),
     ("shell", "Shell: Vésper, fastfetch, Ctrl+L e prompt", tela_ajustes("shell")),
+    ("zen", "Navegador: Zen (padrão, aparência, página, perfis)", Zen),
     ("navegador", "Navegador: página inicial do Firefox (fundo, avatar, ligar)", Navegador),
     ("", "Computador", None),
     ("constelacao", "Constelação: o monitor de sistema", Constelacao),
