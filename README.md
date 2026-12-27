@@ -427,6 +427,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 27/12/2026 | Launcher: a foto de perfil no banner ficou redonda, com o anel azul da Central (a cor segue a paleta) | A foto troca em App → Sistema → Foto do perfil; TUI → Foto do perfil | `git revert` do commit | 63bfc47 | — |
 | 26/12/2026 | Correção: trocar o estilo da tela de bloqueio para Constelação (ou mudar Vésper e botões) voltou a funcionar | App → Tela de bloqueio → Estilo; TUI → Tela de bloqueio | `git revert` do commit | a60cde6 | — |
 | 26/12/2026 | Programa Sidera ISO: escolher as peças e os programas a mais, gerar, comparar versões, testar na máquina virtual e mandar para o pendrive | Menu → Sidera ISO (depois de `iso/sidera-iso atalho`); [como usar](iso/README.md) | `git revert -m 1` do commit | 5b1c948 | — |
 | 26/12/2026 | Página inicial em estilos (Elegante, Minimalista, Completo, Meu, Constelação, Órbita, Visual novel, Diário, Trabalho, Terminal e Yandere): cada módulo liga, move e muda de tamanho na própria página, com desfazer; Vésper, céu do Sidera ou papel de parede atual; cores do tema. Zen Browser: janela de vidro, lateral que some sozinha | Página → ✦ (estilos), ✎ (editar), ⚙; `~/.config/sidera/zen.conf` | `git revert` do commit; `python3 bin/sidera_zen.py restaurar` | cb8d2aa | |
