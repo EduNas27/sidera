@@ -436,6 +436,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 27/12/2026 | Sidera ISO edita e envia: nome da edição, papel de parede, teclado, fuso, arquivos e comandos; receitas guardadas; envio para nuvem (OneDrive, Google Drive, Dropbox, MEGA, S3…), servidor ou disco externo, ou só neste PC | Menu → Sidera ISO → Editar e Nuvem; [como usar](iso/README.md) | `git revert` do commit | — | [app](docs/prints/2026-12-27-sidera-iso.webp) |
 | 27/12/2026 | Atualizações: pacotes do Fedora por grupo e com notas, só segurança, apps Flatpak, firmware, versão nova do Fedora, instalar ao reiniciar ou na hora, histórico e aviso opcional | App → Atualizações; menu → Atualizações; TUI → Atualizações | `git revert` do commit | — | [app](docs/prints/2026-12-27-atualizacoes.webp) |
 | 27/12/2026 | Zen Browser no app Sidera: navegador padrão, cores, fonte, lateral, vidro e cantos, estilos da página, perfis com troca à mão, por horário ou pela área, exportar e importar, reiniciar para aplicar e restaurar o original | App → Navegador; TUI → Navegador: Zen | `git revert` do commit; App → Navegador → Restaurar o Zen original | — | — |
 | 27/12/2026 | Vídeo do sistema funcionando no README, com prévia animada e link para o site | [Vídeo](https://sidera.boahost.srv.br/#video) | `git revert` do commit | — | — |

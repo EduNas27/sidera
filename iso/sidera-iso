@@ -10,8 +10,21 @@
   sidera-iso gerar [--rapida]   gera aqui mesmo, mostrando o progresso (Ctrl+C cancela)
   sidera-iso lista           ISOs prontas        sidera-iso mudou [N]        o que mudou na geração N
   sidera-iso testar [N]      abre numa máquina virtual       sidera-iso apagar N   manda para a lixeira
+
+  sidera-iso editar          mostra nome da edição, papel de parede, teclado, fuso, arquivos e comandos
+  sidera-iso editar CAMPO=VALOR…   muda (vazio volta ao padrão). Ex.: editar edicao=Pégaso teclado=br papel=~/foto.png
+  sidera-iso receita         lista as receitas guardadas    receita guardar|abrir|apagar NOME
+
+  sidera-iso destinos        para onde dá para mandar       destinos limite MB   (0 = sem limite de velocidade)
+  sidera-iso conectar TIPO [NOME]   OneDrive, Google Drive, Dropbox, MEGA, S3, servidor, pasta… (sem TIPO, lista)
+  sidera-iso remover DESTINO        esquece a conta; o que já foi enviado continua lá
+  sidera-iso depois DESTINO|nada    o que fazer quando a ISO ficar pronta
+  sidera-iso enviar N DESTINO       envia aqui mesmo, mostrando o progresso      sidera-iso envio   como está o envio
+  sidera-iso link N DESTINO         cria o link de download (quem tiver o link baixa)
+
   sidera-iso atalho          põe "Sidera ISO" no menu de aplicativos e o comando no terminal
 """
+import getpass
 import os
 import sys
 import threading
@@ -20,6 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "ferramentas"))
 import montador as m  # noqa: E402
+import nuvem  # noqa: E402
 
 
 def listar():
@@ -55,6 +69,91 @@ def progresso():
             print(f"\r{a['pct']:5.1f}%  {a['texto']:<32} {int(time.time() - a['comeco']) // 60:>3} min", end="", flush=True)
 
 
+def editar(e, pares) -> None:
+    nomes = {"edicao": "Nome da edição", "papel": "Papel de parede", "teclado": "Teclado", "fuso": "Fuso horário", "pasta_pessoa": "Arquivos da pasta pessoal", "pasta_sistema": "Arquivos do sistema", "comandos": "Comandos no fim"}
+    for p in pares:
+        k, sep, v = p.partition("=")
+        if k not in nomes or not sep:
+            raise ValueError(f"“{p}”: use CAMPO=VALOR, com um destes campos: {', '.join(nomes)}")
+        v = v.strip() or m.PADRAO[k]
+        if k == "edicao":
+            v = m.nome_edicao(v)
+        elif k == "papel" and v:
+            v = m.conferir_papel(v)
+        elif k == "teclado" and v not in m.TECLADOS:
+            raise ValueError("teclados: " + ", ".join(f"{a} ({b[0]})" for a, b in m.TECLADOS.items()))
+        elif k == "fuso" and m.limpar({"fuso": v})["fuso"] != v:
+            raise ValueError(f"não conheço o fuso {v}; ex.: America/Manaus")
+        elif k.startswith("pasta") and v:
+            v = str(Path(v).expanduser().resolve())
+            if erros := m.conferir_pasta(v, k == "pasta_sistema")[0]:
+                raise ValueError(erros[0])
+        elif k == "comandos":
+            if v.startswith("@"):                        # @arquivo: o texto vem de um arquivo
+                v = Path(v[1:]).expanduser().read_text()
+            m.conferir_comandos(v)
+        e[k] = v
+    m.guardar(e)
+    for k, nome in nomes.items():
+        print(f"  {k:<14} {nome:<26} {(m.TECLADOS[e[k]][0] if k == 'teclado' else e[k].replace(chr(10), ' ; ')) or '(padrão)'}")
+
+
+def receita(e, r) -> None:
+    if not r:
+        return print("\n".join(m.perfis()) or "Nenhuma receita guardada.")
+    acao, nome = r[0], " ".join(r[1:])
+    if acao == "guardar" and nome:
+        m.guardar_perfil(nome, e)
+    elif nome not in m.perfis():
+        raise ValueError(f"não há a receita “{nome}”")
+    elif acao == "abrir":
+        m.guardar(m.perfis()[nome] | {"nota": e["nota"]})
+    elif acao == "apagar":
+        m.apagar_perfil(nome)
+    else:
+        raise ValueError("use: receita guardar|abrir|apagar NOME")
+    print("Pronto.")
+
+
+def conectar(r) -> None:
+    if not r or r[0] not in nuvem.TIPOS:
+        return print("\n".join(f"  {k:<10} {t['nome']}" for k, t in nuvem.TIPOS.items()))
+    t = nuvem.TIPOS[r[0]]
+    if r[0] not in nuvem.SEM_RCLONE and not nuvem.rclone():
+        print("Baixando o rclone do Fedora, só para a sua conta…")
+        nuvem.baixar_rclone()
+    if t.get("dica"):
+        print(t["dica"], t.get("ajuda", ""))
+    campos = {}
+    for chave, nome, forma in t["campos"]:
+        pergunta = f"{nome}{' [' + '/'.join(forma) + ']' if isinstance(forma, list) else ' (opcional)' if 'talvez' in forma else ''}: "
+        campos[chave] = getpass.getpass(pergunta) if "senha" in forma else input(pergunta)
+    c = nuvem.Conexao(r[0], " ".join(r[1:]), campos)
+    if t.get("login"):
+        print("Entre na sua conta no navegador que abriu. Ctrl+C desiste.")
+    try:
+        print(f"Conectado: {c.conectar()['nome']}")
+    except KeyboardInterrupt:
+        c.cancelar()
+        nuvem._esquecer(c.id)
+        print("Cancelado.")
+
+
+def ver_envio(quieto=False) -> None:
+    a = nuvem.andamento()
+    v = f" · {m.tamanho(a['velocidade'])}/s" if a.get("velocidade") else ""
+    print({"nada": "Nenhum envio ainda.", "gerando": f"{a['texto']} · {a['pct']}%{v}", "pronta": f"Enviada para {a.get('nome')}: {a['texto']}", "falhou": f"Não deu certo: {a.get('erro')}",
+           "cancelada": "Envio cancelado.", "interrompida": "O último envio foi interrompido no meio."}[a["estado"]], end="\r" if quieto else "\n", flush=True)
+
+
+def seguir_envio():
+    while True:
+        time.sleep(1)
+        if nuvem.enviando():
+            print("\033[K", end="")
+            ver_envio(True)
+
+
 def atalho():
     link, desk = Path.home() / ".local/bin/sidera-iso", Path.home() / ".local/share/applications/local.sidera.Iso.desktop"
     eu = Path(__file__).resolve()
@@ -64,8 +163,8 @@ def atalho():
     link.unlink(missing_ok=True)
     link.symlink_to(eu)
     desk.parent.mkdir(parents=True, exist_ok=True)
-    desk.write_text(f"[Desktop Entry]\nType=Application\nName=Sidera ISO\nComment=Monta a ISO do Sidera escolhendo o que vai nela\nExec={link}\nIcon=media-optical\nTerminal=false\n"
-                    "StartupWMClass=local.sidera.Iso\nCategories=System;\nKeywords=iso;sidera;instalador;pendrive;live;gerar;montar;\n")
+    desk.write_text(f"[Desktop Entry]\nType=Application\nName=Sidera ISO\nComment=Monta, edita e envia a ISO do Sidera\nExec={link}\nIcon=media-optical\nTerminal=false\n"
+                    "StartupWMClass=local.sidera.Iso\nCategories=System;\nKeywords=iso;sidera;instalador;pendrive;live;gerar;montar;editar;nuvem;enviar;\n")
     print(f"Pronto: “Sidera ISO” no menu e o comando {link.name} no terminal.")
 
 
@@ -127,6 +226,34 @@ def principal() -> int:
         ok, msg = m.apagar(int(r[0]))
         print(msg)
         return not ok
+    elif c == "editar":
+        editar(e, r)
+    elif c == "receita":
+        receita(e, r)
+    elif c == "destinos":
+        if r[:1] == ["limite"] and len(r) == 2:
+            if r[1] not in map(str, nuvem.LIMITES):
+                raise ValueError("limites: " + ", ".join(map(str, nuvem.LIMITES)))
+            nuvem.limitar(int(r[1]))
+        for d in nuvem.destinos():
+            print(f"  {'→' if d['id'] == e['destino'] else ' '} {d['nome']:<24} {nuvem.TIPOS[d['tipo']]['nome']} · {d['pasta']}")
+        print(f"Limite de velocidade: {nuvem.config()['limite'] or 'nenhum'}{' MB/s' if nuvem.config()['limite'] else ''}. → vai para lá quando a ISO ficar pronta.")
+    elif c == "conectar":
+        conectar(r)
+    elif c in ("remover", "depois") and r:
+        d = nuvem.destino(" ".join(r))
+        if not d and not (c == "depois" and r == ["nada"]):
+            raise ValueError("não há esse destino; veja: sidera-iso destinos")
+        nuvem.remover(d["id"]) if c == "remover" else m.guardar(e | {"destino": d["id"] if d else ""})
+        print("Pronto.")
+    elif c == "enviar" and len(r) > 1:
+        if sys.stdout.isatty():
+            threading.Thread(target=seguir_envio, daemon=True).start()
+        return nuvem.enviar(int(r[0]), " ".join(r[1:]))
+    elif c == "envio":
+        ver_envio()
+    elif c == "link" and len(r) > 1:
+        print(nuvem.link(int(r[0]), " ".join(r[1:])))
     elif c == "atalho":
         atalho()
     else:
@@ -137,4 +264,7 @@ def principal() -> int:
 
 if __name__ == "__main__":
     os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
-    sys.exit(principal())
+    try:
+        sys.exit(principal())
+    except (ValueError, OSError) as ex:
+        sys.exit(str(ex))
