@@ -341,7 +341,7 @@ width = 360
 enabled = [ "sidera/vesper" ]
 
 [shell]
-avatar_path = "@HOME@/Projetos/sidera-material/vesper/foto-de-perfil/casal-5-yandere.png"
+avatar_path = "@HOME@/.local/share/sidera/avatar.png"
 
     [shell.launcher]
     app_grid = true

@@ -164,7 +164,7 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
   Papéis da Vésper prontos .... App → Papel de parede → Vésper, a mascote
   Montar papel com a Vésper ... App → Papéis da Vésper (Modelos, Livre, Meus)
   Papel animado, troca sozinha  App → Papéis da Vésper → Movimento
-  Vídeo como papel de parede .. App → Papéis da Vésper → Movimento → Vídeo
+  Vídeo como papel de parede .. App → Papéis animados
   Tela de boot (Órbita) ....... App → Sistema → Tela de boot (usar a do Sidera ou voltar à do sistema)
   Perfis, versões, validar .... App → Sobre e diagnóstico (perfil por notebook,
                                 exportar/importar, restaurar último funcionando)
