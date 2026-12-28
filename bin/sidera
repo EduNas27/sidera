@@ -491,17 +491,6 @@ class MovimentoPapeis(Sub):
             yield Select([(f"Na bateria: {n.lower()}", k) for k, n in spv.BATERIA], value=c["bateria"], allow_blank=False, id="mv-bateria")
             yield Button("Aplicar", id="mv-animar", variant="primary")
         yield Label("", id="mv-vivo", classes="dica")
-        yield Label("Vídeo: fica por cima do papel e da animação até você escolher Nenhum. Pausa nas mesmas horas.", classes="dica")
-        with Horizontal(classes="botoes"):
-            yield Select(self.videos(), value=c["video"] if c["video"] in dict(spv.videos()) else "", allow_blank=False, id="mv-video")
-            yield Button("Usar", id="mv-tocar", variant="primary")
-            yield Button("", id="mv-som")
-            yield Button("Lixeira", id="mv-apagar-video")
-            if not spv.tem_mpvpaper():
-                yield Button("Instalar o mpvpaper", id="mv-instalar", variant="warning")
-        with Horizontal(classes="botoes"):
-            yield Input(placeholder="caminho de um vídeo (mp4, webm, mkv, mov)", id="mv-arquivo")
-            yield Button("Adicionar vídeo", id="mv-importar")
         yield Label("Troca automática: a data vence a roupa, que vence o horário.", classes="dica")
         with Horizontal(classes="botoes"):
             yield Button("", id="mv-data")
@@ -522,31 +511,11 @@ class MovimentoPapeis(Sub):
         await self.recarregar()
         self.set_interval(2, self.estados)
 
-    @staticmethod
-    def videos() -> list:
-        return [("Nenhum vídeo", ""), *[(n, a) for a, n in spv.videos()]]
-
-    def reler_videos(self):
-        s, v = self.query_one("#mv-video", Select), spv.conf()["video"]
-        s.set_options(self.videos())
-        s.value = v if v in dict(spv.videos()) else ""
-
-    @work(thread=True, exclusive=True, group="mpvpaper")
-    def instalar(self):
-        r = spv.instalar_mpvpaper()
-
-        def fim():
-            self.status(r)
-            if r[0]:
-                self.query("#mv-instalar").remove()
-        self.app.call_from_thread(fim)
-
     def estados(self):
         self.query_one("#mv-vivo", Label).update(f"Agora: {spv.estado()}")
         self.query_one("#mv-troca", Label).update(f"Agora: {spt.estado()}")
 
     async def recarregar(self):
-        self.query_one("#mv-som", Button).label = f"Som: {'ligado' if spv.conf()['som'] else 'desligado'}"
         c = spt.conf()
         for k, nome in (("data", "Por data"), ("horario", "Por horário"), ("roupa", "Com a roupa dela")):
             for b in self.query(f"#mv-{k}").results(Button):
@@ -571,25 +540,6 @@ class MovimentoPapeis(Sub):
         k = (ev.button.id or "").removeprefix("mv-")
         if k == "animar":
             self.status(spv.mudar(nivel=self.query_one("#mv-nivel", Select).value, bateria=self.query_one("#mv-bateria", Select).value))
-        elif k == "tocar":
-            self.status(spv.mudar(video=self.query_one("#mv-video", Select).value))
-        elif k == "som":
-            self.status(spv.mudar(som=not spv.conf()["som"]))
-        elif k == "apagar-video":
-            arq = self.query_one("#mv-video", Select).value
-            if not arq:
-                return self.status("escolha um vídeo na lista")
-            self.status(spv.apagar_video(arq))
-            self.reler_videos()
-        elif k == "importar":
-            r = spv.importar_video(self.query_one("#mv-arquivo", Input).value.strip())
-            self.status(r)
-            if r[0]:
-                self.query_one("#mv-arquivo", Input).value = ""
-                self.reler_videos()
-        elif k == "instalar":
-            self.status("instalando o mpvpaper: o sistema vai pedir a senha")
-            return self.instalar()
         elif k in spt.NOMES:
             self.status(spt.mudar(k, ligada=not spt.conf()[k]["ligada"]))
         elif k == "adicionar":
@@ -603,6 +553,85 @@ class MovimentoPapeis(Sub):
                 return self.status("escolha uma regra na lista")
             self.status(spt.tirar(*self.regras[i][:2]))
         await self.recarregar()
+
+
+class PapeisAnimados(Sub):
+    """Vídeo como papel de parede. A lógica está em sidera_papeis_vivo."""
+    TITULO = "Papéis animados: vídeo na área de trabalho"
+
+    def compose_corpo(self):
+        c = spv.conf()
+        yield Label("Vídeo: fica por cima do papel e da animação até você escolher Nenhum. Pausa nas mesmas horas.", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Select(self.videos(), value=c["video"] if c["video"] in dict(spv.videos()) else "", allow_blank=False, id="pa-video")
+            yield Button("Usar", id="pa-tocar", variant="primary")
+            yield Button("", id="pa-som")
+            yield Button("Lixeira", id="pa-apagar-video")
+            if not spv.tem_mpvpaper():
+                yield Button("Instalar o mpvpaper", id="pa-instalar", variant="warning")
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="caminho de um vídeo (mp4, webm, mkv, mov)", id="pa-arquivo")
+            yield Button("Adicionar vídeo", id="pa-importar")
+        with Horizontal(classes="botoes"):
+            yield Select([(f"Na bateria: {n.lower()}", k) for k, n in spv.BATERIA], value=c["bateria"], allow_blank=False, id="pa-bateria")
+        yield Label("", id="pa-estado", classes="dica")
+
+    def on_mount(self):
+        self.estado()
+        self.set_interval(2, self.estado)
+
+    def estado(self):
+        c = spv.conf()
+        self.query_one("#pa-som", Button).label = f"Som: {'ligado' if c['som'] else 'desligado'}"
+        self.query_one("#pa-estado", Label).update(f"Agora: {spv.estado()}")
+
+    @on(Select.Changed, "#pa-bateria")
+    def na_bateria(self, ev):
+        if ev.value != spv.conf()["bateria"]:
+            self.status(spv.mudar(bateria=ev.value))
+
+    @staticmethod
+    def videos() -> list:
+        return [("Nenhum vídeo", ""), *[(n, a) for a, n in spv.videos()]]
+
+    def reler_videos(self):
+        s, v = self.query_one("#pa-video", Select), spv.conf()["video"]
+        s.set_options(self.videos())
+        s.value = v if v in dict(spv.videos()) else ""
+
+    @work(thread=True, exclusive=True, group="mpvpaper")
+    def instalar(self):
+        r = spv.instalar_mpvpaper()
+
+        def fim():
+            self.status(r)
+            if r[0]:
+                self.query("#pa-instalar").remove()
+        self.app.call_from_thread(fim)
+
+    @on(Button.Pressed)
+    def botoes(self, ev):
+        k = (ev.button.id or "").removeprefix("pa-")
+        if k == "tocar":
+            self.status(spv.mudar(video=self.query_one("#pa-video", Select).value))
+        elif k == "som":
+            self.status(spv.mudar(som=not spv.conf()["som"]))
+        elif k == "apagar-video":
+            arq = self.query_one("#pa-video", Select).value
+            if not arq:
+                return self.status("escolha um vídeo na lista")
+            self.status(spv.apagar_video(arq))
+            self.reler_videos()
+        elif k == "importar":
+            r = spv.importar_video(self.query_one("#pa-arquivo", Input).value.strip())
+            self.status(r)
+            if r[0]:
+                self.query_one("#pa-arquivo", Input).value = ""
+                self.reler_videos()
+        elif k == "instalar":
+            self.status("instalando o mpvpaper: o sistema vai pedir a senha")
+            return self.instalar()
+        self.estado()
 
 
 class MeusPapeis(Sub):
@@ -2632,6 +2661,7 @@ ITENS = [
     ("areas", "Estilo das áreas (pontos / números / símbolos)", Areas),
     ("papel", "Papel de parede", Papel),
     ("papeis_vesper", "Papéis da Vésper: modelos prontos, modo livre e os seus", PapeisVesper),
+    ("papeis_animados", "Papéis animados: vídeo na área de trabalho", PapeisAnimados),
     ("papel_troca", "Papel de parede: transição e troca automática", tela_ajustes("papel_troca")),
     ("janelas", "Janelas: borda, cantos, espaço, transparência, barra de título", tela_ajustes("janelas")),
     ("brilho", "Janelas: brilho da borda", tela_ajustes("brilho")),

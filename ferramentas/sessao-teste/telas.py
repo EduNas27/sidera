@@ -257,6 +257,14 @@ def movimento(pasta):
     confere("movimento: desligar encerra o processo", ok and not spv._processos and not Path(f"/proc/{pid}").exists())
 
 
+def linhas_de(w, tipo):
+    r, f = [w] if isinstance(w, tipo) else [], w.get_first_child()
+    while f:
+        r += linhas_de(f, tipo)
+        f = f.get_next_sibling()
+    return r
+
+
 def video(pasta):
     """Vídeo na área de trabalho: guardar, tocar, pausar, trocar, som, segundo monitor e desligar."""
     import json
@@ -273,11 +281,14 @@ def video(pasta):
     confere("vídeo: guarda", spv.importar_video(teste / "um.mp4")[0] and spv.importar_video(teste / "dois.mp4")[0] and spv.importar_video(teste / "um.mp4")[0])
     lista = {n: a for a, n in spv.videos()}
     confere("vídeo: nome repetido não apaga o outro", {"um", "dois", "um 2"} <= set(lista), list(lista))
-    m, j, girar, foto = abrir_app(pasta, "papeis_vesper")
-    s = j.secoes["papeis_vesper"]
-    s.rolar_ate("papeis_movimento")
+    m, j, girar, foto = abrir_app(pasta, "papeis_animados")
+    s = j.secoes["papeis_animados"]
     girar(1.5)
+    barra = next(r for r in linhas_de(j, m.Gtk.ListBoxRow) if getattr(r, "chave", "") == "terminal")
+    barra.grab_focus()
     foto("video-aba")
+    s.get_vadjustment().set_value(9999)
+    foto("video-aba-fim")
     s.executar(lambda: spv.mudar(video=lista["um"]))
     girar(5)
 
@@ -580,6 +591,22 @@ async def tui():
                 await p.pause()
             except Exception as e:                       # noqa: BLE001
                 confere(f"tui {k}", False, repr(e)[:200])
+        arq = Path(os.environ["SIDERA_TESTE"]) / "tui.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:s=64x36:d=1", str(arq)], check=True)
+        a.push_screen(m.PapeisAnimados())
+        await p.pause()
+        t = a.screen
+        t.query_one("#pa-arquivo").value = str(arq)
+        t.query_one("#pa-importar").press()
+        await p.pause()
+        await p.pause()
+        confere("tui vídeo: guarda e lista", "tui" in dict((n, a) for a, n in spv.videos()) and t.query_one("#pa-arquivo").value == "")
+        t.query_one("#pa-som").press()
+        await p.pause()
+        await p.pause()
+        confere("tui vídeo: som", spv.conf()["som"] and "ligado" in str(t.query_one("#pa-som").label))
+        a.pop_screen()
+        await p.pause()
         a.push_screen(m.PapeisVesper())
         await p.pause()
         t = a.screen
@@ -656,17 +683,6 @@ async def tui():
         n = len(t.regras)
         t.query_one("#mv-tirar").press()
         await p.pause()
-        arq = Path(os.environ["SIDERA_TESTE"]) / "tui.mp4"
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:s=64x36:d=1", str(arq)], check=True)
-        t.query_one("#mv-arquivo").value = str(arq)
-        t.query_one("#mv-importar").press()
-        await p.pause()
-        await p.pause()
-        confere("tui vídeo: guarda e lista", "tui" in dict((n, a) for a, n in spv.videos()) and t.query_one("#mv-arquivo").value == "")
-        t.query_one("#mv-som").press()
-        await p.pause()
-        await p.pause()
-        confere("tui vídeo: som", spv.conf()["som"] and "ligado" in str(t.query_one("#mv-som").label))
         await p.pause(.5)
         confere("tui movimento: tira regra", len(t.regras) == n - 1)
         a.pop_screen()
@@ -716,6 +732,7 @@ async def tui():
 
 if __name__ == "__main__":
     pasta = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+    spv.mudar(nivel="parado", video="", som=False)        # a cópia das opções pode vir com a animação ou o vídeo ligado
     if sys.argv[1] in ("app", "papeis", "movimento", "video", "monitores"):
         {"app": app, "papeis": papeis, "movimento": movimento, "video": video, "monitores": monitores}[sys.argv[1]](pasta)
     else:

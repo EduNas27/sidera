@@ -50,6 +50,7 @@ sumir da barra: App → Barra e dock → Botão do Sidera → Pôr na barra.
 |---|---|
 | Papel de parede | Clicar numa miniatura aplica. Importar imagem: recortar, preencher, ajustar ou usar como está; o original não muda. Transição, encaixe e troca automática. |
 | Papéis da Vésper | Seis modelos prontos, modo livre por camadas e os que você guardou, montados na resolução da sua tela. Use na área de trabalho ou no bloqueio, volte ao de antes ou salve em PNG. Em Movimento, animação e troca automática. |
+| Papéis animados | Um vídeo em repetição como papel de parede, com som opcional. Pausa sozinho com a tela coberta, bloqueada ou na bateria. |
 | Tela de bloqueio | Estilo (Meu atual ou Constelação, com ou sem a Vésper e os botões de energia), fundo com prévia, editor, aparência (desfoque, escurecer) e bloquear, apagar ou suspender sozinho. |
 | Banner do launcher | Imagem do topo do launcher: posições prontas ou modo Livre, em que você arrasta a moldura para qualquer ponto e puxa os cantos para o zoom (setas, + e − no teclado). No menu de terminal, os mesmos ajustes em %. |
 | Aparência | Estilos prontos (Sidera, Vidro, Macio, Foco, Leve), paleta e estilo das áreas. |
@@ -250,17 +251,24 @@ diagnóstico**, na Galeria quando a pasta está vazia, na tela de boot, na capa 
 - **Meus:** o que você guardou com **Guardar em Meus**. Abra, renomeie, duplique, apague (com confirmação), use ou salve em PNG.
 - **Cabelo:** longo ou curto, em todas as roupas, nos modelos e no Livre.
 - **Usar no bloqueio:** põe o papel como fundo da tela de bloqueio. Relógio, senha e estilo continuam os mesmos; **Voltar bloqueio** devolve o fundo anterior. No Livre, escolha **Mostrar: bloqueio** para ver onde ficam o relógio e a senha.
-- **Movimento:** aba com a animação, o vídeo e a troca automática, os três desligados de fábrica.
+- **Movimento:** aba com a animação e a troca automática, as duas desligadas de fábrica.
   - Animação **Leve** (estrelas piscando) ou **Completa** (ela também respira e pisca, e a poeira sobe). Só anima papéis aplicados por esta seção.
     Para com janela cobrindo a tela, tela cheia, tela bloqueada e, se você deixar assim, na bateria.
-  - **Vídeo:** um vídeo seu (mp4, webm, mkv ou mov) em repetição na área de trabalho. **Adicionar vídeo…** guarda uma cópia; clique na miniatura para usar.
-    Fica por cima do papel e da animação até você escolher **Nenhum**, e pausa nas mesmas horas. O som vem desligado. Precisa do `mpvpaper`
-    (o app oferece **Instalar**) e gasta mais bateria que a animação.
   - Troca automática **por data**, **junto com a roupa da Vésper** (só com a companheira instalada) ou **por horário**, nesta ordem de força.
     Se você trocar à mão, o seu papel fica até a próxima mudança.
 - **Usar na área de trabalho:** em todos os monitores ou em um só. O login não muda.
 - **Voltar área de trabalho** (no terminal, **Voltar ao de antes**): devolve o papel anterior. Clicar de novo desfaz a volta.
 - **Sem borrar:** o desenho dela nunca é ampliado. Numa tela 4K ela aparece menor, e o app avisa.
+
+## Papéis animados
+
+App → **Papéis animados** (na TUI, o mesmo nome): um vídeo seu em repetição na área de trabalho.
+
+- **Adicionar vídeo…** aceita mp4, webm, mkv e mov e guarda uma cópia; o original não muda. Clique na miniatura para usar.
+- O vídeo fica por cima do papel de parede e da animação da Vésper até você escolher **Nenhum**.
+- Pausa com janela cobrindo a tela, tela cheia, tela bloqueada e, se você deixar assim, na bateria.
+- O som vem desligado. Com dois monitores, só um toca o som.
+- Precisa do `mpvpaper`; se faltar, o app oferece **Instalar**. Gasta mais bateria que a animação.
 
 ## Bloqueio Constelação
 

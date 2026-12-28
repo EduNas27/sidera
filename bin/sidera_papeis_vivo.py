@@ -277,7 +277,7 @@ def mudar(**novos) -> sc.Resultado:
         if novos["video"] not in dict(videos()):
             return False, "esse vídeo não está na lista"
         if not tem_mpvpaper():
-            return False, "falta o mpvpaper: instale em Papéis da Vésper → Movimento"
+            return False, "falta o mpvpaper: instale em Papéis animados"
     if (novos.get("nivel", "parado") != "parado" or novos.get("video")) and not sc.run("python3", "-c", "import gi; gi.require_version('Gtk4LayerShell', '1.0')")[0]:
         return False, "falta o pacote gtk4-layer-shell"
     with sp._trava():

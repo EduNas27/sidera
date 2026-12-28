@@ -203,6 +203,7 @@ class Secao(Gtk.ScrolledWindow):
     TITULO = ""
     DICA = ""
     ICONE = ""
+    CURTO = ""                                        # nome na barra lateral, quando o título não cabe
     GRUPOS: tuple[str, ...] = ()                      # grupos de sc.AJUSTES mostrados aqui (para a busca)
     LARGURA = 760                                     # largura máxima do conteúdo
 
@@ -1430,7 +1431,10 @@ class PapeisVesper(Secao):
         self.l_vivo = Adw.ActionRow(title="Agora", css_classes=["property"])
         g.add(self.l_vivo)
         self.folha.append(g)
-        self.grupo_video(c)
+        ir = Adw.ActionRow(title="Vídeo como papel de parede", subtitle="Fica em Papéis animados e tem prioridade sobre a animação", activatable=True)
+        ir.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        ir.connect("activated", lambda *_: self.janela.ir_para("papeis_animados", "papeis_animados"))
+        g.add(ir)
         t = spt.conf()
         g = Adw.PreferencesGroup(title="Troca automática", description="Se duas valerem juntas, vence a data, depois a roupa, depois o horário. "
                                  "Se você trocar à mão, ela espera até a próxima mudança.")
@@ -1449,73 +1453,6 @@ class PapeisVesper(Secao):
                 self.linhas_regras(e, tipo, t[tipo]["regras"], papeis)
             g.add(e)
         self.ver_estado()
-
-    def grupo_video(self, c: dict):
-        """Vídeo no lugar do papel de parede: fica por cima dele até a pessoa escolher Nenhum."""
-        def refazer(_ok=True):
-            if self.aba == "movimento":
-                GLib.idle_add(lambda: self.abrir_aba("movimento") and False)
-        lista = spv.videos()
-        g = Adw.PreferencesGroup(title="Vídeo", description="Um vídeo em repetição por cima do papel de parede, até você escolher Nenhum. "
-                                 "Tem prioridade sobre a animação e pausa nas mesmas horas. Gasta mais bateria que ela.")
-        if not spv.tem_mpvpaper():
-            r = Adw.ActionRow(title="Falta o mpvpaper", subtitle="É quem toca o vídeo. A senha é pedida pelo sistema.")
-            b = botao("Instalar", lambda: self.executar(spv.instalar_mpvpaper, ocupado="Instalando o mpvpaper…", depois=refazer), "suggested-action")
-            b.set_valign(Gtk.Align.CENTER)
-            r.add_suffix(b)
-            g.add(r)
-        g.add(self.escolha("Vídeo", [("", "Nenhum"), *lista], c["video"], lambda v: self.executar(lambda: spv.mudar(video=v), depois=refazer)))
-        som = Adw.SwitchRow(title="Som do vídeo", subtitle="Pausa junto com a imagem", active=c["som"])
-        som.connect("notify::active", lambda w, _p: self.executar(lambda: spv.mudar(som=w.get_active()), depois=self.ver_estado))
-        g.add(som)
-        mais = Adw.ButtonRow(title="Adicionar vídeo…", start_icon_name="list-add-symbolic")
-        mais.connect("activated", lambda *_: self.escolher_video(refazer))
-        g.add(mais)
-        self.folha.append(g)
-        if not lista:
-            return
-        grade = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, activate_on_single_click=True, min_children_per_line=3,
-                            max_children_per_line=3, row_spacing=12, column_spacing=12, homogeneous=True)
-        pics = {}
-        for arq, nome in lista:
-            item = caixa(espaco=4)
-            item.arq = arq
-            pic = pics[arq] = picture(None, 208, 117, "miniatura")
-            pic.set_alternative_text(nome)
-            item.append(Gtk.AspectFrame(ratio=16 / 9, obey_child=False, child=pic))
-            linha = caixa(False, espaco=2, halign=Gtk.Align.CENTER)
-            titulo = rotulo(f"{nome} (em uso)" if arq == c["video"] else nome)
-            titulo.set_ellipsize(Pango.EllipsizeMode.END)
-            linha.append(titulo)
-            linha.append(PapelLivre.icone("user-trash-symbolic", "Mandar para a lixeira", lambda a=arq: self.executar(lambda: spv.apagar_video(a), depois=refazer)))
-            item.append(linha)
-            grade.append(item)
-        grade.connect("child-activated", lambda _g, f: self.executar(lambda: spv.mudar(video=f.get_child().arq), depois=refazer))
-        self.folha.append(grade)
-
-        def quadros():
-            for arq, pic in pics.items():
-                m = spv.miniatura(arq)
-                if m:
-                    GLib.idle_add(lambda p=pic, m=m: p.set_filename(str(m)) and False)
-        threading.Thread(target=quadros, daemon=True).start()
-
-    def escolher_video(self, depois):
-        filtro = Gtk.FileFilter(name="Vídeos")
-        for f in spv.FORMATOS:
-            filtro.add_suffix(f[1:])
-        filtros = Gio.ListStore.new(Gtk.FileFilter)
-        filtros.append(filtro)
-        dlg = Gtk.FileDialog(title="Adicionar vídeo", filters=filtros, default_filter=filtro)
-
-        def fim(d, res):
-            try:
-                f = d.open_finish(res)
-            except GLib.Error:
-                return
-            if f and f.get_path():
-                self.executar(lambda: spv.importar_video(f.get_path()), ocupado="Copiando o vídeo…", depois=depois)
-        dlg.open(self.janela, None, fim)
 
     def linhas_regras(self, grupo: Adw.ExpanderRow, tipo: str, regras: list[dict], papeis: list):
         campos = (("de", "de"), ("ate", "até")) if tipo == "data" else (("hora", "às"),)
@@ -1859,6 +1796,93 @@ class PapeisVesper(Secao):
             if f and f.get_path():
                 self.executar(sp.salvar, ident, Path(f.get_path()), W, H, ocupado="Montando a imagem…")
         dlg.save(self.janela, None, fim)
+
+
+class PapeisAnimados(Secao):
+    """Vídeo no lugar do papel de parede: fica por cima dele até a pessoa escolher Nenhum. A lógica está em sidera_papeis_vivo."""
+    TITULO, ICONE = "Papéis animados", "camera-video-symbolic"
+    GRUPOS = ("papeis_animados",)
+    DICA = ("Um vídeo em repetição na área de trabalho, por cima do papel de parede, até você escolher Nenhum. "
+            "Pausa com janela cobrindo a tela, tela cheia ou tela bloqueada.")
+    relogio = 0
+
+    def construir(self):
+        c = spv.conf()
+
+        def refazer(_ok=True):
+            GLib.idle_add(lambda: self.montar() and False)
+        lista = spv.videos()
+        g = Adw.PreferencesGroup(title="Vídeo")
+        self.ancoras = {"papeis_animados": g}
+        if not spv.tem_mpvpaper():
+            r = Adw.ActionRow(title="Falta o mpvpaper", subtitle="É quem toca o vídeo. A senha é pedida pelo sistema.")
+            b = botao("Instalar", lambda: self.executar(spv.instalar_mpvpaper, ocupado="Instalando o mpvpaper…", depois=refazer), "suggested-action")
+            b.set_valign(Gtk.Align.CENTER)
+            r.add_suffix(b)
+            g.add(r)
+        g.add(PapeisVesper.escolha("Vídeo", [("", "Nenhum"), *lista], c["video"], lambda v: self.executar(lambda: spv.mudar(video=v), depois=refazer)))
+        som = Adw.SwitchRow(title="Som do vídeo", subtitle="Pausa junto com a imagem", active=c["som"])
+        som.connect("notify::active", lambda w, _p: self.executar(lambda: spv.mudar(som=w.get_active()), depois=self.ver_estado))
+        g.add(som)
+        g.add(PapeisVesper.escolha("Na bateria", spv.BATERIA, c["bateria"], lambda v: self.executar(lambda: spv.mudar(bateria=v), depois=self.ver_estado),
+                                   "Vale também para a animação da Vésper"))
+        self.l_estado = Adw.ActionRow(title="Agora", css_classes=["property"])
+        g.add(self.l_estado)
+        mais = Adw.ButtonRow(title="Adicionar vídeo…", start_icon_name="list-add-symbolic")
+        mais.connect("activated", lambda *_: self.escolher_video(refazer))
+        g.add(mais)
+        self.corpo.append(g)
+        self.ver_estado()
+        if not self.relogio:
+            self.relogio = GLib.timeout_add(1500, self.ver_estado)
+        if not lista:
+            return
+        grade = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, activate_on_single_click=True, min_children_per_line=3,
+                            max_children_per_line=3, row_spacing=12, column_spacing=12, homogeneous=True)
+        pics = {}
+        for arq, nome in lista:
+            item = caixa(espaco=4)
+            item.arq = arq
+            pic = pics[arq] = picture(None, 208, 117, "miniatura")
+            pic.set_alternative_text(nome)
+            item.append(Gtk.AspectFrame(ratio=16 / 9, obey_child=False, child=pic))
+            linha = caixa(False, espaco=2, halign=Gtk.Align.CENTER)
+            titulo = rotulo(f"{nome} (em uso)" if arq == c["video"] else nome)
+            titulo.set_ellipsize(Pango.EllipsizeMode.END)
+            linha.append(titulo)
+            linha.append(PapelLivre.icone("user-trash-symbolic", "Mandar para a lixeira", lambda a=arq: self.executar(lambda: spv.apagar_video(a), depois=refazer)))
+            item.append(linha)
+            grade.append(item)
+        grade.connect("child-activated", lambda _g, f: self.executar(lambda: spv.mudar(video=f.get_child().arq), depois=refazer))
+        self.corpo.append(grade)
+
+        def quadros():
+            for arq, pic in pics.items():
+                m = spv.miniatura(arq)
+                if m:
+                    GLib.idle_add(lambda p=pic, m=m: p.set_filename(str(m)) and False)
+        threading.Thread(target=quadros, daemon=True).start()
+
+    def escolher_video(self, depois):
+        filtro = Gtk.FileFilter(name="Vídeos")
+        for f in spv.FORMATOS:
+            filtro.add_suffix(f[1:])
+        filtros = Gio.ListStore.new(Gtk.FileFilter)
+        filtros.append(filtro)
+        dlg = Gtk.FileDialog(title="Adicionar vídeo", filters=filtros, default_filter=filtro)
+
+        def fim(d, res):
+            try:
+                f = d.open_finish(res)
+            except GLib.Error:
+                return
+            if f and f.get_path():
+                self.executar(lambda: spv.importar_video(f.get_path()), ocupado="Copiando o vídeo…", depois=depois)
+        dlg.open(self.janela, None, fim)
+
+    def ver_estado(self, _ok=True):
+        self.l_estado.set_subtitle(spv.estado())
+        return True
 
 
 class Bloqueio(Secao):
@@ -3433,6 +3457,7 @@ class Digital(Secao):
 
 class Notificacoes(Secao):
     TITULO, ICONE = "Notificações e Central", "preferences-system-notifications-symbolic"
+    CURTO = "Notificações"
     GRUPOS = ("notificacoes", "central", "central_abas", "central_atalhos")
     DICA = ("Notificações do Noctalia e a Central de controle (Super+A): abas e atalhos rápidos. "
             "O resto fica nas Configurações do Noctalia.")
@@ -4769,7 +4794,7 @@ class JanelaSobre(Adw.ApplicationWindow):
         sc.abrir(sys.argv[0], "ajuda")
 
 
-MENU = [("Visual", [("aparencia", Aparencia), ("papel", Papel), ("papeis_vesper", PapeisVesper), ("janelas", Janelas), ("animacoes", Movimento), ("barra", Barra),
+MENU = [("Visual", [("aparencia", Aparencia), ("papel", Papel), ("papeis_vesper", PapeisVesper), ("papeis_animados", PapeisAnimados), ("janelas", Janelas), ("animacoes", Movimento), ("barra", Barra),
                     ("paineis", Paineis), ("widgets", AreaDeTrabalho), ("launcher", Launcher), ("banner", Banner)]),
         ("Uso", [("arquivos", Arquivos), ("ponteiro", Ponteiro), ("atalhos", Atalhos), ("captura", Captura), ("notificacoes", Notificacoes),
                  ("terminal", Terminal), ("navegador", Navegador)]),
@@ -4780,7 +4805,7 @@ MENU = [("Visual", [("aparencia", Aparencia), ("papel", Papel), ("papeis_vesper"
 SECOES = [x for _, xs in MENU for x in xs]
 APELIDOS = {"hardware": "sobre_sistema", "area": "widgets", "central": "notificacoes", "shell": "terminal", "diagnostico": "sobre",
             "estilos": "aparencia", "dock": "barra", "gestos": "ponteiro", "mouse": "ponteiro", "osd": "paineis", "miniaturas": "arquivos", "luciole": "arquivos",
-            "galeria": "arquivos", "papeis": "papeis_vesper", "vesper": "papeis_vesper"}
+            "galeria": "arquivos", "papeis": "papeis_vesper", "vesper": "papeis_vesper", "animados": "papeis_animados", "video": "papeis_animados"}
 
 
 # ================================================================ janela
@@ -4801,7 +4826,7 @@ class Janela(Adw.ApplicationWindow):
             r = Gtk.ListBoxRow()
             b = caixa(False, espaco=12, margin_top=8, margin_bottom=8, margin_start=6)
             b.append(Gtk.Image.new_from_icon_name(cls.ICONE))
-            b.append(rotulo(cls.TITULO))
+            b.append(rotulo(cls.CURTO or cls.TITULO))
             r.set_child(b)
             r.chave = chave
             lista.append(r)
