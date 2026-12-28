@@ -266,7 +266,9 @@ App → **Papéis animados** (na TUI, o mesmo nome): um vídeo seu em repetiçã
 
 - **Adicionar vídeo…** aceita mp4, webm, mkv e mov e guarda uma cópia; o original não muda. Clique na miniatura para usar.
 - O vídeo fica por cima do papel de parede e da animação da Vésper até você escolher **Nenhum**.
-- Pausa com janela cobrindo a tela, tela cheia, tela bloqueada e, se você deixar assim, na bateria.
+- **Com janela na frente:** **Parar** (de fábrica) pausa quando as janelas cobrem a tela; **Continuar, menos em tela cheia** e **Continuar sempre**
+  deixam ver o movimento por trás do vidro, e gastam mais. **Na bateria** escolhe parar ou manter. As duas valem também para a animação da Vésper.
+- Com a tela bloqueada, sempre pausa.
 - O som vem desligado. Com dois monitores, só um toca o som.
 - Precisa do `mpvpaper`; se faltar, o app oferece **Instalar**. Gasta mais bateria que a animação.
 

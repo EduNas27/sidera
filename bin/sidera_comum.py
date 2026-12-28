@@ -6349,7 +6349,7 @@ EXTRAS_BUSCA = [
      "animação animado papel de parede vivo estrelas piscando respiração poeira bateria troca automática por data horário roupa da vésper natal",
      "Papel animado e troca automática por data, com a roupa dela ou por horário."),
     ("papeis_animados", "papeis_animados", "Papéis animados",
-     "papel de parede wallpaper animado animados vídeo live wallpaper mpvpaper mp4 webm som repetição bateria área de trabalho",
+     "papel de parede wallpaper animado animados vídeo live wallpaper mpvpaper mp4 webm som repetição bateria pausar continuar janela na frente tela cheia área de trabalho",
      "Um vídeo em repetição na área de trabalho, com som opcional."),
     ("papeis_vesper", "papeis_meus", "Papéis da Vésper → Meus", "projetos salvos guardados meus papéis abrir renomear duplicar apagar",
      "Os papéis que você montou e guardou; continuam editáveis."),

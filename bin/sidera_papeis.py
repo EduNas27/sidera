@@ -720,7 +720,7 @@ def _conf() -> dict:
         d = json.loads(CONF.read_text())
     except (OSError, json.JSONDecodeError):
         d = {}
-    return {"trocas": {}, "anterior": {}, "bloqueio_anterior": {}, "projetos": {}, "animacao": "parado", "bateria": "parar", "video": "", "video_som": False, "troca": {}} | (d if isinstance(d, dict) else {})
+    return {"trocas": {}, "anterior": {}, "bloqueio_anterior": {}, "projetos": {}, "animacao": "parado", "bateria": "parar", "video": "", "video_som": False, "janelas": "parar", "troca": {}} | (d if isinstance(d, dict) else {})
 
 
 def _gravar(d: dict) -> None:

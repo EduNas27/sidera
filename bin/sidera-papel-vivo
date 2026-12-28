@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """sidera-papel-vivo — anima o papel da Vésper, ou toca um vídeo (mpvpaper), numa camada atrás das janelas e dos widgets.
 
-Só roda com a animação ligada (Sidera → Papéis da Vésper → Movimento). Para de desenhar com janela cobrindo a tela,
-tela cheia, tela bloqueada e, se a pessoa quiser, na bateria. Avisado pelo compositor: nada é consultado de tempo em tempo.
+Só roda com a animação ligada (Sidera → Papéis da Vésper → Movimento). Para de desenhar com a tela
+bloqueada e, conforme as opções, com janela cobrindo a tela, tela cheia e na bateria. Avisado pelo compositor: nada é consultado de tempo em tempo.
 """
 import ctypes
 import json
@@ -451,12 +451,14 @@ class Vivo:
 
     # ---- andar ou parar
     def coberta(self, nome: str) -> bool:
-        """Uma janela em tela cheia, ou as janelas à vista, tampam o monitor (fora a barra)."""
+        """Uma janela em tela cheia, ou as janelas à vista, tampam o monitor (fora a barra). A pessoa pode pedir para não contar."""
+        if self.conf["janelas"] == "sempre":
+            return False
         s = next((s for s in self.saidas if s.get("name") == nome), None)
         js = [j for j in self.janelas if j.get("output") == nome and j.get("visible") and not j.get("minimized")]
         if any(j.get("fullscreen") for j in js):
             return True
-        if not s or not js:
+        if self.conf["janelas"] == "manter" or not s or not js:
             return False
         u, p = s["usable_area"], s.get("position", {"x": 0, "y": 0})
         fora = 0

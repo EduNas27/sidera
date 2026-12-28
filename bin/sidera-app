@@ -1424,7 +1424,7 @@ class PapeisVesper(Secao):
     # ---- Movimento: animação e troca automática
     def aba_movimento(self):
         c = spv.conf()
-        g = Adw.PreferencesGroup(title="Animação", description="Uma camada atrás das janelas. Para com janela cobrindo a tela, tela cheia ou tela bloqueada.")
+        g = Adw.PreferencesGroup(title="Animação", description="Uma camada atrás das janelas. Quando parar com janela na frente é uma opção de Papéis animados.")
         g.add(self.escolha("Movimento", spv.NIVEIS, c["nivel"], lambda v: self.executar(lambda: spv.mudar(nivel=v), depois=self.ver_estado),
                              "Na completa ela respira e pisca, e a poeira sobe"))
         g.add(self.escolha("Na bateria", spv.BATERIA, c["bateria"], lambda v: self.executar(lambda: spv.mudar(bateria=v), depois=self.ver_estado)))
@@ -1803,7 +1803,7 @@ class PapeisAnimados(Secao):
     TITULO, ICONE = "Papéis animados", "camera-video-symbolic"
     GRUPOS = ("papeis_animados",)
     DICA = ("Um vídeo em repetição na área de trabalho, por cima do papel de parede, até você escolher Nenhum. "
-            "Pausa com janela cobrindo a tela, tela cheia ou tela bloqueada.")
+            "Com a tela bloqueada, sempre pausa.")
     relogio = 0
 
     def construir(self):
@@ -1826,6 +1826,8 @@ class PapeisAnimados(Secao):
         g.add(som)
         g.add(PapeisVesper.escolha("Na bateria", spv.BATERIA, c["bateria"], lambda v: self.executar(lambda: spv.mudar(bateria=v), depois=self.ver_estado),
                                    "Vale também para a animação da Vésper"))
+        g.add(PapeisVesper.escolha("Com janela na frente", spv.JANELAS, c["janelas"], lambda v: self.executar(lambda: spv.mudar(janelas=v), depois=self.ver_estado),
+                                   "Continuar deixa ver o movimento por trás do vidro, e gasta mais. Vale também para a animação da Vésper"))
         self.l_estado = Adw.ActionRow(title="Agora", css_classes=["property"])
         g.add(self.l_estado)
         mais = Adw.ButtonRow(title="Adicionar vídeo…", start_icon_name="list-add-symbolic")

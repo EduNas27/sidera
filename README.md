@@ -436,6 +436,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 27/12/2026 | Papéis animados: escolher se param ou continuam com janela na frente (parar, continuar menos em tela cheia, continuar sempre); vale para o vídeo e para a animação da Vésper | App e TUI → Papéis animados → Com janela na frente | Parar | | — |
 | 27/12/2026 | Papéis animados ganhou seção própria; na barra lateral do app, "Notificações e Central" virou "Notificações", que cabe ao lado da barra de rolagem | App e TUI → Papéis animados | `git revert` do commit | 74912fe | — |
 | 27/12/2026 | Vídeo como papel de parede, em repetição, com som opcional; pausa com a tela coberta, bloqueada ou na bateria. Correção: monitor ligado com a animação rodando também passa a animar | App e TUI → Papéis animados | Vídeo → Nenhum | 20d1be4 | — |
 | 27/12/2026 | Sidera ISO edita e envia: nome da edição, papel de parede, teclado, fuso, arquivos e comandos; receitas guardadas; envio para nuvem (OneDrive, Google Drive, Dropbox, MEGA, S3…), servidor ou disco externo, ou só neste PC | Menu → Sidera ISO → Editar e Nuvem; [como usar](iso/README.md) | `git revert` do commit | — | [app](docs/prints/2026-12-27-sidera-iso.webp) |

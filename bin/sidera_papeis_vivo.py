@@ -11,6 +11,7 @@ import sidera_papeis as sp
 
 NIVEIS = [("parado", "Parado"), ("leve", "Leve: estrelas piscando"), ("completa", "Completa: estrelas e Vésper")]
 BATERIA = [("parar", "Parar"), ("manter", "Manter")]
+JANELAS = [("parar", "Parar"), ("manter", "Continuar, menos em tela cheia"), ("sempre", "Continuar sempre")]
 QUADROS = {"leve": 12, "completa": 24}                  # por segundo; o limite do pedido é 30
 UNIDADES = sc.CFG / "systemd" / "user"
 SERVICO = "sidera-papel-vivo.service"
@@ -120,7 +121,7 @@ def cena(projeto: dict, W: int, H: int, nivel: str) -> list[dict]:
 def conf() -> dict:
     d = sp._conf()
     return {"nivel": d["animacao"] if d["animacao"] in dict(NIVEIS) else "parado", "bateria": d["bateria"],
-            "video": d["video"], "som": bool(d["video_som"])}
+            "janelas": d["janelas"] if d["janelas"] in dict(JANELAS) else "parar", "video": d["video"], "som": bool(d["video_som"])}
 
 
 def animavel(saida: str) -> dict | None:
@@ -270,8 +271,8 @@ WantedBy=graphical-session.target
 
 
 def mudar(**novos) -> sc.Resultado:
-    """nivel, bateria, video (caminho ou "") e/ou som. O processo só existe com animação ou vídeo ligado; ligado, ele relê as escolhas sozinho."""
-    if novos.get("nivel", "parado") not in dict(NIVEIS) or novos.get("bateria", "parar") not in dict(BATERIA):
+    """nivel, bateria, janelas, video (caminho ou "") e/ou som. O processo só existe com animação ou vídeo ligado; ligado, ele relê as escolhas sozinho."""
+    if novos.get("nivel", "parado") not in dict(NIVEIS) or novos.get("bateria", "parar") not in dict(BATERIA) or novos.get("janelas", "parar") not in dict(JANELAS):
         return False, "opção desconhecida"
     if novos.get("video"):
         if novos["video"] not in dict(videos()):
@@ -283,6 +284,7 @@ def mudar(**novos) -> sc.Resultado:
     with sp._trava():
         d = sp._conf()
         d["animacao"], d["bateria"] = novos.get("nivel", d["animacao"]), novos.get("bateria", d["bateria"])
+        d["janelas"] = novos.get("janelas", d["janelas"])
         d["video"], d["video_som"] = novos.get("video", d["video"]), bool(novos.get("som", d["video_som"]))
         sp._gravar(d)
     ligada = d["animacao"] != "parado" or bool(d["video"])

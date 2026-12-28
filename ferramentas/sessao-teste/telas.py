@@ -319,10 +319,27 @@ def video(pasta):
     k = subprocess.Popen(["kitty", "--start-as=fullscreen", "sleep", "60"], stderr=subprocess.DEVNULL)
     girar(2.5)
     confere("vídeo: pausa em tela cheia", pergunta("pause") is True, spv.estado())
+    spv.mudar(janelas="sempre")
+    girar(1.5)
+    confere("vídeo: continuar sempre vale em tela cheia", pergunta("pause") is False, spv.estado())
+    spv.mudar(janelas="manter")
+    girar(1.5)
+    confere("vídeo: continuar menos em tela cheia", pergunta("pause") is True, spv.estado())
     k.terminate()
     k.wait()
     girar(1)
     confere("vídeo: volta sem a janela", pergunta("pause") is False)
+    k = subprocess.Popen(["kitty", "sleep", "60"], stderr=subprocess.DEVNULL)
+    girar(2)
+    subprocess.run(["umbriel", "msg", "window-toggle-maximize"], check=False)
+    girar(1.5)
+    confere("vídeo: continua com janela cobrindo", pergunta("pause") is False, spv.estado())
+    spv.mudar(janelas="parar")
+    girar(1.5)
+    confere("vídeo: parar volta a pausar", pergunta("pause") is True, spv.estado())
+    k.terminate()
+    k.wait()
+    girar(1)
     sc.nmsg("wallpaper-set", sc.nmsg("wallpaper-get")[1])
     spv.mudar(video=lista["dois"])
     girar(3)
@@ -604,6 +621,10 @@ async def tui():
         t.query_one("#pa-som").press()
         await p.pause()
         await p.pause()
+        t.query_one("#pa-janelas").value = "manter"
+        await p.pause()
+        await p.pause()
+        confere("tui vídeo: janela na frente", spv.conf()["janelas"] == "manter")
         confere("tui vídeo: som", spv.conf()["som"] and "ligado" in str(t.query_one("#pa-som").label))
         a.pop_screen()
         await p.pause()
@@ -732,7 +753,7 @@ async def tui():
 
 if __name__ == "__main__":
     pasta = Path(sys.argv[2]) if len(sys.argv) > 2 else None
-    spv.mudar(nivel="parado", video="", som=False)        # a cópia das opções pode vir com a animação ou o vídeo ligado
+    spv.mudar(nivel="parado", video="", som=False, bateria="parar", janelas="parar")        # a cópia das opções pode vir com a animação ou o vídeo ligado
     if sys.argv[1] in ("app", "papeis", "movimento", "video", "monitores"):
         {"app": app, "papeis": papeis, "movimento": movimento, "video": video, "monitores": monitores}[sys.argv[1]](pasta)
     else:

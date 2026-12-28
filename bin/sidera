@@ -485,7 +485,7 @@ class MovimentoPapeis(Sub):
 
     def compose_corpo(self):
         c, t, papeis = spv.conf(), spt.conf(), [(n, k) for k, n in spt.papeis()]
-        yield Label("Animação: para com janela cobrindo a tela, tela cheia ou tela bloqueada.", classes="dica")
+        yield Label("Animação: quando parar com janela na frente é uma opção de Papéis animados.", classes="dica")
         with Horizontal(classes="botoes"):
             yield Select([(n, k) for k, n in spv.NIVEIS], value=c["nivel"], allow_blank=False, id="mv-nivel")
             yield Select([(f"Na bateria: {n.lower()}", k) for k, n in spv.BATERIA], value=c["bateria"], allow_blank=False, id="mv-bateria")
@@ -561,7 +561,7 @@ class PapeisAnimados(Sub):
 
     def compose_corpo(self):
         c = spv.conf()
-        yield Label("Vídeo: fica por cima do papel e da animação até você escolher Nenhum. Pausa nas mesmas horas.", classes="dica")
+        yield Label("Vídeo: fica por cima do papel e da animação até você escolher Nenhum.", classes="dica")
         with Horizontal(classes="botoes"):
             yield Select(self.videos(), value=c["video"] if c["video"] in dict(spv.videos()) else "", allow_blank=False, id="pa-video")
             yield Button("Usar", id="pa-tocar", variant="primary")
@@ -574,6 +574,7 @@ class PapeisAnimados(Sub):
             yield Button("Adicionar vídeo", id="pa-importar")
         with Horizontal(classes="botoes"):
             yield Select([(f"Na bateria: {n.lower()}", k) for k, n in spv.BATERIA], value=c["bateria"], allow_blank=False, id="pa-bateria")
+            yield Select([(f"Com janela na frente: {n.lower()}", k) for k, n in spv.JANELAS], value=c["janelas"], allow_blank=False, id="pa-janelas")
         yield Label("", id="pa-estado", classes="dica")
 
     def on_mount(self):
@@ -589,6 +590,11 @@ class PapeisAnimados(Sub):
     def na_bateria(self, ev):
         if ev.value != spv.conf()["bateria"]:
             self.status(spv.mudar(bateria=ev.value))
+
+    @on(Select.Changed, "#pa-janelas")
+    def com_janela(self, ev):
+        if ev.value != spv.conf()["janelas"]:
+            self.status(spv.mudar(janelas=ev.value))
 
     @staticmethod
     def videos() -> list:
