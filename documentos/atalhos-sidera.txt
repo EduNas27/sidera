@@ -61,6 +61,8 @@ APPS
   Super+Shift+I ............... Sobre o sistema (janela própria)
   Ctrl+Shift+Esc .............. Constelação, o monitor de sistema
                                 (no terminal: constelacao terminal)
+  Sidera Edit ................. Vídeos do Sidera por modelos, com gravação guiada
+                                (pelo menu, ou no terminal: sidera-edit)
   Super+Shift+Enter ........... menu "sidera" no terminal (mesmas opções)
 
 SISTEMA
@@ -138,6 +140,8 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
   Digital ..................... App → Digital (clique num dedo, encoste até fechar o anel)
                                 bloqueio: dedo ou senha · login e sudo: Enter vazio = dedo
                                 janela de administrador: dedo primeiro, senha após ~10 s
+  Atualizações do sistema ..... App → Atualizações, ou "Atualizações" no launcher
+  Gerar a ISO ................. "Sidera ISO" no launcher: Montar, Editar, Nuvem, ISOs prontas
   Página inicial do Firefox ... App → Navegador (ligar, fundo, avatar); vale ao reabrir
                                 o Firefox. Na página: ⚙ no canto = estilo (Elegante ou
                                 Minimalista), cores, layout, textos, busca, exportar/importar. Atalhos: mouse em cima → ✎ / ✕,
@@ -160,6 +164,7 @@ ONDE AJUSTAR (sem editar arquivo: app Sidera ou menu "sidera")
   Papéis da Vésper prontos .... App → Papel de parede → Vésper, a mascote
   Montar papel com a Vésper ... App → Papéis da Vésper (Modelos, Livre, Meus)
   Papel animado, troca sozinha  App → Papéis da Vésper → Movimento
+  Vídeo como papel de parede .. App → Papéis da Vésper → Movimento → Vídeo
   Tela de boot (Órbita) ....... App → Sistema → Tela de boot (usar a do Sidera ou voltar à do sistema)
   Perfis, versões, validar .... App → Sobre e diagnóstico (perfil por notebook,
                                 exportar/importar, restaurar último funcionando)
