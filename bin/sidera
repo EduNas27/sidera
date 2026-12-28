@@ -560,6 +560,7 @@ class PapeisAnimados(Sub):
     TITULO = "Papéis animados: vídeo na área de trabalho"
 
     def compose_corpo(self):
+        self.lista = self.videos()
         c = spv.conf()
         yield Label("Vídeo: fica por cima do papel e da animação até você escolher Nenhum.", classes="dica")
         with Horizontal(classes="botoes"):
@@ -584,6 +585,8 @@ class PapeisAnimados(Sub):
     def estado(self):
         c = spv.conf()
         self.query_one("#pa-som", Button).label = f"Som: {'ligado' if c['som'] else 'desligado'}"
+        if self.videos() != self.lista:
+            self.reler_videos()
         self.query_one("#pa-estado", Label).update(f"Agora: {spv.estado()}")
 
     @on(Select.Changed, "#pa-bateria")
@@ -602,7 +605,8 @@ class PapeisAnimados(Sub):
 
     def reler_videos(self):
         s, v = self.query_one("#pa-video", Select), spv.conf()["video"]
-        s.set_options(self.videos())
+        self.lista = self.videos()
+        s.set_options(self.lista)
         s.value = v if v in dict(spv.videos()) else ""
 
     @work(thread=True, exclusive=True, group="mpvpaper")

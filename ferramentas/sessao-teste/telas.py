@@ -289,6 +289,19 @@ def video(pasta):
     foto("video-aba")
     s.get_vadjustment().set_value(9999)
     foto("video-aba-fim")
+    def nomes():
+        mod = next(r for r in linhas_de(s, m.Adw.ComboRow) if r.get_title() == "Vídeo").get_model()
+        return [mod.get_string(i) for i in range(mod.get_n_items())]
+    subprocess.run(["cp", str(teste / "um.mp4"), str(teste / "novo.mp4")], check=True)
+    s.executar(lambda: spv.importar_video(teste / "novo.mp4"))
+    girar(2)
+    confere("vídeo: o adicionado aparece na lista", "novo" in nomes(), nomes())
+    subprocess.run(["cp", str(teste / "um.mp4"), str(spv.VIDEOS / "copiado.mp4")], check=True)
+    girar(2)
+    confere("vídeo: o copiado para a pasta aparece", "copiado" in nomes() and "copiado" in [p.get_alternative_text() for p in linhas_de(s, m.Gtk.Picture)], nomes())
+    (spv.VIDEOS / "copiado.mp4").unlink()
+    girar(2)
+    confere("vídeo: o que sai some da lista", "copiado" not in nomes(), nomes())
     s.executar(lambda: spv.mudar(video=lista["um"]))
     girar(5)
 
@@ -621,6 +634,7 @@ async def tui():
         t.query_one("#pa-som").press()
         await p.pause()
         await p.pause()
+        confere("tui vídeo: aparece na lista", "tui" in [n for n, _ in t.lista])
         t.query_one("#pa-janelas").value = "manter"
         await p.pause()
         await p.pause()

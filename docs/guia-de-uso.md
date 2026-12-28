@@ -265,6 +265,7 @@ diagnóstico**, na Galeria quando a pasta está vazia, na tela de boot, na capa 
 App → **Papéis animados** (na TUI, o mesmo nome): um vídeo seu em repetição na área de trabalho.
 
 - **Adicionar vídeo…** aceita mp4, webm, mkv e mov e guarda uma cópia; o original não muda. Clique na miniatura para usar.
+- A lista se atualiza sozinha, também com vídeos copiados direto para `~/.local/share/sidera/videos`.
 - O vídeo fica por cima do papel de parede e da animação da Vésper até você escolher **Nenhum**.
 - **Com janela na frente:** **Parar** (de fábrica) pausa quando as janelas cobrem a tela; **Continuar, menos em tela cheia** e **Continuar sempre**
   deixam ver o movimento por trás do vidro, e gastam mais. **Na bateria** escolhe parar ou manter. As duas valem também para a animação da Vésper.

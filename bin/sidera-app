@@ -1805,13 +1805,34 @@ class PapeisAnimados(Secao):
     DICA = ("Um vídeo em repetição na área de trabalho, por cima do papel de parede, até você escolher Nenhum. "
             "Com a tela bloqueada, sempre pausa.")
     relogio = 0
+    vigia, espera = None, 0
+
+    def vigiar(self):
+        """A lista acompanha a pasta: vídeo que entra ou sai por aqui, pela TUI ou pelo gerenciador de arquivos."""
+        if self.vigia:
+            return
+        spv.VIDEOS.mkdir(parents=True, exist_ok=True)
+
+        def conferir():
+            self.espera = 0
+            if spv.videos() != self.lista:
+                self.montar()
+            return False
+
+        def mudou(*_):                                   # espera a cópia terminar
+            if self.espera:
+                GLib.source_remove(self.espera)
+            self.espera = GLib.timeout_add(700, conferir)
+        self.vigia = Gio.File.new_for_path(str(spv.VIDEOS)).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+        self.vigia.connect("changed", mudou)
 
     def construir(self):
         c = spv.conf()
 
         def refazer(_ok=True):
             GLib.idle_add(lambda: self.montar() and False)
-        lista = spv.videos()
+        lista = self.lista = spv.videos()
+        self.vigiar()
         g = Adw.PreferencesGroup(title="Vídeo")
         self.ancoras = {"papeis_animados": g}
         if not spv.tem_mpvpaper():
