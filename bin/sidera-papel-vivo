@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""sidera-papel-vivo — anima o papel da Vésper numa camada atrás das janelas e dos widgets.
+"""sidera-papel-vivo — anima o papel da Vésper, ou toca um vídeo (mpvpaper), numa camada atrás das janelas e dos widgets.
 
 Só roda com a animação ligada (Sidera → Papéis da Vésper → Movimento). Para de desenhar com janela cobrindo a tela,
 tela cheia, tela bloqueada e, se a pessoa quiser, na bateria. Avisado pelo compositor: nada é consultado de tempo em tempo.
@@ -10,6 +10,7 @@ import math
 import os
 import random
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -96,6 +97,95 @@ class Desenho(Gtk.Widget):
                     sn.pop()
 
 
+class Video:
+    """Um mpvpaper num monitor. Quem decide tocar ou pausar é o Vivo."""
+
+    numero = 0
+
+    def __init__(self, nome: str, arq: str, som: bool, caiu):
+        Video.numero += 1                                # canal só dele: o mpv que está fechando apaga o próprio
+        self.canal = spv.ESTADO.with_name(f"sidera-video-{nome}-{os.getpid()}-{Video.numero}.sock")
+        self.canal.unlink(missing_ok=True)
+        self.quer, self.feito, self.relogio, self.vezes, self.fim = False, None, 0, 0, False
+        self.p = subprocess.Popen(["mpvpaper", "-o", f"no-config {'volume=100' if som else 'no-audio'} loop-file=inf hwdec=auto-safe panscan=1.0 input-ipc-server={self.canal}", nome, arq],
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        self.caiu, self.prova = caiu, GLib.timeout_add(4000, self.provar)
+
+        def saiu(*_):
+            self.p.returncode = self.p.returncode or 0
+            if not self.fim:
+                self.parar()
+                caiu(self, "")
+        self.vigia = GLib.child_watch_add(GLib.PRIORITY_DEFAULT, self.p.pid, saiu)
+
+    def matar(self):
+        """Sem vídeo aberto, o mpvpaper não atende ao pedido de encerrar."""
+        if self.p.returncode is None:
+            self.p.kill()
+        return False
+
+    def pausa(self, quer: bool):
+        self.quer = quer
+        if self.quer != self.feito and not self.relogio:
+            self.vezes = 0
+            if self.mandar():
+                self.relogio = GLib.timeout_add(200, self.de_novo)
+
+    def de_novo(self):
+        if self.mandar():
+            return True
+        self.relogio = 0
+        return False
+
+    def falar(self, *comando) -> dict:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(.3)
+            s.connect(str(self.canal))
+            s.sendall(json.dumps({"command": comando}).encode() + b"\n")
+            for linha in s.makefile():
+                d = json.loads(linha)
+                if "error" in d:                         # o resto são avisos do mpv
+                    return d
+        return {}
+
+    def provar(self):
+        """Com arquivo que não dá para ler, o mpvpaper fica aberto sem mostrar nada."""
+        self.prova = 0
+        try:
+            parado = self.falar("get_property", "idle-active").get("data") is True
+        except (OSError, ValueError):
+            parado = False
+        if parado and not self.fim:
+            self.parar()
+            self.caiu(self, "não consegui abrir este vídeo")
+        return False
+
+    def mandar(self) -> bool:
+        """Verdadeiro = tentar outra vez: logo ao abrir, o canal do mpv ainda não existe."""
+        self.vezes += 1
+        try:
+            if self.falar("set_property", "pause", self.quer).get("error") == "success":
+                self.feito = self.quer
+        except (OSError, ValueError):
+            pass
+        return not self.fim and self.feito != self.quer and self.vezes < 50
+
+    def parar(self):
+        if self.relogio:
+            GLib.source_remove(self.relogio)
+            self.relogio = 0
+        if self.prova:
+            GLib.source_remove(self.prova)
+            self.prova = 0
+        if not self.fim:
+            self.fim = True
+            if self.p.returncode is None:
+                self.p.terminate()
+                GLib.timeout_add(1500, self.matar)
+        self.canal.unlink(missing_ok=True)
+
+
 class Tela:
     """Um monitor: a janela na camada de fundo e o que ela mostra."""
 
@@ -103,6 +193,7 @@ class Tela:
         self.vivo, self.monitor, self.nome = vivo, monitor, monitor.get_connector()
         self.arquivo, self.pedido, self.coberta = None, 0, False
         self.pronta = self.montando = False
+        self.video, self.falha, self.quedas = None, "", 0
         self.desenho = Desenho()
         w = self.janela = Gtk.Window(child=self.desenho, decorated=False)
         w.add_css_class("papel-vivo")
@@ -117,7 +208,24 @@ class Tela:
         w.connect("map", lambda *_: w.get_surface().set_input_region(cairo.Region()))      # o clique passa direto
 
     def conferir(self):
-        """Mostra a cena do papel que está no monitor; se for outro papel, some."""
+        """Mostra o vídeo escolhido ou a cena do papel que está no monitor; se for outro papel, some."""
+        c = self.vivo.conf
+        if c["video"]:
+            com_som = c["som"] and next(iter(self.vivo.telas)) == self.nome        # com dois monitores, um som só
+            chave = ("vídeo", c["video"], com_som)
+            if chave == self.arquivo:
+                return
+            self.arquivo, self.pronta, self.montando, self.falha = chave, False, False, ""
+            self.pedido += 1
+            self.quedas = 0
+            self.janela.set_visible(False)
+            self.sem_video()
+            if not Path(c["video"]).is_file():
+                self.falha = "o vídeo escolhido não existe mais"
+                return
+            return self.tocar(c["video"], com_som)
+        self.sem_video()
+        self.falha = ""
         ok, arq = sc.nmsg("wallpaper-get", self.nome)
         arq = arq.strip() if ok else ""
         nivel = self.vivo.conf["nivel"]
@@ -149,6 +257,33 @@ class Tela:
             espera = 0 if primeira else max(0, 2.2 - (time.monotonic() - comeco))
             GLib.timeout_add(int(espera * 1000), lambda: self.mostrar(n, partes, tam[0]) and False)
         threading.Thread(target=montar, daemon=True).start()
+
+    def sem_video(self):
+        if self.video:
+            self.video.parar()
+            self.video = None
+
+    def tocar(self, arq, som):
+        try:
+            self.video, self.pronta, self.falha = Video(self.nome, arq, som, self.caiu), True, ""
+        except OSError:
+            self.falha = "falta o mpvpaper"
+
+    def caiu(self, video, motivo):
+        if video is not self.video:
+            return
+        self.video, self.pronta, self.falha = None, False, motivo or "o mpvpaper fechou; escolha o vídeo de novo"
+        self.quedas += 1
+        if not motivo and self.quedas <= 3:              # monitor recém-ligado: pode ainda não aceitar a camada
+            n = self.pedido
+
+            def outra():
+                if n == self.pedido and self.vivo.telas.get(self.nome) is self and self.vivo.conf["video"]:
+                    self.tocar(*self.arquivo[1:])
+                    self.vivo.avaliar()
+                return False
+            GLib.timeout_add(1500, outra)
+        self.vivo.avaliar()
 
     def mostrar(self, n, partes, W):
         if n != self.pedido:
@@ -283,9 +418,14 @@ class Vivo:
         mudou()
 
     def ver_monitores(self):
-        agora = {m.get_connector(): m for m in (self.monitores.get_item(i) for i in range(self.monitores.get_n_items())) if m and m.get_connector()}
+        ligados = [m for m in (self.monitores.get_item(i) for i in range(self.monitores.get_n_items())) if m]
+        agora = {m.get_connector(): m for m in ligados if m.get_connector()}
+        if len(agora) < len(ligados):                    # recém-ligado: o nome chega um instante depois
+            GLib.timeout_add(500, lambda: self.ver_monitores() and False)
         for nome in [n for n in self.telas if n not in agora or self.telas[n].monitor is not agora[n]]:
-            self.telas.pop(nome).janela.destroy()
+            t = self.telas.pop(nome)
+            t.sem_video()
+            t.janela.destroy()
         for nome, m in agora.items():
             if nome not in self.telas:
                 self.telas[nome] = Tela(self, m)
@@ -298,7 +438,7 @@ class Vivo:
         def agora():
             self.releitura = 0
             self.conf = spv.conf()
-            if self.conf["nivel"] == "parado":
+            if self.conf["nivel"] == "parado" and not self.conf["video"]:
                 return sair(0)
             if not sc.nmsg("wallpaper-get")[0]:         # começo da sessão: o Noctalia ainda não subiu
                 self.releitura = GLib.timeout_add(2000, agora)
@@ -338,15 +478,20 @@ class Vivo:
         prontas = [t for t in self.telas.values() if t.pronta]
         for t in self.telas.values():
             t.coberta = self.coberta(t.nome)
-        motivo = ("montando a cena" if not prontas and any(t.montando for t in self.telas.values()) else "o papel de agora não é um dos montados aqui" if not prontas else "a tela está bloqueada" if self.bloqueada
+        falha = next((t.falha for t in self.telas.values() if t.falha), "")
+        motivo = (falha if not prontas and falha else "montando a cena" if not prontas and any(t.montando for t in self.telas.values()) else "o papel de agora não é um dos montados aqui" if not prontas else "a tela está bloqueada" if self.bloqueada
                   else "na bateria" if self.bateria and self.conf["bateria"] == "parar" else "há janela cobrindo a tela" if all(t.coberta for t in prontas) else "")
-        if motivo and self.relogio:
+        for t in prontas:
+            if t.video:
+                t.video.pausa(bool(motivo) or t.coberta)
+        anima = not motivo and any(not t.video for t in prontas)       # o vídeo anda sozinho: aqui não há quadro a desenhar
+        if not anima and self.relogio:
             GLib.source_remove(self.relogio)
             self.relogio = 0
-        elif not motivo and not self.relogio:
+        elif anima and not self.relogio:
             self.antes = time.monotonic()
             self.relogio = GLib.timeout_add(1000 // spv.QUADROS[self.conf["nivel"]], self.quadro)
-        self.anotar(f"Parada: {motivo}." if motivo else "Animando agora.")
+        self.anotar(f"Parada: {motivo}." if motivo else "Tocando o vídeo agora." if any(t.video for t in prontas) else "Animando agora.")
 
     def quadro(self):
         agora = time.monotonic()
@@ -377,7 +522,7 @@ def sair(c: int = 0):
 
 
 if __name__ == "__main__":
-    if spv.conf()["nivel"] == "parado":
+    if spv.conf()["nivel"] == "parado" and not spv.conf()["video"]:
         sys.exit(0)
     if not Gtk.init_check() or not LS.is_supported():
         sys.exit("sidera-papel-vivo: esta sessão não aceita camadas (layer-shell)")
@@ -386,5 +531,13 @@ if __name__ == "__main__":
     vivo = Vivo()
     laco.run()
     vivo.fonte.terminate()
+    abertos = [t.video.p for t in vivo.telas.values() if t.video]
+    for t in vivo.telas.values():
+        t.sem_video()
+    for p in abertos:
+        try:
+            p.wait(1)
+        except subprocess.TimeoutExpired:
+            p.kill()
     spv.ESTADO.unlink(missing_ok=True)
     sys.exit(codigo)

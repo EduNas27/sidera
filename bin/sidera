@@ -13,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from textual import on
+from textual import on, work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -491,6 +491,17 @@ class MovimentoPapeis(Sub):
             yield Select([(f"Na bateria: {n.lower()}", k) for k, n in spv.BATERIA], value=c["bateria"], allow_blank=False, id="mv-bateria")
             yield Button("Aplicar", id="mv-animar", variant="primary")
         yield Label("", id="mv-vivo", classes="dica")
+        yield Label("Vídeo: fica por cima do papel e da animação até você escolher Nenhum. Pausa nas mesmas horas.", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Select(self.videos(), value=c["video"] if c["video"] in dict(spv.videos()) else "", allow_blank=False, id="mv-video")
+            yield Button("Usar", id="mv-tocar", variant="primary")
+            yield Button("", id="mv-som")
+            yield Button("Lixeira", id="mv-apagar-video")
+            if not spv.tem_mpvpaper():
+                yield Button("Instalar o mpvpaper", id="mv-instalar", variant="warning")
+        with Horizontal(classes="botoes"):
+            yield Input(placeholder="caminho de um vídeo (mp4, webm, mkv, mov)", id="mv-arquivo")
+            yield Button("Adicionar vídeo", id="mv-importar")
         yield Label("Troca automática: a data vence a roupa, que vence o horário.", classes="dica")
         with Horizontal(classes="botoes"):
             yield Button("", id="mv-data")
@@ -511,11 +522,31 @@ class MovimentoPapeis(Sub):
         await self.recarregar()
         self.set_interval(2, self.estados)
 
+    @staticmethod
+    def videos() -> list:
+        return [("Nenhum vídeo", ""), *[(n, a) for a, n in spv.videos()]]
+
+    def reler_videos(self):
+        s, v = self.query_one("#mv-video", Select), spv.conf()["video"]
+        s.set_options(self.videos())
+        s.value = v if v in dict(spv.videos()) else ""
+
+    @work(thread=True, exclusive=True, group="mpvpaper")
+    def instalar(self):
+        r = spv.instalar_mpvpaper()
+
+        def fim():
+            self.status(r)
+            if r[0]:
+                self.query("#mv-instalar").remove()
+        self.app.call_from_thread(fim)
+
     def estados(self):
         self.query_one("#mv-vivo", Label).update(f"Agora: {spv.estado()}")
         self.query_one("#mv-troca", Label).update(f"Agora: {spt.estado()}")
 
     async def recarregar(self):
+        self.query_one("#mv-som", Button).label = f"Som: {'ligado' if spv.conf()['som'] else 'desligado'}"
         c = spt.conf()
         for k, nome in (("data", "Por data"), ("horario", "Por horário"), ("roupa", "Com a roupa dela")):
             for b in self.query(f"#mv-{k}").results(Button):
@@ -540,6 +571,25 @@ class MovimentoPapeis(Sub):
         k = (ev.button.id or "").removeprefix("mv-")
         if k == "animar":
             self.status(spv.mudar(nivel=self.query_one("#mv-nivel", Select).value, bateria=self.query_one("#mv-bateria", Select).value))
+        elif k == "tocar":
+            self.status(spv.mudar(video=self.query_one("#mv-video", Select).value))
+        elif k == "som":
+            self.status(spv.mudar(som=not spv.conf()["som"]))
+        elif k == "apagar-video":
+            arq = self.query_one("#mv-video", Select).value
+            if not arq:
+                return self.status("escolha um vídeo na lista")
+            self.status(spv.apagar_video(arq))
+            self.reler_videos()
+        elif k == "importar":
+            r = spv.importar_video(self.query_one("#mv-arquivo", Input).value.strip())
+            self.status(r)
+            if r[0]:
+                self.query_one("#mv-arquivo", Input).value = ""
+                self.reler_videos()
+        elif k == "instalar":
+            self.status("instalando o mpvpaper: o sistema vai pedir a senha")
+            return self.instalar()
         elif k in spt.NOMES:
             self.status(spt.mudar(k, ligada=not spt.conf()[k]["ligada"]))
         elif k == "adicionar":

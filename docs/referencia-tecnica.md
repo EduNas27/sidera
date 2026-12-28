@@ -121,6 +121,10 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   12 quadros por segundo na Leve e 24 na Completa. Tudo por aviso: janelas e camadas por `umbriel subscribe`, bateria pelo UPower, bloqueio pelo
   logind e confirmado em `noctalia msg status` (a marca `LockedHint` sozinha pode ficar presa). Unidade `sidera-papel-vivo.service`, criada ao ligar
   e apagada ao desligar. Medido em 1920x1080 na sessão de teste: 5 a 6% de um núcleo na Completa, 3% na Leve, 0% parada; cerca de 210 MB.
+- **Vídeo na área de trabalho:** o mesmo `sidera-papel-vivo` abre um `mpvpaper` por monitor (camada `background`) e manda tocar ou pausar pelo canal
+  JSON do mpv (`$XDG_RUNTIME_DIR/sidera-video-<monitor>-<pid>-<n>.sock`). Opções `video` e `video_som` em `papeis.json`; cópias em
+  `~/.local/share/sidera/videos`, miniaturas em `.miniaturas`. Com dois monitores, só o primeiro tem som. Se o Noctalia reabre, o vídeo reabre para ficar
+  acima do papel. Medido na sessão de teste (1080p60 H.264, VA-API): 13% de um núcleo tocando, perto de 0% pausado, cerca de 185 MB. Teste: `telas.py video`.
 - **Papéis da Vésper, troca automática:** `bin/sidera_papeis_troca.py`, sem processo rodando: `sidera-papel-troca.timer` nas horas das regras e
   `.path` nas opções da Vésper chamam `agora`. Cada regra tem uma chave e só há troca quando ela muda. A roupa vem de `vesper roupa`. Quando nenhuma
   regra vale mais, volta o papel de antes, se ninguém trocou à mão. As trocas automáticas não fazem commit.

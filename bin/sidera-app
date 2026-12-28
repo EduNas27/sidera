@@ -1430,6 +1430,7 @@ class PapeisVesper(Secao):
         self.l_vivo = Adw.ActionRow(title="Agora", css_classes=["property"])
         g.add(self.l_vivo)
         self.folha.append(g)
+        self.grupo_video(c)
         t = spt.conf()
         g = Adw.PreferencesGroup(title="Troca automática", description="Se duas valerem juntas, vence a data, depois a roupa, depois o horário. "
                                  "Se você trocar à mão, ela espera até a próxima mudança.")
@@ -1448,6 +1449,73 @@ class PapeisVesper(Secao):
                 self.linhas_regras(e, tipo, t[tipo]["regras"], papeis)
             g.add(e)
         self.ver_estado()
+
+    def grupo_video(self, c: dict):
+        """Vídeo no lugar do papel de parede: fica por cima dele até a pessoa escolher Nenhum."""
+        def refazer(_ok=True):
+            if self.aba == "movimento":
+                GLib.idle_add(lambda: self.abrir_aba("movimento") and False)
+        lista = spv.videos()
+        g = Adw.PreferencesGroup(title="Vídeo", description="Um vídeo em repetição por cima do papel de parede, até você escolher Nenhum. "
+                                 "Tem prioridade sobre a animação e pausa nas mesmas horas. Gasta mais bateria que ela.")
+        if not spv.tem_mpvpaper():
+            r = Adw.ActionRow(title="Falta o mpvpaper", subtitle="É quem toca o vídeo. A senha é pedida pelo sistema.")
+            b = botao("Instalar", lambda: self.executar(spv.instalar_mpvpaper, ocupado="Instalando o mpvpaper…", depois=refazer), "suggested-action")
+            b.set_valign(Gtk.Align.CENTER)
+            r.add_suffix(b)
+            g.add(r)
+        g.add(self.escolha("Vídeo", [("", "Nenhum"), *lista], c["video"], lambda v: self.executar(lambda: spv.mudar(video=v), depois=refazer)))
+        som = Adw.SwitchRow(title="Som do vídeo", subtitle="Pausa junto com a imagem", active=c["som"])
+        som.connect("notify::active", lambda w, _p: self.executar(lambda: spv.mudar(som=w.get_active()), depois=self.ver_estado))
+        g.add(som)
+        mais = Adw.ButtonRow(title="Adicionar vídeo…", start_icon_name="list-add-symbolic")
+        mais.connect("activated", lambda *_: self.escolher_video(refazer))
+        g.add(mais)
+        self.folha.append(g)
+        if not lista:
+            return
+        grade = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, activate_on_single_click=True, min_children_per_line=3,
+                            max_children_per_line=3, row_spacing=12, column_spacing=12, homogeneous=True)
+        pics = {}
+        for arq, nome in lista:
+            item = caixa(espaco=4)
+            item.arq = arq
+            pic = pics[arq] = picture(None, 208, 117, "miniatura")
+            pic.set_alternative_text(nome)
+            item.append(Gtk.AspectFrame(ratio=16 / 9, obey_child=False, child=pic))
+            linha = caixa(False, espaco=2, halign=Gtk.Align.CENTER)
+            titulo = rotulo(f"{nome} (em uso)" if arq == c["video"] else nome)
+            titulo.set_ellipsize(Pango.EllipsizeMode.END)
+            linha.append(titulo)
+            linha.append(PapelLivre.icone("user-trash-symbolic", "Mandar para a lixeira", lambda a=arq: self.executar(lambda: spv.apagar_video(a), depois=refazer)))
+            item.append(linha)
+            grade.append(item)
+        grade.connect("child-activated", lambda _g, f: self.executar(lambda: spv.mudar(video=f.get_child().arq), depois=refazer))
+        self.folha.append(grade)
+
+        def quadros():
+            for arq, pic in pics.items():
+                m = spv.miniatura(arq)
+                if m:
+                    GLib.idle_add(lambda p=pic, m=m: p.set_filename(str(m)) and False)
+        threading.Thread(target=quadros, daemon=True).start()
+
+    def escolher_video(self, depois):
+        filtro = Gtk.FileFilter(name="Vídeos")
+        for f in spv.FORMATOS:
+            filtro.add_suffix(f[1:])
+        filtros = Gio.ListStore.new(Gtk.FileFilter)
+        filtros.append(filtro)
+        dlg = Gtk.FileDialog(title="Adicionar vídeo", filters=filtros, default_filter=filtro)
+
+        def fim(d, res):
+            try:
+                f = d.open_finish(res)
+            except GLib.Error:
+                return
+            if f and f.get_path():
+                self.executar(lambda: spv.importar_video(f.get_path()), ocupado="Copiando o vídeo…", depois=depois)
+        dlg.open(self.janela, None, fim)
 
     def linhas_regras(self, grupo: Adw.ExpanderRow, tipo: str, regras: list[dict], papeis: list):
         campos = (("de", "de"), ("ate", "até")) if tipo == "data" else (("hora", "às"),)

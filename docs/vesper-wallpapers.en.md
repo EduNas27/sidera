@@ -13,7 +13,7 @@
 | **Modelos** (Templates) | Six ready-made designs: Luar, Natal, Lado B, Duas Vésper, Moldura and Minha imagem (your own picture). Change outfit, hair, expression and text. **Voltar ao modelo original** undoes your changes. |
 | **Livre** (Free) | Build your own in layers: Vésper (regular or chibi), text, Sidera logo, moon, constellation, glow and dust, frame, sky and your images. |
 | **Meus** (Mine) | What you saved with **Guardar em Meus**. Open, rename, duplicate, delete or use. Projects stay editable. |
-| **Movimento** (Movement) | Animation and automatic switching. Both are off by default. |
+| **Movimento** (Movement) | Animation, a video of your own as the wallpaper (needs `mpvpaper`) and automatic switching. All off by default. |
 
 ## Using a wallpaper
 

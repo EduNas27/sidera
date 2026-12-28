@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Abre todas as telas do app e da TUI na sessão isolada e usa os controles. Uso: sessao.sh python3 telas.py app|papeis|movimento|monitores|tui [PASTA dos prints]
-papeis = a seção Papéis da Vésper do app; movimento = animação e troca automática; monitores = dois, um em pé; as partes não dependem uma da outra e podem rodar ao mesmo tempo."""
+"""Abre todas as telas do app e da TUI na sessão isolada e usa os controles. Uso: sessao.sh python3 telas.py app|papeis|movimento|video|monitores|tui [PASTA dos prints]
+papeis = a seção Papéis da Vésper do app; movimento = animação e troca automática; video = vídeo na área de trabalho (precisa do mpvpaper no PATH); monitores = dois, um em pé; as partes não dependem uma da outra e podem rodar ao mesmo tempo."""
 import importlib.machinery
 import importlib.util
 import os
@@ -151,6 +151,13 @@ def monitores(pasta):
     time.sleep(2)
     p = spv._processos["vivo"]
     confere("monitores: desligar um não derruba", p.poll() is None and camadas() == {um}, camadas())
+    subprocess.run(["umbriel", "output-create", "EM-PE", "1080x1920"], check=False)
+    time.sleep(1)
+    sp.usar("luar", dois)
+    time.sleep(6)
+    confere("monitores: ligado no meio também anima", camadas() == {um, dois}, camadas())
+    subprocess.run(["umbriel", "output-destroy", dois], check=False)
+    time.sleep(1.5)
     confere("monitores: voltar sem o segundo", sp.voltar()[0] and papel(um) == fica)
     spv.mudar(nivel="parado")
 
@@ -248,6 +255,93 @@ def movimento(pasta):
     confere("movimento: para com a tela bloqueada", "bloqueada" in spv.estado(), spv.estado())
     ok, _ = spv.mudar(nivel="parado")
     confere("movimento: desligar encerra o processo", ok and not spv._processos and not Path(f"/proc/{pid}").exists())
+
+
+def video(pasta):
+    """Vídeo na área de trabalho: guardar, tocar, pausar, trocar, som, segundo monitor e desligar."""
+    import json
+    import socket
+    teste = Path(os.environ["SIDERA_TESTE"])
+    bateria = teste / "bateria"
+    os.environ["SIDERA_VIVO_BATERIA"] = str(bateria)
+    if not spv.tem_mpvpaper():
+        return confere("vídeo: mpvpaper no PATH", False)
+    for n, cor in (("um", "red"), ("dois", "blue")):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color={cor}:s=640x360:r=30:d=4", "-f", "lavfi", "-i", "anullsrc=d=4", "-shortest", str(teste / f"{n}.mp4")], check=True)
+    (teste / "falso.mp4").write_text("x")
+    confere("vídeo: recusa o que não é vídeo", not spv.importar_video(teste / "falso.mp4")[0] and not spv.importar_video(teste / "nada.mp4")[0])
+    confere("vídeo: guarda", spv.importar_video(teste / "um.mp4")[0] and spv.importar_video(teste / "dois.mp4")[0] and spv.importar_video(teste / "um.mp4")[0])
+    lista = {n: a for a, n in spv.videos()}
+    confere("vídeo: nome repetido não apaga o outro", {"um", "dois", "um 2"} <= set(lista), list(lista))
+    m, j, girar, foto = abrir_app(pasta, "papeis_vesper")
+    s = j.secoes["papeis_vesper"]
+    s.rolar_ate("papeis_movimento")
+    girar(1.5)
+    foto("video-aba")
+    s.executar(lambda: spv.mudar(video=lista["um"]))
+    girar(5)
+
+    def pergunta(o, tela="HEADLESS-1"):
+        with socket.socket(socket.AF_UNIX) as c:
+            c.settimeout(2)
+            c.connect(str(next(spv.ESTADO.parent.glob(f"sidera-video-{tela}-*.sock"))))
+            c.sendall(json.dumps({"command": ["get_property", o]}).encode() + b"\n")
+            return next(d["data"] for d in map(json.loads, c.makefile()) if "error" in d)
+
+    def cor():
+        from PIL import Image
+        subprocess.run(["grim", "-g", "900,500 8x8", str(teste / "c.png")], check=False)
+        return Image.open(teste / "c.png").convert("RGB").getpixel((4, 4))
+    camadas = lambda: [c["output"] for c in json.loads(sc.run("umbriel", "layers", "--json")[1]) if c["namespace"] == "mpvpaper"]  # noqa: E731
+    j.set_visible(False)
+    girar(1)
+    c = cor()
+    confere("vídeo: aparece na tela", c[0] > 200 and c[2] < 60, c)
+    confere("vídeo: toca", spv.estado() == "Tocando o vídeo agora." and pergunta("pause") is False, spv.estado())
+    confere("vídeo: mudo de fábrica", not pergunta("aid"))
+    bateria.write_text("x")
+    girar(1)
+    confere("vídeo: pausa na bateria", "bateria" in spv.estado() and pergunta("pause") is True, spv.estado())
+    bateria.unlink()
+    girar(1)
+    confere("vídeo: volta na tomada", pergunta("pause") is False)
+    k = subprocess.Popen(["kitty", "--start-as=fullscreen", "sleep", "60"], stderr=subprocess.DEVNULL)
+    girar(2.5)
+    confere("vídeo: pausa em tela cheia", pergunta("pause") is True, spv.estado())
+    k.terminate()
+    k.wait()
+    girar(1)
+    confere("vídeo: volta sem a janela", pergunta("pause") is False)
+    sc.nmsg("wallpaper-set", sc.nmsg("wallpaper-get")[1])
+    spv.mudar(video=lista["dois"])
+    girar(3)
+    c = cor()
+    confere("vídeo: troca sem sobrar o antigo", c[2] > 200 and c[0] < 60 and len(camadas()) == 1, (c, camadas()))
+    spv.mudar(som=True)
+    girar(3)
+    confere("vídeo: liga o som", bool(pergunta("aid")) and len(camadas()) == 1)
+    subprocess.run(["umbriel", "output-create", "EM-PE", "1080x1920"], check=False)
+    girar(5.5)
+    confere("vídeo: dois monitores, um som", sorted(camadas()) == ["EM-PE", "HEADLESS-1"] and bool(pergunta("aid")) and not pergunta("aid", "EM-PE"), camadas())
+    subprocess.run(["umbriel", "output-destroy", "EM-PE"], check=False)
+    girar(2)
+    confere("vídeo: tirar um monitor não derruba", camadas() == ["HEADLESS-1"] and spv._processos["vivo"].poll() is None, camadas())
+    real = sc.run
+    sc.run = lambda *a, **k: (Path(a[2]).unlink(), (True, ""))[1] if a[:2] == ("gio", "trash") else real(*a, **k)      # /tmp não tem lixeira
+    ok, _ = spv.apagar_video(lista["dois"])
+    sc.run = real
+    girar(1.5)
+    confere("vídeo: apagar o que está em uso desliga", ok and not spv.conf()["video"] and not camadas() and not Path(lista["dois"]).exists() and not spv._processos, camadas())
+    ruim = spv.VIDEOS / "ruim.mp4"
+    ruim.write_text("x")
+    spv.mudar(video=str(ruim))
+    girar(6)
+    confere("vídeo: arquivo estragado tem aviso", "não consegui abrir" in spv.estado() and not camadas(), spv.estado())
+    girar(1)
+    confere("vídeo: nenhum mpvpaper esquecido", not sc.run("pgrep", "-f", f"mpvpaper.*{teste}")[0])
+    spv.mudar(video="")
+    girar(1)
+    confere("vídeo: desligar encerra tudo", not camadas() and not spv._processos)
 
 
 def livre(m, j, s, girar, foto):
@@ -561,6 +655,18 @@ async def tui():
             a.save_screenshot(str(pasta / "tui-movimento.svg"))
         n = len(t.regras)
         t.query_one("#mv-tirar").press()
+        await p.pause()
+        arq = Path(os.environ["SIDERA_TESTE"]) / "tui.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:s=64x36:d=1", str(arq)], check=True)
+        t.query_one("#mv-arquivo").value = str(arq)
+        t.query_one("#mv-importar").press()
+        await p.pause()
+        await p.pause()
+        confere("tui vídeo: guarda e lista", "tui" in dict((n, a) for a, n in spv.videos()) and t.query_one("#mv-arquivo").value == "")
+        t.query_one("#mv-som").press()
+        await p.pause()
+        await p.pause()
+        confere("tui vídeo: som", spv.conf()["som"] and "ligado" in str(t.query_one("#mv-som").label))
         await p.pause(.5)
         confere("tui movimento: tira regra", len(t.regras) == n - 1)
         a.pop_screen()
@@ -610,8 +716,8 @@ async def tui():
 
 if __name__ == "__main__":
     pasta = Path(sys.argv[2]) if len(sys.argv) > 2 else None
-    if sys.argv[1] in ("app", "papeis", "movimento", "monitores"):
-        {"app": app, "papeis": papeis, "movimento": movimento, "monitores": monitores}[sys.argv[1]](pasta)
+    if sys.argv[1] in ("app", "papeis", "movimento", "video", "monitores"):
+        {"app": app, "papeis": papeis, "movimento": movimento, "video": video, "monitores": monitores}[sys.argv[1]](pasta)
     else:
         import asyncio
         asyncio.run(tui())

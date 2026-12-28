@@ -2,6 +2,7 @@
 import json
 import os
 import random
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -13,6 +14,8 @@ BATERIA = [("parar", "Parar"), ("manter", "Manter")]
 QUADROS = {"leve": 12, "completa": 24}                  # por segundo; o limite do pedido é 30
 UNIDADES = sc.CFG / "systemd" / "user"
 SERVICO = "sidera-papel-vivo.service"
+VIDEOS = sp._LOCAL / "sidera" / "videos"                  # cópias dos vídeos que a pessoa escolheu
+FORMATOS = (".mp4", ".webm", ".mkv", ".mov")
 ESTADO = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "sidera-papel-vivo.json"
 _TESTE = "SIDERA_TESTE" in os.environ                   # na sessão de teste nada vai para o systemd de verdade
 _processos: dict[str, subprocess.Popen] = {}
@@ -116,7 +119,8 @@ def cena(projeto: dict, W: int, H: int, nivel: str) -> list[dict]:
 # ================================================================ escolhas e serviço
 def conf() -> dict:
     d = sp._conf()
-    return {"nivel": d["animacao"] if d["animacao"] in dict(NIVEIS) else "parado", "bateria": d["bateria"]}
+    return {"nivel": d["animacao"] if d["animacao"] in dict(NIVEIS) else "parado", "bateria": d["bateria"],
+            "video": d["video"], "som": bool(d["video_som"])}
 
 
 def animavel(saida: str) -> dict | None:
@@ -127,12 +131,92 @@ def animavel(saida: str) -> dict | None:
 
 def estado() -> str:
     """O que a animação está fazendo agora, em uma frase."""
-    if conf()["nivel"] == "parado":
+    c = conf()
+    if c["nivel"] == "parado" and not c["video"]:
         return "Desligada: nenhum processo rodando."
     try:
         return json.loads(ESTADO.read_text())["frase"]
     except (OSError, ValueError, KeyError):
         return "Começando…"
+
+
+# ---- vídeo (mpvpaper)
+def tem_mpvpaper() -> bool:
+    return shutil.which("mpvpaper") is not None
+
+
+def instalar_mpvpaper() -> sc.Resultado:
+    """Instala o mpvpaper pelo dnf (repositório Terra). A senha é pedida numa janela do sistema."""
+    if tem_mpvpaper():
+        return True, "O mpvpaper já está instalado."
+    if not shutil.which("pkexec") or not shutil.which("dnf"):
+        return False, "Instale o pacote mpvpaper pelo gerenciador da sua distro."
+    ok, out = sc.run("pkexec", "dnf", "install", "-y", "mpvpaper", timeout=900)
+    if ok and tem_mpvpaper():
+        return True, "mpvpaper instalado."
+    return False, f"não instalei o mpvpaper: {(out.strip().splitlines() or ['sem resposta'])[-1]}"
+
+
+def videos() -> list[tuple[str, str]]:
+    """(caminho, nome) dos vídeos guardados."""
+    if not VIDEOS.is_dir():
+        return []
+    return [(str(p), p.stem) for p in sorted(VIDEOS.iterdir(), key=lambda p: p.name.lower()) if p.suffix.lower() in FORMATOS and not p.name.startswith(".")]
+
+
+def importar_video(origem) -> sc.Resultado:
+    """Copia um vídeo para a pasta do Sidera. O original não muda."""
+    o = Path(origem).expanduser()
+    if not o.is_file():
+        return False, "não achei esse arquivo"
+    if o.suffix.lower() not in FORMATOS:
+        return False, f"formatos aceitos: {', '.join(f[1:] for f in FORMATOS)}"
+    ok, out = sc.run("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name", "-of", "csv=p=0", str(o))
+    if not ok or not out.strip():
+        return False, "esse arquivo não tem vídeo que eu consiga ler"
+    VIDEOS.mkdir(parents=True, exist_ok=True)
+    dst, n = VIDEOS / o.name.lstrip("."), 2
+    if o.resolve().parent == VIDEOS.resolve():
+        return True, f"“{o.stem}” já está na lista."
+    while dst.exists():
+        dst, n = VIDEOS / f"{o.stem.lstrip('.')} {n}{o.suffix}", n + 1
+    tmp = VIDEOS / f".{dst.name}.parte"
+    try:
+        shutil.copyfile(o, tmp)
+        tmp.replace(dst)
+    except OSError as e:
+        tmp.unlink(missing_ok=True)
+        return False, f"não consegui copiar: {e.strerror}"
+    return True, f"“{dst.stem}” guardado."
+
+
+def apagar_video(arq: str) -> sc.Resultado:
+    """Manda a cópia para a lixeira; se estava em uso, desliga antes."""
+    if arq not in dict(videos()):
+        return False, "esse vídeo não está na lista"
+    if conf()["video"] == arq:
+        ok, out = mudar(video="")
+        if not ok:
+            return ok, out
+    ok, out = sc.run("gio", "trash", arq)
+    miniatura_de(arq).unlink(missing_ok=True)
+    return (True, "Vídeo na lixeira.") if ok else (False, out)
+
+
+def miniatura_de(arq: str) -> Path:
+    return VIDEOS / ".miniaturas" / f"{Path(arq).name}.jpg"
+
+
+def miniatura(arq: str) -> Path | None:
+    """Um quadro do vídeo, feito uma vez só."""
+    m = miniatura_de(arq)
+    if not m.exists():
+        m.parent.mkdir(parents=True, exist_ok=True)
+        for s in ("3", "0"):                             # vídeo com menos de 3 segundos: o primeiro quadro
+            sc.run("ffmpeg", "-v", "error", "-y", "-ss", s, "-i", arq, "-frames:v", "1", "-vf", "scale=416:234:force_original_aspect_ratio=increase,crop=416:234", str(m))
+            if m.exists():
+                break
+    return m if m.exists() else None
 
 
 def unidade(nome: str, texto: str | None, ligar: bool = True) -> sc.Resultado:
@@ -186,23 +270,31 @@ WantedBy=graphical-session.target
 
 
 def mudar(**novos) -> sc.Resultado:
-    """nivel e/ou bateria. O processo só existe com a animação ligada; ligado, ele relê as escolhas sozinho."""
+    """nivel, bateria, video (caminho ou "") e/ou som. O processo só existe com animação ou vídeo ligado; ligado, ele relê as escolhas sozinho."""
     if novos.get("nivel", "parado") not in dict(NIVEIS) or novos.get("bateria", "parar") not in dict(BATERIA):
         return False, "opção desconhecida"
-    if novos.get("nivel", "parado") != "parado" and not sc.run("python3", "-c", "import gi; gi.require_version('Gtk4LayerShell', '1.0')")[0]:
+    if novos.get("video"):
+        if novos["video"] not in dict(videos()):
+            return False, "esse vídeo não está na lista"
+        if not tem_mpvpaper():
+            return False, "falta o mpvpaper: instale em Papéis da Vésper → Movimento"
+    if (novos.get("nivel", "parado") != "parado" or novos.get("video")) and not sc.run("python3", "-c", "import gi; gi.require_version('Gtk4LayerShell', '1.0')")[0]:
         return False, "falta o pacote gtk4-layer-shell"
     with sp._trava():
         d = sp._conf()
         d["animacao"], d["bateria"] = novos.get("nivel", d["animacao"]), novos.get("bateria", d["bateria"])
+        d["video"], d["video_som"] = novos.get("video", d["video"]), bool(novos.get("som", d["video_som"]))
         sp._gravar(d)
-    ligada = d["animacao"] != "parado"
+    ligada = d["animacao"] != "parado" or bool(d["video"])
     if not ligada:
         ESTADO.unlink(missing_ok=True)
     ok, out = _servico(ligada)
     if not ok:
         return False, f"não consegui ligar a animação: {out}"
     if not ligada:
-        return True, "Animação desligada."
+        return True, "Papel animado desligado."
+    if d["video"]:
+        return True, f"Vídeo na área de trabalho: {Path(d['video']).stem}{', com som' if d['video_som'] else ''}."
     if not any(animavel(n) for n, *_ in sp.telas()):
         return True, "Ligada. O papel de agora não é um dos montados aqui: use um Papel da Vésper para ele ganhar vida."
     return True, f"Animação: {dict(NIVEIS)[d['animacao']].split(':')[0].lower()}."
