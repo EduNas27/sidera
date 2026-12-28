@@ -37,6 +37,7 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
     box_width = 159.99000549316406
     cx = 528.48797607421875
     cy = 801.0
+    enabled = false
     output = "@SAIDA@"
     placement_height = 864.0
     placement_width = 1536.0
@@ -57,6 +58,7 @@ widget_order = [ "sidera_citacao", "sidera_autor", "sidera_midia", "sidera_gif",
     box_width = 519.989990234375
     cx = 337.33602905273438
     cy = 720.0
+    enabled = false
     output = "@SAIDA@"
     placement_height = 864.0
     placement_width = 1536.0
@@ -341,7 +343,7 @@ width = 360
 enabled = [ "sidera/vesper" ]
 
 [shell]
-avatar_path = "@HOME@/.local/share/sidera/avatar.png"
+avatar_path = "@HOME@/Projetos/sidera-material/vesper/foto-de-perfil/casal-5-yandere.png"
 
     [shell.launcher]
     app_grid = true
