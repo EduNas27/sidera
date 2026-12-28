@@ -436,6 +436,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 28/12/2026 | Demonstração do Sidera no navegador, no site: boot, login, área de trabalho, app Sidera, Música, Arquivos, Terminal e Constelação, com tour da Vésper. Publicada desativada | Painel do site → Demonstração | Painel do site → Demonstração → Desativar | — | — |
 | 27/12/2026 | Papéis animados: escolher se param ou continuam com janela na frente (parar, continuar menos em tela cheia, continuar sempre); vale para o vídeo e para a animação da Vésper | App e TUI → Papéis animados → Com janela na frente | Parar | 25d111f | — |
 | 27/12/2026 | Papéis animados ganhou seção própria; na barra lateral do app, "Notificações e Central" virou "Notificações", que cabe ao lado da barra de rolagem | App e TUI → Papéis animados | `git revert` do commit | 74912fe | — |
 | 27/12/2026 | Vídeo como papel de parede, em repetição, com som opcional; pausa com a tela coberta, bloqueada ou na bateria. Correção: monitor ligado com a animação rodando também passa a animar | App e TUI → Papéis animados | Vídeo → Nenhum | 20d1be4 | — |
