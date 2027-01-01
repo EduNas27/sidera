@@ -99,7 +99,7 @@ confirmar).
 
 ## Idioma
 
-**App → Sistema → Idioma** (no terminal, "Idioma dos programas do Sidera"): português, inglês, espanhol ou o mesmo do sistema. Vale quando cada programa abre.
+**App → Sistema → Idioma** (no terminal, "Idioma dos programas do Sidera"): o português, outra língua da lista ou a mesma do sistema. Vale quando cada programa abre.
 
 Muda o app, o menu no terminal, a Ajuda, as outras ferramentas, o Constelação e o Sidera Música. O que ainda não foi traduzido aparece em português. A barra, as notificações do sistema e os outros programas seguem a língua do Fedora.
 

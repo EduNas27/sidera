@@ -605,13 +605,13 @@ def app(pasta):
 
 
 def idioma(pasta):
-    """Escolhe o inglês pelos ajustes e abre todas as seções: os textos trocam e nenhuma tela quebra."""
-    sl = sc.sl
+    """Escolhe uma língua pelos ajustes (inglês, ou a de SIDERA_LINGUA) e abre todas as seções: os textos trocam e nenhuma tela quebra."""
+    sl, cod = sc.sl, os.environ.get("SIDERA_LINGUA", "en")
     confere("idioma: nasce em português", sl.escolhida() == "pt" or sc.aplicar_ajustes("idioma", {"idioma": "pt"})[0])
     confere("idioma: língua que não existe é recusada", not sl.definir("xx"))
-    ok, msg = sc.aplicar_ajustes("idioma", {"idioma": "en"})
+    ok, msg = sc.aplicar_ajustes("idioma", {"idioma": cod})
     sc._LIDO.clear()
-    confere("idioma: grava", ok and sl.escolhida() == "en" and sc.ajustes_atuais("idioma")["idioma"] == "en", msg)
+    confere("idioma: grava", ok and sl.escolhida() == cod and sc.ajustes_atuais("idioma")["idioma"] == cod, msg)
     sl._lingua = None
     m, j, girar, foto = abrir_app(pasta, "aparencia")
     Gtk = m.Gtk
@@ -635,14 +635,14 @@ def idioma(pasta):
             confere(f"idioma: {k}", False, repr(e)[:200])
         if k in ("aparencia", "janelas", "sistema", "ajuda", "barra", "digital"):
             foto("idioma-" + k)
-    j.busca.set_text("wallpaper")
-    j.buscar("wallpaper")
+    j.busca.set_text(sl.tr("Papel de parede").lower())
+    j.buscar(sl.tr("Papel de parede").lower())
     girar(.5)
     confere("idioma: busca na língua escolhida", len(j.res_itens) > 2, len(j.res_itens))
     j.buscar("papel de parede")
     confere("idioma: busca em português também", len(j.res_itens) > 2, len(j.res_itens))
     foto("idioma-busca")
-    confere("idioma: atalhos na Ajuda", any(n != sl.tr(n) or g in ("Windows", "Workspaces", "Sidera", "System") for g, _, n in sc.lista_ajuda()))
+    confere("idioma: atalhos na Ajuda", any(g == sl.tr("Janelas") != "Janelas" for g, _, _ in sc.lista_ajuda()))
     sc.aplicar_ajustes("idioma", {"idioma": "pt"})
 
 

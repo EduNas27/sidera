@@ -2363,7 +2363,7 @@ class Digital(Sub):
             yield texto
         pessoas = sc.digital_pessoas()
         with Horizontal(classes="botoes"):
-            yield Select([(p["nome"] + (" (você)" if p["voce"] else ""), p["login"]) for p in pessoas],
+            yield Select([(p["nome"] + (sc.sl.tr(" (você)") if p["voce"] else ""), p["login"]) for p in pessoas],
                          value=pessoas[0]["login"], allow_blank=False, id="pessoa")
             yield Select([(r, d) for d, r, _ in sc.DEDOS], value="right-index-finger", allow_blank=False, id="dedo")
         with Horizontal(classes="botoes"):

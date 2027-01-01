@@ -2222,7 +2222,7 @@
 "Texto da citação": "Quote text",
 "Widgets: editar posição e tamanho na tela": "Widgets: edit position and size on screen",
 "Widgets: ligar, estilo, tamanho da música, comportamento": "Widgets: turn on, style, music size, behavior",
-"<b>App → Sistema → Idioma</b> (no terminal, \"Idioma dos programas do Sidera\"): português, inglês, espanhol ou o mesmo do sistema. Vale quando cada programa abre.": "<b>App → System → Language</b> (in the terminal, \"Language of the Sidera programs\"): Portuguese, English, Spanish or the same as the system. Applies when each program opens.",
+"<b>App → Sistema → Idioma</b> (no terminal, \"Idioma dos programas do Sidera\"): o português, outra língua da lista ou a mesma do sistema. Vale quando cada programa abre.": "<b>App → System → Language</b> (in the terminal, \"Language of the Sidera programs\"): Portuguese, another language on the list or the same as the system. Applies when each program opens.",
 "Muda o app, o menu no terminal, a Ajuda, as outras ferramentas, o Constelação e o Sidera Música. O que ainda não foi traduzido aparece em português. A barra, as notificações do sistema e os outros programas seguem a língua do Fedora.": "It changes the app, the terminal menu, Help, the other tools, Constelação and Sidera Música. What has not been translated yet appears in Portuguese. The bar, the system notifications and the other programs follow the Fedora language.",
 "(em uso)": "(in use)",
 "(indisponível: {0})": "(unavailable: {0})",
@@ -3793,5 +3793,6 @@
 "<tt>sufficient pam_unix.so nodelay</tt> e <tt>sufficient pam_fprintd.so</tt>": "<tt>sufficient pam_unix.so nodelay</tt> and <tt>sufficient pam_fprintd.so</tt>",
 "janela e página": "window and page",
 "grande": "large",
-"médio": "medium"
+"médio": "medium",
+"toques": "touches"
 }

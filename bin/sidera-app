@@ -25,8 +25,9 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Graphene", "1.0")
+gi.require_version("PangoCairo", "1.0")
 import cairo  # noqa: E402
-from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango, PangoCairo  # noqa: E402
 
 import sidera_papeis as sp
 import sidera_papeis_livre as spl
@@ -974,8 +975,6 @@ class Palco(Gtk.Widget):
             sn.append_scaled_texture(self.tex, 2, Graphene.Rect().init(0, 0, W, H))       # 2 = GSK_SCALING_FILTER_TRILINEAR
         cr = sn.append_cairo(Graphene.Rect().init(0, 0, W, H))
         if self.aba.cobertas:
-            cr.select_font_face("Outfit")
-            cr.set_font_size(10)
             for nome, (x, y, w, h) in self.aba.cobertas:
                 x, y, w, h = x * W, y * H, w * W, h * H
                 _retangulo_arredondado(cr, x + 1, y + 1, w - 2, h - 2, 5)
@@ -986,9 +985,8 @@ class Palco(Gtk.Widget):
                 cr.set_dash([4, 3])
                 cr.stroke()
                 cr.set_dash([])
-                cr.move_to(x + 7, y + min(h / 2 + 4, 14))
                 cr.set_source_rgba(1, 1, 1, .75)
-                cr.show_text(nome)
+                _escrever(cr, nome, 10, x + 7, y + min(h / 2 + 4, 14))
         cr.set_line_width(1)
         cr.set_source_rgb(*_rgb("#f2c14e")[:3])
         for eixo, v in self.guias:
@@ -2993,6 +2991,17 @@ def _rgb(hexa: str, alfa: float = 1.0):
     return int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, alfa
 
 
+def _escrever(cr, txt, tam, x, y, centro=False):
+    """Texto num desenho, na língua escolhida, com a base da linha em y. O Pango acha as letras que a Outfit não tem."""
+    l = PangoCairo.create_layout(cr)
+    f = Pango.FontDescription("Outfit")
+    f.set_absolute_size(tam * Pango.SCALE)
+    l.set_font_description(f)
+    l.set_text(sc.sl.tr(txt), -1)
+    cr.move_to(x - l.get_pixel_size()[0] / 2 if centro else x, y - l.get_baseline() / Pango.SCALE)
+    PangoCairo.show_layout(cr, l)
+
+
 def _retangulo_arredondado(cr, x, y, w, h, r):
     r = min(r, w / 2, h / 2)
     cr.new_sub_path()
@@ -3078,12 +3087,7 @@ class Maos(Gtk.DrawingArea):
             cr.set_line_width(1.5)
             cr.stroke()
             cr.set_source_rgba(*_rgb(c["sd-texto2"]))
-            cr.select_font_face("Outfit")
-            cr.set_font_size(12)
-            txt = "Mão esquerda" if mao == "esq" else "Mão direita"
-            ext = cr.text_extents(txt)
-            cr.move_to(x + pw / 2 - ext.width / 2, y + ph + 22)
-            cr.show_text(txt)
+            _escrever(cr, "Mão esquerda" if mao == "esq" else "Mão direita", 12, x + pw / 2, y + ph + 22, centro=True)
         for d in self.GEOM:
             self._caminho(cr, d)
             aceso = d in self.cadastrados
@@ -3141,17 +3145,9 @@ class Anel(Gtk.DrawingArea):
             cr.arc(cx, cy, r, -math.pi / 2, -math.pi / 2 + 2 * math.pi * self.feito / self.total)
             cr.stroke()
         cr.set_source_rgba(*_rgb(c["sd-texto"]))
-        cr.select_font_face("Outfit")
-        cr.set_font_size(24)
-        t = f"{self.feito}/{self.total}" if self.total else "–"
-        e = cr.text_extents(t)
-        cr.move_to(cx - e.width / 2 - e.x_bearing, cy + 4)
-        cr.show_text(t)
-        cr.set_font_size(11)
+        _escrever(cr, f"{self.feito}/{self.total}" if self.total else "–", 24, cx, cy + 4, centro=True)
         cr.set_source_rgba(*_rgb(c["sd-texto2"]))
-        e = cr.text_extents("toques")
-        cr.move_to(cx - e.width / 2 - e.x_bearing, cy + 24)
-        cr.show_text("toques")
+        _escrever(cr, "toques", 11, cx, cy + 24, centro=True)
 
 
 class Digital(Secao):
@@ -3170,7 +3166,7 @@ class Digital(Secao):
         self.botoes_pessoa = {}
         grupo = None
         for p in sc.digital_pessoas():
-            b = Gtk.ToggleButton(label=p["nome"] + (" (você)" if p["voce"] else ""), css_classes=["flat", "pessoa"])
+            b = Gtk.ToggleButton(label=p["nome"] + (sc.sl.tr(" (você)") if p["voce"] else ""), css_classes=["flat", "pessoa"])
             if grupo:
                 b.set_group(grupo)
             grupo = grupo or b
