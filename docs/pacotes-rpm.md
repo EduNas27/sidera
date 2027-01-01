@@ -31,8 +31,12 @@ mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
 curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.0/{SHA256SUMS,sidera-1.1.0-1.fc45.noarch.rpm,sidera-papeis-1.1.0-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.0-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
 sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
+sudo rpm --import $(rpm -ql terra-gpg-keys | grep 'terra45$')
 sudo dnf install ./sidera-1.1.0-*.rpm ./sidera-papeis-1.1.0-*.rpm ./sidera-arte-vesper-1.1.0-*.rpm ./constelacao-0.3.0-*.rpm
 ```
+
+A linha `rpm --import` é necessária desde 31/12/2026: o Terra mudou a chave de pasta e, sem ela, o `dnf` para com
+“cannot open file … RPM-GPG-KEY-terra45”.
 
 Para atualizar, baixe o Release novo e rode o último comando de novo: as suas configurações não mudam. Se você usa o `sidera-firefox` ou o `sidera-snapshots`, inclua o arquivo deles no mesmo comando: todos os `sidera-*` precisam ser da mesma versão, senão o `dnf` recusa.
 
