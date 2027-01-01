@@ -28,7 +28,7 @@ O Constelação não traz logo de ninguém.
 constelacao                 # janela
 constelacao terminal        # terminal (a imagem da Vésper aparece no Kitty)
 constelacao relatorio       # só o texto do hardware
-constelacao idioma en       # língua: pt, en, es, fr ou auto; sem nada, mostra as que há
+constelacao idioma en       # língua: pt, en, es, fr, de ou auto; sem nada, mostra as que há
 ```
 
 Teclas: `a s d f` telas, `j k` escolher, `z` pausar, `v` encerrar, `x` perfil de energia, `n` procurar, `b` ordem ou período, `m` Vésper, `h` ajuda, `c` sair.
