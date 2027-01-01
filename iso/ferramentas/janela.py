@@ -13,6 +13,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 import montador as m  # noqa: E402
 from tela_editar import Editar  # noqa: E402
 from tela_nuvem import Nuvem  # noqa: E402
+from tela_renovar import Renovar  # noqa: E402
 
 CSS = """
 window { font-family: Outfit, sans-serif; background: #0A0E1A; color: #DCE6FF; }
@@ -45,14 +46,15 @@ def botao(icone, dica, fn, *classes):
     return b
 
 
-class Janela(Editar, Nuvem, Adw.ApplicationWindow):
+class Janela(Editar, Nuvem, Renovar, Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Sidera ISO", default_width=800, default_height=780)
+        super().__init__(application=app, title="Sidera ISO", default_width=860, default_height=780)
         self.e, self.chaves, self.mexendo, self.estado = m.escolhas(), {}, False, ""
         self.pilha = Adw.ViewStack(vexpand=True)
         self.pilha.add_titled_with_icon(self.rolagem(self.montar()), "montar", "Montar", "view-list-symbolic")
         self.pilha.add_titled_with_icon(self.rolagem(self.editar()), "editar", "Editar", "document-edit-symbolic")
         self.pilha.add_titled_with_icon(self.rolagem(self.nuvem()), "nuvem", "Nuvem", "folder-remote-symbolic")
+        self.pilha.add_titled_with_icon(self.rolagem(self.renovar()), "automatico", "Automático", "view-refresh-symbolic")
         self.prontas = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         self.pilha.add_titled_with_icon(self.rolagem(self.prontas), "prontas", "ISOs prontas", "media-optical-symbolic")
         topo = Adw.HeaderBar(title_widget=Adw.ViewSwitcher(stack=self.pilha, policy=Adw.ViewSwitcherPolicy.WIDE))
@@ -218,6 +220,7 @@ class Janela(Editar, Nuvem, Adw.ApplicationWindow):
         self.olhar_envio()
         a = m.andamento()
         gerando = a["estado"] == "gerando"
+        self.olhar_renovar(gerando)
         if gerando:
             minutos = int(time.time() - a["comeco"]) // 60
             self.frase.set_label(f"{a['texto']} · {a['pct']:.0f}% · {minutos} min")
@@ -282,7 +285,7 @@ class Janela(Editar, Nuvem, Adw.ApplicationWindow):
             r.add_suffix(botao("drive-removable-media-symbolic", "Gravar num pendrive", lambda a=x["arquivo"]: self.pendrive(a)))
             r.add_suffix(botao("user-trash-symbolic", "Mandar para a lixeira", lambda x=x: self.apagar(x)))
             mud = m.mudou(x["n"])
-            for titulo, texto in (("Versões", " · ".join(f"{k} {v}" for k, v in d.get("versoes", {}).items())), ("Ficou de fora", ", ".join(nomes.get(k, k) for k in d.get("desligadas", []))),
+            for titulo, texto in (("Versões", " · ".join([f"{k} {v}" for k, v in d.get("versoes", {}).items()] + [f"Fedora {d.get('fedora', '45')}"])), ("NÃO use esta ISO" if d.get("problemas") else "Conferida", "; ".join(d.get("problemas", [])) or ("Arquivo, pacotes e imagem certos. Falta ligar num PC" if d.get("conferida") else "")), ("Ficou de fora", ", ".join(nomes.get(k, k) for k in d.get("desligadas", []))),
                                   ("A mais", ", ".join(Path(k).name for k in d.get("extras", []))), (f"Entrou desde a {mud.get('antes')}", ", ".join(mud.get("entrou", []))), ("Saiu", ", ".join(mud.get("saiu", []))),
                                   (f"Atualizou ({len(mud.get('atualizou', []))})", "\n".join(mud.get("atualizou", [])[:40]))):
                 if texto:

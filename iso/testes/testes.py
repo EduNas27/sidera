@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ferramentas"))
 import montador as m  # noqa: E402
 import nuvem as nv  # noqa: E402
+import renovar as rn  # noqa: E402
 
 
 def nomes(texto, tag="package"):
@@ -346,6 +347,138 @@ class Testes(unittest.TestCase):
         v.cancelar()
         self.assertRaises(m.Parou, v.tudo)
         self.assertFalse(list(onde.iterdir()))
+
+
+
+class Renovar(unittest.TestCase):
+    """Sem internet e sem gerar: a rede, a geração e a conferência são de mentira."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        p = Path(self.tmp.name)
+        m.CONF, m.SAIDA, m.ISO, m.ANDAMENTO = p / "conf/e.json", p, p / "Sidera.iso", p / "andamento.json"
+        self.avisos, self.geradas = [], []
+        troca = {"fedora_novo": lambda a: self.fed if self.fed and int(self.fed["n"]) > int(a) else {}, "pacotes_novos": lambda f, tem: self.pac if tem else [], "conferir_iso": lambda n, e: self.ruins, "impedimento": lambda: self.porque, "pela_metade": lambda: False}
+        self.fed, self.pac, self.ruins, self.porque, self.codigo = {}, [], [], "", 0
+        self.ps = [unittest.mock.patch.object(rn, k, v) for k, v in troca.items()] + [unittest.mock.patch.object(m, "gerar", self.gerar), unittest.mock.patch.object(m, "avisar", lambda t, x: self.avisos.append((t, x)))]
+        for x in self.ps:
+            x.start()
+
+    def tearDown(self):
+        for x in self.ps:
+            x.stop()
+        self.tmp.cleanup()
+
+    def gerar(self, e):
+        self.geradas.append(e)
+        if self.codigo:
+            m.ANDAMENTO.write_text(json.dumps({"estado": "falhou", "pct": 0, "texto": "", "erro": "nothing provides x", "pid": 0}))
+            return self.codigo
+        n = max([g["n"] for g in m.historico()], default=0) + 1
+        a = m.SAIDA / f"geracao-{n}.iso"
+        a.write_text("x")
+        a.with_suffix(".pacotes.txt").write_text("noctalia|(none)|5.8.0|1.fc45|x86_64|\n")
+        a.with_suffix(".json").write_text(json.dumps({"quando": f"2027-01-{n:02}T10:00", "fedora": e["fedora"], "nota": e["nota"], "sidera": m.novidades()["commit"], "versoes": m.versoes(), "receita": e}))
+        return 0
+
+    def test_gera_so_quando_ha_novidade(self):
+        rn.mudar(modo="gerar")
+        self.assertEqual(rn.passar(True), 0)                      # primeira ISO
+        rn.mudar(passou=0.0)
+        rn.passar(True)                                           # nada novo
+        self.assertEqual(len(self.geradas), 1)
+        self.pac = [{"nome": "noctalia", "de": "5.8.0-1", "para": "5.9.0-1.fc45", "grupo": "noctalia"}]
+        rn.passar(True)                                           # ainda não está na hora
+        self.assertEqual(len(self.geradas), 1)
+        rn.mudar(passou=0.0)
+        rn.passar(True)
+        self.assertEqual(len(self.geradas), 2)
+        self.assertIn("Noctalia 5.9.0", self.geradas[1]["nota"])
+        rn.mudar(passou=0.0)
+        rn.passar(True)                                           # a mesma novidade não gera de novo
+        self.assertEqual(len(self.geradas), 2)
+
+    def test_nunca_envia(self):
+        m.guardar(m.escolhas() | {"destino": "ssh1"})
+        rn.passar()
+        self.assertEqual(self.geradas[0]["destino"], "")
+        self.assertEqual(m.escolhas()["destino"], "ssh1")
+
+    def test_falha_nao_repete_e_avisa(self):
+        self.codigo = 1
+        rn.mudar(modo="gerar")
+        self.assertEqual(rn.passar(True), 1)
+        self.assertIn("nothing provides", self.avisos[-1][1])
+        rn.mudar(passou=0.0)
+        rn.passar(True)
+        self.assertEqual(len(self.geradas), 1)
+        rn.passar()                                               # na mão, tenta
+        self.assertEqual(len(self.geradas), 2)
+
+    def test_iso_ruim_e_marcada(self):
+        self.ruins = ["faltam pacotes: noctalia"]
+        self.assertEqual(rn.passar(), 1)
+        d = m.historico()[0]["dados"]
+        self.assertFalse(d["conferida"])
+        self.assertIn("NÃO use", self.avisos[-1][1])
+
+    def test_fedora_novo_fica_a_parte(self):
+        rn.passar()
+        self.fed = {"n": "46", "fim": "2028-05-30", "falta": ["o repositório Terra"]}
+        rn.passar()
+        self.assertEqual(len(self.geradas), 1)                    # ainda não dá
+        self.fed = self.fed | {"falta": []}
+        rn.passar()
+        self.assertEqual([e["fedora"] for e in self.geradas], ["45", "46"])
+        self.assertEqual(self.geradas[1]["fim"], "2028-05-30")
+        self.assertEqual(m.escolhas()["fedora"], "45")            # a principal não muda sozinha
+        self.assertRaises(ValueError, rn.adotar, "47")
+        self.assertEqual(rn.de_teste(m.escolhas()), "46")
+        rn.adotar("46")
+        self.assertEqual((m.escolhas()["fedora"], m.escolhas()["fim"]), ("46", "2028-05-30"))
+        self.assertEqual(rn.na_iso("46")[0], 2)
+        rn.adotar("45")
+        self.assertEqual(m.escolhas()["fim"], "2027-12-08")
+
+    def test_so_avisa_uma_vez(self):
+        rn.mudar(modo="avisar")
+        for _ in range(2):
+            rn.mudar(passou=0.0)
+            rn.passar(True)
+        self.assertEqual((len(self.avisos), len(self.geradas)), (1, 0))
+
+    def test_espera_a_tomada(self):
+        rn.mudar(modo="gerar")
+        self.porque = "o notebook está na bateria"
+        rn.passar(True)
+        self.assertEqual((len(self.geradas), rn.estado()["passou"]), (0, 0.0))
+
+    def test_limpa_so_as_automaticas(self):
+        self.gerar(m.escolhas() | {"nota": "minha"})
+        for i in range(4):
+            rn._uma(m.escolhas(), "a", "base", str(i))
+        self.assertEqual(rn.limpar_antigas(2), [3, 2])
+        self.assertEqual([g["n"] for g in m.historico()], [5, 4, 1])
+        self.ruins = ["x"]
+        for i in range(3):
+            rn._uma(m.escolhas(), "a", "base", str(i))
+        rn.limpar_antigas(2)
+        self.assertIn(5, [g["n"] for g in m.historico()])         # a última boa fica
+
+    def test_estado_estragado(self):
+        m.CONF.parent.mkdir(parents=True)
+        for t in ("{", "[]", '{"modo": "x", "guardar": 99, "buscou": "a", "novo": []}'):
+            (m.CONF.parent / "renovar.json").write_text(t)
+            self.assertEqual(rn.estado(), rn.PADRAO)
+
+    def test_relogio(self):
+        with unittest.mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": self.tmp.name}), unittest.mock.patch.object(m, "rodar", lambda *a, **k: (True, "")):
+            rn.agendar("gerar", "diario")
+            u = Path(self.tmp.name) / "systemd/user"
+            p = subprocess.run(["systemd-analyze", "--user", "verify", str(u / "sidera-iso-renovar.service"), str(u / "sidera-iso-renovar.timer")], capture_output=True, text=True)
+            self.assertNotIn("sidera-iso-renovar", p.stderr)
+            self.assertRaises(ValueError, rn.agendar, "sempre")
+            rn.agendar("desligado")
+            self.assertEqual(list(u.iterdir()), [])
 
 
 if __name__ == "__main__":

@@ -8,14 +8,15 @@
 set -euo pipefail
 VERSAO=1.5.1
 MUSICA_V=1.5.0; TUI_V=1.3.1; LOGIN_V=1.0.0; ARTE_V=1.2.0
-IMAGEM=localhost/sidera-montagem:45-2                    # Fedora 45 + ferramentas de RPM, criada uma vez neste PC
+FEDORA="${SIDERA_FEDORA:-45}"                              # o sidera-iso pede outro para testar um Fedora novo
+IMAGEM=localhost/sidera-montagem:$FEDORA-2               # Fedora + ferramentas de RPM, criada uma vez neste PC
 aqui="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$aqui/../.." && pwd)"
 saida="${1:-$HOME/.local/opt/sidera-pacotes}"; mkdir -p "$saida"; saida="$(cd "$saida" && pwd)"; shift || true
 MUSICA="${MUSICA:-$(dirname "$repo")/sidera-musica}"
 quais=("$@"); [ $# -gt 0 ] || quais=(sidera sidera-login sidera-arte-vesper constelacao sidera-galeria sidera-musica sidera-musica-tui)
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/fonte" "$tmp/rpm" "$tmp/spec"
-podman image exists "$IMAGEM" || printf '%s\n' 'FROM registry.fedoraproject.org/fedora:45' \
+podman image exists "$IMAGEM" || printf '%s\n' "FROM registry.fedoraproject.org/fedora:$FEDORA" \
     'RUN dnf -qy install rpm-build desktop-file-utils systemd-rpm-macros gcc python3 createrepo_c rpmlint cpio && dnf clean all' | podman build -q -t "$IMAGEM" -
 git -C "$repo" checkout-index -a --prefix="$tmp/fonte/sidera/"
 f="$tmp/fonte/sidera"

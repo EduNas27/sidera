@@ -14,6 +14,11 @@ sidera-iso outro-pc PASTA [N]   prepara ISO, máquinas virtuais prontas e guia p
 
   sidera-iso editar          mostra nome da edição, papel de parede, teclado, fuso, arquivos e comandos
   sidera-iso editar CAMPO=VALOR…   muda (vazio volta ao padrão). Ex.: editar edicao=Pégaso teclado=br papel=~/foto.png
+  sidera-iso renovar         procura novidades do Fedora, do Noctalia e do Sidera e, se houver, gera e confere a ISO sozinho
+  sidera-iso renovar ver     só procura e mostra
+  sidera-iso automatico desligado|avisar|gerar [diario|semanal|mensal]   faz isso sozinho (sem nada, mostra como está)
+  sidera-iso adotar N        a ISO principal passa a usar o Fedora N, já testado aqui
+
   sidera-iso receita         lista as receitas guardadas    receita guardar|abrir|apagar NOME
 
   sidera-iso destinos        para onde dá para mandar       destinos limite MB   (0 = sem limite de velocidade)
@@ -35,6 +40,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "ferramentas"))
 import montador as m  # noqa: E402
 import nuvem  # noqa: E402
+import renovar  # noqa: E402
 
 
 def listar():
@@ -234,6 +240,24 @@ def principal() -> int:
         return not ok
     elif c == "editar":
         editar(e, r)
+    elif c == "renovar" and r == ["ver"]:
+        n = renovar.procurar(e)
+        print(renovar.resumo(n))
+        if n["fedora"] and n["fedora"]["falta"]:
+            print(f"Fedora {n['fedora']['n']}: ainda falta {', '.join(n['fedora']['falta'])}.")
+        print("\n".join([f"  Sidera: {x}" for x in n["sidera"]] + [f"  {x['nome']} {x['de']} → {x['para']}" for x in n["pacotes"]]))
+    elif c == "renovar" and r in ([], ["--agendado"]):
+        if sys.stdout.isatty():
+            threading.Thread(target=progresso, daemon=True).start()
+        return renovar.passar(bool(r))
+    elif c == "automatico":
+        if r:
+            renovar.agendar(*r[:2])
+        d = renovar.estado()
+        print(f"{renovar.MODOS[d['modo']]}" + (f", {renovar.CADA[d['cada']][0].lower()}, guardando as últimas {d['guardar']}" if d["modo"] != "desligado" else ""))
+        print("Última renovação: " + (d["resultado"] or "nenhuma ainda"))
+    elif c == "adotar" and r:
+        print(f"A próxima ISO usa o Fedora {renovar.adotar(r[0])['fedora']}.")
     elif c == "receita":
         receita(e, r)
     elif c == "destinos":

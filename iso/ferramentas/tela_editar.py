@@ -144,7 +144,7 @@ class Editar:
         self.mostrar_nome()
 
     def mostrar_nome(self):
-        self.l_nome.set_subtitle(GLib.markup_escape_text(f"Sidera 45 ({self.e['edicao']}) · arquivo Sidera-45-{m.sem_acento(self.e['edicao']).replace(' ', '-')}-gN.iso"))
+        self.l_nome.set_subtitle(GLib.markup_escape_text(f"Sidera {self.e['fedora']} ({self.e['edicao']}) · arquivo Sidera-{self.e['fedora']}-{m.sem_acento(self.e['edicao']).replace(' ', '-')}-gN.iso"))
 
     def escolher_papel(self):
         f = Gtk.FileFilter(name="Imagens")

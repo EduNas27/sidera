@@ -1,5 +1,6 @@
 # Ferramentas para gerar a ISO. Nada disto é instalado no PC.
-FROM registry.fedoraproject.org/fedora:45
+ARG FEDORA=45
+FROM registry.fedoraproject.org/fedora:${FEDORA}
 RUN dnf -y install --setopt=max_parallel_downloads=10 kiwi-cli kiwi-systemdeps-iso-media kiwi-systemdeps-filesystems \
     kiwi-systemdeps-disk-images kiwi-systemdeps-bootloaders distribution-gpg-keys erofs-utils xorriso git-core \
     qemu-img anaconda-core createrepo_c rpm-build desktop-file-utils systemd-rpm-macros squashfs-tools && dnf clean packages

@@ -162,6 +162,40 @@ next(r for r in todos(j.prontas, Adw.ActionRow) if r.get_title() == "Testar em o
 girar(.5)
 confere("opções para outro PC", j.get_visible_dialog() is j.dialogo and any(r.get_title() == "seguro" for r in todos(j.dialogo, Adw.ActionRow)))
 foto("outro-pc")
+j.dialogo.force_close()
+
+# aba Automático, com novidades de mentira e sem ligar o relógio do systemd
+import renovar  # noqa: E402
+pedidos = []
+renovar.agendar = lambda modo, cada=None: pedidos.append((modo, cada)) or renovar.mudar(modo=modo)
+renovar.comecar = lambda: pedidos.append("renovar") or (True, "")
+j.pilha.set_visible_child_name("automatico")
+foto("automatico-vazio")
+renovar.procurar = lambda e: renovar.mudar(buscou=time.time(), novo={"geracao": 2, "base": "45", "marca": "x", "versoes": ["Sidera 1.5.1 → 1.6.0"], "sidera": ["Barra nova", "Conserta <o> relógio"],
+    "fedora": {"n": "46", "fim": "2028-05-30", "falta": []}, "pacotes": [{"nome": "noctalia", "de": "5.8.0-1.fc45", "para": "5.9.0-1.fc45", "grupo": "noctalia"}, {"nome": "kernel-core", "de": "7.2.11-300.fc45", "para": "7.3.1-300.fc45", "grupo": "kernel"}]
+    + [{"nome": f"pacote{i}", "de": "1-1", "para": "2-1", "grupo": "resto"} for i in range(70)]})
+j.b_procurar.emit("clicked")
+girar(3, lambda: len(j.linhas_auto) == 5)
+confere("mostra as novidades", [r.get_title() for r in j.linhas_auto] == ["Fedora 46", "Sidera", "Noctalia", "Kernel", "Fedora e Terra"], [r.get_title() for r in j.linhas_auto])
+foto("automatico-novidades")
+j.r_modo.set_selected(2)
+girar(1)
+confere("liga sozinho", pedidos == [("gerar", "semanal")] and j.r_cada.get_sensitive(), pedidos)
+j.r_guardar.set_selected(0)
+confere("guardar as últimas", renovar.estado()["guardar"] == 1)
+j.b_renovar.emit("clicked")
+confere("renovar agora", pedidos[-1] == "renovar")
+confere("sem teste do 46, não oferece trocar", not j.b_fedora.get_visible())
+a = m.SAIDA / "geracao-2.json"
+a.write_text(json.dumps(json.loads(a.read_text()) | {"fedora": "46", "automatica": True, "conferida": True}))
+j.mostrar_novo()
+confere("oferece passar para o 46", j.b_fedora.get_visible() and j.b_fedora.get_label() == "Passar para o 46")
+foto("automatico-fedora")
+j.b_fedora.emit("clicked")
+girar(.5)
+j.dialogo.emit("response", "sim")
+confere("passa para o 46", m.escolhas()["fedora"] == "46" and j.e["fedora"] == "46" and j.b_fedora.get_label() == "Voltar ao 45")
+j.dialogo.force_close()
 [f.wait() for f in filhos]
 print(f"{len(erros)} falha(s)")
 sys.exit(bool(erros))

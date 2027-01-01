@@ -23,20 +23,20 @@ gi.require_version("GdkPixbuf", "2.0")
 RAIZ = Path(__file__).resolve().parents[1]
 SAIDA, PEDIDO = RAIZ / "saida", RAIZ / "saida/pedido"
 ANDAMENTO, REGISTRO = SAIDA / "andamento.json", SAIDA / "sidera-iso.log"
-ISO = SAIDA / "Sidera-45-Andromeda.iso"
+ISO = SAIDA / "Sidera-45-Andromeda.iso"                  # a última; em outro Fedora, ver iso_de()
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "sidera-iso" / "escolhas.json"
 SIDERA = Path(os.environ.get("SIDERA") or (RAIZ.parent if (RAIZ.parent / "bin/sidera_comum.py").is_file() else Path.home() / "Projetos/sidera-dotfiles"))
 MUSICA = SIDERA.parent / "sidera-musica/dist"
 UNIDADE, CONTEINER = "sidera-iso-geracao", "sidera-iso-obra"
 BAZAAR = "io.github.kolunmi.Bazaar"
-IMAGENS = {"localhost/sidera-iso-pacotes:45": "FROM localhost/sidera-montagem:45\nRUN dnf -y install createrepo_c && dnf clean packages\n", "localhost/sidera-iso-ferramentas:45": ""}      # vazio = ferramentas/Containerfile
+IMAGENS = {"localhost/sidera-iso-pacotes": "ARG FEDORA=45\nFROM localhost/sidera-montagem:${FEDORA}-2\nRUN dnf -y install createrepo_c && dnf clean packages\n", "localhost/sidera-iso-ferramentas": ""}      # vazio = ferramentas/Containerfile
 COMPACTAR = {"menor": "Menor (demora mais)", "rapida": "Rápida (arquivo maior, boa para testar)"}
 # chave: (nome na tela, keytable do console, layout, variante, modelo, layout do desktop, variante do desktop)
 TECLADOS = {"brus": ("Português ABNT2 e US Internacional", "br-abnt2", "br", "", "abnt2", "br,us", ",intl"), "br": ("Português ABNT2", "br-abnt2", "br", "", "abnt2", "br", ""),
             "us": ("Inglês dos EUA", "us", "us", "", "pc104", "us", ""), "intl": ("US Internacional", "us-acentos", "us", "intl", "pc104", "us", "intl"),
             "pt": ("Português de Portugal", "pt-latin1", "pt", "", "pc105", "pt", ""), "latam": ("Espanhol da América Latina", "la-latin1", "latam", "", "pc105", "latam", "")}
 PADRAO = {"desligadas": [], "extras": [], "compactar": "menor", "nota": "", "edicao": "Andrômeda", "papel": "", "teclado": "brus", "fuso": "America/Sao_Paulo",
-          "pasta_pessoa": "", "pasta_sistema": "", "comandos": "", "destino": ""}
+          "pasta_pessoa": "", "pasta_sistema": "", "comandos": "", "destino": "", "fedora": "45", "fim": "2027-12-08"}      # fim: até quando o Fedora dessa versão tem suporte
 PAPEL_NA_ISO = "usr/share/sidera/imagens/Wallpapers/sidera.png"
 RAIZES = {"etc", "usr", "opt", "srv", "var"}
 SEGREDOS = re.compile(r"^(\.ssh|\.gnupg|\.env.*|\.git-credentials|\.netrc|\.aws|id_(rsa|ed25519|ecdsa).*|.*\.(pem|key|kdbx|p12|pfx)|key4\.db|logins\.json|cookies\.sqlite|rclone\.conf|nuvem\.conf|keyrings)$", re.I)
@@ -80,6 +80,8 @@ def limpar(d) -> dict:
     if d["fuso"] not in zoneinfo.available_timezones():
         d["fuso"] = PADRAO["fuso"]
     d["desligadas"] = [p["id"] for p in pecas() if p["id"] in d["desligadas"]]
+    if not re.fullmatch(r"[4-9]\d", d["fedora"]) or not re.fullmatch(r"\d{4}-\d\d-\d\d", d["fim"]):
+        d["fedora"], d["fim"] = PADRAO["fedora"], PADRAO["fim"]
     if d["compactar"] not in COMPACTAR:
         d["compactar"] = "menor"
     return d
@@ -115,7 +117,7 @@ def nome_edicao(t: str) -> str:
 
 def nome_arquivo(g: dict) -> str:
     """Nome com que a geração sai daqui (nuvem, pasta): Sidera-45-Andromeda-g10."""
-    return f"Sidera-45-{sem_acento(g['dados'].get('receita', {}).get('edicao') or PADRAO['edicao']).replace(' ', '-')}-g{g['n']}"
+    return f"Sidera-{g['dados'].get('fedora', '45')}-{sem_acento(g['dados'].get('receita', {}).get('edicao') or PADRAO['edicao']).replace(' ', '-')}-g{g['n']}"
 
 
 def conferir_papel(arq) -> str:
@@ -198,7 +200,7 @@ def opcoes(e: dict) -> str:
     flat = ([BAZAAR] + [x for x in e["extras"] if tipo_extra(x) == "flatpak"]) if "loja" not in e["desligadas"] else []
     nome = nome_edicao(e["edicao"])
     d = {"FLATPAKS": " ".join(flat), "EDICAO": nome, "CODINOME": sem_acento(nome), "CODENOME": sem_acento(nome).lower().replace(" ", "-"), "FUSO": e["fuso"], "KEYTABLE": console, "XKB": lay, "XKB_VARIANTE": var, "XKB_MODELO": mod,
-         "DESKTOP": dlay, "DESKTOP_VARIANTE": dvar, "COMANDOS": base64.b64encode(e["comandos"].encode()).decode() if e["comandos"].strip() else ""}
+         "FEDORA": e["fedora"], "FIM": e["fim"], "DESKTOP": dlay, "DESKTOP_VARIANTE": dvar, "COMANDOS": base64.b64encode(e["comandos"].encode()).decode() if e["comandos"].strip() else ""}
     return "".join(f"SIDERA_{k}={shlex.quote(v)}\n" for k, v in d.items())
 
 
@@ -323,7 +325,7 @@ def conferir(e: dict, completa: bool = True) -> tuple[list[str], list[str]]:
     if not shutil.which("podman"):
         erros.append("falta o podman")
     else:
-        if not all(rodar("podman", "image", "exists", i)[0] for i in IMAGENS):
+        if not all(rodar("podman", "image", "exists", f"{i}:{e['fedora']}")[0] for i in IMAGENS):
             avisos.append("a primeira geração neste PC baixa antes as ferramentas de montagem (uns 2 GB)")
     if not v["sidera"]:
         erros.append(f"não achei o Sidera em {SIDERA}")
@@ -468,6 +470,7 @@ class Geracao:
     def tudo(self, e: dict) -> dict:
         SAIDA.mkdir(exist_ok=True)
         guardar_atual()
+        iso, os.environ["SIDERA_FEDORA"] = iso_de(e["fedora"]), e["fedora"]
         REGISTRO.write_text("")
         shutil.rmtree(PEDIDO, ignore_errors=True)
         rpms = PEDIDO / "rpms"
@@ -495,21 +498,25 @@ class Geracao:
         (PEDIDO / "sidera.xml").write_text(receita(e, nomes))
         (PEDIDO / "opcoes.sh").write_text(opcoes(e))
         sobrepor(e, PEDIDO / "raiz")
+        if e["fedora"] != PADRAO["fedora"]:
+            import renovar
+            shutil.copyfile(renovar.chave_terra(e["fedora"]), PEDIDO / f"RPM-GPG-KEY-terra{e['fedora']}")
         for imagem, texto in IMAGENS.items():
+            imagem += f":{e['fedora']}"
             if not rodar("podman", "image", "exists", imagem)[0]:
                 arq = PEDIDO / "Containerfile"
                 arq.write_text(texto or (RAIZ / "ferramentas/Containerfile").read_text())
-                self.passo("podman", "build", "-t", imagem, "-f", arq, PEDIDO, registro=REGISTRO)
+                self.passo("podman", "build", "--build-arg", f"FEDORA={e['fedora']}", "-t", imagem, "-f", arq, PEDIDO, registro=REGISTRO)
         self.entrar("identidade")
         inicio = time.time()
         self.passo("ferramentas/tudo.sh", registro=REGISTRO, olhar=self.onde, SIDERA=SIDERA, SIDERA_NOME=CONTEINER, SIDERA_COMPACTAR=e["compactar"], SIDERA_CONTINUA=1)
-        if not ISO.is_file() or ISO.stat().st_mtime < inicio:
+        if not iso.is_file() or iso.stat().st_mtime < inicio:
             raise RuntimeError("a geração terminou sem criar a ISO")
         v = versoes()
-        dados = {"quando": dt.datetime.now().isoformat(timespec="minutes"), "sidera": commit, "minutos": round((time.time() - self.comeco) / 60), "nota": e["nota"],
+        dados = {"quando": dt.datetime.now().isoformat(timespec="minutes"), "sidera": commit, "minutos": round((time.time() - self.comeco) / 60), "nota": e["nota"], "fedora": e["fedora"],
                  "versoes": {n: v[n] for n in ("sidera", "constelacao", "musica") if n == "sidera" or n in nossos},
                  "desligadas": e["desligadas"], "extras": e["extras"], "compactar": e["compactar"], "receita": {k: v for k, v in e.items() if k != "nota"}}
-        return guardar_atual(dados)
+        return guardar_atual(dados, iso)
 
 
 def motivo(registro: Path) -> str:
@@ -617,13 +624,17 @@ def historico() -> list[dict]:
     return r
 
 
-def guardar_atual(dados: dict | None = None) -> dict:
+def iso_de(fedora: str) -> Path:
+    return ISO if fedora == PADRAO["fedora"] else SAIDA / f"Sidera-{fedora}-Andromeda.iso"
+
+
+def guardar_atual(dados: dict | None = None, iso: Path | None = None) -> dict:
     """Guarda a última ISO como geracao-N (no Btrfs, sem gastar espaço a mais). Se ela já está guardada, não repete."""
-    lista = historico()
-    if not ISO.is_file():
+    lista, iso = historico(), iso or ISO
+    if not iso.is_file():
         return {}
     soma = lambda a: (a.read_text().split() or [""])[0] if a.is_file() else ""  # noqa: E731
-    atual = soma(ISO.with_suffix(".iso.sha256"))
+    atual = soma(iso.with_suffix(".iso.sha256"))
     igual = next((g for g in lista if atual and soma(SAIDA / f"{g['arquivo']}.sha256") == atual), None)
     if igual:
         return igual
@@ -632,14 +643,14 @@ def guardar_atual(dados: dict | None = None) -> dict:
         n += 1
     novo = SAIDA / f"geracao-{n}.iso"
     tmp = novo.with_suffix(".parcial")
-    subprocess.run(["cp", "--reflink=auto", "--preserve=timestamps", ISO, tmp], check=True)
+    subprocess.run(["cp", "--reflink=auto", "--preserve=timestamps", iso, tmp], check=True)
     tmp.replace(novo)
     novo.with_name(f"{novo.name}.sha256").write_text(f"{atual}  {novo.name}\n")
-    pac = ISO.with_suffix(".pacotes.txt")
+    pac = iso.with_suffix(".pacotes.txt")
     if pac.is_file():
         shutil.copyfile(pac, novo.with_suffix(".pacotes.txt"))
-    fon = ISO.with_suffix(".fontes.txt")                       # de qual código-fonte saiu cada pacote
-    if fon.exists() and fon.stat().st_mtime >= ISO.stat().st_mtime - 60:      # não a de uma ISO anterior
+    fon = iso.with_suffix(".fontes.txt")                       # de qual código-fonte saiu cada pacote
+    if fon.exists() and fon.stat().st_mtime >= iso.stat().st_mtime - 60:      # não a de uma ISO anterior
         shutil.copyfile(fon, novo.with_suffix(".fontes.txt"))
     if dados:
         novo.with_suffix(".json").write_text(json.dumps(dados, indent=1, ensure_ascii=False) + "\n")
