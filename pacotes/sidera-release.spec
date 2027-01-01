@@ -31,7 +31,7 @@ L=%{buildroot}/usr/lib; E=%{buildroot}/etc
 install -d $L/rpm/macros.d $E %{buildroot}/usr/share/dnf/plugins %{buildroot}/usr/share/dnf5/libdnf.conf.d %{buildroot}/etc/issue.d %{buildroot}/etc/anaconda/profile.d
 echo "Sidera release 45 (%{codinome})" > $L/fedora-release
 echo "cpe:/o:edunasc:sidera:45" > $L/system-release-cpe
-printf '\\S\nKernel \\r on an \\m (\\l)\n\n' > $L/issue
+printf '\\S\nFedora Remix, sem suporte do Projeto Fedora. Fedora oficial: fedoraproject.org\nKernel \\r on an \\m (\\l)\n\n' > $L/issue
 printf '\\S\nKernel \\r on an \\m (\\l)\n' > $L/issue.net
 cat > $L/os-release <<'F'
 NAME="Sidera"
@@ -90,7 +90,20 @@ menu_auto_hide = True
 webui_web_engine = firefox
 F
 
+install -d %{buildroot}/usr/share/licenses/sidera-release
+cat > %{buildroot}/usr/share/licenses/sidera-release/AVISO-FEDORA-REMIX <<'F'
+O Sidera é um Fedora Remix: contém software do Fedora modificado e programas de fora dele. Não é fornecido, apoiado nem
+tem suporte do Projeto Fedora ou da Red Hat. O Fedora oficial, sem modificações, está em https://fedoraproject.org/
+
+Sidera is a Fedora Remix: it contains modified Fedora software and programs from elsewhere. It is not provided, endorsed
+or supported by the Fedora Project or Red Hat. Official, unmodified Fedora is available at https://fedoraproject.org/
+
+Fedora and Fedora Remix are trademarks or registered trademarks of Red Hat, Inc., or its subsidiaries in the United States
+and other countries.
+F
+
 %files
+%license /usr/share/licenses/sidera-release/AVISO-FEDORA-REMIX
 /etc/fedora-release
 /etc/redhat-release
 /etc/system-release

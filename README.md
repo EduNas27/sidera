@@ -17,6 +17,14 @@ No terminal: `sidera-iso pecas`, `ligar`, `desligar`, `mais`, `menos`, `conferir
 
 **Compactação:** *Menor* é a de sempre; *Rápida* termina antes e gera um arquivo maior, boa para testar.
 
+## Antes de publicar uma ISO
+O Sidera é um Fedora Remix. As [regras de marca do Fedora](https://docs.fedoraproject.org/en-US/legal/trademarks/) e as licenças livres pedem:
+
+1. Nenhum `fedora-logos`, `fedora-release` ou `fedora-release-notes` na lista de pacotes (`testes/instalado.sh` confere).
+2. O aviso de Fedora Remix, com o link do Fedora oficial, perto do download.
+3. O código-fonte de cada pacote publicado junto: `ferramentas/fontes.py saida/<nome>.fontes.txt`, depois `--conferir` e, para o que não tem link, `--baixar`. ISOs antigas não têm esse arquivo: gere de novo.
+4. Nada do RPM Fusion nem driver proprietário na imagem.
+
 ## Nuvem
 Destinos: OneDrive, Google Drive, Dropbox, pCloud, Box, MEGA, Nextcloud ou WebDAV, S3 (Cloudflare R2, AWS, Magalu…), Backblaze B2, servidor por SSH e pasta ou disco externo.
 
