@@ -638,6 +638,9 @@ def guardar_atual(dados: dict | None = None) -> dict:
     pac = ISO.with_suffix(".pacotes.txt")
     if pac.is_file():
         shutil.copyfile(pac, novo.with_suffix(".pacotes.txt"))
+    fon = ISO.with_suffix(".fontes.txt")                       # de qual código-fonte saiu cada pacote
+    if fon.exists() and fon.stat().st_mtime >= ISO.stat().st_mtime - 60:      # não a de uma ISO anterior
+        shutil.copyfile(fon, novo.with_suffix(".fontes.txt"))
     if dados:
         novo.with_suffix(".json").write_text(json.dumps(dados, indent=1, ensure_ascii=False) + "\n")
     return next(g for g in historico() if g["n"] == n)
@@ -684,3 +687,27 @@ def testar(n: int) -> tuple[bool, str]:
                       "-drive", f"file={a},media=cdrom,readonly=on,if=none,id=cd", "-device", "ide-cd,drive=cd", "-device", "virtio-vga,xres=1280,yres=800", "-display", "gtk",
                       "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "virtio-rng-pci", "-nic", "user,model=virtio-net-pci"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return True, "Máquina virtual aberta." if kvm else "Máquina virtual aberta. Sem a virtualização ligada na BIOS, leva uns 15 minutos para iniciar."
+
+
+def outro_pc(n: int, pasta: str | Path) -> tuple[bool, str]:
+    """Prepara uma pasta para testar a ISO em outro PC: a ISO, a soma, as máquinas virtuais prontas e o guia."""
+    a, onde = SAIDA / f"geracao-{n}.iso", Path(pasta).expanduser()
+    if not a.is_file():
+        return False, f"não há geração {n}"
+    if not onde.is_dir():
+        return False, f"a pasta não existe: {onde}"
+    alvo = onde / f"Sidera-teste-g{n}"
+    if shutil.disk_usage(onde).free < a.stat().st_size + 2**20:
+        return False, f"sem espaço em {onde}: a ISO tem {tamanho(a.stat().st_size)}"
+    alvo.mkdir(exist_ok=True)
+    nome = f"Sidera-g{n}.iso"
+    ok, out = rodar("cp", "--reflink=auto", a, alvo / f"{nome}.parcial")
+    if not ok:
+        (alvo / f"{nome}.parcial").unlink(missing_ok=True)
+        return False, out
+    (alvo / f"{nome}.parcial").replace(alvo / nome)
+    if (soma := a.with_name(f"{a.name}.sha256")).is_file():
+        (alvo / f"{nome}.sha256").write_text(f"{soma.read_text().split()[0]}  {nome}\n")
+    shutil.copyfile(RAIZ / "ferramentas/sidera-vm.sh", alvo / "sidera-vm.sh")
+    shutil.copyfile(RAIZ / "docs/testar-em-outro-pc.md", alvo / "LEIA.md")
+    return True, str(alvo)
