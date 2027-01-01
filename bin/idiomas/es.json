@@ -2960,7 +2960,7 @@
 "para baixar": "para descargar",
 "sem nota": "sin nota",
 "{0}\nO Fedora {1} já foi lançado.": "{0}\nFedora {1} ya se lanzó.",
-"(código não commitado ficou de fora: {0} arquivo{1})": "(el código sin commit quedó fuera: {0} archivo{1})",
+"(código não commitado ficou de fora: {0} arquivo(s))": "(el código sin commit quedó fuera: {0} archivo(s))",
 "(o Flatpak não aceita autoconfig).": "(Flatpak no acepta autoconfig).",
 "(sem programa)": "(sin programa)",
 "(teste, sem commit) {0}": "(prueba, sin commit) {0}",

@@ -225,8 +225,8 @@ def commit(msg: str) -> str:
         depois = _config_pendente()
         mudou = sorted(p for p, h in depois.items() if antes.get(p) != h)
         codigo = codigo_pendente()
-        fora = (f" (código não commitado ficou de fora: {len(codigo)} arquivo"
-                f"{'s' if len(codigo) > 1 else ''})") if codigo else ""
+        fora = (f" (código não commitado ficou de fora: {len(codigo)} arquivo(s))"
+                ) if codigo else ""
         if not mudou:
             return "nada mudou no repositório" + fora
         _git("add", "-A", "--", *mudou)

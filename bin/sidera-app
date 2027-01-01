@@ -4848,8 +4848,12 @@ class Janela(Adw.ApplicationWindow):
             r = Gtk.ListBoxRow()
             b = caixa(False, espaco=12, margin_top=8, margin_bottom=8, margin_start=6)
             b.append(Gtk.Image.new_from_icon_name(cls.ICONE))
-            b.append(rotulo(cls.CURTO or cls.TITULO))
+            nome = rotulo(cls.CURTO or cls.TITULO)
+            nome.set_wrap(False)
+            nome.set_ellipsize(Pango.EllipsizeMode.END)
+            b.append(nome)
             r.set_child(b)
+            r.set_tooltip_text(nome.get_text())
             r.chave = chave
             lista.append(r)
         titulos = {xs[0][0]: nome for nome, xs in MENU}
@@ -4871,10 +4875,12 @@ class Janela(Adw.ApplicationWindow):
         conteudo = Adw.ToolbarView()
         conteudo.add_top_bar(Adw.HeaderBar(title_widget=self.titulo))
         conteudo.set_content(self.stack)
+        # há línguas com nomes mais compridos: a lateral cresce até caber (com teto; o que passar ganha "…")
+        largura = min(260, max(190, lista.measure(Gtk.Orientation.HORIZONTAL, -1)[1] + 12))
         split = Adw.NavigationSplitView(
             sidebar=Adw.NavigationPage(child=lateral, title="Sidera"),
             content=Adw.NavigationPage(child=conteudo, title="Ajustes"),
-            min_sidebar_width=190, max_sidebar_width=210)
+            min_sidebar_width=largura, max_sidebar_width=max(210, largura))
         self.toasts.set_child(split)
         self.set_content(self.toasts)
 
