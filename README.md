@@ -191,17 +191,15 @@ Intel → `intel-media-driver` (RPM Fusion nonfree; troca o pacote em conflito s
 Para só saber onde um pacote existe, sem mudar nada: `./instalar.sh --procurar <pacote…>`.
 
 **Por pacotes (RPM), no Fedora 45:** os pacotes prontos estão no Release
-[Sidera 1.0.9](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.0.9), com o Constelação 0.2.0:
+[Sidera 1.1.0](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.0), em nove línguas, com o Constelação 0.3.0:
 
 ```sh
 mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
-curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.0.9/{SHA256SUMS,sidera-1.0.9-1.fc45.noarch.rpm,sidera-papeis-1.0.9-1.fc45.noarch.rpm,sidera-arte-vesper-1.0.9-1.fc45.noarch.rpm,constelacao-0.2.0-1.fc45.noarch.rpm}"
+curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.0/{SHA256SUMS,sidera-1.1.0-1.fc45.noarch.rpm,sidera-papeis-1.1.0-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.0-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
 sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
-sudo dnf install ./sidera-1.0.9-*.rpm ./sidera-papeis-*.rpm ./sidera-arte-vesper-*.rpm ./constelacao-*.rpm
+sudo dnf install ./sidera-1.1.0-*.rpm ./sidera-papeis-1.1.0-*.rpm ./sidera-arte-vesper-1.1.0-*.rpm ./constelacao-0.3.0-*.rpm
 ```
-
-O [Constelação 0.3.0](https://github.com/EduNas27/sidera/releases/tag/constelacao-v0.3.0), em nove línguas, tem um Release só dele: baixe o arquivo e rode `sudo dnf install ./constelacao-0.3.0-*.rpm`. Os pacotes do Sidera 1.0.9 ainda são só em português.
 
 Depois, escolha **Sidera** na tela de login. O que cada pacote traz, como
 atualizar e como gerar os seus: [O Sidera em pacotes](docs/pacotes-rpm.md).
@@ -439,6 +437,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 01/01/2027 | Pacotes RPM 1.1.0: nove línguas, Atualizações, Zen e estilos da página inicial, com o Constelação 0.3.0 | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.0); [instruções](docs/pacotes-rpm.md) | `sudo dnf downgrade` com os RPMs da 1.0.9 | — | — |
 | 01/01/2027 | Constelação 0.3.0 em RPM e Sidera Música 1.4.0 no `instalar-sidera.sh` (com a versão de terminal 1.3.0), os dois em nove línguas | [Constelação](https://github.com/EduNas27/sidera/releases/tag/constelacao-v0.3.0); [Sidera Música](https://github.com/EduNas27/sidera-music/releases/tag/v1.4.0) | `sudo dnf downgrade` com o RPM anterior | — | — |
 | 31/12/2026 | Mais línguas: francês, alemão, italiano, chinês simplificado, japonês e russo, em todos os programas. Os textos desenhados na tela da digital também passam a ser traduzidos | App → Sistema → Idioma; TUI → Idioma dos programas do Sidera | Escolher Português | — | — |
 | 31/12/2026 | Outras línguas: o resto dos textos do sistema em inglês e espanhol, com os três guias da Ajuda inteiros (no app e na TUI) e os avisos de cada ajuste. | App → Sistema → Idioma; TUI → Idioma dos programas do Sidera | Escolher Português | 057d6d5 | — |

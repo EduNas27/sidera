@@ -500,7 +500,7 @@ Vésper aparece ao abrir o terminal e no `Ctrl+L`; uma escolha já feita é mant
     parte="II")
 
 secao("9.2", "PARTE II · 9.2 · PACOTES RPM", "Pacotes RPM do Fedora", """
-Os pacotes instalam o Sidera como uma sessão da tela de login, sem clonar o repositório. Ficam no Release `sidera-v1.0.9` de
+Os pacotes instalam o Sidera como uma sessão da tela de login, sem clonar o repositório. Ficam no Release `sidera-v1.1.0` de
 `EduNas27/sidera`.
 
 | Pacote | O que traz | Precisa? |
@@ -515,14 +515,14 @@ Os pacotes instalam o Sidera como uma sessão da tela de login, sem clonar o rep
 ### Instalar no Fedora 45
 ```
 mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
-R=https://github.com/EduNas27/sidera/releases/download/sidera-v1.0.9
-curl -fL --remote-name-all "$R/{SHA256SUMS,sidera-1.0.9-1.fc45.noarch.rpm}" \\
-  "$R/sidera-{papeis,arte-vesper}-1.0.9-1.fc45.noarch.rpm" \\
-  "$R/constelacao-0.2.0-1.fc45.noarch.rpm"
+R=https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.0
+curl -fL --remote-name-all "$R/{SHA256SUMS,sidera-1.1.0-1.fc45.noarch.rpm}" \\
+  "$R/sidera-{papeis,arte-vesper}-1.1.0-1.fc45.noarch.rpm" \\
+  "$R/constelacao-0.3.0-1.fc45.noarch.rpm"
 sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck \\
   --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
-sudo dnf install ./sidera-1.0.9-*.rpm ./sidera-papeis-*.rpm \\
+sudo dnf install ./sidera-1.1.0-*.rpm ./sidera-papeis-*.rpm \\
   ./sidera-arte-vesper-*.rpm ./constelacao-*.rpm
 ```
 Saia da sessão e escolha **Sidera** no login. A conta é configurada na primeira entrada; o que existia vai para `~/backup-sidera-<data>`.
