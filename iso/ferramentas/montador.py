@@ -35,6 +35,8 @@ COMPACTAR = {"menor": "Menor (demora mais)", "rapida": "Rápida (arquivo maior, 
 TECLADOS = {"brus": ("Português ABNT2 e US Internacional", "br-abnt2", "br", "", "abnt2", "br,us", ",intl"), "br": ("Português ABNT2", "br-abnt2", "br", "", "abnt2", "br", ""),
             "us": ("Inglês dos EUA", "us", "us", "", "pc104", "us", ""), "intl": ("US Internacional", "us-acentos", "us", "intl", "pc104", "us", "intl"),
             "pt": ("Português de Portugal", "pt-latin1", "pt", "", "pc105", "pt", ""), "latam": ("Espanhol da América Latina", "la-latin1", "latam", "", "pc105", "latam", "")}
+if (_cargo := Path.home() / ".cargo/bin").is_dir() and str(_cargo) not in os.environ.get("PATH", "").split(":"):      # as licenças do Sidera Música TUI saem do cargo
+    os.environ["PATH"] = f"{os.environ.get('PATH', '/usr/bin')}:{_cargo}"
 PADRAO = {"desligadas": [], "extras": [], "compactar": "menor", "nota": "", "edicao": "Andrômeda", "papel": "", "teclado": "brus", "fuso": "America/Sao_Paulo",
           "pasta_pessoa": "", "pasta_sistema": "", "comandos": "", "destino": "", "fedora": "45", "fim": "2027-12-08"}      # fim: até quando o Fedora dessa versão tem suporte
 PAPEL_NA_ISO = "usr/share/sidera/imagens/Wallpapers/sidera.png"

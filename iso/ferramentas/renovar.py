@@ -28,6 +28,7 @@ TERRA = "https://repos.fyralabs.com/terra"
 BODHI = "https://bodhi.fedoraproject.org/releases/?state=current&rows_per_page=50"
 RECEITA = "https://forge.fedoraproject.org/releng/kiwi-descriptions"
 UNIDADE = "sidera-iso-renovar"
+NAO_MUDA_A_ISO = (".", ":!docs", ":!README*.md", ":!iso/*.md", ":!iso/testes", ":!iso/ferramentas/*.py", ":!iso/sidera-iso")      # commit só nisto não pede ISO nova
 ESSENCIAIS = ("sidera", "sidera-app", "sidera-tema", "sidera-boot", "sidera-release", "noctalia", "noctalia-greeter", "umbriel", "kernel-core", "greetd", "anaconda-core")
 
 
@@ -185,11 +186,11 @@ def procurar(e: dict | None = None) -> dict:
     antes, agora = d.get("versoes", {}), m.versoes()
     commits = []
     if d.get("sidera") and d["sidera"] != nosso["commit"]:
-        ok, lista = m.rodar("git", "log", "--no-merges", "--format=%s", f"{d['sidera']}..HEAD", cwd=m.SIDERA)
-        commits = lista.splitlines() if ok and lista else ["O código do Sidera mudou"]
+        ok, lista = m.rodar("git", "log", "--no-merges", "--format=%s", f"{d['sidera']}..HEAD", "--", *NAO_MUDA_A_ISO, cwd=m.SIDERA)
+        commits = lista.splitlines() if ok else ["O código do Sidera mudou"]
     versoes = [f"{nome} {antes[k]} → {agora[k]}" for k, nome in (("sidera", "Sidera"), ("constelacao", "Constelação"), ("musica", "Sidera Música")) if antes.get(k) and agora[k] and antes[k] != agora[k]]
     n = {"geracao": geracao, "base": e["fedora"], "fedora": fed, "pacotes": pacotes_novos(e["fedora"], tem), "sidera": commits, "versoes": versoes}
-    n["marca"] = marca([n["base"], n["pacotes"], nosso["commit"], agora])
+    n["marca"] = marca([n["base"], n["pacotes"], commits, agora])
     mudar(novo=n, buscou=time.time())
     return n
 
