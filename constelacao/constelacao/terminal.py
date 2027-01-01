@@ -43,13 +43,26 @@ def mistura(a, b, t):
 
 
 def limpo(s):
-    """Nome de processo pode trazer qualquer coisa: nada de controle nem de letra larga chega ao terminal."""
-    return "".join(ch if ch.isprintable() and unicodedata.east_asian_width(ch) not in "WF" and not unicodedata.combining(ch) else "?" for ch in str(s))
+    """Nome de processo pode trazer qualquer coisa: nada de controle nem de acento solto chega ao terminal."""
+    return "".join(ch if ch.isprintable() and not unicodedata.combining(ch) else "?" for ch in str(s))
+
+
+def larga(ch):
+    return unicodedata.east_asian_width(ch) in "WF"
+
+
+def larg(s):
+    """Colunas que o texto ocupa: as letras do chinês e do japonês valem duas."""
+    return len(s) if s.isascii() else sum(2 if larga(ch) else 1 for ch in s)
 
 
 def corta(s, w):
     s = limpo(tr(s))
-    return s if len(s) <= w else s[:max(0, w - 1)] + "…"
+    if larg(s) <= w:
+        return s
+    while s and larg(s) > max(0, w - 1):
+        s = s[:-1]
+    return s + "…"
 
 
 class Quadro:
@@ -62,14 +75,19 @@ class Quadro:
     def poe(self, x, y, s, cor=T, neg=False):
         s = tr(s)
         if 0 <= y < self.h:
-            for i, ch in enumerate(limpo(s)):
-                if 0 <= x + i < self.w and ch != " ":
-                    self.t[y][x + i] = (ch, cor, neg)
-        return x + len(s)
+            i = x
+            for ch in limpo(s):
+                q = 2 if larga(ch) else 1
+                if 0 <= i <= self.w - q and ch != " ":
+                    self.t[y][i] = (ch, cor, neg)
+                    if q == 2:
+                        self.t[y][i + 1] = ("", cor, neg)     # a outra metade da letra larga
+                i += q
+        return x + larg(s)
 
     def dir(self, x, y, s, cor=T, neg=False):
         s = tr(s)
-        self.poe(x - len(s) + 1, y, s, cor, neg)
+        self.poe(x - larg(s) + 1, y, s, cor, neg)
 
     def icone(self, x, y, nome, cor=A):
         if 0 <= y < self.h and 0 <= x < self.w:
@@ -122,11 +140,11 @@ class Quadro:
         for i, j, ch, k in ((0, 0, "╭", cor), (w - 1, 0, "╮", B), (0, h - 1, "╰", APAGADO), (w - 1, h - 1, "╯", APAGADO)):
             self.poe(x + i, y + j, ch, k)
         titulo, extra = corta(titulo, w - 9), tr(extra)
-        self.limpa(x + 2, y, len(titulo) + 5, 1)
+        self.limpa(x + 2, y, larg(titulo) + 5, 1)
         self.icone(x + 3, y, ic, cor)
         self.poe(x + 6, y, titulo, L, True)
-        if extra and len(titulo) + len(extra) + 12 < w:
-            self.limpa(x + w - len(extra) - 4, y, len(extra) + 2, 1)
+        if extra and larg(titulo) + larg(extra) + 12 < w:
+            self.limpa(x + w - larg(extra) - 4, y, larg(extra) + 2, 1)
             self.dir(x + w - 4, y, extra)
 
     def linha(self, x, y, w, a, b, ic=None, cor=D):
@@ -135,7 +153,7 @@ class Quadro:
             self.icone(x, y, ic, cor)
         x2 = x + (3 if ic else 0)
         self.poe(x2, y, corta(a, w - 3), D)
-        self.dir(x + w - 1, y, corta(b, w - len(a) - (4 if ic else 1)))
+        self.dir(x + w - 1, y, corta(b, w - larg(a) - (4 if ic else 1)))
 
     def grande(self, x, y, s, a, b):
         for k, ch in enumerate(s):
@@ -159,6 +177,8 @@ class Quadro:
                 if not c and (p := self.p.get((x, y))):
                     c = (chr(0x2800 + p[0]), p[1], False)
                 ch, cor, neg = c or (" ", None, False)
+                if ch and larga(ch) and not (x + 1 < self.w and (self.t[y][x + 1] or " ")[0] == "") or ch == "" and not (x and larga((self.t[y][x - 1] or " ")[0] or " ")):
+                    ch = " "                                  # letra larga cortada ao meio por outra coisa
                 est = (cor or (ant[0] if ant else T), self.f[y][x], neg if c else (ant[2] if ant else False))
                 if est != ant:
                     s.append(f"\x1b[{'1' if est[2] else '22'};38;2;{rgb(est[0])};48;2;{rgb(est[1])}m")
@@ -506,24 +526,24 @@ class Terminal:
         for k, id_, nome, ic in TELAS:
             on = id_ == self.tela
             nm = tr(nome) if q.w >= 70 else tr(nome)[:4]
-            w = len(nm) + 8
+            w = larg(nm) + 8
             if on:
                 q.pinta(x, 0, w, 1, L)
             q.icone(x + 1, 0, ic, NOITE if on else A)
             q.poe(x + 4, 0, nm, NOITE if on else L, on)
-            q.poe(x + 5 + len(nm), 0, k, "#3a55a8" if on else A, True)
+            q.poe(x + 5 + larg(nm), 0, k, "#3a55a8" if on else A, True)
             self.toques.append(((x, 0, x + w, 1), lambda t=id_: self.ir(t)))
             x += w + 1
         d = q.w - 2
         for t, ic, cor in ((time.strftime("%H:%M"), None, "#ffffff"), (n.taxa_txt(m.baixa), "wifi", C), (n.pct(m.bat) if m.bat is not None else None, "bat", C),
                            (n.perfil_nome(self.perfil) if self.perfil else None, "perfil", A)):
             t = tr(t)
-            if t is None or d - len(t) - 4 < x:
+            if t is None or d - larg(t) - 4 < x:
                 continue
             q.dir(d, 0, t, "#ffffff" if not ic else T, not ic)
             if ic:
-                q.icone(d - len(t) - 2, 0, ic, cor)
-            d -= len(t) + (5 if ic else 3)
+                q.icone(d - larg(t) - 2, 0, ic, cor)
+            d -= larg(t) + (5 if ic else 3)
 
     def rodape(self):
         q = self.q
@@ -539,12 +559,12 @@ class Terminal:
         x = 1
         for k, t in ks:
             k, t = tr(k), tr(t)
-            if x + len(k) + len(t) + 3 >= q.w:
+            if x + larg(k) + larg(t) + 3 >= q.w:
                 break
-            q.pinta(x, q.h - 1, len(k) + 2, 1, SELECAO)
+            q.pinta(x, q.h - 1, larg(k) + 2, 1, SELECAO)
             q.poe(x + 1, q.h - 1, k, "#ffffff", True)
-            q.poe(x + len(k) + 3, q.h - 1, t, D)
-            x += len(k) + len(t) + 6
+            q.poe(x + larg(k) + 3, q.h - 1, t, D)
+            x += larg(k) + larg(t) + 6
 
     def serie(self, f, teto=100):
         return [None if f(m) is None else 100 * f(m) / teto for m in self.ultimas]
@@ -803,8 +823,8 @@ class Terminal:
         for k, t, _ in reversed(hi.PERIODOS):
             on, t = k == self.periodo, tr(t)
             q.dir(x, 1, t, "#ffffff" if on else D, on)
-            self.toques.append(((x - len(t), 1, x + 1, 2), lambda k=k: (setattr(self, "periodo", k), setattr(self, "volta", 0), self.ler_historico())))
-            x -= len(t) + 3
+            self.toques.append(((x - larg(t), 1, x + 1, 2), lambda k=k: (setattr(self, "periodo", k), setattr(self, "volta", 0), self.ler_historico())))
+            x -= larg(t) + 3
         util = h - 2 - pe
         alt = max(3, util // 4)
         lw = w - 6
@@ -828,10 +848,10 @@ class Terminal:
             for quando, tipo, v, prog in av:
                 if {"calor": 2, "mem": 3, "bat": 4}[tipo] == col and alt > 3:
                     t = tr(hi.aviso_txt(tipo, v, prog)) + time.strftime(", %Hh%M", time.localtime(quando))
-                    x = min(3 + int((quando - a) / faixa / 2), w - len(t) - 5)
-                    if all(abs(x - z) > len(t) + 5 for z in ocup):
+                    x = min(3 + int((quando - a) / faixa / 2), w - larg(t) - 5)
+                    if all(abs(x - z) > larg(t) + 5 for z in ocup):
                         ocup.append(x)
-                        q.limpa(x - 1, y + 1, len(t) + 5, 1)
+                        q.limpa(x - 1, y + 1, larg(t) + 5, 1)
                         q.icone(x, y + 1, "fogo" if tipo == "calor" else "sino", O if tipo == "calor" else G)
                         q.poe(x + 3, y + 1, t, O if tipo == "calor" else G)
         yh = 2 + 4 * alt
@@ -843,7 +863,7 @@ class Terminal:
         if len(s) < 3:
             t = "Ainda não há o que mostrar deste período." if self.volta else "Estou começando a anotar agora."
             t = tr(t)
-            q.poe((w - len(t)) // 2, 2 + alt + alt // 2, t, T)
+            q.poe((w - larg(t)) // 2, 2 + alt + alt // 2, t, T)
         if pe:
             self.caixa_limites(0, h - 8 + 1, w)
 
@@ -995,22 +1015,28 @@ class Terminal:
             q.poe(x + 3, y + 1 + i, l)
 
     def caixa_ajuda(self):
-        self.caixa(min(74, self.q.w - 2), [f"{tr(k):<14}{tr(t)}" for k, t in AJUDA] + ["", "Qualquer tecla fecha."], "Ajuda")
+        self.caixa(min(74, self.q.w - 2), [tr(k) + " " * (14 - larg(tr(k))) + tr(t) for k, t in AJUDA] + ["", "Qualquer tecla fecha."], "Ajuda")
+
+
+_PEDACOS = re.compile(r"\s+|[\u2e80-\u9fff\uf900-\ufaff\uff00-\uff60]|[^\s\u2e80-\u9fff\uf900-\ufaff\uff00-\uff60]+")
 
 
 def quebra(t, w):
-    r, l = [], ""
-    for p in limpo(tr(t)).split():
-        while len(p) > w:                                  # caminho de arquivo sem espaço
-            r += [l] if l else []
-            r.append(p[:w])
-            l, p = "", p[w:]
-        if len(l) + len(p) + 1 > w and l:
+    """Linhas de até w colunas. Chinês e japonês não têm espaço: quebram entre as letras, sem pontuação no começo da linha."""
+    r, l, esp = [], "", ""
+    for p in _PEDACOS.findall(limpo(tr(t))):
+        if p.isspace():
+            esp = " "
+            continue
+        if l and larg(l + esp + p) > w and p not in "，。！？：；、）」』ー”":
             r.append(l)
-            l = p
-        else:
-            l = f"{l} {p}".strip()
+            l, esp = "", ""
+        l, esp = l + (esp if l else "") + p, ""
+        while larg(l) > w + 2:                             # caminho de arquivo sem espaço
+            r.append(l[:w])
+            l = l[w:]
     return r + ([l] if l else [])
+
 
 
 def abrir(tela="geral"):

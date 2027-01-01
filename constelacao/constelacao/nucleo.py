@@ -45,7 +45,9 @@ def num(v, casas=1) -> str:
     if v is None:
         return "—"
     t = f"{v:,.{casas}f}"
-    return t if lingua() == "en" else t.replace(",", "\0").replace(".", ",").replace("\0", ".")
+    if lingua() in ("en", "zh", "ja", "ko"):
+        return t
+    return t.replace(",", "\0").replace(".", ",").replace("\0", "\u00a0" if lingua() in ("fr", "ru") else ".")
 
 
 def bytes_txt(b) -> str:
