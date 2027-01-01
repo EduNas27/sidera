@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Roda o tema no Plymouth de verdade, numa tela virtual, e fotografa. Não mexe neste PC.
-#   ver-tema.sh <boot|shutdown|reboot|updates> <pasta das fotos> [segundos]     TEMA=sidera-estrela fotografa o da estrela
+#   ver-tema.sh <boot|shutdown|reboot|updates> <pasta das fotos> [segundos]     TEMA=sidera-estrela fotografa o da estrela; SENHA=1, a senha do disco
 set -euo pipefail
 aqui="$(cd "$(dirname "$0")/.." && pwd)"; modo=$1; saida="$(mkdir -p "$2"; cd "$2"; pwd)"; seg=${3:-5}; I=localhost/sidera-plymouth-teste:45
 tema="$(mktemp -d)"; trap 'rm -rf "$tema"' EXIT; cp "$aqui"/tema/* "$tema/"; chmod 755 "$tema"
@@ -13,5 +13,6 @@ Xvfb :9 -screen 0 1920x1080x24 -ac >/dev/null 2>&1 & sleep 1.5; export DISPLAY=:
 plymouthd --no-daemon --debug --debug-file=/s/$modo.log --mode=$modo --tty=/dev/pts/0 --kernel-command-line='rhgb quiet splash plymouth.ignore-serial-consoles' >/s/$modo.saida 2>&1 & sleep .7
 plymouth show-splash; t0=\$(date +%s%N)
 if [ $modo = updates ]; then ( for p in 5 13 31 38 64 73 93 100; do sleep 1; plymouth system-update --progress=\$p; done ) & fi
+[ -z '${SENHA:-}' ] || { sleep 1; plymouth ask-for-password --prompt='Senha do disco' >/dev/null & }
 n=0; while [ \$(( (\$(date +%s%N) - t0) / 1000000 )) -lt ${seg}000 ]; do import -window root -resize 50% /s/$modo-\$(printf %02d \$n)-\$(( (\$(date +%s%N) - t0) / 1000000 ))ms.png; n=\$((n+1)); sleep .15; done
 plymouth quit; sleep .3"
