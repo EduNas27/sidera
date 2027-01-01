@@ -27,7 +27,7 @@ for c, d in dics.items():
     for nome, linhas in n.hardware(n.Leitor().ler(), hi.Historico().picos_hoje()):
         for s in (nome, *(x for par in linhas for x in par)):
             t = lingua.tr(s)
-            if re.search(r"[ãõ]|ção|\b(não|uso|livres|ligado|desligado|nenhum|sem|com|sinal)\b", t) and not (c == "es" and re.search(r"\buso\b", t)):
+            if re.search(r"[ãõ]|ção|\b(não|uso|livres|ligado|desligado|nenhum|sem|com|sinal)\b", t) and not (c in ("es", "it") and re.search(r"\buso\b", t)):
                 faltam.setdefault(c, set()).add(s)
 for c, f in faltam.items():
     print(c, sorted(f))
