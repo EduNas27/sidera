@@ -1,0 +1,7 @@
+[Unit]
+Description=Sidera: procura atualizações e instala as que estão em Automática
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/busctl call --quiet --timeout=20min org.sidera.Atualizacoes1 /org/sidera/Atualizacoes1 org.sidera.Atualizacoes1 Automatico

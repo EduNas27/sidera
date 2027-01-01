@@ -1,0 +1,15 @@
+id = "sidera/atualizacoes"
+name = "Atualizações do Sidera"
+version = "1.0.0"
+plugin_api = 23
+author = "sidera"
+license = "MIT"
+icon = "download"
+description = "Quantas atualizações estão esperando. Some quando está tudo em dia."
+
+[[widget]]
+id = "icone"
+entry = "icone.luau"
+
+[widget.actions]
+left = "exec sidera-app --atualizacoes"

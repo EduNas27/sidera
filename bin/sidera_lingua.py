@@ -1,7 +1,7 @@
 """sidera_lingua — outras línguas nos programas do Sidera.
 
 O código continua escrito em português, e o texto em português é a chave. Quando a língua escolhida é
-outra, o texto é trocado na hora de ir para a tela; sem tradução, aparece em português.
+outra, o texto é trocado na hora de ir para a tela; sem tradução nela, aparece em inglês, e por fim em português.
 
 Dicionários: um JSON por língua em idiomas/, ao lado deste arquivo, ou em ~/.local/share/sidera/idiomas
 (vence o de fábrica). "_nome" é o nome da língua na lista. Língua nova = arquivo novo (pt.json não existe).
@@ -96,7 +96,7 @@ def usar(cod: str, extra: dict | None = None) -> None:
     _rotulos.clear()
     _achar.cache_clear()
     if cod != PADRAO:
-        for k, v in {**_ler(AQUI, cod), **(extra or {}), **_ler(MINHAS, cod)}.items():
+        for k, v in {**(_ler(AQUI, "en") if cod != "en" else {}), **_ler(AQUI, cod), **(extra or {}), **_ler(MINHAS, cod)}.items():
             if k.startswith("_"):
                 continue
             if re.search(r"\{\d\}", k):

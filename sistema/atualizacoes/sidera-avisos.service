@@ -1,0 +1,9 @@
+[Unit]
+Description=Sidera: avisa quando há atualizações
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/libexec/sidera/sidera_atualizacoes.py avisar
+Nice=10

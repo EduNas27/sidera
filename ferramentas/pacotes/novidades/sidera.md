@@ -2,6 +2,12 @@
 
 Frases curtas, para quem usa: aparecem em "Ver detalhes". Uma versão por bloco, a mais nova em cima.
 
+## 1.3.0 (2027-01-01)
+- Tela de Atualizações nova: Segurança, Sistema, Noctalia, Sidera e Aplicativos, cada uma Automática, Avisar ou Desligada.
+- Aviso com Instalar, Depois e Ver detalhes, e um ícone na barra com o número de atualizações.
+- O kernel e outras partes delicadas são baixados antes e entram quando você reiniciar. Nada reinicia sozinho.
+- Correções de segurança entram sozinhas de fábrica. Dá para mudar no app.
+
 ## 1.2.0 (2027-01-01)
 - O Sidera agora vem em partes: app, tema, tela de boot, papéis de parede e extras.
 - Os programas ficam na pasta do sistema: mover ou apagar arquivos seus não quebra mais o Sidera.

@@ -1,0 +1,14 @@
+[Unit]
+Description=Sidera: serviço de atualizações
+
+[Service]
+Type=dbus
+BusName=org.sidera.Atualizacoes1
+ExecStart=/usr/libexec/sidera/sidera-atualizador servico
+StateDirectory=sidera/atualizacoes
+RuntimeDirectory=sidera
+RuntimeDirectoryPreserve=yes
+Nice=5
+# nunca derrubar o dnf no meio de uma instalação
+KillMode=mixed
+TimeoutStopSec=30min

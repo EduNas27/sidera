@@ -30,10 +30,11 @@ Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escol
 | `/usr/lib/sidera` | Constelação, Galeria, Sidera Música e a biblioteca do login |
 | `/usr/share/sidera` | Padrões, imagens, guias e modelos |
 | `/usr/share/plymouth/themes/sidera` | Tela de boot |
+| `/var/lib/sidera/atualizacoes` | Escolhas e lista das atualizações do computador |
 | `~/.config`, `~/.local/state` | Escolhas de cada pessoa: a atualização não troca |
 | `~/.local/share/sidera/historico` | Histórico para desfazer |
 
-`/usr/share/sidera/bin` só tem links, para contas da 1.1.0 que ainda não entraram de novo na sessão. Sai na 1.3.
+`/usr/share/sidera/bin` só tem links, para contas da 1.1.0 que ainda não entraram de novo na sessão. Sai quando a 1.1.0 não estiver mais em uso.
 
 ## Gerar e provar
 
@@ -121,5 +122,7 @@ Em 01/01/2027, a 1.1.0 com o teste ampliado (as nove línguas): instalação nov
 No mesmo dia, a 1.2.0 em partes. Em contêiner: conta nova, atualização a partir da 1.1.0, passagem de uma pasta clonada, arquivos, licenças e remoção, com `provar.sh`. Em máquina virtual com disco cifrado e SELinux ativo: atualização de um Sidera 1.0.5 instalado pela ISO, entrada pela tela de login, tela de boot e idioma do login, sem mudar as escolhas da conta.
 
 ![Conta nova na sessão Sidera](prints/2026-12-25-rpm-conta-nova.webp)
+
+Ainda em 01/01/2027, a 1.3.0 com o serviço de atualizações: `provar.sh` sem falhas, e num contêiner com systemd, D-Bus e polkit de verdade, com pacotes reais do Fedora. Pacotes comuns entraram na hora; `mesa` e `wlroots` foram baixados e entraram ao reiniciar; só desligar não armou nada; uma conta comum, de fora, foi recusada.
 
 **Falta testar num PC de verdade:** entrar pela tela de login (inclusive se o cofre de senhas é criado sozinho), som, digital, bateria e o pacote `sidera-snapshots`.

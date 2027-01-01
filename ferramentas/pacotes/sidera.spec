@@ -53,6 +53,10 @@ Requires:       hicolor-icon-theme
 Requires:       libnotify
 Requires:       playerctl
 Requires:       polkit
+Requires:       dnf5
+Requires:       python3-libdnf5
+Requires:       python3-rpm
+Requires:       systemd
 Requires:       grim
 Requires:       rofi
 Requires:       kitty
@@ -62,6 +66,7 @@ Requires:       xdg-user-dirs
 Requires:       xdg-utils
 Recommends:     %{name}-tema = %{version}-%{release}
 Recommends:     %{name}-boot = %{version}-%{release}
+Recommends:     flatpak
 Recommends:     gpu-screen-recorder
 Recommends:     gstreamer1-plugin-libav
 Recommends:     (ffmpeg or ffmpeg-free)
@@ -168,6 +173,23 @@ sed -i 's|/usr/local/libexec/sidera-digital-root|%{prog}/sidera-digital-root|g' 
 install -Dm755 $D/sistema/sidera-digital-root $P/sidera-digital-root
 install -Dm644 $D/sistema/org.sidera.digital.policy %{buildroot}%{_datadir}/polkit-1/actions/org.sidera.digital.policy
 
+# atualizações: o serviço do sistema (com polkit), os temporizadores e o aviso na sessão
+A=$D/sistema/atualizacoes
+install -Dm755 $A/sidera-atualizador $P/sidera-atualizador
+install -Dm644 -t %{buildroot}%{_unitdir} $A/sidera-atualizador.service $A/sidera-atualizacoes.service $A/sidera-atualizacoes.timer $A/sidera-atualizacoes-reinicio.service
+install -Dm644 -t %{buildroot}%{_userunitdir} $A/sidera-avisos.service $A/sidera-avisos.timer $A/sidera-avisos-barra.service $A/sidera-avisos-barra.path
+install -Dm644 $A/org.sidera.Atualizacoes1.conf %{buildroot}%{_datadir}/dbus-1/system.d/org.sidera.Atualizacoes1.conf
+install -Dm644 $A/org.sidera.Atualizacoes1.service %{buildroot}%{_datadir}/dbus-1/system-services/org.sidera.Atualizacoes1.service
+install -Dm644 $A/org.sidera.atualizacoes.policy %{buildroot}%{_datadir}/polkit-1/actions/org.sidera.atualizacoes.policy
+install -Dm644 $A/org.sidera.atualizacoes.rules %{buildroot}%{_datadir}/polkit-1/rules.d/org.sidera.atualizacoes.rules
+rm -r $A
+# ligados de fábrica: quem decide o que acontece são as escolhas no app, não o systemctl
+install -d %{buildroot}%{_unitdir}/timers.target.wants %{buildroot}%{_unitdir}/multi-user.target.wants %{buildroot}%{_userunitdir}/graphical-session.target.wants
+ln -s ../sidera-atualizacoes.timer %{buildroot}%{_unitdir}/timers.target.wants/
+ln -s ../sidera-atualizacoes-reinicio.service %{buildroot}%{_unitdir}/multi-user.target.wants/
+ln -s ../sidera-avisos.timer ../sidera-avisos-barra.path %{buildroot}%{_userunitdir}/graphical-session.target.wants/
+install -d %{buildroot}%{_sharedstatedir}/sidera/atualizacoes
+
 # tela de boot: o tema já fica onde o Plymouth procura; quem aplica é o app (ou a ISO)
 cp -R iso/plymouth-sidera/tema %{buildroot}%{temas}/sidera
 install -Dm755 iso/plymouth-sidera/instalar-neste-pc.sh $P/tela-de-boot
@@ -197,6 +219,24 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/*.desktop
 [ -z "$(find %{buildroot} -type l -lname '/home/*')" ]
 # nem modelo, chave ou senha
 [ -z "$(find %{buildroot} -iname '*.gguf' -o -iname '*.env' -o -iname '*.key' -o -iname '*.pem')" ]
+
+%post app
+# num sistema ligado, começa já; numa instalação (ISO), começa no primeiro boot
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || :
+    systemctl start sidera-atualizacoes.timer sidera-atualizacoes-reinicio.service || :
+fi
+
+%preun app
+if [ $1 -eq 0 ] && [ -d /run/systemd/system ]; then
+    systemctl stop sidera-atualizacoes.timer || :
+fi
+
+%postun app
+if [ $1 -eq 0 ]; then
+    rm -rf %{_sharedstatedir}/sidera/atualizacoes
+    rmdir %{_sharedstatedir}/sidera 2>/dev/null || :
+fi
 
 %post tema
 %udev_hwdb_update
@@ -232,6 +272,18 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/*.desktop
 %{dados}/sincronizar.sh
 %{_datadir}/applications/sidera*.desktop
 %{_datadir}/polkit-1/actions/org.sidera.digital.policy
+%{_datadir}/polkit-1/actions/org.sidera.atualizacoes.policy
+%{_datadir}/polkit-1/rules.d/org.sidera.atualizacoes.rules
+%{_datadir}/dbus-1/system.d/org.sidera.Atualizacoes1.conf
+%{_datadir}/dbus-1/system-services/org.sidera.Atualizacoes1.service
+%{_unitdir}/sidera-atualizador.service
+%{_unitdir}/sidera-atualizacoes*
+%{_unitdir}/timers.target.wants/sidera-atualizacoes.timer
+%{_unitdir}/multi-user.target.wants/sidera-atualizacoes-reinicio.service
+%{_userunitdir}/sidera-avisos*
+%{_userunitdir}/graphical-session.target.wants/sidera-avisos*
+%dir %{_sharedstatedir}/sidera
+%dir %{_sharedstatedir}/sidera/atualizacoes
 
 %files tema
 %license %{_licensedir}/sidera-tema/LICENSE

@@ -1,0 +1,12 @@
+# Sidera — ícone de atualizações na barra. Some quando está tudo em dia. Liga e desliga em app Sidera → Atualizações.
+[plugins]
+enabled = ["sidera/atualizacoes"]
+
+[[plugins.source]]
+name     = "sidera"
+kind     = "path"
+location = "/usr/share/sidera/sistema/noctalia"
+enabled  = true
+
+[widget.sidera_atualizacoes]
+type = "sidera/atualizacoes:icone"

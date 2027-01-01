@@ -1,13 +1,14 @@
-"""Atualizações do sistema: pacotes do Fedora (dnf), apps Flatpak, firmware e a versão nova do Fedora.
+"""Atualizações: segurança, sistema, Noctalia, Sidera e aplicativos do Flathub, cada uma Automática, Avisar ou Desligada.
 
-Procurar não pede senha e não muda nada. Instalar passa pelo pkexec e roda num serviço do systemd, fora do app: fechar a janela no meio não
-interrompe o dnf. Os dois modos são os do Fedora: baixar e instalar ao reiniciar (o mais seguro) ou instalar com o sistema em uso.
-O firmware só é mostrado; quem quiser instala pelo fwupd, que pergunta antes.
+Quem procura e instala os pacotes é o serviço do sistema (sidera-atualizador, pelo D-Bus); o polkit decide quem pode. Aqui, nada roda como
+administrador: só se lê o que o serviço achou, se pede e se mostra. Os apps do Flathub são da própria pessoa e não passam pelo serviço.
 
-Uso: sidera_atualizacoes.py procurar | avisar      (avisar = o que o temporizador chama)
+Uso: sidera_atualizacoes.py procurar | avisar | barra
+       avisar = o que o temporizador da sessão chama    barra = só refaz o número do ícone da barra
 """
 import concurrent.futures as cf
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -15,67 +16,136 @@ import shutil
 import subprocess
 import sys
 import time
-import tomllib
 import urllib.request
 from pathlib import Path
 
 import sidera_comum as sc
 import sidera_papeis_vivo as spv
 
-CONF = sc.CFG / "sidera" / "atualizacoes.conf"
-GUARDADO = sc.CACHE / "atualizacoes.json"
-REGISTRO = Path("/run/sidera-atualizar.log")                  # o serviço escreve; todos leem
+NOME, OBJETO = "org.sidera.Atualizacoes1", "/org/sidera/Atualizacoes1"
+_PROVA = os.environ.get("SIDERA_ATUALIZADOR_PROVA", "")         # provas: o serviço de mentira, no barramento da sessão
+ESTADO = Path(_PROVA or "/var/lib/sidera/atualizacoes")
+CONF = sc.CFG / "sidera" / "atualizacoes.conf"                  # as escolhas desta pessoa
+AVISOS = sc.DADOS_USUARIO / "sidera" / "avisos-atualizacoes.json"      # o que já foi mostrado hoje
+APPS = sc.CACHE / "atualizacoes-apps.json"
+BARRA = sc.CACHE / "atualizacoes-barra.json"                    # o que o ícone da barra lê
 REGISTRO_APPS = sc.CACHE / "atualizar-apps.log"
-ESTADO_DNF = Path("/usr/lib/sysimage/libdnf5/offline/offline-transaction-state.toml")
 BODHI = "https://bodhi.fedoraproject.org/releases/?state=current&rows_per_page=100"
-UNIDADE = "sidera-atualizacoes"                               # o aviso (da pessoa)
-SERVICO = "sidera-atualizar"                                  # a instalação (do sistema)
-FIM = "SIDERA-FIM"
-FABRICA = {"AVISO": "nunca", "SO_SEG": "0", "MODO": "reiniciar"}
-AVISOS = {"nunca": "Nunca", "dia": "Todo dia", "semana": "Toda semana"}
-MODOS = {"reiniciar": "Ao reiniciar (mais seguro)", "agora": "Agora, com o sistema em uso"}
-GRUPOS = {"seguranca": "Segurança", "area": "Área de trabalho do Sidera", "nucleo": "Núcleo e drivers", "resto": "Programas e bibliotecas"}
+PLUGIN, FONTE_PLUGIN = "sidera/atualizacoes", "sidera"
+WIDGET = "sidera_atualizacoes"
+
+ESCOLHAS = [("automatica", "Automática"), ("avisar", "Avisar"), ("desligada", "Desligada")]
+LINHAS = {"seguranca": ("Segurança", "Correções urgentes do Fedora"),
+          "sistema": ("Sistema", "Pacotes e kernel do Fedora"),
+          "noctalia": ("Noctalia", "Barra, painéis e menus, já testados no Sidera"),
+          "sidera": ("Sidera", "Temas, apps e novidades do projeto"),
+          "apps": ("Aplicativos", "Programas instalados pelo Flathub")}
+DO_SERVICO = ("seguranca", "sistema", "noctalia", "sidera")
+FABRICA = {"SEGURANCA": "automatica", "SISTEMA": "avisar", "NOCTALIA": "avisar", "SIDERA": "avisar", "APPS": "avisar", "PONTO": "1", "ICONE": "1", "VESPER": "0"}
+DA_PESSOA = ("APPS", "ICONE", "VESPER")
+ESPERA_APPS = 6 * 3600
 GRAVIDADE = {"Critical": (4, "crítica"), "Important": (3, "importante"), "Moderate": (2, "moderada"), "Low": (1, "baixa")}
-_AREA = re.compile(r"(umbriel|noctalia|luciole|kitty|rofi|sidera|constelacao|starship|fastfetch|gpu-screen-recorder|gtk4|libadwaita|xdg-desktop-portal)")
-_NUCLEO = re.compile(r"(kernel|mesa|linux-firmware|systemd|glibc|libdrm|dracut|grub2|microcode_ctl|plymouth|NetworkManager|pipewire|bluez)")
 
 
-def tem_dnf() -> bool:
-    return shutil.which("dnf5") is not None
+def tem_servico() -> bool:
+    return bool(_PROVA) or Path(f"/usr/share/dbus-1/system-services/{NOME}.service").exists()
 
 
-# ================================================================ opções
+# ================================================================ conversa com o serviço
+ERROS = {
+    "sem_internet": "Sem internet, ou o servidor não respondeu. Confira a rede e tente de novo.",
+    "espaco": "Falta espaço no disco: libere pelo menos {0} e tente de novo.",
+    "espaco_boot": "Falta espaço na área de boot para o kernel novo ({0}). Nada foi mudado.",
+    "bateria": "A bateria está abaixo de {0}%. Ligue o carregador e tente de novo.",
+    "ocupado": "Outra atualização está em andamento. Espere ela terminar e tente de novo.",
+    "conflito": "Os pacotes novos não combinam entre si agora. Costuma se resolver sozinho em um ou dois dias. Nada foi mudado.",
+    "chave": "A assinatura de um pacote não confere, então nada foi instalado. Tente mais tarde.",
+    "sem_permissao": "Sem a autorização, nada foi feito.",
+    "sem_lista": "Procure as atualizações primeiro.",
+    "versao_pronta": "O Fedora novo já está baixado. Reinicie para instalar, ou descarte, antes de atualizar o resto.",
+    "ao_reiniciar": "A última atualização não entrou ao reiniciar. O sistema continua como estava. Tente de novo.",
+    "nada": "Não há nada para instalar.",
+    "sem_servico": "O serviço de atualizações do Sidera não respondeu. Reinicie o computador e tente de novo.",
+    "outro": "A atualização não terminou. Tente de novo.",
+}
+
+
+def texto_erro(f: dict) -> str:
+    """A mensagem para a pessoa. O detalhe do dnf, em inglês, só aparece quando não há explicação melhor."""
+    c, d = f.get("codigo", "outro"), f.get("detalhe", "")
+    if c in ("espaco", "espaco_boot"):
+        d = tamanho(int(d)) if d.isdigit() else "1 GB"
+    m = sc.sl.tr(ERROS.get(c, ERROS["outro"])).replace("{0}", d)
+    return m + (f"\n{d.splitlines()[-1][:200]}" if c == "outro" and d else "")
+
+
+def servico(metodo: str, assinatura: str = "", *args) -> dict:
+    """Chama o serviço e espera. Devolve a resposta; erro vem em {"falha": {...}}."""
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio, GLib
+    try:
+        con = Gio.bus_get_sync(Gio.BusType.SESSION if _PROVA else Gio.BusType.SYSTEM, None)
+        r = con.call_sync(NOME, OBJETO, NOME, metodo, GLib.Variant(f"({assinatura})", args) if assinatura else None, None,
+                          Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION, 2**31 - 1, None)
+        return json.loads(r.unpack()[0])
+    except GLib.Error as e:
+        return {"falha": {"codigo": "sem_servico", "detalhe": e.message}}
+
+
+def ouvir(ao_mudar):
+    """Chama ao_mudar({"fase", "parte", "texto"}) a cada novidade do serviço. Devolve a função que para de ouvir."""
+    from gi.repository import Gio
+    con = Gio.bus_get_sync(Gio.BusType.SESSION if _PROVA else Gio.BusType.SYSTEM, None)
+    n = con.signal_subscribe(NOME, NOME, "Mudou", OBJETO, None, 0, lambda *a: ao_mudar(json.loads(a[5].unpack()[0])))
+    return lambda: con.signal_unsubscribe(n)
+
+
+def _arq(nome: str, vazio):
+    return _json(sc._ler(ESTADO / nome), vazio)
+
+
+# ================================================================ escolhas
 def conf() -> dict:
-    d = sc._ler_conf(CONF)
-    c = {k: d.get(k, v) for k, v in FABRICA.items()}
-    c["AVISO"] = c["AVISO"] if c["AVISO"] in AVISOS else FABRICA["AVISO"]
-    c["MODO"] = c["MODO"] if c["MODO"] in MODOS else FABRICA["MODO"]
+    d, s = sc._ler_conf(CONF), _arq("config.json", {})
+    c = dict(FABRICA)
+    for k in DA_PESSOA:
+        c[k] = d.get(k, c[k])
+    for k in DO_SERVICO:
+        c[k.upper()] = s.get(k, c[k.upper()])
+    c["PONTO"] = "1" if s.get("ponto", True) else "0"
+    for k in LINHAS:
+        if c[k.upper()] not in dict(ESCOLHAS):
+            c[k.upper()] = FABRICA[k.upper()]
     return c
 
 
 def aplicar(**novo) -> sc.Resultado:
-    c = conf() | novo
-    CONF.parent.mkdir(parents=True, exist_ok=True)
-    CONF.write_text("# Sidera: atualizações (app Sidera → Atualizações)\n" + "".join(f'{k}="{c[k]}"\n' for k in FABRICA))
-    if c["AVISO"] == "nunca":
-        for n in (f"{UNIDADE}.timer", f"{UNIDADE}.service"):
-            spv.unidade(n, None)
-        return True, "Atualizações configuradas."
-    quando = {"dia": "daily", "semana": "weekly"}[c["AVISO"]]
-    ok, out = spv.unidade(f"{UNIDADE}.service", "[Unit]\nDescription=Sidera: procura atualizações e avisa\nAfter=graphical-session.target\n\n[Service]\nType=oneshot\n"
-                          f"ExecStart={spv.programa('sidera_atualizacoes.py', 'avisar')}\nNice=10\n", ligar=False)
-    if ok:
-        arq = spv.UNIDADES / f"{UNIDADE}.timer"
-        texto = (f"[Unit]\nDescription=Sidera: quando procurar atualizações\n\n[Timer]\nOnCalendar={quando}\nPersistent=true\nRandomizedDelaySec=20min\n"
-                 "\n[Install]\nWantedBy=timers.target\n")
-        mudou = arq.exists() and arq.read_text() != texto
-        ok, out = spv.unidade(arq.name, texto)
-        if ok and mudou and not spv._TESTE:
-            ok, out = sc.run("systemctl", "--user", "restart", arq.name)
-    return (True, "Atualizações configuradas.") if ok else (False, out)
+    antes = conf()
+    muda = {k: v for k, v in novo.items() if k in FABRICA and v != antes[k]}
+    doservico = {k.lower(): (v == "1" if k == "PONTO" else v) for k, v in muda.items() if k not in DA_PESSOA}
+    if doservico:
+        r = servico("Configurar", "s", json.dumps(doservico))
+        if "falha" in r:
+            return False, texto_erro(r["falha"])
+    if any(k in DA_PESSOA for k in muda):
+        c = antes | muda
+        CONF.parent.mkdir(parents=True, exist_ok=True)
+        CONF.write_text("# Sidera: atualizações, escolhas desta pessoa (app Sidera → Atualizações)\n" + "".join(f'{k}="{c[k]}"\n' for k in DA_PESSOA))
+    if "ICONE" in muda and not spv._TESTE:
+        ok, out = icone_na_barra(muda["ICONE"] == "1")
+        if not ok:
+            return False, out
+    barra()
+    return True, "Atualizações configuradas."
 
 
-# ================================================================ procurar
+def ponto_pode() -> bool:
+    """Dá para criar o ponto de restauração neste computador? (pacote sidera-snapshots, com o snapper já configurado)"""
+    return bool(servico("Estado").get("ponto_pode")) if tem_servico() else False
+
+
+# ================================================================ o que há de novo
 def _saida(*cmd: str, tempo: int = 180) -> tuple[bool, str, str]:
     """Separa a resposta do que o programa comenta, senão o JSON não abre."""
     try:
@@ -84,47 +154,11 @@ def _saida(*cmd: str, tempo: int = 180) -> tuple[bool, str, str]:
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, "", str(e)
 
-
 def _json(texto: str, vazio):
     try:
         return json.loads(texto)
     except ValueError:
         return vazio
-
-
-def _pacotes(renovar: bool) -> dict:
-    """{"itens": [...], "erro": ""}: um item por projeto (ImageMagick e ImageMagick-libs são um só)."""
-    # -y: numa conta comum, o dnf só lê um índice assinado depois de aceitar a chave (que veio no pacote do repositório)
-    ok, out, err = _saida("dnf", "-y", *(["--refresh"] if renovar else []), "repoquery", "--upgrades", "--queryformat",
-                          "%{name}|%{arch}|%{evr}|%{downloadsize}|%{repoid}|%{source_name}|%{summary}\\n", tempo=400)
-    if not ok:
-        return {"itens": [], "erro": (err.splitlines() or ["o dnf não respondeu"])[-1]}
-    novos = [x.split("|", 6) for x in out.splitlines() if x.count("|") >= 6]
-    if not novos:
-        return {"itens": [], "erro": ""}
-    tenho: dict = {}
-    for x in _saida("rpm", "-qa", "--qf", "%{name}|%{arch}|%{evr}\n")[1].splitlines():
-        n, a, v = x.split("|")
-        tenho[(n, a)] = v
-    avisos: dict = {}
-    for a in _json(_saida("dnf", "-C", "advisory", "list", "--updates", "--json")[1], []):
-        avisos.setdefault(a["nevra"], []).append(a)
-    itens: dict = {}
-    for n, a, v, tam, repo, fonte, resumo in novos:
-        i = itens.setdefault(fonte or n, {"nome": fonte or n, "pacotes": [], "tamanho": 0, "avisos": [], "peso": 0, "seguranca": False, "repo": repo, "resumo": resumo})
-        i["pacotes"].append({"nome": n, "de": tenho.get((n, a), ""), "para": v})
-        i["tamanho"] += int(tam or 0)
-        if n == i["nome"]:
-            i["resumo"] = resumo
-        for av in avisos.get(f"{n}-{v}.{a}", []):
-            if av["name"] not in i["avisos"]:
-                i["avisos"].append(av["name"])
-            if av["type"] == "security":
-                i["seguranca"], i["peso"] = True, max(i["peso"], GRAVIDADE.get(av["severity"], (0, ""))[0])
-    for i in itens.values():
-        i["grupo"] = "seguranca" if i["seguranca"] else "area" if _AREA.match(i["nome"]) else "nucleo" if _NUCLEO.match(i["nome"]) else "resto"
-    return {"itens": sorted(itens.values(), key=lambda i: (-i["peso"], i["nome"].lower())), "erro": ""}
-
 
 def _apps() -> list[dict]:
     if not shutil.which("flatpak"):
@@ -137,6 +171,15 @@ def _apps() -> list[dict]:
     return r
 
 
+def _ver_apps(renovar: bool) -> dict:
+    d = _json(sc._ler(APPS), {"quando": 0, "apps": []})
+    if renovar or time.time() - d["quando"] > ESPERA_APPS:
+        d = {"quando": time.time(), "apps": _apps()}
+        APPS.parent.mkdir(parents=True, exist_ok=True)
+        APPS.write_text(json.dumps(d, ensure_ascii=False))
+    return d
+
+
 def _firmware() -> list[dict]:
     if not shutil.which("fwupdmgr"):
         return []
@@ -144,84 +187,88 @@ def _firmware() -> list[dict]:
     return [{"nome": x.get("Name", "?"), "de": x.get("Version", ""), "para": x["Releases"][0].get("Version", ""),
              "urgente": x["Releases"][0].get("Urgency") in ("high", "critical")} for x in d.get("Devices", []) if x.get("Releases")]
 
-
 def versao_atual() -> int:
     m = re.search(r'^VERSION_ID="?(\d+)', sc._ler("/etc/os-release"), re.M)
     return int(m[1]) if m and re.search(r"^ID=\"?fedora", sc._ler("/etc/os-release"), re.M) else 0
 
 
-def _fedora() -> dict:
-    """Até quando esta versão recebe atualizações e qual a próxima já lançada, do calendário do próprio Fedora."""
-    eu, r = versao_atual(), {"atual": versao_atual(), "ate": "", "nova": 0}
-    if not eu:
-        return r
+def suporte() -> str:
+    """Até quando esta versão do Fedora recebe atualizações, do calendário do próprio Fedora ("" = não deu para saber)."""
     try:
         with urllib.request.urlopen(BODHI, timeout=20) as f:
-            todas = [x for x in json.load(f)["releases"] if x.get("id_prefix") == "FEDORA" and str(x.get("version", "")).isdigit()]
-    except (OSError, ValueError, KeyError):                     # sem resposta: vale o que já se sabia desta versão
-        velho = _json(sc._ler(GUARDADO), {}).get("fedora", {})
-        return velho if velho.get("atual") == eu else r
-    r["ate"] = next((x.get("eol") or "" for x in todas if int(x["version"]) == eu), "")
-    r["nova"] = min((int(x["version"]) for x in todas if int(x["version"]) > eu), default=0)       # uma versão por vez
-    return r
+            return next((x.get("eol") or "" for x in json.load(f)["releases"] if x.get("id_prefix") == "FEDORA" and x.get("version") == str(versao_atual())), "")
+    except (OSError, ValueError, KeyError):
+        return ""
 
 
-def _reinicio() -> bool:
-    d = _json(_saida("dnf", "-C", "needs-restarting", "--json")[1], [])
-    return any(x.get("reboot_required") for x in d if isinstance(x, dict))
-
-
-def procurar(renovar: bool = True) -> dict:
-    """Consulta tudo e guarda. Só o primeiro dnf usa a rede: os outros leem o que ele baixou."""
-    if not tem_dnf():
-        return {"erro": "Esta parte usa o dnf do Fedora, e ele não está neste sistema."}
-    with cf.ThreadPoolExecutor(5) as p:
-        t = {"p": p.submit(_pacotes, renovar), "apps": p.submit(_apps), "firmware": p.submit(_firmware), "fedora": p.submit(_fedora), "reinicio": p.submit(_reinicio)}
-    pac = t["p"].result()
-    d = {"quando": time.time(), "itens": pac["itens"], "erro": pac["erro"]} | {k: t[k].result() for k in ("apps", "firmware", "fedora", "reinicio")}
-    if not d["erro"]:
-        GUARDADO.parent.mkdir(parents=True, exist_ok=True)
-        novo = GUARDADO.with_suffix(".novo")
-        novo.write_text(json.dumps(d, ensure_ascii=False))
-        novo.replace(GUARDADO)
+def _montar(apps: list[dict]) -> dict:
+    """Junta o que o serviço guardou com os apps da pessoa. "novas" não conta o que já foi baixado e só espera reiniciar."""
+    l = _arq("lista.json", None) or {"quando": 0, "itens": [], "fedora_novo": 0, "reinicio": False, "espera_ok": []}
+    u = _arq("ultimo.json", None)
+    d = l | {"apps": apps, "ultimo": u, "conf": conf()}
+    d["novas"] = {k: [i for i in l["itens"] if i["linha"] == k and not i.get("baixado")] for k in DO_SERVICO} | {"apps": apps}
+    d["baixadas"] = [i for i in l["itens"] if i.get("baixado")]
     return d
 
 
 def guardado() -> dict | None:
-    """O que a última procura achou. Se o rpm mudou depois dela, não serve mais."""
-    try:
-        d = json.loads(GUARDADO.read_text())
-        if max(p.stat().st_mtime for p in Path("/usr/lib/sysimage/rpm").glob("rpmdb.sqlite*")) > d["quando"] + 1:
-            return None
-        return d
-    except (OSError, ValueError, KeyError):
-        return None
+    return _montar(_ver_apps(False)["apps"] if APPS.exists() else []) if _arq("lista.json", None) else None
+
+
+def procurar() -> dict:
+    """Procura tudo de novo, nas duas partes ao mesmo tempo."""
+    with cf.ThreadPoolExecutor(2) as p:
+        s, a = p.submit(servico, "Procurar", "b", True), p.submit(_ver_apps, True)
+    d = _montar(a.result()["apps"])
+    if "falha" in s.result():
+        d["erro"] = texto_erro(s.result()["falha"])
+    barra(d)
+    return d
+
+
+def ativas(d: dict) -> list[str]:
+    """As linhas com novidade que entram no "Instalar tudo" e nos avisos."""
+    return [k for k in LINHAS if d["conf"][k.upper()] != "desligada" and d["novas"][k]]
+
+
+def total(d: dict) -> int:
+    return sum(len(d["novas"][k]) for k in ativas(d))
 
 
 def tamanho(b: float) -> str:
     return sc.sl.decimal(f"{b / 1e9:.1f} GB") if b >= 1e9 else f"{b / 1e6:.0f} MB" if b >= 1e6 else f"{max(1, b / 1e3):.0f} KB"
 
-
 def _s(n: int, um: str, muitos: str) -> str:
     return f"{n} {um if n == 1 else muitos}"
-
-
-def resumo(d: dict) -> tuple[str, str]:
-    """(título, detalhe) do topo da tela."""
-    if d.get("erro"):
-        return "Não consegui procurar", d["erro"]
-    n, seg = len(d["itens"]), sum(i["seguranca"] for i in d["itens"])
-    if not n and not d["apps"]:
-        return "Tudo em dia", "Nenhuma atualização do Fedora nem dos apps Flatpak."
-    partes = [tamanho(sum(i["tamanho"] for i in d["itens"])) + " para baixar"] if n else []
-    partes += [_s(seg, "corrige falha de segurança", "corrigem falhas de segurança")] if seg else []
-    partes += [_s(len(d["apps"]), "app Flatpak", "apps Flatpak")] if d["apps"] and n else []
-    return (_s(n, "atualização do Fedora", "atualizações do Fedora") if n else _s(len(d["apps"]), "app Flatpak para atualizar", "apps Flatpak para atualizar")), " · ".join(partes)
 
 
 def quando(t: float) -> str:
     d, h = dt.datetime.fromtimestamp(t), dt.datetime.now()
     return f"hoje às {d:%H:%M}" if d.date() == h.date() else f"ontem às {d:%H:%M}" if (h.date() - d.date()).days == 1 else f"em {d:%d/%m às %H:%M}"
+
+
+def faz(t: float) -> str:
+    """há quanto tempo foi a última busca"""
+    m = int((time.time() - t) / 60)
+    return ("Última busca agora há pouco." if m < 2 else f"Última busca há {m} minutos." if m < 60 else "Última busca há 1 hora." if m < 120
+            else f"Última busca há {m // 60} horas." if m < 1440 else f"Última busca {quando(t)}.")
+
+
+def frase(d: dict) -> str:
+    """A linha embaixo do título."""
+    n = total(d)
+    if not d["quando"]:
+        return "Ainda não procurei neste computador."
+    return (f"{n} novidades esperando por você." if n > 1 else "1 novidade esperando por você." if n else "Falta só reiniciar." if d["baixadas"] else "Tudo em dia.") + " " + faz(d["quando"])
+
+
+def conta(d: dict, k: str) -> str:
+    n = len(d["novas"][k])
+    if d["conf"][k.upper()] == "desligada":
+        return ""
+    if not n and k != "apps" and any(i["linha"] == k for i in d["baixadas"]):
+        return "Falta reiniciar"
+    return f"{n} novas" if n > 1 else "1 nova" if n else "Em dia"
 
 
 def versoes(i: dict) -> str:
@@ -230,10 +277,8 @@ def versoes(i: dict) -> str:
     mais = f" · {len(i['pacotes'])} pacotes" if len(i["pacotes"]) > 1 else ""
     return (f"{curta(p['de'])} → {curta(p['para'])}" if p["de"] else curta(p["para"])) + mais
 
-
 def gravidade(i: dict) -> str:
     return next((n for p, n in GRAVIDADE.values() if p == i["peso"]), "sem nota") if i["seguranca"] else ""
-
 
 def _novidades(i: dict) -> str:
     """Os resumos do Sidera, em português, só das versões depois da instalada. Não usa a data: duas podem sair no mesmo dia."""
@@ -250,7 +295,6 @@ def _novidades(i: dict) -> str:
             r.append("• " + l[2:])
     return "\n".join(r)
 
-
 def notas(i: dict) -> str:
     """O que mudou, escrito por quem fez o pacote (em inglês, como o Fedora publica); o que é do Sidera vem em português."""
     if i["repo"].startswith("sidera") and (n := _novidades(i)):
@@ -260,7 +304,6 @@ def notas(i: dict) -> str:
         for x in _json(_saida("dnf", "-C", "advisory", "info", a, "--json")[1], []):
             r.append((x.get("Description") or x.get("Title", "")).strip()[:3000])
     return "\n\n".join(filter(None, r)) or "O Fedora não publicou notas para esta atualização."
-
 
 def historico(n: int = 10) -> list[dict]:
     """As últimas vezes em que o dnf atualizou algo."""
@@ -274,77 +317,50 @@ def historico(n: int = 10) -> list[dict]:
 
 # ================================================================ instalar
 def preparado() -> int:
-    """Versão do Fedora de uma atualização já baixada, esperando reiniciar (0 = nenhuma). Só conta o que veio do dnf: a loja guarda as dela no mesmo lugar."""
-    try:
-        e = tomllib.loads(ESTADO_DNF.read_text())["offline-transaction-state"]
-        return int(e["target_releasever"]) if e["status"] in ("download-complete", "ready") and e["cmd_line"] != "dnf5daemon-server" else 0
-    except (OSError, ValueError, KeyError):
-        return 0
+    return int(servico("Estado").get("preparado", 0))
 
 
-def ponto_antes() -> bool:
-    """O dnf cria um ponto de restauração sozinho?"""
-    return sc.tem_snapper() and any(Path("/etc/dnf/libdnf5-plugins/actions.d").glob("snapper.actions"))
+def planejar(linhas: list[str]) -> dict:
+    return servico("Planejar", "as", [x for x in linhas if x in DO_SERVICO])
 
 
-def comando(tipo: str, versao: int = 0) -> list[str]:
-    """O que roda como administrador. Nada aqui vem de texto digitado."""
-    dnf = {"reiniciar": "dnf -y upgrade --offline", "agora": "dnf -y upgrade", "versao": f"dnf -y system-upgrade download --releasever={int(versao)}"}
-    base, _, seg = tipo.partition("-")
-    linha = dnf[base] + (" --security" if seg == "seguranca" else "")
-    return ["systemd-run", f"--unit={SERVICO}", "--collect", "--quiet", "--expand-environment=no", "--description=Sidera: atualização do sistema",
-            "--property=Type=exec",                             # só volta depois de abrir o registro novo: senão leríamos o fim do anterior
-            f"--property=StandardOutput=truncate:{REGISTRO}", "--property=StandardError=inherit", f"--setenv=LANG={os.environ.get('LANG', 'C.UTF-8')}",
-            "systemd-inhibit", "--what=shutdown:sleep", "--who=Sidera", "--why=Atualizando o sistema", "sh", "-c", f'{linha}; echo "{FIM} $?"']
+def plano_texto(p: dict, linhas: list[str]) -> tuple[str, str] | None:
+    """(título, explicação) do que vem junto de outra linha, ou None se nada vem."""
+    if not p.get("extras"):
+        return None
+    partes = [f"{LINHAS[k][0]}: {', '.join(v[:6])}" + (f" e mais {len(v) - 6}" if len(v) > 6 else "") for k, v in p["extras"].items()]
+    fim = "Uma dessas linhas está Desligada. Instalar mesmo assim?" if p.get("confirmar") else "Eles entram juntos."
+    return "Isto precisa de pacotes de outra linha", "\n".join(partes) + "\n\n" + fim
 
 
-def _admin(*cmd: str, tempo: int = 300) -> sc.Resultado:
-    if spv._TESTE:
-        return True, "teste: nada foi executado"
-    ok, out = sc.run("pkexec", *cmd, timeout=tempo)
-    return ok, out if ok else "Cancelado: sem a senha, nada foi feito." if "dismissed" in out or "Not authorized" in out else (out.splitlines() or ["não deu certo"])[-1]
-
-
-def rodando() -> bool:
-    return sc.run("systemctl", "is-active", SERVICO)[1].splitlines()[:1] in (["active"], ["activating"])
-
-
-def instalar(so_seguranca: bool = False, versao: int = 0) -> sc.Resultado:
-    if rodando():
-        return False, "Já há uma atualização em andamento."
-    ok, out = _admin(*comando("versao" if versao else conf()["MODO"] + ("-seguranca" if so_seguranca else ""), versao))
-    return (True, "Começou. Pode fechar esta janela: a atualização continua.") if ok else (False, out)
-
-
-def progresso() -> dict:
-    """Lê o registro: {"fim": None ou o código de saída, "parte": 0 a 1, "linha": o que está fazendo}."""
-    t = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", sc._ler(REGISTRO)).replace("\r", "\n")
-    fim = re.search(rf"^{FIM} (\d+)$", t, re.M)
-    passos = re.findall(r"^\[\s*(\d+)/(\d+)\]\s*(.+?)(?:\s+\d+%.*)?$", t, re.M)
-    r = {"fim": int(fim[1]) if fim else None, "parte": 0.0, "linha": ""}
-    if passos:
-        a, b, nome = passos[-1]
-        r["parte"], r["linha"] = min(1.0, int(a) / max(1, int(b))), f"{a} de {b}: {nome.strip()}"
-    else:
-        r["linha"] = next((x.strip() for x in reversed(t.splitlines()) if x.strip() and not x.startswith(FIM)), "")
-    if r["fim"]:
-        linhas = [x.strip() for x in t.splitlines() if x.strip() and not x.startswith((FIM, "["))]
-        r["linha"] = " ".join(linhas[-4:])[-400:] or f"o dnf parou com o código {r['fim']}"
-    return r
+def instalar(linhas: list[str], confirmadas: list[str] = ()) -> dict:
+    """Pede ao serviço. {"comecou": True}, {"confirmar": plano} ou {"falha": ...}."""
+    return servico("Instalar", "asas", [x for x in linhas if x in DO_SERVICO], list(confirmadas))
 
 
 def reiniciar_e_instalar() -> sc.Resultado:
     """Reinicia na hora: quem chama já perguntou."""
-    return _admin("dnf", "-y", "offline", "reboot")
+    r = servico("Reiniciar")
+    return (False, texto_erro(r["falha"])) if "falha" in r else (True, "Reiniciando…")
+
+
+def testes(ligar: bool) -> sc.Resultado:
+    r = servico("Testes", "b", ligar)
+    return (False, texto_erro(r["falha"])) if "falha" in r else (True, "Versões de teste ligadas." if ligar else "Versões de teste desligadas.")
 
 
 def descartar() -> sc.Resultado:
-    ok, out = _admin("dnf", "-y", "offline", "clean")
-    return (True, "O que estava baixado foi descartado.") if ok else (False, out)
+    r = servico("Descartar")
+    return (False, texto_erro(r["falha"])) if "falha" in r else (True, "O que estava baixado foi descartado.")
+
+
+def baixar_fedora() -> sc.Resultado:
+    r = servico("BaixarFedora")
+    return (False, texto_erro(r["falha"])) if "falha" in r else (True, "Começou. Pode fechar esta janela: a atualização continua.")
 
 
 def atualizar_apps() -> sc.Resultado:
-    """Apps Flatpak: não precisam reiniciar nem de senha."""
+    """Apps do Flathub: não precisam reiniciar nem de senha."""
     if spv._TESTE:
         return True, "teste: nada foi executado"
     REGISTRO_APPS.parent.mkdir(parents=True, exist_ok=True)
@@ -354,11 +370,11 @@ def atualizar_apps() -> sc.Resultado:
         except (OSError, subprocess.TimeoutExpired) as e:
             return False, str(e)
     if rc:
-        return False, (sc._ler(REGISTRO_APPS).splitlines() or ["o Flatpak não terminou"])[-1]
-    try:                                                        # a lista guardada já não vale para os apps
-        GUARDADO.write_text(json.dumps(json.loads(GUARDADO.read_text()) | {"apps": []}, ensure_ascii=False))
-    except (OSError, ValueError):
-        pass
+        t = sc._ler(REGISTRO_APPS)
+        c = "espaco" if re.search(r"No space|not enough", t, re.I) else "sem_internet" if re.search(r"resolve|connect|network|timed? ?out", t, re.I) else "outro"
+        return False, texto_erro({"codigo": c, "detalhe": (t.strip().splitlines() or [""])[-1] if c == "outro" else ""})
+    _ver_apps(True)
+    barra()
     return True, "Apps atualizados. Os que estão abertos mudam ao reabrir."
 
 
@@ -367,27 +383,158 @@ def abrir_firmware() -> sc.Resultado:
     return True, "O fwupd abriu no terminal e pergunta antes de instalar."
 
 
+# ================================================================ barra
+def barra(d: dict | None = None) -> None:
+    """Deixa pronto o que o ícone da barra mostra. Ele só lê este arquivo."""
+    d = d or guardado()
+    n = total(d) if d and d["conf"]["ICONE"] == "1" else 0
+    dica = sc.sl.tr(f"{n} atualizações esperando" if n > 1 else "1 atualização esperando")
+    BARRA.parent.mkdir(parents=True, exist_ok=True)
+    novo = BARRA.with_suffix(".novo")
+    novo.write_text(json.dumps({"n": n, "dica": dica}, ensure_ascii=False))
+    novo.replace(BARRA)
+
+
+def icone_na_barra(ligar: bool) -> sc.Resultado:
+    """Põe ou tira o ícone, sem mexer na ordem dos outros itens."""
+    lados = sc.barra_widgets()
+    onde = next((l for l, w in lados.items() if WIDGET in w), None)
+    if ligar:
+        passos = []                                             # contas configuradas antes desta versão não têm o 85-atualizacoes.toml
+        if PLUGIN not in sc.nmsg("plugins", "list")[1]:
+            passos.append(("plugins", "source", "add", FONTE_PLUGIN, "path", str(sc.DADOS / "sistema/noctalia")))
+        if PLUGIN not in sc.nmsg("config-get", "plugins.enabled")[1]:
+            passos.append(("plugins", "enable", PLUGIN))
+        if PLUGIN not in sc.nmsg("config-get", f"widget.{WIDGET}")[1]:
+            passos.append(("config-set", f"widget.{WIDGET}.type", json.dumps(f"{PLUGIN}:icone")))
+        for x in passos:
+            ok, out = sc.nmsg(*x)
+            if not ok:
+                return False, f"erro no Noctalia: {out}"
+        if onde:
+            return True, ""
+        fim = lados.get("end") or []
+        lados["end"] = [*fim[:1], WIDGET, *fim[1:]] if fim[:1] == ["sidera_rapido"] else [WIDGET, *fim]
+    else:
+        if not onde:
+            return True, ""
+        lados[onde].remove(WIDGET)
+    if not any(lados.values()):                                 # o Noctalia não respondeu: gravar apagaria a barra
+        return False, "O Noctalia não respondeu. Tente de novo."
+    return sc.barra_definir(lados, "ícone de atualizações")
+
+
 # ================================================================ aviso
+def _hoje() -> str:
+    return dt.date.today().isoformat()
+
+
+def assinatura(d: dict) -> str:
+    """Muda quando a lista muda. Serve para não repetir o mesmo aviso no mesmo dia."""
+    t = [f"{k}:{i.get('id') or i['nome']}:{i.get('versao') or i['pacotes'][0]['para']}" for k in ativas(d) for i in d["novas"][k]]
+    return hashlib.sha256("|".join(sorted(t) + [str(len(d["baixadas"]))]).encode()).hexdigest()[:16]
+
+
+def a_mostrar(d: dict) -> list[str]:
+    """As linhas que pedem um aviso: as marcadas Avisar com novidade, e as automáticas que precisam de um ok."""
+    c = d["conf"]
+    r = [k for k in LINHAS if c[k.upper()] == "avisar" and d["novas"][k]]
+    if c["SEGURANCA"] == "automatica" and d.get("espera_ok"):
+        r.insert(0, "seguranca")
+    return r
+
+
+def pode_mostrar(d: dict, agora: str = "") -> bool:
+    if not a_mostrar(d) and not d["baixadas"]:
+        return False
+    v, hoje = _json(sc._ler(AVISOS), {}), agora or _hoje()
+    if v.get("depois") == hoje:                                 # "Depois": silêncio até amanhã
+        return False
+    return not (v.get("dia") == hoje and v.get("lista") == assinatura(d))
+
+
+def marcar(d: dict, depois: bool = False) -> None:
+    AVISOS.parent.mkdir(parents=True, exist_ok=True)
+    velho = {k: v for k, v in _json(sc._ler(AVISOS), {}).items() if k == "icone_posto"}
+    AVISOS.write_text(json.dumps(velho | {"dia": _hoje(), "lista": assinatura(d)} | ({"depois": _hoje()} if depois else {})))
+
+
+def frases_aviso(d: dict) -> list[tuple[str, str]]:
+    """[(linha, texto)] do pop-up, como na tela: "Sistema: 12 pacotes, pede reinício"."""
+    r = []
+    for k in sorted(a_mostrar(d), key=("seguranca", "sidera", "noctalia", "sistema", "apps").index):
+        itens = d["novas"][k]
+        n = len(itens)
+        if k == "sidera":
+            fala = f"Sidera: {n} novidades" if n > 1 else "Sidera: 1 novidade"
+        elif k == "noctalia":
+            fala = "Noctalia: versão nova já testada"
+        elif k == "apps":
+            fala = f"Aplicativos: {n} novos" if n > 1 else f"Aplicativos: {itens[0]['nome']}"
+        elif k == "seguranca" and d["conf"]["SEGURANCA"] == "automatica":
+            n = len(d["espera_ok"])
+            fala = f"Segurança: {n} correções precisam do seu ok" if n > 1 else "Segurança: 1 correção precisa do seu ok"
+        else:
+            nome = LINHAS[k][0]
+            fala = (f"{nome}: {n} pacotes" if n > 1 else f"{nome}: 1 pacote") + (", pede reinício" if any(i["critico"] for i in itens) else "")
+        r.append((k, fala))
+    if d["baixadas"] and not r:
+        r.append(("sistema", "Já baixado, falta só reiniciar"))
+    return r
+
+
+def titulo_aviso(d: dict) -> tuple[str, str]:
+    linhas = a_mostrar(d)
+    if not linhas:
+        return "Falta reiniciar", "As atualizações já foram baixadas."
+    n = sum(len(d["novas"][k]) for k in linhas)
+    b = sum(i.get("tamanho", 0) for k in linhas for i in d["novas"][k])
+    return "Tem novidade no Sidera", (f"{n} atualizações" if n > 1 else "1 atualização") + (f", {tamanho(b)}" if b else "")
+
+
+def _limitada() -> bool:
+    return bool(re.search(r"^(yes|sim|guess-yes|yes \(guessed\))", _saida("nmcli", "-g", "GENERAL.METERED", "device", "show", tempo=10)[1], re.M)) if shutil.which("nmcli") else False
+
+
+def _arrumar() -> None:
+    """Uma vez por conta: tira o temporizador da versão antiga e põe o ícone na barra de quem já tinha o Sidera."""
+    for n in ("sidera-atualizacoes.timer", "sidera-atualizacoes.service"):
+        spv.unidade(n, None)
+    v = _json(sc._ler(AVISOS), {})
+    if not v.get("icone_posto") and conf()["ICONE"] == "1" and icone_na_barra(True)[0]:
+        AVISOS.parent.mkdir(parents=True, exist_ok=True)
+        AVISOS.write_text(json.dumps(v | {"icone_posto": True}))
+
+
 def avisar() -> sc.Resultado:
-    if rodando() or preparado():
-        return True, "já há uma atualização em andamento ou esperando reiniciar"
-    d, c = procurar(), conf()
-    if d.get("erro"):
-        return False, d["erro"]
-    seg = [i for i in d["itens"] if i["seguranca"]]
-    if not (seg if c["SO_SEG"] == "1" else d["itens"] or d["apps"] or d["fedora"]["nova"]):
+    if not tem_servico():
+        return True, "sem o serviço de atualizações"
+    _arrumar()
+    c = conf()
+    if c["APPS"] != "desligada" and not _limitada():
+        a = _ver_apps(False)["apps"]
+        if a and c["APPS"] == "automatica":
+            atualizar_apps()
+    d = guardado()
+    if not d:
+        return True, "ainda não procurei"
+    barra(d)
+    if servico("Estado").get("fase"):
+        return True, "há uma atualização em andamento"
+    if not pode_mostrar(d):
         return True, "nada a avisar"
-    titulo, corpo = resumo(d)
-    if d["fedora"]["nova"]:
-        corpo = f"{corpo}\nO Fedora {d['fedora']['nova']} já foi lançado."
-    ok, out = sc.run("notify-send", "-a", "Sidera", "-i", "software-update-available", "-A", "ver=" + sc.sl.tr("Ver"), sc.sl.tr(titulo), sc.sl.tr(corpo), timeout=900)
-    if ok and out.strip() == "ver":                             # fora deste serviço, senão a janela fecha junto com ele
-        sc.run("systemd-run", "--user", "--collect", "--quiet", sys.executable, str(Path(__file__).resolve().with_name("sidera-app")), "--atualizacoes")
-    return True, titulo
+    ok, mudo = sc.nmsg("notification-dnd-status")
+    if not ok or "on" in mudo.split():                          # Não perturbe, ou outro desktop: tenta de novo na próxima
+        return True, "sem avisos agora"
+    marcar(d)
+    # fora deste serviço, senão a janela fecha junto com ele
+    sc.run("systemd-run", "--user", "--collect", "--quiet", sys.executable, str(Path(__file__).resolve().with_name("sidera-aviso-atualizacoes")))
+    return True, "aviso mostrado"
 
 
 if __name__ == "__main__":
-    fazer = {"procurar": lambda: (lambda d: (not d.get("erro"), " · ".join(resumo(d))))(procurar()), "avisar": avisar}.get(sys.argv[1] if len(sys.argv) == 2 else "")
+    fazer = {"procurar": lambda: (lambda d: (not d.get("erro"), d.get("erro") or frase(d)))(procurar()), "avisar": avisar,
+             "barra": lambda: (barra(), (True, "feito"))[1]}.get(sys.argv[1] if len(sys.argv) == 2 else "")
     if not fazer:
         sys.exit(__doc__)
     _ok, _msg = fazer()

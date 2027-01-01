@@ -1,0 +1,6 @@
+[Unit]
+Description=Sidera: refaz o número do ícone de atualizações
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/libexec/sidera/sidera_atualizacoes.py barra

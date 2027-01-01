@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""sidera-aviso-atualizacoes — o pop-up "Tem novidade no Sidera", no canto de cima à direita.
+
+Quem decide se ele aparece é sidera_atualizacoes.py avisar. Aqui só se mostra e se obedece aos botões: Instalar, Depois (silêncio até amanhã)
+e Ver detalhes. Fica embaixo de janelas em tela cheia e não rouba o teclado.
+"""
+import os
+import sys
+import warnings
+from pathlib import Path
+
+if "gtk4-layer-shell" not in os.environ.get("LD_PRELOAD", ""):          # tem de vir antes da libwayland
+    lib = next((p for d in ("/usr/lib64", "/usr/lib") if (p := Path(d) / "libgtk4-layer-shell.so.0").exists()), None)
+    if lib:
+        os.execve(sys.executable, [sys.executable, *sys.argv], dict(os.environ, LD_PRELOAD=f"{lib} {os.environ.get('LD_PRELOAD', '')}".strip()))
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import threading  # noqa: E402
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("Gtk4LayerShell", "1.0")
+from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
+from gi.repository import Gtk4LayerShell as LS  # noqa: E402
+
+import sidera_atualizacoes as sa  # noqa: E402
+import sidera_comum as sc  # noqa: E402
+
+sc.sl.ligar_gtk()
+
+
+def css() -> str:
+    c = sc.cores()
+    return f"""
+    window.aviso {{ background: transparent; }}
+    .cartao {{ margin: 10px; padding: 22px 24px 18px 24px; border-radius: 24px; background: {c['sd-superficie']};
+              border: 1px solid alpha({c['sd-secundaria']}, 0.30); box-shadow: 0 8px 22px alpha(black, 0.45); }}
+    .cartao label {{ font-family: Outfit, sans-serif; color: {c['sd-texto']}; }}
+    .cartao .titulo {{ font-size: 14pt; font-weight: 600; }}
+    .cartao .menor {{ color: {c['sd-texto2']}; }}
+    .cartao button {{ font-family: Outfit, sans-serif; border-radius: 14px; padding: 9px 18px; border: none; box-shadow: none; background: alpha({c['sd-secundaria']}, 0.13); }}
+    .cartao button:hover {{ background: alpha({c['sd-secundaria']}, 0.22); }}
+    .cartao button label {{ font-weight: 600; }}
+    .cartao button.principal {{ background: {c['sd-secundaria']}; }}
+    .cartao button.principal label {{ color: {c['sd-fundo']}; }}
+    .cartao button.principal:hover {{ background: shade({c['sd-secundaria']}, 1.08); }}
+    .cartao button.link {{ background: none; padding: 4px 0; min-height: 0; }}
+    .cartao button.link label {{ color: {c['sd-secundaria']}; font-weight: 400; text-decoration: none; }}
+    .cartao button:focus-visible {{ outline: 2px solid {c['sd-secundaria']}; outline-offset: 2px; }}
+    """
+
+
+def texto(t: str, *classes: str) -> Gtk.Label:
+    lb = Gtk.Label(label=t, xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=34)
+    for c in classes:
+        lb.add_css_class(c)
+    return lb
+
+
+class Aviso(Gtk.ApplicationWindow):
+    def __init__(self, app, d: dict):
+        super().__init__(application=app, title="Atualizações", resizable=False)
+        self.d, self.linhas = d, sa.a_mostrar(d)
+        self.add_css_class("aviso")
+        if LS.is_supported():
+            LS.init_for_window(self)
+            LS.set_namespace(self, "sidera-aviso")
+            LS.set_layer(self, LS.Layer.TOP)
+            LS.set_keyboard_mode(self, LS.KeyboardMode.ON_DEMAND)
+            for b in (LS.Edge.TOP, LS.Edge.RIGHT):
+                LS.set_anchor(self, b, True)
+                LS.set_margin(self, b, 4)
+        self.caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.caixa.add_css_class("cartao")
+        self.caixa.set_size_request(340, -1)
+        self.set_child(self.caixa)
+        tecla = Gtk.EventControllerKey()
+        tecla.connect("key-pressed", lambda _c, k, *_: k == Gdk.KEY_Escape and (self.depois(), True)[1])
+        self.add_controller(tecla)
+        self.novidades()
+
+    def limpar(self):
+        while (f := self.caixa.get_first_child()) is not None:
+            self.caixa.remove(f)
+
+    def botoes(self, *bs: tuple):
+        cx = Gtk.Box(spacing=10, margin_top=14)
+        for rot, fazer, principal in bs:
+            b = Gtk.Button(label=rot)
+            if principal:
+                b.add_css_class("principal")
+            b.connect("clicked", lambda _b, f=fazer: f())
+            cx.append(b)
+        self.caixa.append(cx)
+
+    def link(self):
+        b = Gtk.Button(label="Ver detalhes", halign=Gtk.Align.START, margin_top=12)
+        b.add_css_class("link")
+        b.connect("clicked", lambda *_: self.detalhes())
+        self.caixa.append(b)
+
+    def vesper(self) -> Gtk.Widget | None:
+        """A Vésper, para quem ligou "Vésper nos avisos" e tem a arte instalada. Sem a arte, o aviso fica só com texto e ícones."""
+        if self.d["conf"]["VESPER"] != "1" or not sc.MASCOTE.exists():
+            return None
+        return Gtk.Image(file=str(sc.MASCOTE), pixel_size=92, halign=Gtk.Align.END)     # Gtk.Image respeita o tamanho; o Picture usaria o da arte
+
+    def novidades(self):
+        self.limpar()
+        titulo, menor = sa.titulo_aviso(self.d)
+        cab, tx = Gtk.Box(spacing=12), Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+        tx.append(texto(titulo, "titulo"))
+        tx.append(texto(menor, "menor"))
+        cab.append(tx)
+        if v := self.vesper():
+            cab.append(v)
+        self.caixa.append(cab)
+        for k, fala in sa.frases_aviso(self.d):
+            l = Gtk.Box(spacing=12, margin_top=8)
+            l.append(Gtk.Image(file=str(Path(__file__).resolve().parent / f"icones/at-{k}.svg"), pixel_size=20))
+            l.append(texto(fala))
+            self.caixa.append(l)
+        if self.linhas:
+            self.botoes(("Instalar", self.instalar, True), ("Depois", self.depois, False))
+        else:                                               # reiniciar fecha tudo: quem confirma é a tela de Atualizações
+            self.botoes(("Reiniciar…", self.detalhes, True), ("Depois", self.depois, False))
+        self.link()
+
+    def depois(self):
+        sa.marcar(self.d, depois=True)
+        self.close()
+
+    def detalhes(self):
+        sc.abrir(sys.executable, str(Path(__file__).resolve().with_name("sidera-app")), "--atualizacoes")
+        self.close()
+
+    # ------------------------------------------------------------ instalar
+    def dizer(self, titulo: str, menor: str, *bs: tuple):
+        self.limpar()
+        self.caixa.append(texto(titulo, "titulo"))
+        self.l_menor = texto(menor, "menor")
+        self.caixa.append(self.l_menor)
+        if bs:
+            self.botoes(*bs)
+
+    def instalar(self, confirmadas: tuple = ()):
+        self.dizer("Preparando…", "Vendo o que precisa ser trocado.")
+        servico = [k for k in self.linhas if k in sa.DO_SERVICO]
+        if "espera_ok" in self.d and self.d["espera_ok"] and "seguranca" not in servico:
+            servico.append("seguranca")
+
+        def fazer():
+            r = {"comecou": True}
+            if servico:
+                p = {} if confirmadas else sa.planejar(servico)
+                r = p if "falha" in p else {"confirmar": p} if p.get("extras") else sa.instalar(servico, confirmadas)
+            GLib.idle_add(lambda: (self.comecou(r, servico), False)[1])
+        threading.Thread(target=fazer, daemon=True).start()
+
+    def comecou(self, r: dict, servico: list[str]):
+        if "falha" in r:
+            return self.dizer("A atualização não terminou", sa.texto_erro(r["falha"]), ("Tentar de novo", self.instalar, True), ("Fechar", self.close, False))
+        if "confirmar" in r:
+            p = r["confirmar"]
+            titulo, menor = sa.plano_texto(p, servico)
+            return self.dizer(titulo, menor, ("Instalar", lambda: self.instalar(tuple(p["extras"])), True), ("Depois", self.depois, False))
+        self.dizer("Atualizando…", "Pode continuar usando o computador. Não desligue.", ("Fechar", self.close, False))
+
+        def esperar():
+            erro, pronto = "", False
+            if "apps" in self.linhas:
+                ok, m = sa.atualizar_apps()
+                erro = "" if ok else m
+            if servico:
+                import time
+                while sa.servico("Estado").get("fase"):
+                    time.sleep(1.5)
+                u = sa._arq("ultimo.json", {})
+                erro = sa.texto_erro(u["falha"]) if "falha" in u else erro
+                pronto = bool(u.get("depois"))
+            GLib.idle_add(lambda: (self.acabou(erro, pronto), False)[1])
+        threading.Thread(target=esperar, daemon=True).start()
+
+    def acabou(self, erro: str, reiniciar: bool):
+        if erro:
+            self.dizer("A atualização não terminou", erro, ("Tentar de novo", self.instalar, True), ("Fechar", self.close, False))
+        elif reiniciar:
+            self.dizer("Falta reiniciar", "O resto já foi baixado e entra quando você reiniciar.", ("Reiniciar…", self.detalhes, True), ("Depois", self.depois, False))
+        else:
+            self.dizer("Tudo em dia", "As atualizações foram instaladas.", ("Fechar", self.close, True))
+            GLib.timeout_add_seconds(8, lambda: self.close() and False)
+
+
+class App(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="local.sidera.AvisoAtualizacoes")
+
+    def do_activate(self):
+        if self.get_windows():                                  # já há um na tela
+            return
+        prov = Gtk.CssProvider()
+        prov.load_from_string(css())
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        d = sa.guardado()
+        if d:
+            Aviso(self, d).present()
+
+
+if __name__ == "__main__":
+    sys.exit(App().run([]))

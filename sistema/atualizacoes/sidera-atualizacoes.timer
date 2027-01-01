@@ -1,0 +1,10 @@
+[Unit]
+Description=Sidera: de hora em hora, vê se está na hora de procurar atualizações
+
+[Timer]
+OnCalendar=hourly
+OnBootSec=10min
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

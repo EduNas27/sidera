@@ -1,0 +1,7 @@
+// Quem administra este computador e está na frente dele atualiza sem digitar a senha: são só pacotes assinados dos repositórios já ligados.
+// Passar para outra versão do Fedora continua pedindo a senha.
+polkit.addRule(function(action, subject) {
+    if (["configurar", "instalar"].some(function(a) { return action.id == "org.sidera.atualizacoes." + a; }) &&
+        subject.active && subject.local && subject.isInGroup("wheel"))
+        return polkit.Result.YES;
+});

@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Faz o papel da libdnf5 para o sidera-atualizador em prova. Os itens vêm de itens.json; o arquivo "falha" força um erro."""
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+P = Path(os.environ["SIDERA_ATUALIZADOR_PROVA"])
+d = json.load(sys.stdin)
+f = P / "falha"
+if f.exists():
+    c, _, det = f.read_text().strip().partition(" ")
+    print(json.dumps({"falha": {"codigo": c, "detalhe": det}}))
+    sys.exit()
+itens = json.loads((P / "itens.json").read_text())
+if sys.argv[1] == "consultar":
+    time.sleep(.3)
+    print(json.dumps({"quando": time.time(), "itens": itens}))
+else:
+    puxa = json.loads((P / "puxa.json").read_text()) if (P / "puxa.json").exists() else {}
+    meus = [i for i in itens if i["linha"] in d["linhas"]]
+    linha = {i["nome"]: i["linha"] for i in itens}
+    extras, espera = {}, []
+    for i in list(meus):
+        for x in puxa.get(i["nome"], []):
+            if linha[x] in d["linhas"]:
+                continue
+            if d["permitidas"] is not None and linha[x] not in d["permitidas"]:
+                espera.append(i["nome"])
+                meus.remove(i)
+            else:
+                extras.setdefault(linha[x], []).append(x)
+    nev = lambda g: [p["nevra"] for i in g for p in i["pacotes"]]  # noqa: E731
+    print(json.dumps({"vazio": True, "extras": {}, "agora": [], "depois": [], "espera": espera} if not meus and not d["juntar"] else {
+        "extras": extras, "espera": espera, "agora": nev([i for i in meus if not i["critico"]]), "depois": sorted(set(nev([i for i in meus if i["critico"]]) + d["juntar"])),
+        "baixar": sum(i["tamanho"] for i in meus), "crescer": 0, "kernel": False, "pacotes": len(meus)}))

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Instala os RPMs gerados em contêineres de teste, sem internet, e roda as provas ao mesmo tempo (uns 2 minutos).
 # Uso: provar.sh <pasta com os .rpm> [nova|atualizar|clone|pacotes…]
-# A imagem sidera-prova:110 é um Fedora 45 com o Sidera 1.1.0 e as dependências já instaladas.
+# A imagem sidera-prova:130 é um Fedora 45 com o Sidera 1.1.0 e as dependências da 1.3.0 (python3-libdnf5) já instaladas.
 set -uo pipefail
-IMAGEM="${IMAGEM:-localhost/sidera-prova:110}"
+IMAGEM="${IMAGEM:-localhost/sidera-prova:130}"
 aqui="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$aqui/../.." && pwd)"; rpms="$(cd "$1" && pwd)"; shift
 quais=("$@"); [ $# -gt 0 ] || quais=(nova atualizar clone pacotes)
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT

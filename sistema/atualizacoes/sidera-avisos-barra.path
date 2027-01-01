@@ -1,0 +1,6 @@
+[Unit]
+Description=Sidera: o número do ícone de atualizações acompanha a lista
+PartOf=graphical-session.target
+
+[Path]
+PathChanged=/var/lib/sidera/atualizacoes/lista.json

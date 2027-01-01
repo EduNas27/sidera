@@ -2832,10 +2832,12 @@ AJUSTES: dict[str, dict] = {
     "idioma": {"titulo": "Idioma", "dica": "Língua dos programas do Sidera. Vale quando cada um abre.", "itens": [
         ("idioma", "Idioma dos programas", "escolha", [*sl.linguas(), ("auto", "O mesmo do sistema")], None, None, ("idioma", "IDIOMA")),
     ]},
-    "atualizacoes": {"titulo": "Como atualizar", "dica": "Vale para os pacotes do Fedora. Os apps Flatpak atualizam sempre na hora.", "itens": [
-        ("at_modo", "Instalar", "escolha", [("reiniciar", "Ao reiniciar (mais seguro)"), ("agora", "Agora, com o sistema em uso")], None, None, ("atualizacoes", "MODO")),
-        ("at_aviso", "Procurar e avisar", "escolha", [("nunca", "Nunca"), ("dia", "Todo dia"), ("semana", "Toda semana")], None, None, ("atualizacoes", "AVISO")),
-        ("at_so_seg", "Avisar só as de segurança", "bool", 0, 1, 1, ("atualizacoes", "SO_SEG")),
+    "atualizacoes": {"titulo": "Como atualizar", "dica": "As quatro primeiras e o ponto de restauração valem para o computador inteiro; o resto, só para você.", "itens": [
+        *((f"atu_{k}", nome, "escolha", [("automatica", "Automática"), ("avisar", "Avisar"), ("desligada", "Desligada")], None, None, ("atualizacoes", k.upper()))
+          for k, nome in (("seguranca", "Segurança"), ("sistema", "Sistema"), ("noctalia", "Noctalia"), ("sidera", "Sidera"), ("apps", "Aplicativos"))),
+        ("atu_ponto", "Ponto de restauração", "bool", 0, 1, 1, ("atualizacoes", "PONTO")),
+        ("atu_icone", "Ícone na barra", "bool", 0, 1, 1, ("atualizacoes", "ICONE")),
+        ("atu_vesper", "Vésper nos avisos", "bool", 0, 1, 1, ("atualizacoes", "VESPER")),
     ]},
     "zen": {"titulo": "Zen: janela e página", "dica": "Aparência do Zen Browser e onde a página do Sidera aparece. Vale ao reiniciar o Zen.", "itens": [
         ("z_cores", "Cores do Sidera", "bool", 0, 1, 1, ("zen", "CORES")),
@@ -4036,7 +4038,7 @@ def barra_disponiveis() -> list[str]:
 def barra_nome(w: str) -> str:
     return {"launcher": "Launcher ✦", "workspaces": "Áreas de trabalho", "media": "Música tocando", "clock": "Relógio",
             "tray": "Bandeja", "keyboard_layout": "Layout do teclado", "group:status": "Wi-Fi, volume e bateria",
-            "notifications": "Notificações", "session": "Sessão (desligar)", "sidera_rapido": "Sidera (ações rápidas)",
+            "notifications": "Notificações", "session": "Sessão (desligar)", "sidera_rapido": "Sidera (ações rápidas)", "sidera_atualizacoes": "Atualizações",
             "active_window": "Janela ativa", "cpu": "CPU", "date": "Data", "input_volume": "Microfone",
             "lock_keys": "Caps/Num Lock"}.get(w, w.replace("_", " "))
 
@@ -5464,9 +5466,14 @@ if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] == "checar-logi
 # ================================================================ explicações curtas ("Saiba mais" → Ajuda do app)
 EXPLICA = {
     "idioma": "Muda os textos do app, do menu no terminal e das outras ferramentas. O que ainda não foi traduzido aparece em português.",
-    "at_modo": "Ao reiniciar, nada muda com programas abertos. Agora é mais rápido, mas o que está aberto pode precisar reabrir.",
-    "at_aviso": "Procura em segundo plano e mostra uma notificação. Nunca instala sozinho.",
-    "at_so_seg": "Fica em silêncio quando não há correção de falha de segurança.",
+    "atu_seguranca": "Correções urgentes do Fedora",
+    "atu_sistema": "Pacotes e kernel do Fedora",
+    "atu_noctalia": "Barra, painéis e menus, já testados no Sidera",
+    "atu_sidera": "Temas, apps e novidades do projeto",
+    "atu_apps": "Programas instalados pelo Flathub",
+    "atu_ponto": "Guarda o sistema antes de atualizar, para poder voltar",
+    "atu_icone": "Mostra quantas atualizações estão esperando",
+    "atu_vesper": "Ela aparece no pop-up para avisar",
     "z_cores": "O Zen segue a paleta em uso. Desligado, ficam as cores do próprio Zen.",
     "z_fonte": "Outfit nas abas, nos menus e na barra de endereço. Os sites não mudam.",
     "z_inicio": "A página do Sidera aparece ao abrir o Zen e no botão de início.",
@@ -5853,7 +5860,8 @@ PADRAO = {
     "qualidade_jpg": 90, "copiar_foto": True, "salvar_foto": True, "notificar_foto": True, "cursor_captura": False,
     "menu_antigo": False, "audio_grav": "sistema", "fps_grav": "60", "qualidade_grav": "high", "largura": 46,
     "fonte_rofi": 11, "rofi_linhas": 6, "rofi_banner": 200, "rofi_colunas": 1, "rofi_icone": 26, "rofi_cantos": 16,
-    "at_modo": "reiniciar", "at_aviso": "nunca", "at_so_seg": False,
+    "atu_seguranca": "automatica", "atu_sistema": "avisar", "atu_noctalia": "avisar", "atu_sidera": "avisar", "atu_apps": "avisar",
+    "atu_ponto": True, "atu_icone": True, "atu_vesper": False,
     "z_cores": True, "z_fonte": True, "z_inicio": True, "z_nova": True, "z_lateral": "some", "z_vidro": 30, "z_igual": False, "z_cantos": 12, "z_visual": True,
 }
 
@@ -7338,8 +7346,8 @@ def avatar_aplicar(src: Path) -> tuple[bool, list[tuple[str, bool, str]], str]:
 
 EXTRAS_BUSCA += [
     ("atualizacoes", "atualizacoes_lista", "Atualizações",
-     "atualizar atualização update upgrade dnf fedora flatpak firmware bios fwupd segurança pacote kernel versão nova histórico reiniciar",
-     "Procura o que há de novo no Fedora, no Flatpak e no firmware, mostra o que muda e instala."),
+     "atualizar atualização update upgrade dnf fedora noctalia flatpak flathub firmware fwupd segurança pacote kernel versão nova histórico reiniciar automática avisar desligada",
+     "Segurança, sistema, Noctalia, Sidera e aplicativos: o que há de novo, o que entra sozinho e o que avisa antes."),
     ("sobre_sistema", "sobre_sistema", "Sobre o sistema",
      "sobre sistema hardware processador memória ram vídeo disco ssd bateria rede wifi ip série hostname nome do pc "
      "renomear selos foto logos atualizações copiar imagem",

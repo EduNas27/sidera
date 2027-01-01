@@ -338,7 +338,7 @@ ponto certo. Os ajustes finos ficam em **Mais opções**, no fim de cada grupo, 
 | Terminal e shell | Kitty: fonte, tamanho, opacidade, espaço interno, cursor, histórico. zsh: fastfetch ao abrir janela ou aba, Ctrl+L com ou sem fastfetch, prompt (o EDU BLUE ou um preset do starship). |
 | Captura | Foto: pasta, PNG ou JPG (qualidade), copiar, salvar, aviso com miniatura, cursor, menu antigo. Vídeo: pasta, áudio padrão, quadros, qualidade. Atalhos do Print. |
 | Atalhos | Clique na tecla e aperte a nova combinação; conflitos são avisados, a mudança é validada e vale como prévia de 15 s. Inclui as teclas Fn e de mídia. |
-| Atualizações | Pacotes do Fedora (com os de segurança à parte), apps Flatpak, firmware e versão nova do Fedora; instalar ao reiniciar ou na hora e aviso opcional |
+| Atualizações | Segurança, Sistema, Noctalia, Sidera e Aplicativos, cada uma Automática, Avisar ou Desligada; aviso com botões, ícone na barra e kernel só ao reiniciar |
 | Navegador | Página inicial do Sidera no Firefox (nova aba e janela nova): ligar/desligar, fundo e avatar (com as cores tiradas da imagem), abrir o ⚙ da página (cores, layout, textos, busca, backup em JSON). |
 | Sistema | Teclado (layout, modelo ABNT2, teclados conhecidos, repetição, Caps Lock, passo do volume e do brilho, Alt+Tab, Super, Super+D), touchpad e mouse, bateria, tela de boot, backup e Btrfs Assistant. |
 | Sobre e diagnóstico | Versões (Noctalia, Umbriel, rofi, Kitty…), validar tudo, registros, exportar relatório sem dados pessoais, restaurar o último estado que funcionou; perfis por notebook (salvar, exportar, importar). |
@@ -583,18 +583,30 @@ próprias licenças:
 
 ## Atualizações
 
-App → Atualizações, "Atualizações" no launcher, ou a TUI (item "Atualizações"). Acompanha o que o Fedora publica.
+App → Atualizações, "Atualizações" no launcher, o ícone na barra, ou a TUI (item "Atualizações").
 
-![A seção Atualizações do app Sidera](docs/prints/2026-12-27-atualizacoes.webp)
+![A tela de Atualizações do app Sidera](docs/prints/2027-01-01-atualizacoes.webp)
 
-- **Procurar** não pede senha e não muda nada. Mostra os pacotes do Fedora em quatro grupos (Segurança, Área de trabalho do Sidera, Núcleo e drivers, Programas e bibliotecas), os apps Flatpak e o firmware. Toque em um pacote para ler as notas.
-- **Instalar ao reiniciar** é o padrão: baixa agora, e o Fedora instala antes de abrir a sessão. Dá para trocar por **Agora, com o sistema em uso**, ou instalar só as de segurança. Pede a senha de administrador; fechar a janela no meio não interrompe.
-- **Apps Flatpak** atualizam na hora, sem reiniciar.
-- **Versão nova do Fedora:** aparece quando sai, com a data em que a atual deixa de receber atualizações. Baixar não muda nada até reiniciar. Se algum programa não tiver pacote para ela, o dnf para e avisa.
-- **Firmware** fica fora da atualização comum: o botão abre o fwupd no terminal, que pergunta antes.
-- **Aviso:** desligado de fábrica. Pode procurar todo dia ou toda semana e notificar, inclusive só para segurança. Nunca instala sozinho.
+Cada linha pode ficar **Automática** (instala sozinha), **Avisar** (mostra um aviso e espera você) ou **Desligada**:
 
-Com o snapper configurado, o dnf cria um ponto de restauração antes de cada atualização. Só funciona no Fedora.
+| Linha | O que traz | De fábrica |
+|---|---|---|
+| Segurança | Correções urgentes do Fedora | Automática |
+| Sistema | Pacotes e kernel do Fedora | Avisar |
+| Noctalia | Barra, painéis e menus, já testados no Sidera | Avisar |
+| Sidera | Temas, apps e novidades do projeto | Avisar |
+| Aplicativos | Programas instalados pelo Flathub | Avisar |
+
+- **Toque no nome da linha** para ver os pacotes, ler o que mudou e instalar só aquela linha.
+- **Kernel e partes delicadas** são baixados antes e entram quando você reiniciar, antes de o sistema abrir. O Sidera nunca reinicia sozinho, e quem só desliga não espera nada ao ligar.
+- **Se algo precisar de pacotes de outra linha**, o app mostra antes. Se a outra linha estiver Desligada, pergunta. Nas automáticas, só esse item espera o seu ok; o resto entra.
+- **O aviso** aparece no canto da tela. **Depois** silencia até o dia seguinte, e a mesma lista não aparece duas vezes no mesmo dia. Com Não perturbe ligado, ele espera.
+- **Bateria:** fora da tomada e abaixo de 30%, não instala. **Rede limitada:** nada é baixado sozinho.
+- **Ponto de restauração:** com o snapper configurado, o dnf guarda o sistema antes de cada atualização.
+- **Versão nova do Fedora:** só aparece depois de testada com o Sidera. Trocar de versão pede a senha.
+- **Firmware** fica fora das atualizações comuns: o app procura quando você pede e abre o fwupd, que pergunta antes.
+
+Quem administra o computador instala sem digitar a senha, porque só entram pacotes assinados dos repositórios já ligados. As quatro primeiras linhas valem para o computador inteiro; Aplicativos, o ícone e os avisos são de cada pessoa. Nenhum dado de uso é enviado. Precisa do Sidera instalado por pacote, no Fedora.
 
 ## Sobre o sistema e foto do perfil
 

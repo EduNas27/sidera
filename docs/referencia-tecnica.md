@@ -299,6 +299,32 @@ Gerados pelos templates do Noctalia (não versionados): as cores do Umbriel, do 
   mais no `.cfg` da cópia pode escrever com `dump()` a URL da nova aba (perfil com
   `browser.dom.window.dump.enabled`). Prints: `firefox --headless --screenshot arquivo.png <url>`.
 
+### Atualizações
+
+O app, a TUI, o aviso e o ícone da barra são só clientes. Quem busca e instala é o `sidera-atualizador`, um serviço do sistema que acorda pelo D-Bus (`org.sidera.Atualizacoes1`) e dorme sozinho. Nenhuma janela roda como root.
+
+| Parte | Onde |
+|---|---|
+| Serviço | `/usr/libexec/sidera/sidera-atualizador`, `sidera-atualizador.service` |
+| Busca e instalação automática | `sidera-atualizacoes.timer`, de hora em hora; procura a cada 6 horas |
+| Parte delicada, ao reiniciar | `sidera-atualizacoes-reinicio.service` arma o `dnf offline` no reinício. Só desligar não arma |
+| Quem pode | polkit: `org.sidera.atualizacoes.*`. Administradores na frente do PC configuram e instalam sem senha; trocar o Fedora pede |
+| Aviso e ícone | `sidera-avisos.timer` e `sidera-avisos-barra.path`, na sessão; o ícone é um plugin do Noctalia em `/usr/share/sidera/sistema/noctalia` |
+| Escolhas e lista do computador | `/var/lib/sidera/atualizacoes` |
+| Registro da última instalação | `/run/sidera/atualizar.log` |
+
+- O serviço só aceita nomes de linhas, nunca comandos nem nomes de pacotes vindos do app. Os pacotes vêm dos repositórios ligados, com a assinatura conferida pelo dnf.
+- Se alguém usar o `dnf` depois do download, o dnf recusa o que estava preparado. O serviço percebe e prepara de novo.
+- O que conta como parte delicada está na expressão `CRITICO`, no começo do `sidera-atualizador`.
+- O Fedora seguinte só aparece quando `/usr/share/sidera-repo/fedora-liberado` permite. Esse arquivo vem no `sidera-release-repo`.
+
+Provas, sem instalar nada no PC:
+
+```sh
+dbus-run-session -- python3 ferramentas/sessao-teste/servico-atualizacoes.py
+ferramentas/sessao-teste/sessao.sh python3 ferramentas/sessao-teste/atualizacoes.py app     # ou aviso, ou tui
+```
+
 ## Segurança e recuperação
 
 - Nada pessoal no repositório: caminhos viram marcadores (`@HOME@`, `@IMAGENS@`, …), a escala

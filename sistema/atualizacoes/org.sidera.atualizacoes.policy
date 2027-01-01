@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<policyconfig>
+  <vendor>Sidera</vendor>
+  <action id="org.sidera.atualizacoes.procurar">
+    <description>Look for updates</description>
+    <description xml:lang="pt">Procurar atualizações</description>
+    <message>Looking for updates requires your authorization.</message>
+    <message xml:lang="pt">Procurar atualizações exige a sua autorização.</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
+  <action id="org.sidera.atualizacoes.instalar">
+    <description>Install updates</description>
+    <description xml:lang="pt">Instalar atualizações</description>
+    <message>Installing updates requires your authorization.</message>
+    <message xml:lang="pt">Instalar atualizações exige a sua autorização.</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.sidera.atualizacoes.configurar">
+    <description>Change how this computer updates</description>
+    <description xml:lang="pt">Mudar como este computador se atualiza</description>
+    <message>This changes updates for everyone who uses this computer.</message>
+    <message xml:lang="pt">Mudar as atualizações vale para todas as pessoas deste computador.</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+  <action id="org.sidera.atualizacoes.reiniciar">
+    <description>Restart and install updates</description>
+    <description xml:lang="pt">Reiniciar e instalar atualizações</description>
+    <message>Restarting to install updates requires your authorization.</message>
+    <message xml:lang="pt">Reiniciar e instalar exige a sua autorização.</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
+  <action id="org.sidera.atualizacoes.versao">
+    <description>Move to another Fedora version</description>
+    <description xml:lang="pt">Passar para outra versão do Fedora</description>
+    <message>Changing the Fedora version requires your authorization.</message>
+    <message xml:lang="pt">Trocar a versão do Fedora exige a sua autorização.</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+  </action>
+</policyconfig>

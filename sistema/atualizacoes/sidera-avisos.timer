@@ -1,0 +1,7 @@
+[Unit]
+Description=Sidera: de meia em meia hora, vê se há o que avisar
+PartOf=graphical-session.target
+
+[Timer]
+OnActiveSec=2min
+OnUnitActiveSec=30min
