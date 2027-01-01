@@ -5,7 +5,7 @@
 <h3 align="center">✦ O desktop azul-noite que se ajusta pela interface ✦</h3>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Fedora-45-4F8CFF?style=for-the-badge&labelColor=0A0E1A&logo=fedora&logoColor=8FB8FF" alt="Fedora 45">
+  <img src="https://img.shields.io/badge/Fedora-45-4F8CFF?style=for-the-badge&labelColor=0A0E1A" alt="Fedora Linux 45">
   <img src="https://img.shields.io/badge/Arch-suportado-6C7CFF?style=for-the-badge&labelColor=0A0E1A&logo=archlinux&logoColor=8FB8FF" alt="Arch">
   <img src="https://img.shields.io/badge/Noctalia-5.8-8FB8FF?style=for-the-badge&labelColor=0A0E1A" alt="Noctalia 5.8">
   <img src="https://img.shields.io/badge/Umbriel-1.1-8FB8FF?style=for-the-badge&labelColor=0A0E1A" alt="Umbriel 1.1">
@@ -237,6 +237,7 @@ manualmente", sem interromper o resto.
 | `--sim` | Responde "sim" às perguntas (instalar o paru, usar o zsh). |
 | `--externos` | Fedora: puxa de repositórios externos sem perguntar (a primeira fonte achada: Terra/RPM Fusion antes do COPR). |
 | `--sem-externos` | Fedora: nunca habilita repositório externo; o que faltar vai para "instalar manualmente". |
+| `--sem-codecs` | Não liga o RPM Fusion nem instala o ffmpeg completo e o driver de vídeo. Alguns codecs têm patente em certos países. Vale também no `instalar-sidera.sh`. |
 | `--greeter` | Troca a tela de login (GDM, SDDM…) pelo Noctalia Greeter sem perguntar. O gerenciador antigo só é desativado; vale no próximo boot. Volta: Ctrl+Alt+F3 → `sudo systemctl disable greetd && sudo systemctl enable --force gdm`. |
 | `--sem-greeter` | Mantém a tela de login atual. Sem nenhuma das duas, o instalador pergunta. |
 | `--sem-boot` | Fedora: não aplica a tela de boot do Sidera. Sem a opção, ela é aplicada; o initramfs anterior fica guardado e os kernels antigos não mudam. Volta: App → Sistema → Tela de boot, ou `./desinstalar.sh`. |
@@ -441,6 +442,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 01/01/2027 | Licenças e privacidade no app e na TUI, lista de projetos de terceiros, aviso de Fedora Remix e `--sem-codecs` nos instaladores | App → Sobre e diagnóstico; TUI → Sobre e diagnóstico | `git revert` do commit | — | — |
 | 01/01/2027 | Paleta opcional renomeada para Sidera Rosa (quem usava a antiga continua com ela, no nome novo) e licença da arte da Vésper explicada em `LICENCA-ARTE` e nos pacotes | App → Aparência; TUI → Aparência | `git revert` do commit | — | — |
 | 01/01/2027 | Pacotes RPM 1.1.0: nove línguas, Atualizações, Zen e estilos da página inicial, com o Constelação 0.3.0 | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.0); [instruções](docs/pacotes-rpm.md) | `sudo dnf downgrade` com os RPMs da 1.0.9 | — | — |
 | 01/01/2027 | Constelação 0.3.0 em RPM e Sidera Música 1.4.0 no `instalar-sidera.sh` (com a versão de terminal 1.3.0), os dois em nove línguas | [Constelação](https://github.com/EduNas27/sidera/releases/tag/constelacao-v0.3.0); [Sidera Música](https://github.com/EduNas27/sidera-music/releases/tag/v1.4.0) | `sudo dnf downgrade` com o RPM anterior | — | — |
@@ -546,10 +548,16 @@ README são geradas por `ferramentas/readme/gerar.py` a partir dos logos.
 
 ## Licença e créditos
 
+A ISO do Sidera é um Fedora Remix: contém software do Fedora® modificado e programas de fora dele. O Sidera não é
+fornecido, apoiado nem tem suporte do Projeto Fedora ou da Red Hat. O Fedora oficial, sem modificações, está em
+<https://fedoraproject.org/>. Fedora e Fedora Remix são marcas ou marcas registradas da Red Hat, Inc., ou de suas
+subsidiárias nos Estados Unidos e em outros países.
+
 O código do Sidera (scripts, configurações e app) é distribuído sob a [licença MIT](LICENSE), sem garantia.
 A personagem Vésper e a arte dela, criadas por Eduardo Nascimento com a ajuda do ChatGPT
 (papéis de parede, a prévia em vídeo, `papeis/arte`, `vesper-fetch/hd`, `vesper-fetch/ascii`, a tela de boot e imagens do README), não entram na MIT: todos os direitos reservados à EduNasc.
 Elas não podem ser redistribuídas sem autorização; veja [LICENCA-ARTE](LICENCA-ARTE). Os nomes e símbolos do Sidera e da EduNasc também ficam fora.
+Projetos de terceiros: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Conexões e dados: [Privacidade](docs/privacidade.md).
 
 A marca (logos, símbolos e ícones do Sidera e da EduNasc, o manual de marca em PDF e as fontes
 Outfit e JetBrains Mono com as licenças) fica em [`assets/marca/`](assets/marca/); veja o

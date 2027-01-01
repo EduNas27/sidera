@@ -3646,6 +3646,11 @@ class Sobre(Secao):
                                botao("Aplicar", lambda a=arq: self.executar(sc.perfil_aplicar, a,
                                                                             ocupado="Aplicando o perfil…"), "flat")))
         self.corpo.append(pf)
+        lg = Adw.PreferencesGroup(title="Licenças e privacidade", description=sc.AVISO_REMIX)
+        self.ancoras["legal"] = lg
+        for chave, titulo, resumo, _ in sc.LEGAL:
+            lg.add(linha_botao(titulo, resumo, botao("Ver", lambda c=chave: self.mostrar_log(sc.legal_texto(c)), "flat")))
+        self.corpo.append(lg)
         self.log = Gtk.TextView(editable=False, monospace=True, top_margin=8, left_margin=10, wrap_mode=Gtk.WrapMode.WORD_CHAR)
         self.log_moldura = Gtk.Frame(child=self.log, visible=False)
         self.corpo.append(self.log_moldura)

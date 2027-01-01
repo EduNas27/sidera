@@ -3794,5 +3794,17 @@
 "janela e página": "window and page",
 "grande": "large",
 "médio": "medium",
-"toques": "touches"
+"toques": "touches",
+"Licenças e privacidade": "Licenses and privacy",
+"Código do Sidera": "Sidera code",
+"Licença MIT, sem garantia.": "MIT license, no warranty.",
+"Arte da Vésper": "Vésper artwork",
+"Todos os direitos reservados à EduNasc. Não pode ser redistribuída.": "All rights reserved by EduNasc. It may not be redistributed.",
+"Projetos de terceiros": "Third-party projects",
+"Nome, licença e link do que vem dentro e do que é instalado junto.": "Name, license and link of what is included and what is installed alongside.",
+"Privacidade": "Privacy",
+"O Sidera não envia dados de uso. Veja quais conexões ele faz.": "Sidera does not send usage data. See which connections it makes.",
+"Sobre → Licenças e privacidade": "About → Licenses and privacy",
+"Licença do código e da arte, projetos de terceiros e privacidade.": "License of the code and the artwork, third-party projects and privacy.",
+"A ISO do Sidera é um Fedora Remix, sem vínculo com o Projeto Fedora. O Fedora oficial está em fedoraproject.org.": "The Sidera ISO is a Fedora Remix, not affiliated with the Fedora Project. Official Fedora is at fedoraproject.org."
 }
