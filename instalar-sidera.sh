@@ -23,9 +23,9 @@ R="$(cd "$(dirname "$0")" && pwd)"
 LOGDIR="${XDG_STATE_HOME:-$HOME/.local/state}/sidera"
 LOG="$LOGDIR/instalar-$(date +%Y-%m-%d-%H%M%S).log"
 # programas dos Releases: versão nova = trocar a tag, o arquivo e o sha256
-MUSICA_GH="EduNas27/sidera-music"; MUSICA_VER="1.4.0"; MUSICA_TAG="v1.4.0"
-MUSICA_ARQ="Sidera-Musica-1.4.0-x86_64.rpm"
-MUSICA_SHA="72c48c66a2cab7080411175ae127f3e6a3b9be2d72f637f00becb73d7e02f21b"
+MUSICA_GH="EduNas27/sidera-music"; MUSICA_VER="1.4.1"; MUSICA_TAG="v1.4.1"
+MUSICA_ARQ="Sidera-Musica-1.4.1-x86_64.rpm"
+MUSICA_SHA="5c3127a1959f3f75566beceb8af3e8d6242b2c33a6f685f2e399967d359b32c5"
 DRY=false; GREETER=--greeter; MUSICA=true; VESPER_FETCH=true; ATUALIZAR=true; BOOT=true; CODECS=true; SO_PROGRAMAS=false
 for a in "$@"; do
     case "$a" in

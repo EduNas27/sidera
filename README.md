@@ -191,15 +191,15 @@ Intel → `intel-media-driver` (RPM Fusion nonfree; troca o pacote em conflito s
 Para só saber onde um pacote existe, sem mudar nada: `./instalar.sh --procurar <pacote…>`.
 
 **Por pacotes (RPM), no Fedora 45:** os pacotes prontos estão no Release
-[Sidera 1.1.0](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.0), em nove línguas, com o Constelação 0.3.0:
+[Sidera 1.1.1](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.1), em nove línguas, com o Constelação 0.3.0:
 
 ```sh
 mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
-curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.0/{SHA256SUMS,sidera-1.1.0-1.fc45.noarch.rpm,sidera-papeis-1.1.0-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.0-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
+curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.1/{SHA256SUMS,sidera-1.1.1-1.fc45.noarch.rpm,sidera-papeis-1.1.1-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.1-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
 sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
 sudo rpm --import $(rpm -ql terra-gpg-keys | grep 'terra45$')
-sudo dnf install ./sidera-1.1.0-*.rpm ./sidera-papeis-1.1.0-*.rpm ./sidera-arte-vesper-1.1.0-*.rpm ./constelacao-0.3.0-*.rpm
+sudo dnf install ./sidera-1.1.1-*.rpm ./sidera-papeis-1.1.1-*.rpm ./sidera-arte-vesper-1.1.1-*.rpm ./constelacao-0.3.0-*.rpm
 ```
 
 A linha `rpm --import` é necessária desde 31/12/2026: o Terra mudou a chave de pasta e, sem ela, o `dnf` para com
@@ -442,6 +442,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 01/01/2027 | Pacotes RPM 1.1.1 e Sidera Música 1.4.1, com as licenças de todos os projetos e a paleta Sidera Rosa | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.1); [Sidera Música](https://github.com/EduNas27/sidera-music/releases/tag/v1.4.1) | `sudo dnf downgrade` com os RPMs da 1.1.0 | — | — |
 | 01/01/2027 | Licenças e privacidade no app e na TUI, lista de projetos de terceiros, aviso de Fedora Remix e `--sem-codecs` nos instaladores | App → Sobre e diagnóstico; TUI → Sobre e diagnóstico | `git revert` do commit | — | — |
 | 01/01/2027 | Paleta opcional renomeada para Sidera Rosa (quem usava a antiga continua com ela, no nome novo) e licença da arte da Vésper explicada em `LICENCA-ARTE` e nos pacotes | App → Aparência; TUI → Aparência | `git revert` do commit | — | — |
 | 01/01/2027 | Pacotes RPM 1.1.0: nove línguas, Atualizações, Zen e estilos da página inicial, com o Constelação 0.3.0 | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.0); [instruções](docs/pacotes-rpm.md) | `sudo dnf downgrade` com os RPMs da 1.0.9 | — | — |

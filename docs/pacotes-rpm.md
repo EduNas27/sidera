@@ -1,6 +1,6 @@
 # O Sidera em pacotes do Fedora (RPM)
 
-Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escolher **Sidera** na tela de login. Os pacotes prontos ficam no [Release do GitHub](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.0).
+Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escolher **Sidera** na tela de login. Os pacotes prontos ficam no [Release do GitHub](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.1).
 
 ## Os pacotes
 
@@ -28,11 +28,11 @@ Sai em `~/.local/opt/sidera-pacotes`. Usa um contêiner, não instala nada no PC
 
 ```sh
 mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
-curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.0/{SHA256SUMS,sidera-1.1.0-1.fc45.noarch.rpm,sidera-papeis-1.1.0-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.0-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
+curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.1/{SHA256SUMS,sidera-1.1.1-1.fc45.noarch.rpm,sidera-papeis-1.1.1-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.1-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
 sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
 sudo rpm --import $(rpm -ql terra-gpg-keys | grep 'terra45$')
-sudo dnf install ./sidera-1.1.0-*.rpm ./sidera-papeis-1.1.0-*.rpm ./sidera-arte-vesper-1.1.0-*.rpm ./constelacao-0.3.0-*.rpm
+sudo dnf install ./sidera-1.1.1-*.rpm ./sidera-papeis-1.1.1-*.rpm ./sidera-arte-vesper-1.1.1-*.rpm ./constelacao-0.3.0-*.rpm
 ```
 
 A linha `rpm --import` é necessária desde 31/12/2026: o Terra mudou a chave de pasta e, sem ela, o `dnf` para com
@@ -76,6 +76,8 @@ Em 26/12/2026, a versão 1.0.8 no mesmo teste: os seis modelos dos Papéis da V�
 No mesmo dia, a 1.0.9 com o Constelação 0.2.0: instalação nova com os comandos acima e atualização a partir da 1.0.3, com uma conta nova em cada caso.
 
 Em 01/01/2027, a 1.1.0 com o teste ampliado (as nove línguas): instalação nova e atualização a partir da 1.0.3 e da 1.0.9, com as configurações da conta antiga intactas, e o app aberto em russo numa tela de teste.
+
+No mesmo dia, a 1.1.1 (licenças e privacidade): instalação nova e atualização a partir da 1.0.3 e da 1.1.0, sem mudar nada nas configurações da conta.
 
 ![Conta nova na sessão Sidera](prints/2026-12-25-rpm-conta-nova.webp)
 
