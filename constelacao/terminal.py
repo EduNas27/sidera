@@ -18,6 +18,7 @@ import unicodedata
 from collections import deque
 
 from . import historico as hi, maquina, nucleo as n, vesper
+from .lingua import tr
 from .programas import Programas, sinal, vivo
 
 A, L, T, D, B, V, G, O, C, R = "#7ea6ff", "#cfdcff", "#e6ecff", "#93a3d3", "#34447a", "#b69cff", "#ffdf9a", "#ffb08a", "#62d2de", "#ff4a5f"
@@ -47,7 +48,7 @@ def limpo(s):
 
 
 def corta(s, w):
-    s = limpo(s)
+    s = limpo(tr(s))
     return s if len(s) <= w else s[:max(0, w - 1)] + "…"
 
 
@@ -59,6 +60,7 @@ class Quadro:
         self.p = {}                                       # pontos braille
 
     def poe(self, x, y, s, cor=T, neg=False):
+        s = tr(s)
         if 0 <= y < self.h:
             for i, ch in enumerate(limpo(s)):
                 if 0 <= x + i < self.w and ch != " ":
@@ -66,6 +68,7 @@ class Quadro:
         return x + len(s)
 
     def dir(self, x, y, s, cor=T, neg=False):
+        s = tr(s)
         self.poe(x - len(s) + 1, y, s, cor, neg)
 
     def icone(self, x, y, nome, cor=A):
@@ -118,7 +121,7 @@ class Quadro:
             self.poe(x + w - 1, y + i, "│", APAGADO)
         for i, j, ch, k in ((0, 0, "╭", cor), (w - 1, 0, "╮", B), (0, h - 1, "╰", APAGADO), (w - 1, h - 1, "╯", APAGADO)):
             self.poe(x + i, y + j, ch, k)
-        titulo = corta(titulo, w - 9)
+        titulo, extra = corta(titulo, w - 9), tr(extra)
         self.limpa(x + 2, y, len(titulo) + 5, 1)
         self.icone(x + 3, y, ic, cor)
         self.poe(x + 6, y, titulo, L, True)
@@ -127,6 +130,7 @@ class Quadro:
             self.dir(x + w - 4, y, extra)
 
     def linha(self, x, y, w, a, b, ic=None, cor=D):
+        a, b = tr(a), tr(b)
         if ic:
             self.icone(x, y, ic, cor)
         x2 = x + (3 if ic else 0)
@@ -194,7 +198,7 @@ class Terminal:
     # ------------------------------------------------------------ laço principal
     def rodar(self):
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("O Constelação no terminal precisa de um terminal interativo.", file=sys.stderr)
+            print(tr("O Constelação no terminal precisa de um terminal interativo."), file=sys.stderr)
             return 2
         fd = sys.stdin.fileno()
         velho = termios.tcgetattr(fd)
@@ -501,7 +505,7 @@ class Terminal:
             x = q.poe(4, 0, "CONSTELAÇÃO", "#ffffff", True) + 3
         for k, id_, nome, ic in TELAS:
             on = id_ == self.tela
-            nm = nome if q.w >= 70 else nome[:4]
+            nm = tr(nome) if q.w >= 70 else tr(nome)[:4]
             w = len(nm) + 8
             if on:
                 q.pinta(x, 0, w, 1, L)
@@ -513,6 +517,7 @@ class Terminal:
         d = q.w - 2
         for t, ic, cor in ((time.strftime("%H:%M"), None, "#ffffff"), (n.taxa_txt(m.baixa), "wifi", C), (n.pct(m.bat) if m.bat is not None else None, "bat", C),
                            (n.perfil_nome(self.perfil) if self.perfil else None, "perfil", A)):
+            t = tr(t)
             if t is None or d - len(t) - 4 < x:
                 continue
             q.dir(d, 0, t, "#ffffff" if not ic else T, not ic)
@@ -533,6 +538,7 @@ class Terminal:
             ks = [("enter", "ficar com o resultado"), ("esc", "limpar")]
         x = 1
         for k, t in ks:
+            k, t = tr(k), tr(t)
             if x + len(k) + len(t) + 3 >= q.w:
                 break
             q.pinta(x, q.h - 1, len(k) + 2, 1, SELECAO)
@@ -607,7 +613,7 @@ class Terminal:
                 yl = 2 + hm
             else:
                 for i, (ic, nm, ex, cor, *_r) in enumerate(medidores):
-                    q.linha(x + 1, 2 + i, lw - 2, nm.lower(), ex if ic == "mem" else n.taxa_txt(m.baixa) if ic == "wifi" else ex, ic, cor)
+                    q.linha(x + 1, 2 + i, lw - 2, tr(nm).lower(), ex if ic == "mem" else n.taxa_txt(m.baixa) if ic == "wifi" else ex, ic, cor)
                 yl = 5
             q.moldura(x, yl, lw, h - yl + 1, "lista", "Programas", f"{sum(not p.parte for p, _ in self.lista)} abertos")
             self.tabela(x + 3, yl + 1, lw - 6, h - yl - 1, False)
@@ -763,9 +769,9 @@ class Terminal:
         q = self.q
         det = 9 if h >= 26 else 0
         hl = h - 1 - det
-        ex = "por " + dict(ORDENS)[self.ordem]
-        q.moldura(0, 2, w, hl, "lista", f"Programas: procurar “{self.busca}{'▏' if self.digitando else ''}”" if self.digitando or self.busca else "Programas",
-                  f"{sum(not p.parte for p, _ in self.lista)}, {ex}" + (", com serviços" if self.conf["sistema"] else ""))
+        ex = tr("por " + dict(ORDENS)[self.ordem])
+        q.moldura(0, 2, w, hl, "lista", f"{tr('Programas')}: {tr('procurar')} “{self.busca}{'▏' if self.digitando else ''}”" if self.digitando or self.busca else "Programas",
+                  f"{sum(not p.parte for p, _ in self.lista)}, {ex}" + (tr(", com serviços") if self.conf["sistema"] else ""))
         self.tabela(3, 3, w - 6, hl - 2, w >= 72)
         p = self.atual()
         if not det or not p:
@@ -795,7 +801,7 @@ class Terminal:
         q.poe(2, 1, hi.periodo_titulo(self.periodo, a, b), "#ffffff", True)
         x = w - 2
         for k, t, _ in reversed(hi.PERIODOS):
-            on = k == self.periodo
+            on, t = k == self.periodo, tr(t)
             q.dir(x, 1, t, "#ffffff" if on else D, on)
             self.toques.append(((x - len(t), 1, x + 1, 2), lambda k=k: (setattr(self, "periodo", k), setattr(self, "volta", 0), self.ler_historico())))
             x -= len(t) + 3
@@ -821,7 +827,7 @@ class Terminal:
             ocup = []
             for quando, tipo, v, prog in av:
                 if {"calor": 2, "mem": 3, "bat": 4}[tipo] == col and alt > 3:
-                    t = hi.aviso_txt(tipo, v, prog) + time.strftime(", %Hh%M", time.localtime(quando))
+                    t = tr(hi.aviso_txt(tipo, v, prog)) + time.strftime(", %Hh%M", time.localtime(quando))
                     x = min(3 + int((quando - a) / faixa / 2), w - len(t) - 5)
                     if all(abs(x - z) > len(t) + 5 for z in ocup):
                         ocup.append(x)
@@ -836,6 +842,7 @@ class Terminal:
             q.poe(min(3 + round(i / cor * lw), w - len(r) - 1), yh, r, D)
         if len(s) < 3:
             t = "Ainda não há o que mostrar deste período." if self.volta else "Estou começando a anotar agora."
+            t = tr(t)
             q.poe((w - len(t)) // 2, 2 + alt + alt // 2, t, T)
         if pe:
             self.caixa_limites(0, h - 8 + 1, w)
@@ -843,7 +850,7 @@ class Terminal:
     def caixa_limites(self, x, y, w):
         q = self.q
         q.moldura(x, y, w, 8, "sino", "Quando avisar", "mudando" if self.limites else "", G)
-        ls = [(ic, nm.lower(), f"{self.conf[k]}{un}", 100 * (self.conf[k] - a) / (b - a), c) for (k, nm, a, b, un), ic, c in zip(hi.LIMITES, ("fogo", "mem", "bat"), (O, V, C))]
+        ls = [(ic, tr(nm).lower(), f"{self.conf[k]}{un}", 100 * (self.conf[k] - a) / (b - a), c) for (k, nm, a, b, un), ic, c in zip(hi.LIMITES, ("fogo", "mem", "bat"), (O, V, C))]
         ls += [("sino", "avisar pelo Noctalia", "sim" if self.conf["avisar"] else "não", None, G), ("hist", "anotar com ele fechado", "sim" if self.registro else "não", None, A)]
         for i, (ic, a, b, v, c) in enumerate(ls):
             yy = y + 1 + i
@@ -877,7 +884,7 @@ class Terminal:
             ic, cor = self.ICH.get(t, ("chip", A))
             alto.moldura(c * cw, y, cw - 1, len(l) + 3, ic, t, "", cor)
             for j, (a, b) in enumerate(l):
-                alto.linha(c * cw + 3, y + 1 + j, cw - 7, a.lower() if a not in ("USB", "Wi-Fi", "Bluetooth") else a, b)
+                alto.linha(c * cw + 3, y + 1 + j, cw - 7, tr(a).lower() if a not in ("USB", "Wi-Fi", "Bluetooth") else a, b)
         for y in range(util):
             q.t[2 + y][:w] = alto.t[y + self.rolar]
         if max(ys) > util:
@@ -899,7 +906,7 @@ class Terminal:
             fala = self.recado[0]
         else:
             fala = self.h_["fala"]
-            ac = [(",.;"[i], t[0].upper() + t[1:], lambda i=i: self.acao(i)) for i, (t, *_ ) in enumerate(self.h_["acoes"])]
+            ac = [(",.;"[i], tr(t[0].upper() + t[1:]), lambda i=i: self.acao(i)) for i, (t, *_ ) in enumerate(self.h_["acoes"])]
         ls = quebra(fala, w - 6)
         hf = len(ls) + 3 + (len(ac) + 1 if ac else 0)
         lim = 8 if self.tela == "historico" else 0
@@ -988,12 +995,12 @@ class Terminal:
             q.poe(x + 3, y + 1 + i, l)
 
     def caixa_ajuda(self):
-        self.caixa(min(74, self.q.w - 2), [f"{k:<14}{t}" for k, t in AJUDA] + ["", "Qualquer tecla fecha."], "Ajuda")
+        self.caixa(min(74, self.q.w - 2), [f"{tr(k):<14}{tr(t)}" for k, t in AJUDA] + ["", "Qualquer tecla fecha."], "Ajuda")
 
 
 def quebra(t, w):
     r, l = [], ""
-    for p in limpo(t).split():
+    for p in limpo(tr(t)).split():
         while len(p) > w:                                  # caminho de arquivo sem espaço
             r += [l] if l else []
             r.append(p[:w])

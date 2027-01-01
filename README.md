@@ -28,6 +28,7 @@ O Constelação não traz logo de ninguém.
 constelacao                 # janela
 constelacao terminal        # terminal (a imagem da Vésper aparece no Kitty)
 constelacao relatorio       # só o texto do hardware
+constelacao idioma en       # língua: pt, en, es ou auto; sem nada, mostra as que há
 ```
 
 Teclas: `a s d f` telas, `j k` escolher, `z` pausar, `v` encerrar, `x` perfil de energia, `n` procurar, `b` ordem ou período, `m` Vésper, `h` ajuda, `c` sair.
@@ -43,6 +44,8 @@ Teclas: `a s d f` telas, `j k` escolher, `z` pausar, `v` encerrar, `x` perfil de
 ## Por dentro
 
 `nucleo.py` lê o sistema, `programas.py` junta processos e manda sinais, `historico.py` guarda e avisa, `vesper.py` escolhe a cara e a fala (regras, sem IA). `janela.py` + `desenho.py` e `terminal.py` são só telas.
+
+Línguas: o código fica em português e `lingua.py` (cópia do `sidera_lingua.py` do Sidera) troca os textos na hora de mostrar, com os dicionários de `constelacao/idiomas/`. Vale a mesma escolha do app Sidera (`~/.config/sidera/idioma.conf`). Língua nova = um JSON a mais. `python3 testes/lingua.py` confere os dicionários.
 
 Testes: `python3 testes/testar.py` (não mexem nas suas configurações). Dependências: python3-gobject, python3-cairo, python3-pillow, gtk4, libadwaita e a fonte Outfit.
 

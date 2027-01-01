@@ -13,6 +13,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .lingua import tr
 from .nucleo import ler, rodar, tempo_txt
 
 EU = os.getuid()
@@ -52,16 +53,16 @@ class Programa:
 
     def detalhe(self) -> str:
         if self.parte:
-            return f"parte do {self.pai}"
-        t = f"aberto há {tempo_txt(max(0, time.time() - self.desde))}"
+            return tr(f"parte do {self.pai}")
+        t = tr(f"aberto há {tempo_txt(max(0, time.time() - self.desde))}")
         if self.nome in ESSENCIAIS:
-            return ESSENCIAIS[self.nome] + (", melhor não encerrar" if self.nome != "Constelação" else f", {t}")
+            return tr(ESSENCIAIS[self.nome]) + (tr(", melhor não encerrar") if self.nome != "Constelação" else f", {t}")
         if self.sessao:
             return "parte do seu login, melhor não encerrar"
         if not self.meu:
             return "serviço do sistema, só leitura"
         n = len(self.pids)
-        return ("em pausa, " if self.pausado else "") + (f"rodando no {self.pai}, " if self.pai else "") + t + (f", {n} processos" if n > 1 else "")
+        return (tr("em pausa") + ", " if self.pausado else "") + (tr(f"rodando no {self.pai}") + ", " if self.pai else "") + t + (f", {n} " + tr("processos") if n > 1 else "")
 
 
 def _nomes_desktop() -> dict:
