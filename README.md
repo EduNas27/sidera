@@ -441,6 +441,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 01/01/2027 | Paleta opcional renomeada para Sidera Rosa (quem usava a antiga continua com ela, no nome novo) e licença da arte da Vésper explicada em `LICENCA-ARTE` e nos pacotes | App → Aparência; TUI → Aparência | `git revert` do commit | — | — |
 | 01/01/2027 | Pacotes RPM 1.1.0: nove línguas, Atualizações, Zen e estilos da página inicial, com o Constelação 0.3.0 | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.0); [instruções](docs/pacotes-rpm.md) | `sudo dnf downgrade` com os RPMs da 1.0.9 | — | — |
 | 01/01/2027 | Constelação 0.3.0 em RPM e Sidera Música 1.4.0 no `instalar-sidera.sh` (com a versão de terminal 1.3.0), os dois em nove línguas | [Constelação](https://github.com/EduNas27/sidera/releases/tag/constelacao-v0.3.0); [Sidera Música](https://github.com/EduNas27/sidera-music/releases/tag/v1.4.0) | `sudo dnf downgrade` com o RPM anterior | — | — |
 | 01/01/2027 | Instalação nova: os instaladores e as instruções importam a chave do Terra, que mudou de pasta em 31/12 e fazia o `dnf` parar. Manual técnico 2.9 e apresentação em PDF com os pacotes 1.1.0 | `instalar.sh` · `instalar-sidera.sh` · `docs/` | `git revert` do commit | — | — |
@@ -537,7 +538,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 | Índigo | `#6C7CFF` | Detalhes secundários |
 | Névoa | `#DCE6FF` | Texto claro |
 | Contorno | `#2A3550` | Linhas e bordas |
-| Yuno (opcional) | `#E46A9A` | Acento da paleta Yuno |
+| Rosa (opcional) | `#E46A9A` | Acento da paleta Rosa |
 
 Fontes: **Outfit** (interface e títulos) e **JetBrains Mono** (código e rótulos técnicos). Logos,
 símbolos, ícones e o manual de marca ficam em [`assets/marca/`](assets/marca/). As imagens deste
@@ -545,9 +546,10 @@ README são geradas por `ferramentas/readme/gerar.py` a partir dos logos.
 
 ## Licença e créditos
 
-O Sidera (scripts, configurações, app e imagens deste repositório) é distribuído sob a
-[licença MIT](LICENSE). As imagens foram geradas para o próprio tema. A personagem Vésper e a arte dela
-(papéis de parede, a prévia em vídeo, `papeis/arte`, `vesper-fetch/hd`, `vesper-fetch/ascii` e imagens do README) não entram na MIT: todos os direitos reservados à EduNasc.
+O código do Sidera (scripts, configurações e app) é distribuído sob a [licença MIT](LICENSE), sem garantia.
+A personagem Vésper e a arte dela, criadas por Eduardo Nascimento com a ajuda do ChatGPT
+(papéis de parede, a prévia em vídeo, `papeis/arte`, `vesper-fetch/hd`, `vesper-fetch/ascii`, a tela de boot e imagens do README), não entram na MIT: todos os direitos reservados à EduNasc.
+Elas não podem ser redistribuídas sem autorização; veja [LICENCA-ARTE](LICENCA-ARTE). Os nomes e símbolos do Sidera e da EduNasc também ficam fora.
 
 A marca (logos, símbolos e ícones do Sidera e da EduNasc, o manual de marca em PDF e as fontes
 Outfit e JetBrains Mono com as licenças) fica em [`assets/marca/`](assets/marca/); veja o

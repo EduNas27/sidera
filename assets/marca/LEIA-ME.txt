@@ -22,7 +22,7 @@ Fontes/
 Cores
 -----
 Noite #0A0E1A · Superfície #121829 · Azul Sidera #4F8CFF · Azul estrela #8FB8FF
-Índigo #6C7CFF · Névoa #DCE6FF · Contorno #2A3550 · Acento Yuno (opcional) #E46A9A
+Índigo #6C7CFF · Névoa #DCE6FF · Contorno #2A3550 · Acento Rosa (opcional) #E46A9A
 
 Qual usar
 ---------

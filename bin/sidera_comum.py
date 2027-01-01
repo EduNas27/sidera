@@ -805,22 +805,34 @@ def salvar_frase(texto: str, autor: str) -> Resultado:
 # ================================================================ paleta
 PALETAS = {
     "sidera": ("Sidera (azul-noite)", ("custom", "Sidera")),
-    "yuno": ("Sidera Yuno (alternativa)", ("custom", "Sidera Yuno")),
+    "rosa": ("Sidera Rosa (alternativa)", ("custom", "Sidera Rosa")),
     "wall": ("Gerada do papel de parede", ("wallpaper", "m3-content")),
 }
 
 
+# Até 01/01/2027 a "Sidera Rosa" tinha outro nome: quem já a usava, ou tem um perfil salvo com ela, não perde a escolha.
+PALETAS_DIR = CFG / "noctalia/palettes"
+ROSA_ANTIGA = "Sidera Yuno"
+
+
+def _nome_novo_paleta(valor: str) -> str:
+    return valor.replace(ROSA_ANTIGA, "Sidera Rosa")
+
+
 def paleta_disponivel(chave: str) -> bool:
-    return chave != "yuno" or (CFG / "noctalia/palettes/Sidera Yuno.json").exists()
+    return chave != "rosa" or any((PALETAS_DIR / f"{n}.json").exists() for n in ("Sidera Rosa", ROSA_ANTIGA))
 
 
 def paleta_atual() -> str:
     ok, out = nmsg("color-scheme-get")
-    return out if ok else "?"
+    return _nome_novo_paleta(out) if ok else "?"
 
 
 def aplicar_paleta(chave: str) -> Resultado:
     nome, alvo = PALETAS[chave]
+    nova, velha = PALETAS_DIR / "Sidera Rosa.json", PALETAS_DIR / f"{ROSA_ANTIGA}.json"
+    if chave == "rosa" and not nova.exists() and velha.exists():
+        nova.write_text(_nome_novo_paleta(velha.read_text()))
     ok, out = nmsg("color-scheme-set", *alvo)
     if ok:
         nmsg("templates-apply")
@@ -5282,8 +5294,9 @@ def perfil_aplicar(arq: Path, com_escala: bool = True) -> Resultado:
                 ok, msg = _alterar_atalho(ativos[acao], combo)
                 if not ok:
                     erros.append(f"atalho {nome_acao(acao)}: {msg}")
-        if p.get("paleta") and p["paleta"] != paleta_atual():
-            chave = next((k for k, (_, alvo) in PALETAS.items() if " ".join(alvo) == p["paleta"]), None)
+        salva = _nome_novo_paleta(p.get("paleta") or "")
+        if salva and salva != paleta_atual():
+            chave = next((k for k, (_, alvo) in PALETAS.items() if " ".join(alvo) == salva), None)
             if chave:
                 aplicar_paleta(chave)
         if abs(float(p.get("tamanho_ui", 1.0)) - tamanho_ui_atual()) > 0.001:

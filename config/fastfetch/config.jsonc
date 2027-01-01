@@ -6,7 +6,7 @@
   // sozinho, mantendo a proporção da imagem e usando o tamanho real da célula
   // do kitty, então a imagem nunca sai esticada.
   // 14 = título + 11 módulos + 1 conexão + status. Com 2+ conexões ativas o
-  // bloco cresce; o `yuno-fastfetch` (opcional) reajusta essa altura sozinho.
+  // bloco cresce: aumente a altura aqui.
  "logo": {
   "type": "auto",
   "source": "auto",

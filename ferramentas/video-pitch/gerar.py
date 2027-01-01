@@ -443,7 +443,7 @@ def montar(completo=False):
          "2026-12-19-guia-papel.png", 1.15, None),
         ("Tela de bloqueio", "Bloqueio com prévia e relógio", "Escolha o fundo, veja como fica e aperte Usar esta.",
          "2026-12-19-guia-bloqueio.png", 1.15, "Super+L"),
-        ("Aparência", "Uma paleta, tudo combinando", "Sidera, Sidera Yuno ou gerada do papel de parede: bordas, terminal, launcher e o app acompanham.",
+        ("Aparência", "Uma paleta, tudo combinando", "Sidera, Sidera Rosa ou gerada do papel de parede: bordas, terminal, launcher e o app acompanham.",
          "2026-12-19-guia-aparencia.png", 1.15, None),
         ("Tela e escala", "Escala com rede de proteção", "Testar e Manter. Não confirmou em 15 segundos? Volta sozinho ao que era.",
          "2026-12-19-guia-tela.png", 1.15, None),

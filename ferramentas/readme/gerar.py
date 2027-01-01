@@ -57,7 +57,7 @@ div = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 24" width="12
 (OUT / "divisoria.svg").write_text(div)
 
 cores = [("Noite", "#0A0E1A"), ("Superfície", "#121829"), ("Azul Sidera", "#4F8CFF"), ("Azul estrela", "#8FB8FF"),
-         ("Índigo", "#6C7CFF"), ("Névoa", "#DCE6FF"), ("Contorno", "#2A3550"), ("Yuno", "#E46A9A")]
+         ("Índigo", "#6C7CFF"), ("Névoa", "#DCE6FF"), ("Contorno", "#2A3550"), ("Rosa", "#E46A9A")]
 cw = 150
 pal = "".join(f'<rect x="{i * (cw + 10)}" y="0" width="{cw}" height="64" rx="10" fill="{c}" stroke="#2A3550"/>'
               for i, (_, c) in enumerate(cores))

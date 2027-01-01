@@ -2670,7 +2670,7 @@ ITENS = [
     ("busca", "Buscar uma opção…  (/)", Busca),
     ("", "Visual", None),
     ("estilos", "Estilos prontos: Sidera, Vidro, Macio, Foco, Leve", Estilos),
-    ("paleta", "Paleta: Sidera / Yuno / do papel de parede", Paleta),
+    ("paleta", "Paleta: Sidera / Rosa / do papel de parede", Paleta),
     ("areas", "Estilo das áreas (pontos / números / símbolos)", Areas),
     ("papel", "Papel de parede", Papel),
     ("papeis_vesper", "Papéis da Vésper: modelos prontos, modo livre e os seus", PapeisVesper),

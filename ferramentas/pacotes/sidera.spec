@@ -2,7 +2,7 @@ Name:           sidera
 Version:        %{versao}
 Release:        1%{?dist}
 Summary:        Desktop azul-noite sobre o Noctalia e o Umbriel, ajustável pela interface
-License:        MIT AND OFL-1.1
+License:        MIT AND OFL-1.1 AND LicenseRef-EduNasc-Todos-os-direitos-reservados
 URL:            https://github.com/EduNas27/sidera
 BuildArch:      noarch
 BuildRequires:  desktop-file-utils
@@ -90,6 +90,7 @@ Papéis de parede em 2560x1440 (roupas, datas, Yandere, chibi e o elenco) e fund
 
 %package firefox
 Summary:        Página inicial do Sidera na nova aba do Firefox
+License:        MIT
 Requires:       %{name} = %{version}-%{release}
 Requires:       firefox
 %description firefox
@@ -97,6 +98,7 @@ Liga a página ao Firefox do Fedora. Só age para quem ligar em App Sidera, Nave
 
 %package snapshots
 Summary:        Snapshot do sistema antes e depois de cada dnf
+License:        MIT
 Requires:       %{name} = %{version}-%{release}
 Requires:       snapper
 Requires:       libdnf5-plugin-actions
@@ -131,6 +133,7 @@ install -Dm755 ferramentas/pacotes/sessao %{buildroot}%{_libexecdir}/sidera/sess
 install -Dm644 ferramentas/pacotes/sidera.session %{buildroot}%{_datadir}/wayland-sessions/sidera.desktop
 for f in sidera sidera-app; do ln -s ../share/sidera/bin/$f %{buildroot}%{_bindir}/$f; done
 install -Dm644 LICENSE %{buildroot}%{_datadir}/licenses/sidera/LICENSE
+install -Dm644 LICENCA-ARTE %{buildroot}%{_datadir}/licenses/sidera/LICENCA-ARTE
 install -Dm644 assets/marca/Fontes/Outfit/OFL.txt %{buildroot}%{_datadir}/licenses/sidera/OFL.txt
 
 %check
@@ -140,6 +143,7 @@ desktop-file-validate %{buildroot}%{_datadir}/sidera/aplicativos/*.desktop
 %files
 %license %{_datadir}/licenses/sidera/LICENSE
 %license %{_datadir}/licenses/sidera/OFL.txt
+%license %{_datadir}/licenses/sidera/LICENCA-ARTE
 %{_bindir}/sidera
 %{_bindir}/sidera-app
 %{_bindir}/sidera-preparar
