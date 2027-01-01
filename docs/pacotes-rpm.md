@@ -2,7 +2,7 @@
 
 Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escolher **Sidera** na tela de login. Os pacotes prontos ficam no [Release do GitHub](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.1).
 
-> A versão 1.2.0, dividida em partes, está pronta neste ramo e **ainda não foi publicada**. O Release do GitHub e os comandos de instalação abaixo são da 1.1.0.
+> A versão 1.5.1, dividida em partes, está pronta neste ramo e **ainda não foi publicada**. O Release do GitHub e os comandos de instalação abaixo são da 1.1.1.
 
 ## Os pacotes
 
@@ -67,7 +67,7 @@ Os pacotes trazem só codecs de código aberto. O `sidera-musica` leva a `libffm
 
 - Código do Sidera: MIT. Fonte Outfit: OFL. Arte da Vésper: todos os direitos reservados, EduNasc.
 - Sidera Música: cada pacote leva os textos das licenças das bibliotecas (118 em JavaScript, 293 em Rust) e as do Electron e do Chromium, em `/usr/share/licenses`.
-- O Electron traz uma `libffmpeg.so` com H.264 e AAC, formatos com patentes em alguns países. Decidir antes de publicar num repositório.
+- A `libffmpeg.so` com H.264 e AAC, formatos com patentes em alguns países, não vai no pacote desde o Sidera Música 1.5.0. Veja [Codecs](#codecs).
 
 ## Instalar em outro Fedora 45
 
