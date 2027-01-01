@@ -7,7 +7,7 @@
 # versão atual lá, não gera. O Sidera Música vem pronto de ~/Projetos/sidera-musica/dist (ou MUSICA=pasta).
 set -euo pipefail
 VERSAO=1.4.0
-MUSICA_V=1.4.0; TUI_V=1.3.0; LOGIN_V=1.0.0; ARTE_V=1.2.0
+MUSICA_V=1.4.1; TUI_V=1.3.1; LOGIN_V=1.0.0; ARTE_V=1.2.0
 IMAGEM=localhost/sidera-montagem:45-2                    # Fedora 45 + ferramentas de RPM, criada uma vez neste PC
 aqui="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$aqui/../.." && pwd)"
 saida="${1:-$HOME/.local/opt/sidera-pacotes}"; mkdir -p "$saida"; saida="$(cd "$saida" && pwd)"; shift || true

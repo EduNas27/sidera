@@ -1,6 +1,8 @@
 [Unit]
 Description=Sidera: instala ao reiniciar o que já foi baixado
 RequiresMountsFor=/usr /var /boot
+# no pendrive, ao experimentar, não há o que atualizar
+ConditionKernelCommandLine=!rd.live.image
 
 [Service]
 Type=oneshot

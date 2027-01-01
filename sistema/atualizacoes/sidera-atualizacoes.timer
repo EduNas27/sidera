@@ -1,5 +1,7 @@
 [Unit]
 Description=Sidera: de hora em hora, vê se está na hora de procurar atualizações
+# no pendrive, ao experimentar, não há o que atualizar
+ConditionKernelCommandLine=!rd.live.image
 
 [Timer]
 OnCalendar=hourly
