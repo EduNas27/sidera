@@ -94,7 +94,8 @@ def _json(texto: str, vazio):
 
 def _pacotes(renovar: bool) -> dict:
     """{"itens": [...], "erro": ""}: um item por projeto (ImageMagick e ImageMagick-libs são um só)."""
-    ok, out, err = _saida("dnf", *(["--refresh"] if renovar else []), "repoquery", "--upgrades", "--queryformat",
+    # -y: numa conta comum, o dnf só lê um índice assinado depois de aceitar a chave (que veio no pacote do repositório)
+    ok, out, err = _saida("dnf", "-y", *(["--refresh"] if renovar else []), "repoquery", "--upgrades", "--queryformat",
                           "%{name}|%{arch}|%{evr}|%{downloadsize}|%{repoid}|%{source_name}|%{summary}\\n", tempo=400)
     if not ok:
         return {"itens": [], "erro": (err.splitlines() or ["o dnf não respondeu"])[-1]}
@@ -234,8 +235,26 @@ def gravidade(i: dict) -> str:
     return next((n for p, n in GRAVIDADE.values() if p == i["peso"]), "sem nota") if i["seguranca"] else ""
 
 
+def _novidades(i: dict) -> str:
+    """Os resumos do Sidera, em português, só das versões depois da instalada. Não usa a data: duas podem sair no mesmo dia."""
+    p = next((p for p in i["pacotes"] if p["nome"] == i["nome"]), i["pacotes"][0])
+    sem_dist = lambda v: re.sub(r"^\d+:|\.fc\d+.*$", "", v)  # noqa: E731
+    r: list[str] = []
+    for l in _saida("dnf", "-y", f"--repo={i['repo']}", "repoquery", "--upgrades", "--changelogs", p["nome"])[1].splitlines():
+        if l.startswith("* "):
+            v = l.rsplit(" - ", 1)[-1].strip()
+            if v == sem_dist(p["de"]):
+                break
+            r.append(("\n" if r else "") + v.rsplit("-", 1)[0])
+        elif l.startswith("- ") and r:
+            r.append("• " + l[2:])
+    return "\n".join(r)
+
+
 def notas(i: dict) -> str:
-    """O que mudou, escrito por quem fez o pacote (em inglês, como o Fedora publica)."""
+    """O que mudou, escrito por quem fez o pacote (em inglês, como o Fedora publica); o que é do Sidera vem em português."""
+    if i["repo"].startswith("sidera") and (n := _novidades(i)):
+        return n
     r = []
     for a in i["avisos"][:4]:
         for x in _json(_saida("dnf", "-C", "advisory", "info", a, "--json")[1], []):
