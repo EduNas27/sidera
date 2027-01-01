@@ -2,27 +2,66 @@
 
 Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escolher **Sidera** na tela de login. Os pacotes prontos ficam no [Release do GitHub](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.0).
 
+> A versão 1.2.0, dividida em partes, está pronta neste ramo e **ainda não foi publicada**. O Release do GitHub e os comandos de instalação abaixo são da 1.1.0.
+
 ## Os pacotes
 
 | Pacote | O que traz | Precisa? |
 |---|---|---|
-| `sidera` | Tudo: app, menu do terminal, configurações, fonte, sessão e as dependências | Sim |
-| `sidera-papeis` | Os papéis de parede da Vésper | Vem junto; pode tirar |
-| `sidera-arte-vesper` | Os desenhos em camadas para App → Papéis da Vésper (12 MB) | Vem junto; sem ele, a seção avisa que falta a arte |
-| `constelacao` | O monitor de sistema (`Ctrl+Shift+Esc`), com versão própria | Recomendado |
+| `sidera` | Só junta os outros: instalar este instala o Sidera todo | Sim |
+| `sidera-app` | App Sidera, menu do terminal, captura, launcher e os outros programas | Sim |
+| `sidera-tema` | Visual, padrões, fonte e a sessão da tela de login | Sim |
+| `sidera-boot` | Tela de boot; quem liga e desliga é o app | Sim |
+| `sidera-galeria` | Visualizador e editor de imagens; funciona sozinho | Sim |
+| `constelacao` | Monitor de sistema (`Ctrl+Shift+Esc`), com versão própria | Vem junto; pode tirar |
+| `sidera-papeis` | Papéis de parede da Vésper | Vem junto; pode tirar |
+| `sidera-arte-vesper` | Desenhos em camadas para App → Papéis da Vésper | Vem junto; pode tirar |
+| `sidera-login` | Textos da digital no idioma do sistema na tela de login | Vem junto; pode tirar |
+| `sidera-musica`, `sidera-musica-tui` | Sidera Música, em janela e no terminal | Vem junto; pode tirar |
 | `sidera-firefox` | A ligação da página inicial com o Firefox | Opcional |
 | `sidera-snapshots` | Snapshot antes e depois de cada `dnf` | Só com Btrfs e snapper prontos |
 
-A Sidera Galeria também tem [pacote próprio](guia-de-uso.md#sidera-galeria), para quem quer só ela.
+## Onde cada coisa fica
 
-## Gerar
+| Pasta | O quê |
+|---|---|
+| `/usr/bin` | Comandos |
+| `/usr/libexec/sidera` | Programas que os atalhos e botões chamam |
+| `/usr/lib/sidera` | Constelação, Galeria, Sidera Música e a biblioteca do login |
+| `/usr/share/sidera` | Padrões, imagens, guias e modelos |
+| `/usr/share/plymouth/themes/sidera` | Tela de boot |
+| `~/.config`, `~/.local/state` | Escolhas de cada pessoa: a atualização não troca |
+| `~/.local/share/sidera/historico` | Histórico para desfazer |
+
+`/usr/share/sidera/bin` só tem links, para contas da 1.1.0 que ainda não entraram de novo na sessão. Sai na 1.3.
+
+## Gerar e provar
 
 ```sh
-ferramentas/pacotes/gerar.sh
-constelacao/ferramentas/gerar-rpm.sh
+ferramentas/pacotes/gerar.sh ~/rpms                       # todos; ou: gerar.sh ~/rpms sidera sidera-musica
+ferramentas/pacotes/provar.sh ~/rpms                      # conta nova, atualização, clone e pacotes, ao mesmo tempo
 ```
 
-Sai em `~/.local/opt/sidera-pacotes`. Usa um contêiner, não instala nada no PC e só inclui o que está no git. A arte em camadas está em `papeis/arte`. Mudou o Sidera: suba `VERSAO` no começo do script.
+- Usa contêiner sem internet, não instala nada no PC e só inclui o que está no git.
+- Mudou algo: suba a versão no começo do `gerar.sh` e escreva o resumo, em português, em `ferramentas/pacotes/novidades/<pacote>.md`. É o texto de "Ver detalhes"; sem ele, o pacote não é gerado.
+- O Sidera Música é reempacotado do que está em `sidera-musica/dist`.
+- A montagem falha se um padrão citar uma pasta pessoal ou se entrar arquivo `.env`, chave ou modelo `.gguf`.
+- O `provar.sh` usa a imagem `sidera-prova:110`: Fedora 45 com o Sidera 1.1.0 e as dependências.
+
+## Passar uma conta para o pacote
+
+| De onde vem | O que acontece |
+|---|---|
+| Pacote 1.1.0 ou anterior | Passa sozinha na próxima entrada na sessão |
+| Pasta clonada | Nada muda até você rodar `sidera-preparar --migrar`; a pasta clonada não é alterada |
+
+Só mudam os caminhos dos programas. O que for alterado vai antes para `~/backup-sidera-<data>`. Programas de outros projetos em `~/.local/bin` ficam como estão.
+
+## Licenças
+
+- Código do Sidera: MIT. Fonte Outfit: OFL. Arte da Vésper: todos os direitos reservados, EduNasc.
+- Sidera Música: cada pacote leva os textos das licenças das bibliotecas (118 em JavaScript, 293 em Rust) e as do Electron e do Chromium, em `/usr/share/licenses`.
+- O Electron traz uma `libffmpeg.so` com H.264 e AAC, formatos com patentes em alguns países. Decidir antes de publicar num repositório.
 
 ## Instalar em outro Fedora 45
 
@@ -46,16 +85,18 @@ Saia da sessão e escolha **Sidera** na tela de login. A conta é configurada na
 |---|---|
 | `sidera-preparar` | Configura a sua conta, uma vez só |
 | `sidera-preparar --refazer` | Volta tudo ao de fábrica, com backup |
+| `sidera-preparar --migrar` | Troca a pasta clonada pelo pacote (1.2.0), sem mudar as suas escolhas |
 | `sidera-preparar --dry-run` | Só mostra o que faria |
 
 A tela de boot vem no pacote, mas não é aplicada sozinha: App Sidera → Sistema → Tela de boot. O `instalar-sidera.sh` e a ISO já aplicam.
 
 ## Como funciona
 
-- O código fica em `/usr/share/sidera`, igual para todos, e atualiza pelo `dnf`.
+- O código fica em `/usr`, igual para todos, e atualiza pelo `dnf`. Nenhum arquivo de pacote do Noctalia ou do Umbriel é alterado.
 - As configurações são de cada pessoa. Uma atualização do pacote **não** muda as suas.
 - O histórico para desfazer fica em `~/.local/share/sidera/historico`: um repositório git só seu, que não é enviado a lugar nenhum.
-- Quem usa o Sidera por uma pasta clonada, como neste PC, não é afetado: o `sidera-preparar` percebe e não mexe.
+- Quem usa o Sidera por uma pasta clonada, como neste PC, não é afetado: o `sidera-preparar` percebe e não mexe, a não ser com `--migrar`.
+- Os padrões são copiados na primeira entrada. Um padrão que mudar numa versão futura não chega sozinho a quem já configurou.
 
 ## O que ainda fica com o instalador
 

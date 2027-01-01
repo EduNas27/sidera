@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Constelação, o monitor de sistema: o deste repositório ou o do pacote RPM.
 aqui="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
-for p in "$aqui/../constelacao" /usr/share/constelacao; do
+for p in "$aqui/../constelacao" /usr/lib/sidera/constelacao /usr/share/constelacao; do
     [ -f "$p/constelacao.py" ] && exec python3 "$p/constelacao.py" "$@"
 done
 notify-send -a Sidera "Constelação" "Não está instalado. No Fedora: o pacote constelacao." 2>/dev/null

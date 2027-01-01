@@ -4,7 +4,8 @@
 # recuperação ficam como estão. Não mexe no GRUB, no kernel nem na criptografia. Já aplicada: não faz nada.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Rode com sudo." >&2; exit 1; }
-aqui="$(cd "$(dirname "$0")" && pwd)"; tema=/usr/share/plymouth/themes/sidera; g=/var/lib/sidera-boot
+aqui="$(cd "$(dirname "$0")" && pwd)"; tema=/usr/share/plymouth/themes/sidera; origem="$aqui/tema"; g=/var/lib/sidera-boot
+[ -d "$origem" ] || origem="$tema"                       # por RPM (sidera-boot) o tema já está no lugar
 cmdline="${SIDERA_CMDLINE:-/proc/cmdline}"              # outro arquivo só nos testes
 tmp=""; trap 'rm -f "$tmp"' EXIT
 do_kernel() { k="$1"; img="/boot/initramfs-$k.img"; tmp="/boot/.initramfs-$k.sidera"; }
@@ -32,19 +33,20 @@ aplicar)
     do_kernel "$(kernel_do_boot)"
     [ -n "$k" ] && [ -f "$img" ] || { echo "Não achei o initramfs em /boot: a tela de boot fica como está." >&2; exit 1; }
     antes="$(plymouth-set-default-theme)"
-    if [ "$antes" = sidera ] && diff -rq "$aqui/tema" "$tema" >/dev/null 2>&1 && lsinitrd "$img" 2>/dev/null | grep 'themes/sidera/sidera.script$' >/dev/null; then
+    if [ "$antes" = sidera ] && diff -rq "$origem" "$tema" >/dev/null 2>&1 && lsinitrd "$img" 2>/dev/null | grep 'themes/sidera/sidera.script$' >/dev/null; then
         echo "A tela de boot do Sidera já está aplicada."; exit 0
     fi
     [ "$(df --output=avail -m /boot | tail -1)" -gt 300 ] || { echo "Pouco espaço em /boot (preciso de 300 MB livres)." >&2; exit 1; }
     rpm -q plymouth-plugin-script >/dev/null || dnf install -y plymouth-plugin-script
     [ "$antes" = sidera ] || echo "$antes" > "$g/tema-anterior"
     [ -f "$g/initramfs-$k.img" ] || cp -a "$img" "$g/initramfs-$k.img"
-    install -d "$tema"; install -m644 "$aqui"/tema/* "$tema/"; restorecon -R "$tema" 2>/dev/null || true
+    [ "$origem" = "$tema" ] || { install -d "$tema"; install -m644 "$origem"/* "$tema/"; }
+    restorecon -R "$tema" 2>/dev/null || true
     plymouth-set-default-theme sidera
     gerar 'themes/sidera/sidera.script$' || { plymouth-set-default-theme "$antes"; exit 1; }
     echo; echo "Pronto: a Vésper aparece no próximo boot (kernel $k). Cópia do anterior em $g"
     grep -qw rhgb "$cmdline" || echo "Aviso: o boot deste PC está sem a opção rhgb, então a tela pode não aparecer."
-    echo "Para desfazer: sudo bash $aqui/instalar-neste-pc.sh voltar" ;;
+    echo "Para desfazer: sudo bash $(readlink -f "$0") voltar" ;;
 voltar)
     t="$(cat "$g/tema-anterior" 2>/dev/null || true)"; [ -n "$t" ] && [ -d "/usr/share/plymouth/themes/$t" ] || t=bgrt
     plymouth-set-default-theme "$t"

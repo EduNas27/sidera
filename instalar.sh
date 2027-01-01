@@ -161,7 +161,8 @@ BTRFS="$(detecta_btrfs)"
 GPU="$(detecta_gpu)"
 IMAGENS="$(pasta_xdg PICTURES Imagens)"
 DOCUMENTOS="$(pasta_xdg DOCUMENTS Documentos)"
-if [ -e "$R/VERSAO" ]; then REPO_PESSOA="${XDG_DATA_HOME:-$HOME/.local/share}/sidera/historico"; else REPO_PESSOA="$R"; fi
+PACOTE=false; PROG="$R/bin"; REPO_PESSOA="$R"
+if [ -e "$R/VERSAO" ]; then PACOTE=true; PROG=/usr/libexec/sidera; REPO_PESSOA="${XDG_DATA_HOME:-$HOME/.local/share}/sidera/historico"; fi
 
 aviso "Sidera — instalação$($DRY && echo ' (dry-run: nada será alterado)')"
 info "distro: $DISTRO · tela: $SAIDA (escala $ESCALA) · bateria: $BATERIA · digital: $DIGITAL · Btrfs: $BTRFS · vídeo: $GPU"
@@ -534,7 +535,7 @@ pagina_firefox() {
     pergunta "Usar a página inicial do Sidera na nova aba e na janela nova do Firefox?" || return 0
     faz "${SUDO[@]}" install -D -m 644 "$R/sistema/firefox/sidera-nova-aba.js" "$ff/defaults/pref/sidera-nova-aba.js"
     faz "${SUDO[@]}" install -D -m 644 "$R/sistema/firefox/sidera-nova-aba.cfg" "$ff/sidera-nova-aba.cfg"
-    faz python3 "$R/bin/sidera_comum.py" nova-aba ligar || true
+    faz python3 "$PROG/sidera_comum.py" nova-aba ligar || true
 }
 
 # ------------------------------------------------------------------ tela de login
@@ -644,7 +645,7 @@ coloca_constelacao() {
 # O código das ferramentas é editado neste repositório (a fonte). Em ~/.local/bin ficam
 # links simbólicos para cá: o que muda aqui vale na próxima vez que a ferramenta abrir, e o
 # commit automático do app nunca copia código de volta (só grava configurações).
-instala_ferramentas() {
+links_ferramentas() {
     aviso "Ferramentas: ~/.local/bin → $R/bin (links)"
     local f d n
     for f in "$R"/bin/*; do
@@ -677,12 +678,16 @@ instala_ferramentas() {
     fi
     # a Galeria aparece no "Abrir com" (não vira o app padrão)
     if tem update-desktop-database; then faz update-desktop-database "$HOME/.local/share/applications" || true; fi
+}
+
+instala_ferramentas() {
+    if ! $PACOTE; then links_ferramentas; fi      # no RPM os comandos e o menu já estão em /usr
     # página inicial do Firefox: links para paginas/nova-aba + pasta dados/ (não liga nada no Firefox)
-    if tem python3; then faz python3 "$R/bin/sidera_comum.py" nova-aba preparar >/dev/null || true; fi
+    if tem python3; then faz python3 "$PROG/sidera_comum.py" nova-aba preparar >/dev/null || true; fi
     # "Editar na Galeria" no botão direito do Luciole (desliga em App → Arquivos e mídia)
-    if tem python3; then faz env PYTHONPATH="$R/bin" python3 -B -c 'import sidera_comum as sc; sc.galeria_menu(True)' || true; fi
+    if tem python3; then faz env PYTHONPATH="$PROG" python3 -B -c 'import sidera_comum as sc; sc.galeria_menu(True)' || true; fi
     # foto com o nome e a marca, para o estilo Constelação do bloqueio
-    if tem python3; then faz env PYTHONPATH="$R/bin" python3 -B -c 'import sidera_comum as sc; sc.bloqueio_imagens()' || true; fi
+    if tem python3; then faz env PYTHONPATH="$PROG" python3 -B -c 'import sidera_comum as sc; sc.bloqueio_imagens()' || true; fi
 }
 
 instala_configs() {
@@ -721,6 +726,9 @@ instala_configs() {
     coloca config/mimeapps.list                 "$C/mimeapps.list"
     coloca config/luciole/settings.toml         "$C/luciole/settings.toml"
     coloca documentos/atalhos-sidera.txt        "$DOCUMENTOS/atalhos-sidera.txt"
+
+    # por pacote os atalhos chamam /usr/libexec/sidera; um histórico antigo ainda traz ~/.local/bin
+    if $PACOTE; then faz python3 "$PROG/sidera_migrar.py" textos || true; fi
 
     # Imagens do Sidera: só as que ainda não existem (nada é sobrescrito)
     faz mkdir -p "$IMAGENS/Wallpapers"

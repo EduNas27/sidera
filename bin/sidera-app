@@ -2951,7 +2951,7 @@ class Captura(Secao):
     def construir(self):
         g = Adw.PreferencesGroup()
         g.add(linha_botao("Abrir a captura", "o mesmo que apertar Print",
-                          botao("Abrir", lambda: sc.abrir(str(sc.HOME / ".local/bin/sidera-captura")), "flat")))
+                          botao("Abrir", lambda: sc.abrir(str(sc.PROGRAMAS / "sidera-captura")), "flat")))
         self.corpo.append(g)
 
         foto = self.grupo_ajustes("captura")

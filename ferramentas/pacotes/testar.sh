@@ -7,7 +7,7 @@ falhas=0
 ok() { if eval "$2"; then echo "ok    $1"; else echo "FALHA $1"; falhas=$((falhas + 1)); fi; }
 # shellcheck disable=SC2034  # usada dentro das provas (eval)
 H="$HOME/.local/share/sidera/historico"
-export PYTHONPATH=/usr/share/sidera/bin PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH=/usr/libexec/sidera PYTHONDONTWRITEBYTECODE=1
 sc() { python3 -c "import sidera_comum as sc; $1"; }
 
 echo "alias meu=ls" > "$HOME/.zshrc"
@@ -15,7 +15,11 @@ sidera-preparar --dry-run >/dev/null 2>&1; ok "dry-run não muda nada" '[ ! -e "
 sidera-preparar >"$HOME/preparar.log" 2>&1; ok "sidera-preparar termina bem" "[ $? = 0 ]"
 ok "guardou o .zshrc antigo" 'grep -q "alias meu" "$HOME"/backup-sidera-*/.zshrc'
 ok "nenhum marcador sobrou" '! grep -rIlE "@(HOME|IMAGENS|DOCUMENTOS|SAIDA)@" "$HOME/.config" "$HOME/.local/state"'
-ok "ferramentas ligadas ao pacote" '[ "$(readlink "$HOME/.local/bin/sidera-app")" = /usr/share/sidera/bin/sidera-app ]'
+ok "nenhum programa na pasta pessoal" '[ -z "$(find "$HOME/.local/bin" "$HOME/.local/share/applications" -name "*sidera*" 2>/dev/null)" ]'
+ok "atalhos e botões chamam /usr" '! grep -rnE "local/bin/(sidera|constelacao|umbriel)" "$HOME/.config" "$HOME/.local/state" "$HOME/.local/share/luciole" "$H"'
+ok "tudo que os atalhos chamam existe" '[ -z "$(grep -rhoE "/usr/libexec/sidera/[A-Za-z_.-]+" "$HOME/.config" "$HOME/.local/state" "$HOME/.local/share/luciole" | sort -u | while read -r p; do [ -x "$p" ] || [ "${p%.py}" != "$p" ] || echo "$p"; done)" ]'
+ok "comandos em /usr/bin" 'for c in sidera sidera-app sidera-captura sidera-galeria constelacao sidera-preparar; do [ -x "$(readlink -f /usr/bin/$c)" ] || exit 1; done'
+ok "arquivos do sistema são do root e a pessoa não escreve" '[ -z "$(find /usr/libexec/sidera /usr/share/sidera /usr/lib/sidera \( ! -user root -o -writable ! -type l \) -print -quit)" ]'
 ok "nenhum link quebrado" '[ -z "$(find "$HOME/.local" "$HOME/.config" -xtype l)" ]'
 ok "sem as boas-vindas do Noctalia" '[ -e "$HOME/.local/state/noctalia/.setup-complete" ]'
 ok "umbriel aceita" 'umbriel config validate >/dev/null 2>&1'
@@ -28,7 +32,7 @@ ok "Papéis da Vésper: animação tem o que precisa" 'sc "import sidera_papeis 
 ok "Papéis da Vésper: sem a companheira, a troca pela roupa não aparece" 'sc "import sidera_papeis_troca as t; assert t.comando_vesper() is None"'
 ok "fonte Outfit" 'fc-list | grep -i outfit >/dev/null'
 ok "segunda vez não refaz" 'sidera-preparar | grep "Já configurado" >/dev/null'
-ok "app acha guias, página e ajudante" 'sc "assert sc.pasta_docs().is_relative_to(\"/usr/share/sidera\"); assert sc.digital_ajudante_situacao()==\"ok\", sc.digital_ajudante_situacao(); assert sc.nova_aba_autoconfig()==\"ok\", sc.nova_aba_autoconfig(); assert sc.PACOTE.exists()"'
+ok "app acha guias, página e ajudante" 'sc "assert sc.pasta_docs().is_relative_to(\"/usr/share/sidera\"); assert sc.digital_ajudante_situacao()==\"ok\", sc.digital_ajudante_situacao(); assert sc.nova_aba_autoconfig()==\"ok\", sc.nova_aba_autoconfig(); assert sc.PACOTE.exists(); assert sc.constelacao_instalado(); assert sc.BOOT_SCRIPT.name==\"tela-de-boot\" and sc.BOOT_SCRIPT.exists(); assert sc.CHAMA==\"/usr/libexec/sidera\""'
 ok "ajuste grava e vira commit" 'sc "ok,m=sc.aplicar_ajustes(\"terminal\",{\"tam_kitty\":15} if any(i[0]==\"tam_kitty\" for i in sc.AJUSTES[\"terminal\"][\"itens\"]) else {next(i[0] for i in sc.AJUSTES[\"terminal\"][\"itens\"] if i[2]==\"int\"):15}); print(m); assert ok and \"commit\" in m, m"'
 ok "nove línguas no pacote, e cada uma traduz" 'sc "import sidera_lingua as sl; c=[x for x,_ in sl.linguas()]; assert len(c)==9, c; [sl.usar(x) for x in c if x!=\"pt\" and (sl.usar(x) or sl.tr(\"Papel de parede\"))==\"Papel de parede\" and 1/0]"'
 ok "o idioma escolhido vale ao abrir de novo" 'sc "ok,m=sc.aplicar_ajustes(\"idioma\",{\"idioma\":\"ru\"}); assert ok, m" && sc "import sidera_lingua as sl; assert sl.tr(\"Papel de parede\")==\"Обои\", sl.lingua()" && sc "sc.aplicar_ajustes(\"idioma\",{\"idioma\":\"pt\"})"'

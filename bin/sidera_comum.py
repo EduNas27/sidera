@@ -69,8 +69,11 @@ REPO = Path(_INST["REPO"]) if _INST.get("REPO") else next(
     (p for p in (HOME / "Projetos/sidera-dotfiles", HOME / "sidera", HOME / "sidera-dotfiles") if (p / ".git").exists()), HOME / "sidera")
 # De onde vêm o código, os guias e as páginas. No repositório clonado é o próprio REPO; instalado por RPM é
 # /usr/share/sidera (só leitura) e o REPO vira o histórico das configurações desta pessoa.
-DADOS = next((p for p in (Path(__file__).resolve().parent.parent,) if (p / "paginas").is_dir()), REPO)
+PROGRAMAS = Path(__file__).resolve().parent             # bin/ do repositório ou, no RPM, /usr/libexec/sidera
+DADOS = next((p for p in (PROGRAMAS.parent, Path("/usr/share/sidera")) if (p / "paginas").is_dir()), REPO)
 PACOTE = DADOS / "VERSAO"                             # só existe no RPM
+# Como os atalhos e botões chamam as ferramentas: no RPM nada passa pela pasta pessoal.
+CHAMA = str(PROGRAMAS) if PACOTE.exists() else "$HOME/.local/bin"
 IMAGENS = Path(_INST.get("IMAGENS") or _pasta_xdg("PICTURES", "Imagens"))
 DOCUMENTOS = Path(_INST.get("DOCUMENTOS") or _pasta_xdg("DOCUMENTS", "Documentos"))
 
@@ -1239,7 +1242,7 @@ def bateria_aplicar(chave: str) -> Resultado:
 
 
 # ================================================================ tela de boot (Plymouth)
-BOOT_SCRIPT = DADOS / "iso/plymouth-sidera/instalar-neste-pc.sh"
+BOOT_SCRIPT = next((p for p in (PROGRAMAS / "tela-de-boot",) if p.is_file()), DADOS / "iso/plymouth-sidera/instalar-neste-pc.sh")
 
 
 def boot_status() -> dict:
@@ -1302,7 +1305,7 @@ def listar_pontos(n: int = 15) -> str:
 # Constelação, o monitor de sistema (pasta constelacao/ deste repositório ou o pacote RPM)
 def constelacao_instalado() -> bool:
     return any((p / "constelacao.py").is_file()
-               for p in (Path(__file__).resolve().parent.parent / "constelacao", Path("/usr/share/constelacao")))
+               for p in (PROGRAMAS.parent / "constelacao", Path("/usr/lib/sidera/constelacao"), Path("/usr/share/constelacao")))
 
 
 def _constelacao_cmd(*args: str) -> Resultado:
@@ -2203,7 +2206,7 @@ CAPS_OPCOES = [("", "Normal (maiúsculas)"), ("caps:escape", "Vira Esc"), ("caps
 XKB_BOOL = {"scrolllock:": "scrolllock:mod3"}   # liga/desliga que é uma opção xkb (origem "caps")
 SUPER_D_OPCOES = [("workspace-toggle-show-desktop", "Mostrar a área de trabalho (minimiza as janelas)"),
                   ("spawn noctalia msg desktop-widgets-toggle", "Mostrar/esconder os widgets"),
-                  ("spawn sh -c '$HOME/.local/bin/sidera-widgets superd'", "Área de trabalho e widgets juntos")]
+                  (f"spawn sh -c '{CHAMA}/sidera-widgets superd'", "Área de trabalho e widgets juntos")]
 CAPTURA_CONF = CFG / "sidera" / "captura.conf"
 CAPTURA_PADRAO = {"PASTA": "", "FPS": "60", "QUALIDADE": "high", "PASTA_FOTOS": "", "FORMATO": "png",
                   "QUALIDADE_JPG": "90", "COPIAR": "1", "SALVAR": "1", "NOTIFICAR": "1", "AUDIO": "nenhum",
@@ -2300,7 +2303,7 @@ def _fontes_mono() -> list[tuple[str, str]]:
 
 
 CANTO_OPCOES = [("overview-open", "Visão geral de todas as áreas"), ("overview-open spread", "Janelas da área atual"),
-                ("spawn sh -c '$HOME/.local/bin/sidera-launcher'", "Abrir o launcher"),
+                (f"spawn sh -c '{CHAMA}/sidera-launcher'", "Abrir o launcher"),
                 ("spawn noctalia msg panel-toggle control-center", "Central de controle"), ("", "Desligado")]
 
 
@@ -3624,7 +3627,7 @@ _MUSICA_TAMANHOS = {
 _ESTILOS_WIDGET = {"vidro": {"background": True, "background_opacity": 0.45},
                    "solido": {"background": True, "background_opacity": 0.92},
                    "texto": {"background": False, "shadow": True}}
-WIDGET_SUPER_D = "spawn sh -c '$HOME/.local/bin/sidera-widgets superd'"
+WIDGET_SUPER_D = f"spawn sh -c '{CHAMA}/sidera-widgets superd'"
 _SUPERD_ESTADO = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "sidera-superd"
 
 
@@ -4088,8 +4091,8 @@ def botao_barra_garantir() -> Resultado:
     if not ok or not out.strip():
         for chave, lit in (("type", '"custom_button"'), ("glyph", '"adjustments-horizontal"'),
                            ("tooltip", '"Sidera: ações rápidas (clique direito: app)"'),
-                           ("actions.left", json.dumps("exec sh -c '$HOME/.local/bin/sidera-rapido'")),
-                           ("actions.right", json.dumps("exec sh -c '$HOME/.local/bin/sidera-app'"))):
+                           ("actions.left", json.dumps(f"exec sh -c '{CHAMA}/sidera-rapido'")),
+                           ("actions.right", json.dumps(f"exec sh -c '{CHAMA}/sidera-app'"))):
             ok, out = cfg_set_literal(f"widget.{BOTAO_BARRA}.{chave}", lit)
             if not ok:
                 return False, out
@@ -4278,7 +4281,7 @@ def galeria_menu(ligar: bool) -> Resultado:
         return True, ""
     GALERIA_SCRIPT.parent.mkdir(parents=True, exist_ok=True)
     GALERIA_SCRIPT.write_text(f'#!/bin/sh\n{marca} (app Sidera → Arquivos)\n[ -n "$1" ] || exit 0\n'
-                              'exec "$HOME/.local/bin/sidera-galeria" --editar "$1"\n')
+                              f'exec "{CHAMA}/sidera-galeria" --editar "$1"\n')
     GALERIA_SCRIPT.chmod(0o755)
     return True, ""
 
@@ -5451,7 +5454,7 @@ def checar_no_login() -> None:
         ok3, m = restaurar_ultimo_funcionando()
         avisar("Sidera", m if ok3 else f"não deu para restaurar: {m}")
     elif out.strip() == "app":
-        abrir(str(HOME / ".local/bin/sidera-app"), "sobre")
+        abrir(str(PROGRAMAS / "sidera-app"), "sobre")
 
 
 if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] == "checar-login":
@@ -6188,7 +6191,7 @@ def digital_onde_definir(onde: str, ligar: bool) -> Resultado:
 # Idioma do login: o greetd não ativa o idioma, e o pam_fprintd falava inglês. O ajudante compila e
 # instala uma biblioteca mínima carregada só no greetd (drop-in do systemd). Vale no próximo início.
 GREETD_IDIOMA_DROPIN = Path("/etc/systemd/system/greetd.service.d/sidera-idioma.conf")
-GREETD_IDIOMA_SO = Path("/usr/local/lib64/sidera/greetd-idioma.so")
+GREETD_IDIOMA_SO = next((p for p in (Path("/usr/lib/sidera/greetd-idioma.so"),) if p.exists()), Path("/usr/local/lib64/sidera/greetd-idioma.so"))
 
 
 def greetd_idioma_ligado() -> bool:

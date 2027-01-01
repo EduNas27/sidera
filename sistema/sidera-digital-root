@@ -189,7 +189,9 @@ __attribute__((constructor)) static void sidera_idioma(void) {
         setlocale(LC_MESSAGES, "");
 }
 """
-IDIOMA_SO = "/usr/local/lib64/sidera/greetd-idioma.so"
+IDIOMA_PACOTE = "/usr/lib/sidera/greetd-idioma.so"            # do RPM sidera-login: já compilada
+IDIOMA_LOCAL = "/usr/local/lib64/sidera/greetd-idioma.so"         # sem o RPM: compilada aqui
+IDIOMA_SO = IDIOMA_PACOTE if os.path.exists(IDIOMA_PACOTE) else IDIOMA_LOCAL
 IDIOMA_DROPIN = "/etc/systemd/system/greetd.service.d/sidera-idioma.conf"
 IDIOMA_CONF = [
     "# Sidera: texto da digital em português na tela de login (app Sidera → Digital).",
@@ -200,14 +202,7 @@ IDIOMA_CONF = [
 ]
 
 
-def greetd_idioma(ligar: bool):
-    if not ligar:
-        for f in (IDIOMA_DROPIN, IDIOMA_SO):
-            if os.path.exists(f):
-                os.remove(f)
-        subprocess.run(["systemctl", "daemon-reload"], check=True)
-        print("login: idioma do greetd desligado (vale no próximo início)")
-        return
+def compilar_idioma():
     gcc = shutil.which("gcc")
     if not gcc:
         erro("falta o gcc (sudo dnf install gcc) para compilar a biblioteca de idioma")
@@ -219,8 +214,20 @@ def greetd_idioma(ligar: bool):
                            capture_output=True, text=True)
         if r.returncode != 0:
             erro("a compilação falhou: " + r.stderr.strip()[-300:])
-        os.makedirs(os.path.dirname(IDIOMA_SO), mode=0o755, exist_ok=True)
-        subprocess.run(["install", "-Z", "-o", "root", "-g", "root", "-m", "0755", saida, IDIOMA_SO], check=True)
+        os.makedirs(os.path.dirname(IDIOMA_LOCAL), mode=0o755, exist_ok=True)
+        subprocess.run(["install", "-Z", "-o", "root", "-g", "root", "-m", "0755", saida, IDIOMA_LOCAL], check=True)
+
+
+def greetd_idioma(ligar: bool):
+    if not ligar:
+        for f in (IDIOMA_DROPIN, IDIOMA_LOCAL):               # a do pacote fica: é do dnf
+            if os.path.exists(f):
+                os.remove(f)
+        subprocess.run(["systemctl", "daemon-reload"], check=True)
+        print("login: idioma do greetd desligado (vale no próximo início)")
+        return
+    if IDIOMA_SO == IDIOMA_LOCAL:
+        compilar_idioma()
     os.makedirs(os.path.dirname(IDIOMA_DROPIN), mode=0o755, exist_ok=True)
     gravar(IDIOMA_DROPIN, IDIOMA_CONF)
     os.chmod(IDIOMA_DROPIN, 0o644)

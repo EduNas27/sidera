@@ -43,9 +43,12 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 	EOF
 	# o Cockpit vem junto com o instalador: sem o convite dele acima do login de texto
 	ln -sf /dev/null /etc/issue.d/cockpit.issue
-	# tela de boot Órbita (vem no pacote sidera); o initramfs da live e o do instalado são gerados depois daqui
+	# tela de boot Órbita (vem no pacote sidera-boot); o initramfs da live e o do instalado são gerados depois daqui
+	# até o 1.1.0 o tema vinha em /usr/share/sidera/iso; desde o 1.2.0 o pacote sidera-boot já o põe no lugar
+	if [ -d /usr/share/sidera/iso/plymouth-sidera/tema ]; then
 	install -d /usr/share/plymouth/themes/sidera
 	install -m644 /usr/share/sidera/iso/plymouth-sidera/tema/* /usr/share/plymouth/themes/sidera/
+	fi
 	plymouth-set-default-theme sidera
 	# contas novas usam o zsh, como o Sidera espera
 	sed -i 's|^SHELL=.*|SHELL=/usr/bin/zsh|' /etc/default/useradd

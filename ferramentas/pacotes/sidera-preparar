@@ -2,17 +2,19 @@
 # Sidera — configura o tema para esta pessoa (backup do que existir em ~/backup-sidera-<data>).
 # Uso: sidera-preparar              configura, se ainda não foi feito
 #      sidera-preparar --refazer    volta às configurações de fábrica do pacote (com backup)
+#      sidera-preparar --migrar     passa a conta de uma pasta clonada para o pacote, sem mudar as suas escolhas
 #      sidera-preparar --dry-run    só mostra o que faria
 set -euo pipefail
-R=/usr/share/sidera
+R=/usr/share/sidera; MIGRAR=(python3 -B /usr/libexec/sidera/sidera_migrar.py)
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/sidera/instalacao.conf"
 REFAZER=false; QUIETO=false; ARGS=(--pessoa --sim)
 for a in "$@"; do
     case "$a" in
         --refazer)    REFAZER=true ;;
+        --migrar)     exec "${MIGRAR[@]}" migrar ;;
         --se-preciso) QUIETO=true ;;                  # usado ao entrar na sessão
         --dry-run)    ARGS+=(--dry-run) ;;
-        -h|--help)    sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)    sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "opção desconhecida: $a (veja --help)" >&2; exit 2 ;;
     esac
 done
@@ -20,9 +22,10 @@ if [ "$(id -u)" -eq 0 ]; then echo "Rode sem sudo: a configuração é de cada p
 if [ -r "$CONF" ]; then
     REPO="$(sed -n 's/^REPO="\(.*\)"$/\1/p' "$CONF")"
     if [ -d "$REPO/bin" ]; then                       # usa um clone do repositório: o pacote não mexe
-        $QUIETO || echo "Você já usa o Sidera pela pasta $REPO. Não mudei nada."
+        $QUIETO || echo "Você já usa o Sidera pela pasta $REPO. Não mudei nada. Para passar ao pacote: sidera-preparar --migrar"
         exit 0
     fi
+    if "${MIGRAR[@]}" precisa; then "${MIGRAR[@]}" migrar; fi      # contas do pacote 1.1.0 ou anterior
     if ! $REFAZER; then $QUIETO || echo "Já configurado. Para voltar ao de fábrica: sidera-preparar --refazer"; exit 0; fi
 fi
 # Conta nova: cria Imagens, Documentos… antes, no idioma da pessoa; o Sidera guarda os papéis de parede ali.
