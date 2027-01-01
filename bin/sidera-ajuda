@@ -15,8 +15,8 @@ linhas = sc.lista_ajuda()
 largura = max(len(t) for _, t, _ in linhas) + 2
 texto = "\n".join(f"{t:<{largura}}{n}   · {g}" for g, t, n in linhas)
 tema = sc.CFG / "rofi" / "sidera-ajuda.rasi"
-cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-p", "Atalhos", "-mesg",
-       f"{len(linhas)} atalhos ativos, lidos agora do Umbriel · digite para buscar · Esc fecha"]
+cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-p", sc.sl.tr("Atalhos"), "-mesg",
+       sc.sl.tr(f"{len(linhas)} atalhos ativos, lidos agora do Umbriel · digite para buscar · Esc fecha")]
 if tema.exists():
     cmd += ["-theme", str(tema)]
 subprocess.run(cmd, input=texto, text=True)

@@ -1,6 +1,6 @@
 # Todas as opções do Sidera
 
-São 407 opções em 43 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
+São 408 opções em 44 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
 
 O sinal + marca o que fica em **Mais opções** no app. No terminal (`sidera`) aparece tudo.
 
@@ -645,6 +645,14 @@ Passo do volume/brilho nas teclas Fn, Caps Lock, Alt+Tab, Super sozinho e Super+
 |  | Alt+Tab: só janelas da área atual | liga ou desliga | ligado | Alt+Tab mostra só as janelas da área atual. |
 |  | Super sozinho: só janelas da área atual | liga ou desliga | ligado | Super sozinho mostra só as janelas da área atual. |
 |  | Super+D faz | Mostrar a área de trabalho (minimiza as janelas), Mostrar/esconder os widgets, Área de trabalho e widgets juntos | Mostrar a área de trabalho (minimiza as janelas) | O que o Super+D faz: área de trabalho, widgets, ou os dois. |
+
+## Idioma
+
+Língua dos programas do Sidera. Vale quando cada um abre.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Idioma dos programas | Português, English, Español, O mesmo do sistema | Português | Muda os textos do app, do menu no terminal e das outras ferramentas. O que ainda não foi traduzido aparece em português. |
 
 ## Como atualizar
 

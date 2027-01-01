@@ -15,11 +15,11 @@ APP = str(Path(__file__).resolve().parent / "sidera-app")
 
 def menu(prompt: str, nomes: list[str], linhas: int = 8) -> int | None:
     tema = sc.CFG / "rofi" / "sidera-ajuda.rasi"
-    cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-format", "i", "-p", prompt,
-           "-theme-str", f"listview {{ lines: {linhas}; }} window {{ width: 30%; }} entry {{ placeholder: \"escolha ou digite\"; }}"]
+    cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-format", "i", "-p", sc.sl.tr(prompt),
+           "-theme-str", f"listview {{ lines: {linhas}; }} window {{ width: 30%; }} entry {{ placeholder: \"{sc.sl.tr('escolha ou digite')}\"; }}"]
     if tema.exists():
         cmd[1:1] = ["-theme", str(tema)]
-    r = subprocess.run(cmd, input="\n".join(nomes), text=True, capture_output=True)
+    r = subprocess.run(cmd, input="\n".join(sc.sl.tr(n) for n in nomes), text=True, capture_output=True)
     return int(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else None
 
 

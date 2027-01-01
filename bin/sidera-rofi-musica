@@ -54,6 +54,11 @@ if [ "${ROFI_RETV:-0}" = 1 ]; then
     esac
 fi
 
+# outra língua: as linhas passam pelo dicionário antes de chegar ao rofi
+lingua="${XDG_CONFIG_HOME:-$HOME/.config}/sidera/idioma.conf"
+if grep -qs '^IDIOMA=' "$lingua" && ! grep -qs '^IDIOMA="\?pt"\?$' "$lingua"; then
+    exec > >(python3 "$(dirname "$(readlink -f "$0")")/sidera_lingua.py" filtro)
+fi
 printf '\0no-custom\x1ftrue\n\0keep-selection\x1ftrue\n\0markup-rows\x1ffalse\n'
 rotulo="Abrir player${NOME:+ ($NOME)}"
 [ -n "$CMD$APPID" ] || rotulo="Escolher player de música (menu sidera)"

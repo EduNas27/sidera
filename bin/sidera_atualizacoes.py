@@ -361,7 +361,7 @@ def avisar() -> sc.Resultado:
     titulo, corpo = resumo(d)
     if d["fedora"]["nova"]:
         corpo = f"{corpo}\nO Fedora {d['fedora']['nova']} já foi lançado."
-    ok, out = sc.run("notify-send", "-a", "Sidera", "-i", "software-update-available", "-A", "ver=Ver", titulo, corpo, timeout=900)
+    ok, out = sc.run("notify-send", "-a", "Sidera", "-i", "software-update-available", "-A", "ver=" + sc.sl.tr("Ver"), sc.sl.tr(titulo), sc.sl.tr(corpo), timeout=900)
     if ok and out.strip() == "ver":                             # fora deste serviço, senão a janela fecha junto com ele
         sc.run("systemd-run", "--user", "--collect", "--quiet", sys.executable, str(Path(__file__).resolve().with_name("sidera-app")), "--atualizacoes")
     return True, titulo

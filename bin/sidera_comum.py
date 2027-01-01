@@ -25,6 +25,8 @@ import tomllib
 import unicodedata
 from pathlib import Path
 
+import sidera_lingua as sl
+
 HOME = Path.home()
 CFG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "sidera"
@@ -1111,10 +1113,10 @@ def teclado_perguntar(nome: str) -> str:
     """Notificação com os layouts; a resposta fica lembrada pelo nome. Fechar sem escolher = ABNT2."""
     ok, out = run("notify-send", "-a", "Sidera", "-u", "critical", "-i", "input-keyboard", "-w",
                   *[x for k, (rot, *_) in TECLADO_LAYOUTS.items()
-                    for x in ("-A", f"{k}={rot.replace('Internacional', 'Intl.')}")],   # botão estreito
-                  f"Teclado novo: {nome}",
-                  "Qual é o layout dele? Fechar sem escolher deixa ABNT2. "
-                  "Muda depois em App → Sistema → Teclados conhecidos.", timeout=24 * 3600)
+                    for x in ("-A", f"{k}={sl.tr(rot).replace('Internacional', 'Intl.')}")],   # botão estreito
+                  sl.tr(f"Teclado novo: {nome}"),
+                  sl.tr("Qual é o layout dele? Fechar sem escolher deixa ABNT2. "
+                        "Muda depois em App → Sistema → Teclados conhecidos."), timeout=24 * 3600)
     chave = out.strip() if out.strip() in TECLADO_LAYOUTS else "br"
     ok, msg = teclado_lembrar(nome, chave)
     if ok:
@@ -2824,6 +2826,9 @@ AJUSTES: dict[str, dict] = {
          ("umbriel_inv", "overview.spread.all_workspaces")),
         ("super_d", "Super+D faz", "escolha", SUPER_D_OPCOES, None, None, ("acao", "")),
     ]},
+    "idioma": {"titulo": "Idioma", "dica": "Língua dos programas do Sidera. Vale quando cada um abre.", "itens": [
+        ("idioma", "Idioma dos programas", "escolha", [*sl.linguas(), ("auto", "O mesmo do sistema")], None, None, ("idioma", "IDIOMA")),
+    ]},
     "atualizacoes": {"titulo": "Como atualizar", "dica": "Vale para os pacotes do Fedora. Os apps Flatpak atualizam sempre na hora.", "itens": [
         ("at_modo", "Instalar", "escolha", [("reiniciar", "Ao reiniciar (mais seguro)"), ("agora", "Agora, com o sistema em uso")], None, None, ("atualizacoes", "MODO")),
         ("at_aviso", "Procurar e avisar", "escolha", [("nunca", "Nunca"), ("dia", "Todo dia"), ("semana", "Toda semana")], None, None, ("atualizacoes", "AVISO")),
@@ -3075,6 +3080,8 @@ def ajustes_atuais(grupo: str) -> dict:
             import sidera_zen                          # ele usa este módulo: só dá para trazer aqui dentro
             v = _WEST.setdefault("zen", sidera_zen.conf())[alvo]
             v = v == "1" if tipo == "bool" else v
+        elif origem == "idioma":
+            v = sl.escolhida()
         elif origem == "atualizacoes":
             import sidera_atualizacoes
             v = _WEST.setdefault("atualizacoes", sidera_atualizacoes.conf())[alvo]
@@ -3378,6 +3385,9 @@ def _aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
         if not ok:
             return False, out
         recado = out.removeprefix("Zen configurado.").strip()
+    for _, _, _, v, _ in por_origem.get("idioma", []):
+        if not sl.definir(v):
+            return False, "não achei o dicionário dessa língua"
     if por_origem.get("atualizacoes"):
         import sidera_atualizacoes
         ok, out = sidera_atualizacoes.aplicar(**{alvo: str(int(v)) if tipo != "escolha" else v for _, _, tipo, v, (_, alvo) in por_origem["atualizacoes"]})
@@ -3472,7 +3482,7 @@ def lista_ajuda() -> list[tuple[str, str, str]]:
             grupo = "Teclas especiais"
         linhas.append((grupo, tecla, nome))
     ordem = [g for g, _ in GRUPOS_AJUDA]
-    return sorted(linhas, key=lambda l: (ordem.index(l[0]), l[2].lower()))
+    return [(sl.tr(g), t, sl.tr(n)) for g, t, n in sorted(linhas, key=lambda l: (ordem.index(l[0]), l[2].lower()))]
 
 
 # ================================================================ captura e gravação (Print)
@@ -3592,7 +3602,7 @@ GRAVACAO_ALVO = "screen"                               # tela inteira (KMS); "po
 
 
 def avisar(titulo: str, corpo: str = "") -> None:
-    abrir("notify-send", "-a", "Sidera", titulo, corpo)
+    abrir("notify-send", "-a", "Sidera", sl.tr(titulo), sl.tr(corpo))
 
 
 # ================================================================ widgets da área de trabalho (etapa C)
@@ -5435,8 +5445,8 @@ def checar_no_login() -> None:
     ok, msg = checar_apos_atualizacao()
     if ok:
         return
-    ok2, out = run("notify-send", "-u", "critical", "-a", "Sidera", "-A", "restaurar=Restaurar último funcionando",
-                   "-A", "app=Abrir diagnóstico", "-w", "Sidera: algo quebrou", msg, timeout=3600)
+    ok2, out = run("notify-send", "-u", "critical", "-a", "Sidera", "-A", "restaurar=" + sl.tr("Restaurar último funcionando"),
+                   "-A", "app=" + sl.tr("Abrir diagnóstico"), "-w", sl.tr("Sidera: algo quebrou"), sl.tr(msg), timeout=3600)
     if out.strip() == "restaurar":
         ok3, m = restaurar_ultimo_funcionando()
         avisar("Sidera", m if ok3 else f"não deu para restaurar: {m}")
@@ -5450,6 +5460,7 @@ if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] == "checar-logi
 
 # ================================================================ explicações curtas ("Saiba mais" → Ajuda do app)
 EXPLICA = {
+    "idioma": "Muda os textos do app, do menu no terminal e das outras ferramentas. O que ainda não foi traduzido aparece em português.",
     "at_modo": "Ao reiniciar, nada muda com programas abertos. Agora é mais rápido, mas o que está aberto pode precisar reabrir.",
     "at_aviso": "Procura em segundo plano e mostra uma notificação. Nunca instala sozinho.",
     "at_so_seg": "Fica em silêncio quando não há correção de falha de segurança.",
@@ -5784,7 +5795,7 @@ EXPLICA = {
 
 # Padrão do Sidera, para "voltar ao padrão" e para os estilos prontos. Fora: pastas, atalhos da Central e o que é de cada aparelho.
 PADRAO = {
-    "borda": 2, "cantos": 10, "espaco": 12, "inativas": 0.92, "escurecer": 0.0, "borda_ext": 0, "titulo": "off",
+    "idioma": "pt", "borda": 2, "cantos": 10, "espaco": 12, "inativas": 0.92, "escurecer": 0.0, "borda_ext": 0, "titulo": "off",
     "titulo_alt": 28, "titulo_lado": "right", "brilho": "", "brilho_int": 1.2, "brilho_alcance": 48, "brilho_todas": False,
     "desfoque": True, "v_raio": 5, "sombra": True, "sombra_tam": 22, "v_passes": 2, "v_luz": 0.9, "v_contraste": 0.9,
     "v_cor": 1.1, "v_grao": 0.02, "sombra_y": 4, "sombra_x": 0, "animacoes": True, "velocidade": "520", "balanco": 1.0,
@@ -6412,16 +6423,16 @@ def busca_global(termo: str) -> list[dict]:
         return []
     r = []
     for g, ident, rot, palavras, texto in EXTRAS_BUSCA:
-        if all(p in simples(f"{rot} {palavras} {texto}") for p in t.split()):
+        if all(p in simples(sl.outras_palavras(rot) + f" {palavras} " + sl.outras_palavras(texto)) for p in t.split()):
             r.append({"grupo": g, "ident": ident, "rotulo": rot, "texto": texto})
     for g, d in AJUSTES.items():
         for it in d["itens"]:
-            texto = simples(f"{d['titulo']} {it[1]} {EXPLICA.get(it[0], '')}")
+            texto = simples(" ".join(map(sl.outras_palavras, (d["titulo"], it[1], EXPLICA.get(it[0], "")))))
             if all(p in texto for p in t.split()):
                 r.append({"grupo": g, "ident": it[0], "rotulo": f"{d['titulo']} → {it[1]}",
                           "texto": EXPLICA.get(it[0], "")})
     for a in atalhos_sidera(com_fn=True):
-        texto = simples(f"atalho {a['nome']} {combo_bonito(a['combo'])}")
+        texto = simples(f"{sl.outras_palavras('Atalhos')} {sl.outras_palavras(a['nome'])} {combo_bonito(a['combo'])}")
         if all(p in texto for p in t.split()):
             r.append({"grupo": "atalhos", "ident": a["acao"], "rotulo": f"Atalhos → {a['nome']}",
                       "texto": combo_bonito(a["combo"])})

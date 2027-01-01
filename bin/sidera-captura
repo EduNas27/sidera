@@ -74,7 +74,7 @@ def avisar(arq: str, video: bool = False) -> None:
         acoes = [("abrir", "Abrir")] + ([("pasta", "Pasta")] if c["SALVAR"] == "1" else []) + [("editar", "Editar")]
         icone = ["-i", str(p), "-h", f"string:image-path:{p}"]
     corpo = sc.curto(p) if c["SALVAR"] == "1" or video else "copiada para a área de transferência"
-    cmd = ["notify-send", "-a", "Sidera", *icone, "-w", *[f"--action={k}={n}" for k, n in acoes], titulo, corpo]
+    cmd = ["notify-send", "-a", "Sidera", *icone, "-w", *[f"--action={k}={sc.sl.tr(n)}" for k, n in acoes], sc.sl.tr(titulo), sc.sl.tr(corpo)]
     try:                                                 # aviso ignorado: sem o limite, ficava um processo preso por captura
         escolha = subprocess.run(cmd, capture_output=True, text=True, timeout=ESPERA_CLIQUE).stdout.strip()
     except subprocess.TimeoutExpired:
@@ -120,11 +120,11 @@ def menu_antigo() -> None:
             opcoes.append((f"●  Gravar tela — {nome}" + ("" if sc.tem_gravador() else "  (indisponível)"),
                            ("gravar", chave)))
     tema = sc.CFG / "rofi" / "sidera-ajuda.rasi"
-    cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-format", "i", "-p", "Captura",
+    cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-format", "i", "-p", sc.sl.tr("Captura"),
            "-theme-str", "listview { lines: 9; } window { width: 34%; } entry { placeholder: \"escolha ou digite\"; }"]
     if tema.exists():
         cmd[1:1] = ["-theme", str(tema)]
-    r = subprocess.run(cmd, input="\n".join(n for n, _ in opcoes), text=True, capture_output=True)
+    r = subprocess.run(cmd, input="\n".join(sc.sl.tr(n) for n, _ in opcoes), text=True, capture_output=True)
     if r.returncode != 0 or not r.stdout.strip():
         return
     _, acao = opcoes[int(r.stdout.strip())]
@@ -152,6 +152,7 @@ def _gtk():
     gi.require_version("Gtk4LayerShell", "1.0")
     from gi.repository import Gdk, GdkPixbuf, GLib, Graphene, Gsk, Gtk
     from gi.repository import Gtk4LayerShell as LS
+    sc.sl.ligar_gtk()
     return Gdk, GdkPixbuf, GLib, Graphene, Gsk, Gtk, LS
 
 

@@ -37,6 +37,8 @@ import sidera_zen as sz
 import sidera_zen_perfis as szp
 import sidera_comum as sc  # noqa: E402
 
+sc.sl.ligar_gtk()
+
 APP_ID = "local.sidera.Ajustes"
 MIMES_IMAGEM = ["image/png", "image/jpeg", "image/webp", "image/avif", "image/bmp", "image/jxl"]
 
@@ -2609,9 +2611,10 @@ class AreaDeTrabalho(Secao):
 
 class Sistema(Secao):
     TITULO, ICONE = "Sistema", "emblem-system-symbolic"
-    GRUPOS = ("teclado", "teclas", "sons", "layouts", "teclados", "avatar", "boot", "constelacao")
+    GRUPOS = ("idioma", "teclado", "teclas", "sons", "layouts", "teclados", "avatar", "boot", "constelacao")
 
     def construir(self):
+        self.corpo.append(self.grupo_ajustes("idioma"))
         self.corpo.append(self.grupo_avatar())
         self.corpo.append(self.grupo_constelacao())
         g = Adw.PreferencesGroup(title="Teclado", description=f"Ativos: {sc.layouts_ativos()}")
@@ -4593,7 +4596,7 @@ class SobreSistema(Secao):
 
     # ---------------------------------------------------------------- ações
     def mostrar_serial(self, b: Gtk.Button):
-        if b.get_label() == "ocultar":
+        if b.get_label() == sc.sl.tr("ocultar"):
             self.serial.set_label("••••••••")
             b.set_label("mostrar")
             return
@@ -4929,7 +4932,7 @@ class Janela(Adw.ApplicationWindow):
             return
         t = sc.simples(termo.strip())
         itens = [{"secao": k, "ancora": "", "rotulo": cls.TITULO, "texto": cls.DICA}
-                 for k, cls in SECOES if t in sc.simples(f"{cls.TITULO} {cls.DICA}")]
+                 for k, cls in SECOES if t in sc.simples(sc.sl.outras_palavras(cls.TITULO) + " " + sc.sl.outras_palavras(cls.DICA))]
         for r in sc.busca_global(termo):
             sec = self.secao_do_grupo(r["grupo"])
             if sec:

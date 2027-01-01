@@ -397,6 +397,7 @@ Aplicar e Desfazer. Como o terminal não recebe a tecla Super, em Atalhos a comb
 | `config/` | Noctalia, Umbriel, rofi, Kitty, shell, fontconfig, Qt |
 | `estado/` | Camada da interface do Noctalia (widgets da área de trabalho e do bloqueio) |
 | `bin/` | App (`sidera-app`), menu (`sidera`), lógica comum (`sidera_comum.py`) e scripts do launcher |
+| `bin/idiomas/` | Dicionários das outras línguas (um JSON por língua); `ferramentas/idiomas.py` mostra o que falta |
 | `imagens/` | Papéis de parede, banner, GIF e avatar criados para o Sidera |
 | `sistema/` | Regra udev da bateria, ações do snapper no dnf, ajudante da digital e o autoconfig do Firefox (`sistema/firefox/`) |
 | `paginas/nova-aba/` | Página inicial do navegador, Firefox e Zen (HTML, CSS, JS, estilos e a fonte Outfit) · [guia](docs/pagina-inicial.md) |
@@ -436,6 +437,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 31/12/2026 | Outras línguas: módulo `sidera_lingua.py` com inglês e espanhol no app, na TUI, na Ajuda e no Constelação. Cerca de metade dos textos do sistema está traduzida; o resto aparece em português. Língua nova: `ferramentas/idiomas.py nova fr Français` | App → Sistema → Idioma; TUI → Idioma dos programas do Sidera | Escolher Português | COMMIT | — |
 | 28/12/2026 | Demonstração do Sidera no navegador, no site: boot, login, área de trabalho, app Sidera, Música, Arquivos, Terminal e Constelação, com tour da Vésper. Publicada desativada | Painel do site → Demonstração | Painel do site → Demonstração → Desativar | — | — |
 | 27/12/2026 | Papéis animados: escolher se param ou continuam com janela na frente (parar, continuar menos em tela cheia, continuar sempre); vale para o vídeo e para a animação da Vésper | App e TUI → Papéis animados → Com janela na frente | Parar | 25d111f | — |
 | 27/12/2026 | Papéis animados ganhou seção própria; na barra lateral do app, "Notificações e Central" virou "Notificações", que cabe ao lado da barra de rolagem | App e TUI → Papéis animados | `git revert` do commit | 74912fe | — |

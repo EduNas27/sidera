@@ -31,6 +31,8 @@ import sidera_zen as sz
 import sidera_zen_perfis as szp
 import sidera_comum as sc
 
+sc.sl.ligar_textual()
+
 
 def em_kitty() -> bool:
     return bool(os.environ.get("KITTY_WINDOW_ID")) and shutil.which("kitty") is not None
@@ -1082,7 +1084,7 @@ class Atalhos(Sub):
     @on(ListView.Highlighted, "#lista")
     def mudou_item(self):
         b = self.query_one("#remover", Button)
-        if str(b.label).startswith("Confirmar"):
+        if str(b.label).startswith(sc.sl.tr("Confirmar")):
             b.label = "Remover"
 
     @on(Input.Changed, "#combo")
@@ -1131,7 +1133,7 @@ class Atalhos(Sub):
         if i is None:
             return self.status("Escolha um atalho.")
         a = self.lista[i]
-        if not str(ev.button.label).startswith("Confirmar"):
+        if not str(ev.button.label).startswith(sc.sl.tr("Confirmar")):
             ev.button.label = f"Confirmar: remover {sc.combo_bonito(a['combo'])}"
             return self.status("Clique de novo para confirmar.")
         ev.button.label = "Remover"
@@ -2485,7 +2487,7 @@ class Digital(Sub):
             self.escrever("Cancelado.")
 
     def _confirmar(self, ev, texto) -> bool:
-        if str(ev.button.label).startswith("Confirmar"):
+        if str(ev.button.label).startswith(sc.sl.tr("Confirmar")):
             return True
         ev.button.label = f"Confirmar: {texto}"
         self.status("Clique de novo para confirmar.")
@@ -2555,7 +2557,7 @@ class Sobre(Sub):
 
     @on(Button.Pressed, "#restaurar")
     def restaurar(self, ev: Button.Pressed):
-        if ev.button.label.plain.startswith("Confirmar"):
+        if ev.button.label.plain.startswith(sc.sl.tr("Confirmar")):
             self.status("Restaurando…")
             self.status(sc.restaurar_ultimo_funcionando())
         else:
@@ -2733,6 +2735,7 @@ ITENS = [
     ("bloqueio_ap", "Tela de bloqueio: aparência", tela_ajustes("bloqueio")),
     ("inatividade", "Tela de bloqueio: bloquear, apagar e suspender sozinho", tela_ajustes("inatividade")),
     ("digital", "Digital: cadastrar dedos, pessoas e onde vale", Digital),
+    ("idioma", "Idioma dos programas do Sidera", tela_ajustes("idioma")),
     ("teclado", "Layouts de teclado", Teclado),
     ("repeticao", "Teclado: repetição e Num Lock", tela_ajustes("teclado")),
     ("sons", "Sons do sistema", tela_ajustes("sons")),

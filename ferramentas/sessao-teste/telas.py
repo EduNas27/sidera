@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Abre todas as telas do app e da TUI na sessão isolada e usa os controles. Uso: sessao.sh python3 telas.py app|papeis|movimento|video|monitores|tui [PASTA dos prints]
+"""Abre todas as telas do app e da TUI na sessão isolada e usa os controles. Uso: sessao.sh python3 telas.py app|papeis|movimento|video|monitores|idioma|tui [PASTA dos prints]
 papeis = a seção Papéis da Vésper do app; movimento = animação e troca automática; video = vídeo na área de trabalho (precisa do mpvpaper no PATH); monitores = dois, um em pé; as partes não dependem uma da outra e podem rodar ao mesmo tempo."""
 import importlib.machinery
 import importlib.util
@@ -604,6 +604,48 @@ def app(pasta):
         x for x in sc.padroes_apps() if x["id"] == "fotos")["atual"] == novo, novo)
 
 
+def idioma(pasta):
+    """Escolhe o inglês pelos ajustes e abre todas as seções: os textos trocam e nenhuma tela quebra."""
+    sl = sc.sl
+    confere("idioma: nasce em português", sl.escolhida() == "pt" or sc.aplicar_ajustes("idioma", {"idioma": "pt"})[0])
+    confere("idioma: língua que não existe é recusada", not sl.definir("xx"))
+    ok, msg = sc.aplicar_ajustes("idioma", {"idioma": "en"})
+    sc._LIDO.clear()
+    confere("idioma: grava", ok and sl.escolhida() == "en" and sc.ajustes_atuais("idioma")["idioma"] == "en", msg)
+    sl._lingua = None
+    m, j, girar, foto = abrir_app(pasta, "aparencia")
+    Gtk = m.Gtk
+
+    def textos(w):
+        r = [w.get_label()] if isinstance(w, Gtk.Label) else []
+        f = w.get_first_child()
+        while f:
+            r += textos(f)
+            f = f.get_next_sibling()
+        return [t for t in r if t]
+    for k, cls in m.SECOES:
+        try:
+            j.selecionar(k)
+            j.mostrar(k)
+            girar(.7)
+            t = textos(j.secoes[k])
+            confere(f"idioma: {k}", sl.tr(cls.TITULO) in " ".join(t) or len(t) > 3, f"{len(t)} textos")
+            (Path(os.environ["SIDERA_TESTE"]).parent / "sidera-idioma.txt").open("a").write("\n".join(t) + "\n") if os.environ.get("SIDERA_LISTAR") else None
+        except Exception as e:                           # noqa: BLE001
+            confere(f"idioma: {k}", False, repr(e)[:200])
+        if k in ("aparencia", "janelas", "sistema", "ajuda", "barra", "digital"):
+            foto("idioma-" + k)
+    j.busca.set_text("wallpaper")
+    j.buscar("wallpaper")
+    girar(.5)
+    confere("idioma: busca na língua escolhida", len(j.res_itens) > 2, len(j.res_itens))
+    j.buscar("papel de parede")
+    confere("idioma: busca em português também", len(j.res_itens) > 2, len(j.res_itens))
+    foto("idioma-busca")
+    confere("idioma: atalhos na Ajuda", any(n != sl.tr(n) or g in ("Windows", "Workspaces", "Sidera", "System") for g, _, n in sc.lista_ajuda()))
+    sc.aplicar_ajustes("idioma", {"idioma": "pt"})
+
+
 async def tui():
     m = carregar("sidera")
     a = m.Sidera()
@@ -639,7 +681,7 @@ async def tui():
         await p.pause()
         await p.pause()
         confere("tui vídeo: janela na frente", spv.conf()["janelas"] == "manter")
-        confere("tui vídeo: som", spv.conf()["som"] and "ligado" in str(t.query_one("#pa-som").label))
+        confere("tui vídeo: som", spv.conf()["som"] and sc.sl.tr("Som: ligado").split()[-1] in str(t.query_one("#pa-som").label))
         a.pop_screen()
         await p.pause()
         a.push_screen(m.PapeisVesper())
@@ -768,8 +810,8 @@ async def tui():
 if __name__ == "__main__":
     pasta = Path(sys.argv[2]) if len(sys.argv) > 2 else None
     spv.mudar(nivel="parado", video="", som=False, bateria="parar", janelas="parar")        # a cópia das opções pode vir com a animação ou o vídeo ligado
-    if sys.argv[1] in ("app", "papeis", "movimento", "video", "monitores"):
-        {"app": app, "papeis": papeis, "movimento": movimento, "video": video, "monitores": monitores}[sys.argv[1]](pasta)
+    if sys.argv[1] in ("app", "papeis", "movimento", "video", "monitores", "idioma"):
+        {"app": app, "papeis": papeis, "movimento": movimento, "video": video, "monitores": monitores, "idioma": idioma}[sys.argv[1]](pasta)
     else:
         import asyncio
         asyncio.run(tui())

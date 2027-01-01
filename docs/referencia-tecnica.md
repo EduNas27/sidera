@@ -25,6 +25,7 @@ ainda não muda pela interface.
 | Noctalia | Shell: barra, Central de controle, notificações, widgets da área de trabalho, bloqueio, paletas. |
 | rofi | Launcher (Apps, Arquivos, Área de transferência, Música), ajuda de atalhos, menu do botão ⚙ e o menu antigo do Print (opcional). |
 | `sidera_comum.py` | Toda a lógica: ler, aplicar, validar, desfazer, prévia, commit, perfis, diagnóstico. |
+| `sidera_lingua.py` | Outras línguas: troca os textos na hora de mostrar (GTK, terminal e rofi). Dicionários em `bin/idiomas/`. |
 | `sidera-app` | App GTK4/libadwaita: só telas, chama o `sidera_comum`. |
 | `sidera` | Menu no terminal (Textual): só telas, a mesma lógica. |
 | `constelacao` | Abre o Constelação, o monitor de sistema, da pasta `constelacao/` ou do pacote RPM. O app e a TUI usam `sc.constelacao_*`. |

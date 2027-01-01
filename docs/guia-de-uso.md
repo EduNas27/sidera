@@ -9,6 +9,7 @@ Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no termin
 - [Botão do Sidera na barra](#botão-do-sidera-na-barra)
 - [Seções do app](#seções-do-app)
 - [Menu no terminal](#menu-no-terminal)
+- [Idioma](#idioma)
 - [Teclado](#teclado)
 - [Digital](#digital)
 - [Página inicial do Firefox](#página-inicial-do-firefox)
@@ -95,6 +96,12 @@ O comando `sm` abre o Sidera Música no terminal. `?` mostra as teclas. Passo a 
 ajustes tem Aplicar, Desfazer e Preencher com o padrão. Como o terminal não recebe a tecla Super, atalhos são digitados
 (por exemplo `Super+Shift+K`). Em "Atalhos": Adicionar…, Editar… e Remover (clique duas vezes para
 confirmar).
+
+## Idioma
+
+**App → Sistema → Idioma** (no terminal, "Idioma dos programas do Sidera"): português, inglês, espanhol ou o mesmo do sistema. Vale quando cada programa abre.
+
+Muda o app, o menu no terminal, a Ajuda, as outras ferramentas, o Constelação e o Sidera Música. O que ainda não foi traduzido aparece em português. A barra, as notificações do sistema e os outros programas seguem a língua do Fedora.
 
 ## Teclado
 

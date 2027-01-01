@@ -27,6 +27,12 @@ gi.require_version("GnomeDesktop", "4.0")
 gi.require_version("Gst", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Gly, GlyGtk4, GnomeDesktop, GObject, Graphene, Gsk, Gst, Gtk, Pango  # noqa: E402
 
+try:                                                    # a Galeria também é instalada sozinha
+    import sidera_lingua
+    sidera_lingua.ligar_gtk()
+except ImportError:
+    pass
+
 APP_ID = "local.sidera.Galeria"
 CONF = Path(GLib.get_user_config_dir()) / "sidera" / "galeria.json"
 PADROES = {"pasta": "", "subpastas": True, "mudo": False, "volume": 1.0, "segundos": 4, "aba": "fotos", "lado": 170,

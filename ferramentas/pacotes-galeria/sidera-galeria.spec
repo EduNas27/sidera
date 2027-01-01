@@ -26,7 +26,11 @@ Mostra as fotos, os GIFs e os vídeos de uma pasta juntos, como a galeria do
 celular: abas Fotos e Álbuns, deslizar entre os itens e reproduzir tudo.
 
 %install
-install -Dm755 %{fonte}/sidera-galeria %{buildroot}%{_bindir}/sidera-galeria
+install -Dm755 %{fonte}/sidera-galeria %{buildroot}%{_datadir}/sidera-galeria/sidera-galeria
+install -Dm644 -t %{buildroot}%{_datadir}/sidera-galeria %{fonte}/sidera_lingua.py
+install -Dm644 -t %{buildroot}%{_datadir}/sidera-galeria/idiomas %{fonte}/idiomas/*.json
+mkdir -p %{buildroot}%{_bindir}
+ln -s ../share/sidera-galeria/sidera-galeria %{buildroot}%{_bindir}/sidera-galeria
 install -Dm644 %{fonte}/sidera-galeria.desktop %{buildroot}%{_datadir}/applications/sidera-galeria.desktop
 install -Dm644 %{fonte}/local.sidera.Galeria.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/local.sidera.Galeria.svg
 install -Dm644 %{fonte}/LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
@@ -37,5 +41,6 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/sidera-galeria.deskto
 %files
 %license %{_datadir}/licenses/%{name}/LICENSE
 %{_bindir}/sidera-galeria
+%{_datadir}/sidera-galeria
 %{_datadir}/applications/sidera-galeria.desktop
 %{_datadir}/icons/hicolor/scalable/apps/local.sidera.Galeria.svg

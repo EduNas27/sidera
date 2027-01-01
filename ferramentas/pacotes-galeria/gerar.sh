@@ -10,10 +10,11 @@ saida="${1:-$HOME/.local/opt/sidera-galeria}"; mkdir -p "$saida"; saida="$(cd "$
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/fonte" "$tmp/rpm" "$tmp/AppDir/usr/bin"
 
-cp "$repo/bin/sidera-galeria" "$repo/LICENSE" "$aqui/local.sidera.Galeria.svg" "$aqui/sidera-galeria.spec" "$tmp/fonte/"
+cp "$repo/bin/sidera-galeria" "$repo/LICENSE" "$aqui/local.sidera.Galeria.svg" "$aqui/sidera-galeria.spec" "$repo/bin/sidera_lingua.py" "$tmp/fonte/"
+cp -R "$repo/bin/idiomas" "$tmp/fonte/"
 sed -e 's|^Exec=.*|Exec=sidera-galeria %f|' -e 's|^Icon=.*|Icon=local.sidera.Galeria|' \
     "$repo/aplicativos/sidera-galeria.desktop" > "$tmp/fonte/sidera-galeria.desktop"
-cp "$tmp/fonte/sidera-galeria" "$tmp/AppDir/usr/bin/"
+cp -R "$tmp/fonte/sidera-galeria" "$tmp/fonte/sidera_lingua.py" "$tmp/fonte/idiomas" "$tmp/AppDir/usr/bin/"
 cp "$tmp/fonte/sidera-galeria.desktop" "$tmp/fonte/local.sidera.Galeria.svg" "$aqui/AppRun" "$tmp/AppDir/"
 
 conteiner() { podman run --rm --security-opt label=disable -v "$tmp:/t" "$IMAGEM" bash -c "$1"; }
