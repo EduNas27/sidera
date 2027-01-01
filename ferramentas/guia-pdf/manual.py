@@ -3,6 +3,7 @@
 sumário, guia rápido de operação e referência técnica completa).
 
 Uso: ferramentas/guia-pdf/manual.py [saida.pdf]
+Não rode junto com o ecossistema.py: os dois usam a mesma janela de impressão e um sai velho.
 Sem argumento, grava em "<repositório>/docs/Sidera — Manual técnico e guia rápido.pdf" (a cópia
 publicada no GitHub). Precisa de python3-markdown-it-py e do WebKitGTK 6, como o consulta.py.
 Cada página tem altura fixa: depois de mudar um texto, confira que nada invade o rodapé
@@ -22,8 +23,8 @@ R = AQUI.parents[1]
 M = R / "assets/marca"
 CAP = R / "capturas"
 
-VERSAO = "2.8"
-DATA = "26/12/2026"
+VERSAO = "2.9"
+DATA = "01/01/2027"
 CODIGO = "SID-MAN-001"
 PLATAFORMA = "Fedora 45 · Noctalia 5.8 · Umbriel 1.1"
 
@@ -137,7 +138,7 @@ Toda alteração entra por uma destas portas, sem abrir arquivo. O que muda vale
 | Kitty, Vésper ou fastfetch, prompt | Terminal e shell | Shell |
 | Qualquer atalho de teclado | Atalhos | Atalhos |
 | Página inicial do Firefox (nova aba) | Navegador (+ ⚙ da página) | Navegador |
-| Teclado, bateria, backup, Constelação | Sistema | Teclado · Sistema |
+| Teclado, idioma, bateria, backup, Constelação | Sistema | Teclado · Sistema |
 | Captura: pasta, formato; áudio e qualidade do vídeo | Captura | Captura: foto / vídeo |
 | Leitor de digital: dedos e onde vale | Digital | Digital |
 | Versões, validar, perfis por notebook, restaurar | Sobre e diagnóstico | Sobre |
@@ -326,7 +327,7 @@ secao("6", "PARTE II · 6 · COMPONENTES", "Inventário de componentes", """
 | Firefox (autoconfig) | Navegador | Página inicial do Sidera na nova aba e janela nova | Repositório oficial |
 | fprintd · fprintd-pam | Biometria | Leitor de digital (se presente) | Repositório oficial |
 | snapper · Btrfs Assistant | Backup | Snapshots (só com raiz Btrfs) | Repositório oficial |
-| Constelação 0.2.0 | Monitor | Processador, memória, calor, bateria, disco e programas | Repositório do Sidera (RPM próprio) |
+| Constelação 0.3.0 | Monitor | Processador, memória, calor, bateria, disco e programas | Repositório do Sidera (RPM próprio) |
 | Outfit · JetBrains Mono · Symbola | Fontes | Interface, código, símbolos | Instalador / AUR |
 
 ### Artefatos do repositório
@@ -526,14 +527,14 @@ sudo rpm --import $(rpm -ql terra-gpg-keys | grep 'terra45$')
 sudo dnf install ./sidera-1.1.0-*.rpm ./sidera-papeis-*.rpm \\
   ./sidera-arte-vesper-*.rpm ./constelacao-*.rpm
 ```
-Saia da sessão e escolha **Sidera** no login. A conta é configurada na primeira entrada; o que existia vai para `~/backup-sidera-<data>`.
+Saia da sessão e escolha **Sidera** no login. O que existia vai para `~/backup-sidera-<data>`.
 
 ### Operação
 | Tarefa | Como |
 |---|---|
 | Atualizar | Baixar o Release novo e instalar todos os `sidera-*` juntos, na mesma versão; o `dnf` recusa versões misturadas |
-| Configurar a conta antes de sair | `sidera-preparar` (`--dry-run` só mostra) |
-| Voltar ao de fábrica, com backup | `sidera-preparar --refazer` |
+| Configurar a conta | `sidera-preparar` (`--dry-run` só mostra) |
+| Voltar ao de fábrica | `sidera-preparar --refazer`, com backup |
 | Remover | `sudo dnf remove sidera constelacao`; as configurações da conta ficam |
 | Gerar os pacotes | `ferramentas/pacotes/gerar.sh` e `constelacao/ferramentas/gerar-rpm.sh`, em contêiner |
 
@@ -698,6 +699,7 @@ CSS = f"""
 @font-face {{ font-family: Outfit; src: url('{(M / "Fontes/Outfit/Outfit-Variable.ttf").as_uri()}'); font-weight: 100 900; }}
 @font-face {{ font-family: JBM; src: url('{(M / "Fontes/JetBrains-Mono/JetBrainsMono-Variable.ttf").as_uri()}'); font-weight: 100 800; }}
 @page {{ size: A4; margin: 0; }}
+* {{ font-variant-ligatures: none; }}
 * {{ box-sizing: border-box; }}
 html, body {{ margin: 0; background: #fff; }}
 body {{ font-family: Outfit; color: #26314f; font-size: 9.3pt; line-height: 1.45; }}
@@ -866,13 +868,13 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 ### Histórico de revisões
 | Versão | Data | Descrição |
 |---|---|---|
+| 2.9 | 01/01/2027 | Pacotes 1.1.0 e a chave do Terra (9.2); programas em nove línguas |
 | 2.8 | 26/12/2026 | Papéis da Vésper (4.1), Constelação (4.2) e pacotes RPM (9.2); inventário, arquivos e limitações revistos |
-| 2.7 | 26/12/2026 | Seção 9.1: instalador completo do Fedora e Sidera Música com a versão de terminal (`sm`) |
-| 2.6 | 26/12/2026 | Vésper no terminal (ao abrir, no Ctrl+L e tempo da animação) e na capa (395 opções) |
-| 2.2 e 2.3 | 25/12/2026 | Estilos prontos, volta ao padrão, arquivos e mídia, editor da Galeria, aplicativos padrão e Vésper como mascote (391 opções) |
+| 2.6–2.7 | 26/12/2026 | Instalador completo do Fedora e Sidera Música no terminal (9.1); Vésper no terminal (395 opções) |
+| 2.2–2.3 | 25/12/2026 | Estilos prontos, volta ao padrão, arquivos e mídia, editor da Galeria, aplicativos padrão e Vésper como mascote (391 opções) |
 | 2.1 | 20/12/2026 | Página inicial do Firefox (seção Navegador, `--sem-firefox`) e ferramentas de PDF no instalador |
 | 2.0 | 20/12/2026 | Manual unificado: guia rápido e referência técnica; tela de login pelo instalador |
-| 1.0 e 1.1 | 19/12/2026 | Guias em Markdown (`docs/`), Ajuda do app e da TUI, guia ilustrado; guia rápido de consulta em PDF |
+| 1.0–1.1 | 19/12/2026 | Guias em Markdown (`docs/`), Ajuda do app e da TUI, guia ilustrado; guia rápido de consulta em PDF |
 
 ### Público-alvo
 | Perfil | Leitura recomendada |

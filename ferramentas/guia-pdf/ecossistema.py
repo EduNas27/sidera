@@ -206,7 +206,7 @@ TELAS = [
     ("ONDE ESTAMOS", "O que já funciona e o que vem a seguir", """<table>
 <tr><th>Peça</th><th>Hoje</th><th>Falta</th></tr>
 <tr><td>Sidera</td><td>Em uso no Fedora; pacotes 1.1.0 no GitHub; o instalador também atende o Arch</td><td>Assinar os pacotes e ter um repositório do <code>dnf</code></td></tr>
-<tr><td>Constelação</td><td>0.2.0, em uso, com RPM no GitHub</td><td>A planta de outros aparelhos e o desenho de PC de mesa</td></tr>
+<tr><td>Constelação</td><td>0.3.0, em uso, com RPM no GitHub</td><td>A planta de outros aparelhos e o desenho de PC de mesa</td></tr>
 <tr><td>Sidera Música</td><td>App 1.4.0 e terminal 1.3.0, com download no GitHub</td><td>Pacote para Arch</td></tr>
 <tr><td>Sidera Galeria</td><td>1.1.0, em RPM e AppImage</td><td>Publicar os pacotes</td></tr>
 <tr><td>Vésper</td><td>0.16.1, em uso</td><td>Perfis e rotinas, parte dos rostos por idade e a licença</td></tr>
@@ -219,6 +219,7 @@ CSS = f"""
 @font-face {{ font-family: Outfit; src: url('{u(M / "Fontes/Outfit/Outfit-Variable.ttf")}'); font-weight: 100 900; }}
 @font-face {{ font-family: JBM; src: url('{u(M / "Fontes/JetBrains-Mono/JetBrainsMono-Variable.ttf")}'); font-weight: 100 800; }}
 @page {{ size: 320mm 180mm; margin: 0; }}
+* {{ font-variant-ligatures: none; }}
 * {{ box-sizing: border-box; }}
 html, body {{ margin: 0; background: #0A0E1A; }}
 body {{ font-family: Outfit; color: #C9D4F2; font-size: 15pt; line-height: 1.4; }}
@@ -296,7 +297,7 @@ def estrelas(semente):
 total = len(TELAS) + 2
 partes = [f"""<section class="tela capa"><img class="fundo" src="{u(W / 'azul-16-estrela-nas-maos.jpg')}"><div class="sobre">
 <img class="logo" src="{u(SIDERA)}"><h1>Um céu inteiro para deixar do seu jeito</h1>
-<p class="lead">Apresentação do ecossistema<br>Dezembro de 2026</p><img class="edu" src="{u(EDUNASC)}"></div></section>"""]
+<p class="lead">Apresentação do ecossistema<br>Janeiro de 2027</p><img class="edu" src="{u(EDUNASC)}"></div></section>"""]
 for n, (rot, tit, corpo) in enumerate(TELAS, 2):
     partes.append(f'<section class="tela"><div class="rotulo">{rot}</div><h1>{tit}</h1><div class="corpo">{corpo}</div>'
                   f'<div class="rodape"><span>Sidera · um produto EduNasc</span><span>{n} / {total}</span></div></section>')
