@@ -2,7 +2,7 @@
 
 *English version of [Papéis montados](guia-de-uso.md#papéis-montados). The Sidera app itself is in Portuguese only; button names below are shown as they appear, with the translation.*
 
-**App → Papéis da Vésper** (also in the terminal menu). Builds wallpapers with Vésper, Sidera's mascot, at your screen's real resolution. It works offline and without the desktop companion: it only needs her drawings, from the `sidera-arte-vesper` package.
+**App → Papéis da Vésper** (also in the terminal menu). Builds wallpapers with Vésper, Sidera's mascot, at your screen's real resolution. It works offline: it only needs her drawings, from the `sidera-arte-vesper` package.
 
 ![Movement tab](prints/2026-12-26-papeis-movimento-app.webp)
 
@@ -39,4 +39,4 @@
 
 It pauses when windows cover the screen, in full screen, when locked and, unless you change it, on battery. Only wallpapers set from this section can move.
 
-**Automatic switching** can follow a date range, her current outfit (only with the companion installed) or the time of day. If more than one applies, date wins over outfit, and outfit over time. If you pick a wallpaper by hand, it stays until the next change.
+**Automatic switching** can follow a date range or the time of day. If both apply, date wins. If you pick a wallpaper by hand, it stays until the next change.

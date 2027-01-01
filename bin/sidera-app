@@ -36,9 +36,11 @@ import sidera_papeis_vivo as spv  # noqa: E402
 import sidera_atualizacoes as sa
 import sidera_zen as sz
 import sidera_zen_perfis as szp
+import sidera_mascote as sm
 import sidera_comum as sc  # noqa: E402
 
-sc.sl.ligar_gtk()
+sc.sl.trocar(sm.textos())
+sc.sl.ligar_gtk(sempre=True)                       # a mascote pode ser escondida com o app aberto
 
 APP_ID = "local.sidera.Ajustes"
 MIMES_IMAGEM = ["image/png", "image/jpeg", "image/webp", "image/avif", "image/bmp", "image/jxl"]
@@ -141,6 +143,11 @@ def css_da_paleta() -> str:
     .at-escolha toggle {{ border-radius: 11px; font-weight: 400; }}
     .at-escolha toggle:checked {{ background: alpha({c['sd-primaria']}, 0.55); color: {c['sd-texto']}; font-weight: 600; }}
     .at-cartao switch:checked {{ background: {c['sd-secundaria']}; }}
+    .ms-cartao {{ padding: 10px; border-radius: 16px; border: 2px solid alpha(currentColor, 0.12); background: alpha(currentColor, 0.04); }}
+    .ms-cartao.marcado {{ border-color: @accent_bg_color; background: alpha(@accent_bg_color, 0.14); }}
+    .ms-cartao .dica {{ font-weight: 400; }}
+    .ms-nome {{ font-weight: 600; font-size: 1.1em; }}
+    .ms-img {{ border-radius: 10px; }}
     .at-espera {{ padding: 14px 16px; border-radius: 16px; background: alpha({c['sd-primaria']}, 0.16); }}
     .at-grave, .at-leve {{ border-radius: 999px; padding: 2px 10px; font-size: 9.5pt; background: alpha({c['sd-secundaria']}, 0.14); }}
     .at-grave {{ background: alpha(#FF8A65, 0.18); color: #FFB59C; }}
@@ -354,6 +361,8 @@ class Secao(Gtk.ScrolledWindow):
         self.voltas[chave] = volta
         mais = None
         for item in g["itens"]:
+            if sm.escondido(item[0]):
+                continue
             r = self.linha_ajuste(chave, item, atuais[item[0]])
             self.linhas[chave][item[0]] = self.ancoras[item[0]] = r
             if item[0] not in sc.MAIS:
@@ -365,7 +374,7 @@ class Secao(Gtk.ScrolledWindow):
             mais.add_row(r)
             r.dentro = mais
         if mais is not None:
-            n = sum(i[0] in sc.MAIS for i in g["itens"])
+            n = sum(i[0] in sc.MAIS and not sm.escondido(i[0]) for i in g["itens"])
             mais.set_subtitle(f"{n} ajuste{'s' if n > 1 else ''} fino{'s' if n > 1 else ''}")
             grupo.add(mais)
         self.conferir(chave)
@@ -1351,6 +1360,98 @@ class PapelLivre(Gtk.Box):
         return w
 
 
+class Mascote(Secao):
+    """Onde a Vésper aparece: tudo, só a estrela ou lugar por lugar. A lógica está em sidera_mascote."""
+    TITULO, ICONE = "Mascote", "starred-symbolic"
+    LARGURA = 860
+    DICA = "Escolha se a Vésper aparece no sistema."
+    ocupada = False                                         # boot sendo refeito
+
+    def construir(self):
+        self.ancoras = {"mascote": self.corpo}
+        m = sm.modo()
+        cartoes = caixa(False, espaco=12, homogeneous=True)
+        grupo = None
+        for k, (nome, sub) in sm.MODOS.items():
+            b = Gtk.Button(hexpand=True, css_classes=["flat", "ms-cartao"] + (["marcado"] if k == m else []))
+            c = caixa(espaco=8)
+            arq = sc.DADOS / "imagens/mascote/exemplos" / f"{k}.jpg"
+            if not arq.is_file():                           # sem a arte dela: o céu do Sidera
+                arq = sc.DADOS / "imagens/Wallpapers/sidera.png"
+            p = Gtk.Picture.new_for_filename(str(arq))
+            p.set_content_fit(Gtk.ContentFit.COVER)
+            p.set_size_request(200, 126)
+            p.set_overflow(Gtk.Overflow.HIDDEN)
+            p.add_css_class("ms-img")
+            c.append(p)
+            linha = caixa(False, espaco=10)
+            r = Gtk.CheckButton(active=k == m, valign=Gtk.Align.START, can_target=False, can_focus=False)
+            grupo = grupo or Gtk.CheckButton()
+            r.set_group(grupo)
+            linha.append(r)
+            t = caixa(espaco=2, hexpand=True)
+            t.append(rotulo(nome, "ms-nome"))
+            t.append(rotulo(sub, "dica", wrap=True))
+            linha.append(t)
+            c.append(linha)
+            b.set_child(c)
+            b.update_property([Gtk.AccessibleProperty.LABEL], [sc.sl.tr(nome)])
+            b.connect("clicked", lambda _b, k=k: self.trocar(k))
+            cartoes.append(b)
+        self.corpo.append(cartoes)
+        pc = sm.pc()
+        if m == "onde":
+            g = Adw.PreferencesGroup(title="Este computador", description="Vale para todos e pede a senha de administrador")
+            for k, (nome, sub) in sm.DO_PC.items():
+                r = Adw.SwitchRow(title=nome, subtitle=sub, active=pc[k], sensitive=not self.ocupada)
+                r.connect("notify::active", lambda w, _p, k=k: w.get_active() != pc[k] and self.trocar_pc(**{k: w.get_active()}))
+                g.add(r)
+            self.corpo.append(g)
+            g, ligadas = Adw.PreferencesGroup(title="A sua conta"), sm.chaves()
+            for k, (nome, sub) in sm.DA_CONTA.items():
+                r = Adw.SwitchRow(title=nome, subtitle=sub, active=ligadas[k])
+                r.connect("notify::active", lambda w, _p, k=k: self.executar(sm.definir, "onde", k, w.get_active(), depois=self.refazer))
+                g.add(r)
+            self.corpo.append(g)
+            return
+        quer = m == "todo"
+        certo = pc["boot"] == quer and pc["login"] == quer and sm.padrao_guardado()
+        g = Adw.PreferencesGroup(title="Ao ligar e no login", description="Vale para todos que usam este computador e pede a senha de administrador. "
+                                 "A tela de boot leva cerca de um minuto para trocar.")
+        g.add(linha_botao("Boot, desligar e login", "Ainda não trocado" if not certo else "Com a Vésper" if quer else "Com a estrela",
+                          b := botao("Trocando…" if self.ocupada else "Aplicado" if certo else "Aplicar", lambda: self.trocar_pc(boot=quer, login=quer, m=m),
+                                     *(() if certo else ("suggested-action",)))))
+        b.set_sensitive(not certo and not self.ocupada)
+        self.corpo.append(g)
+
+    def trocar(self, m: str):
+        antes, tinha = sm.modo(), sm.escolheu()
+        if m == antes and tinha:
+            return
+        if tinha:
+            self.janela.desfazer_depois(lambda: self.executar(sm.definir, antes, depois=self.refazer))
+        self.executar(sm.definir, m, depois=self.refazer, ocupado="Trocando…")
+
+    def trocar_pc(self, **k):
+        type(self).ocupada = True
+        self.montar()
+
+        def fim(_ok):
+            type(self).ocupada = False
+            self.refazer()
+        self.executar(sm.definir_pc, *(k.get(x) for x in ("boot", "login", "m")), depois=fim,
+                      ocupado="Refazendo a tela de boot… não desligue o computador." if k.get("boot") is not None else "Trocando a tela de login…")
+
+    def refazer(self, _ok=True):
+        """Os textos e as outras telas mudam junto com a escolha."""
+        sc.sl.trocar(sm.textos())
+        if hasattr(self.janela, "lista"):
+            self.janela.lista.invalidate_filter()
+            self.janela.lista.invalidate_headers()
+            self.janela.esquecer(self)
+        self.montar()
+
+
 class PapeisVesper(Secao):
     """Papéis montados com a Vésper: Modelos, Livre e Meus. Toda a lógica está em sidera_papeis e sidera_papeis_livre."""
     TITULO, ICONE = "Papéis da Vésper", "starred-symbolic"
@@ -1378,7 +1479,7 @@ class PapeisVesper(Secao):
         self.quadros: dict[str, Gtk.Picture] = {}
         if not sp.roupas():
             self.corpo.append(Adw.StatusPage(icon_name="image-missing-symbolic", title="Falta a arte da Vésper",
-                                             description="Instale o pacote sidera-arte-vesper. São só os desenhos: a companheira de tela não é necessária."))
+                                             description="Instale o pacote sidera-arte-vesper. São só os desenhos."))
             return
         self.telas = sp.telas()
         self.modo = Adw.ToggleGroup(halign=Gtk.Align.CENTER)
@@ -1946,7 +2047,8 @@ class Bloqueio(Secao):
         bts = caixa(False, halign=Gtk.Align.CENTER)
         bts.append(botao("Usar esta", self.usar, "suggested-action", "pill"))
         bts.append(botao("Importar imagem…", lambda: self.importar("bloqueio", self.importada), "pill"))
-        bts.append(botao("Criar com a Vésper", lambda: self.janela.ir_para("papeis_vesper", "papeis_vesper"), "pill"))
+        if not sm.so_estrela():
+            bts.append(botao("Criar com a Vésper", lambda: self.janela.ir_para("papeis_vesper", "papeis_vesper"), "pill"))
         bts.append(botao("Abrir editor do bloqueio", lambda: (sc.editor_bloqueio(),
                                                               self.aviso("Editor aberto — Pronto para sair.")), "pill"))
         self.corpo.append(bts)
@@ -1965,8 +2067,8 @@ class Bloqueio(Secao):
                              model=Gtk.StringList.new(nomes), selected=chaves.index(d["estilo"]))
         combo.connect("notify::selected", lambda r, _p: self.trocar_estilo({"estilo": chaves[r.get_selected()]}, d))
         g.add(combo)
-        for chave, nome, sub in (("vesper", "Mostrar a Vésper", "Segurando a estrela, à direita"),
-                                 ("energia", "Botões de energia", "Suspender, Reiniciar e Desligar, sem pedir senha")):
+        for chave, nome, sub in ((("vesper", "Mostrar a Vésper", "Segurando a estrela, à direita"),) if not sm.so_estrela() else ()) + (
+                                 ("energia", "Botões de energia", "Suspender, Reiniciar e Desligar, sem pedir senha"),):
             r = Adw.SwitchRow(title=nome, subtitle=sub, active=d[chave], sensitive=d["estilo"] == "constelacao")
             r.connect("notify::active", lambda row, _p, c=chave: self.trocar_estilo({c: row.get_active()}, d))
             g.add(r)
@@ -1974,6 +2076,9 @@ class Bloqueio(Secao):
 
     def trocar_estilo(self, novos: dict, antes: dict):
         volta = {c: antes[c] for c in novos}
+        if "vesper" in novos and sm.escolheu():             # a mesma chave está em Mascote
+            self.janela.desfazer_depois(lambda: self.executar(sm.acompanhar, "bloqueio", antes["vesper"], depois=lambda ok: self.montar()))
+            return self.executar(sm.acompanhar, "bloqueio", novos["vesper"], depois=lambda ok: self.montar())
         self.janela.desfazer_depois(lambda: self.executar(sc.bloqueio_estilo, volta, depois=lambda ok: self.montar()))
         self.executar(sc.bloqueio_estilo, novos, depois=lambda ok: self.montar())
 
@@ -3602,7 +3707,7 @@ class Sobre(Secao):
     DICA = "Versões, validação, registros, relatório, perfis por notebook e volta ao último estado que funcionou."
 
     def construir(self):
-        if sc.MASCOTE.is_file():
+        if sm.apps() and sc.MASCOTE.is_file():
             ola = caixa(False, 18)
             ola.add_css_class("card")
             arte = Gtk.Picture.new_for_filename(str(sc.MASCOTE))
@@ -3737,6 +3842,8 @@ class Ajuda(Secao):
                 ir.set_valign(Gtk.Align.CENTER)
                 g.set_header_suffix(ir)
             for ident, rot, *_ in d["itens"]:
+                if sm.escondido(ident):
+                    continue
                 r = Adw.ActionRow(title=rot, subtitle=GLib.markup_escape_text(sc.explicacao(ident)))
                 r.set_subtitle_lines(3)
                 g.add(r)
@@ -3856,6 +3963,8 @@ class Navegador(Secao):
                                         ("editar", "Módulos", "ligar, mover e mudar o tamanho na própria página", "Editar"),
                                         ("config-vesper", "Vésper", "mostrar, roupa, pose, tamanho e falas", "Abrir"),
                                         ("config-fundo", "Fundo", "céu do Sidera, papel de parede ou imagem", "Abrir")):
+            if tela == "config-vesper" and not sm.em("navegador"):
+                continue
             g.add(linha_botao(nome, dica, botao(texto, lambda t=tela: self.executar(sz.abrir_pagina, t, ocupado="Abrindo no Zen…"), "flat")))
         self.corpo.append(g)
         fb = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, min_children_per_line=3, column_spacing=8, row_spacing=8, homogeneous=True)
@@ -4208,6 +4317,8 @@ class Atualizacoes(Secao):
         r.append(tx)
         r.append(s)
         self.chaves[ident] = self.ancoras[ident] = s
+        if ident == "atu_vesper" and sm.so_estrela():       # em "Só a estrela" ela não existe: a chave fica à vista, desligada
+            r.set_sensitive(False)
         if ident == "atu_ponto":
             self.sem_ponto = [self.cartao.get_last_child(), r]
         self.cartao.append(r)
@@ -5065,7 +5176,7 @@ class JanelaSobre(Adw.ApplicationWindow):
         sc.abrir(sys.argv[0], "ajuda")
 
 
-MENU = [("Visual", [("aparencia", Aparencia), ("papel", Papel), ("papeis_vesper", PapeisVesper), ("papeis_animados", PapeisAnimados), ("janelas", Janelas), ("animacoes", Movimento), ("barra", Barra),
+MENU = [("Visual", [("aparencia", Aparencia), ("mascote", Mascote), ("papel", Papel), ("papeis_vesper", PapeisVesper), ("papeis_animados", PapeisAnimados), ("janelas", Janelas), ("animacoes", Movimento), ("barra", Barra),
                     ("paineis", Paineis), ("widgets", AreaDeTrabalho), ("launcher", Launcher), ("banner", Banner)]),
         ("Uso", [("arquivos", Arquivos), ("ponteiro", Ponteiro), ("atalhos", Atalhos), ("captura", Captura), ("notificacoes", Notificacoes),
                  ("terminal", Terminal), ("navegador", Navegador)]),
@@ -5076,7 +5187,11 @@ MENU = [("Visual", [("aparencia", Aparencia), ("papel", Papel), ("papeis_vesper"
 SECOES = [x for _, xs in MENU for x in xs]
 APELIDOS = {"hardware": "sobre_sistema", "area": "widgets", "central": "notificacoes", "shell": "terminal", "diagnostico": "sobre",
             "estilos": "aparencia", "dock": "barra", "gestos": "ponteiro", "mouse": "ponteiro", "osd": "paineis", "miniaturas": "arquivos", "luciole": "arquivos",
-            "galeria": "arquivos", "papeis": "papeis_vesper", "vesper": "papeis_vesper", "animados": "papeis_animados", "video": "papeis_animados"}
+            "galeria": "arquivos", "papeis": "papeis_vesper", "vesper": "mascote", "animados": "papeis_animados", "video": "papeis_animados"}
+
+
+def fora_do_menu() -> tuple[str, ...]:
+    return ("papeis_vesper",) if sm.so_estrela() else ()
 
 
 # ================================================================ janela
@@ -5107,6 +5222,7 @@ class Janela(Adw.ApplicationWindow):
             lista.append(r)
         titulos = {xs[0][0]: nome for nome, xs in MENU}
         lista.set_header_func(lambda r, _antes: r.set_header(rotulo(titulos[r.chave], "grupo-lateral") if r.chave in titulos else None))
+        lista.set_filter_func(lambda r: r.chave not in fora_do_menu())
         lista.connect("row-selected", lambda _l, r: r and self.mostrar(r.chave))
 
         self.busca = Gtk.SearchEntry(placeholder_text="Buscar (Ctrl+F)", margin_start=8, margin_end=8,
@@ -5147,6 +5263,7 @@ class Janela(Adw.ApplicationWindow):
 
     def selecionar(self, chave: str):
         chave = APELIDOS.get(chave, chave)
+        chave = "mascote" if chave in fora_do_menu() else chave
         alvo = next((i for i, (k, _) in enumerate(SECOES) if k == chave), 0)
         self.lista.select_row(self.lista.get_row_at_index(alvo))
 
@@ -5183,7 +5300,7 @@ class Janela(Adw.ApplicationWindow):
             return
         t = sc.simples(termo.strip())
         itens = [{"secao": k, "ancora": "", "rotulo": cls.TITULO, "texto": cls.DICA}
-                 for k, cls in SECOES if t in sc.simples(sc.sl.outras_palavras(cls.TITULO) + " " + sc.sl.outras_palavras(cls.DICA))]
+                 for k, cls in SECOES if k not in fora_do_menu() and t in sc.simples(sc.sl.outras_palavras(cls.TITULO) + " " + sc.sl.outras_palavras(cls.DICA))]
         for r in sc.busca_global(termo):
             sec = self.secao_do_grupo(r["grupo"])
             if sec:

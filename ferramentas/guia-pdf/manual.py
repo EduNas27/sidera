@@ -230,7 +230,7 @@ secao("4", "PARTE I · 4 · OPERAÇÃO", "Tarefas comuns e socorro", grade("""
 
 secao("4.1", "PARTE I · 4.1 · PAPÉIS DA VÉSPER", "Papéis da Vésper", """
 Em **App → Papéis da Vésper** você monta o papel de parede com a mascote, na resolução da sua tela. Funciona sem internet e
-sem a companheira instalada; só precisa dos desenhos dela (pacote `sidera-arte-vesper`). O menu de terminal tem a mesma seção.
+só precisa dos desenhos dela (pacote `sidera-arte-vesper`). O menu de terminal tem a mesma seção.
 """ + img(R / "docs/prints/2026-12-26-papeis-livre-app.webp", "Modo livre: cada elemento é uma camada", 64) + """
 
 | Aba | O que faz |

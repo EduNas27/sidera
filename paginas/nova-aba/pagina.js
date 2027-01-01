@@ -19,6 +19,16 @@ const ITENS = {
   tarefas: "Tarefas", notas: "Notas", frase: "Frase do rodapé",
   vesper: "Vésper", fala: "Fala da Vésper", estrela: "Estrela",
 };
+// App Sidera, Mascote: a estrela fica no lugar da Vésper, sem falas nem citação. O que a pessoa escolheu para ela fica guardado.
+const SEM_ELA = !!VESPER.escondida;
+if (SEM_ELA) {
+  ITENS.vesper = NOMES_CURTOS.vesper = "Estrela grande";
+  document.body.classList.add("sem-ela");
+  document.querySelector('#config nav [data-aba="vesper"]').remove();
+  for (const [id, resumo] of [["elegante", "Relógio, busca, atalhos e frase"], ["visual-novel", "Os atalhos são as escolhas"], ["yandere", "A paleta rosa, só na página"]])
+    if (ESTILOS[id]) ESTILOS[id].resumo = resumo;
+  if (ESTILOS.yandere) ESTILOS.yandere.nome = "Rosa escuro";
+}
 const SOLTOS = ["vesper", "fala", "estrela"];            // só existem no layout livre
 const BUSCADORES = {
   duckduckgo: ["DuckDuckGo", "https://duckduckgo.com/?q=%s"],
@@ -919,7 +929,7 @@ const ABAS = {
       salvar(); tudo(); desenharAba();
     }
     return [
-      el("p", { class: "nota" }, "Este estilo é uma coluna. Em “Editar página” dá para pôr cada módulo onde quiser, inclusive a Vésper."),
+      el("p", { class: "nota" }, "Este estilo é uma coluna. Em “Editar página” dá para pôr cada módulo onde quiser" + (SEM_ELA ? "." : ", inclusive a Vésper.")),
       grupo("Itens (arraste ou use as setas)"), lista,
       chave("Avatar", cfg.avatar.visivel, (v) => cfg.avatar.visivel = v, "ao lado da saudação"),
       chave("Botões de cor no topo", cfg.itens.botoesCor, (v) => cfg.itens.botoesCor = v),
@@ -1109,6 +1119,7 @@ setInterval(() => { if (!document.hidden && temMovimento()) recarregarDados(); }
 // #config abre o ⚙; #config-layout, #config-textos, #config-busca abrem direto numa aba
 function pelaHash() {
   const m = location.hash.match(/^#config(?:-(fundo|layout|vesper|textos|busca))?$/);
+  if (m && m[1] === "vesper" && SEM_ELA) m[1] = "layout";
   if (location.hash === "#editar") editar(true);
   if (location.hash === "#estilos") abrirGaleria();
   const usar = location.hash.match(/^#usar=([\w-]+)$/);      // o app Sidera troca o estilo por aqui

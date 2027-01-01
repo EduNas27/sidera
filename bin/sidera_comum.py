@@ -274,6 +274,9 @@ def imagens(pasta: Path = WALLS, bloqueio: bool = False) -> list[Path]:
                      if p.suffix.lower() in IMG_EXT and p.name != BANNER.name)
     if pasta != WALLS:
         return achadas
+    import sidera_mascote
+    if sidera_mascote.so_estrela():                          # só os que não têm a Vésper
+        return achadas + ([p for p in imagens(PAPEIS_VESPER) if p.name == "bloqueio-02-constelacao.jpg"] if bloqueio else [])
     dela = [p for p in imagens(PAPEIS_VESPER) if bloqueio or grupo_vesper(p) != GRUPOS_VESPER[3]]
     return achadas + sorted(dela, key=lambda p: GRUPOS_VESPER.index(grupo_vesper(p)))
 
@@ -1262,9 +1265,9 @@ def boot_status() -> dict:
     if not (shutil.which("plymouth-set-default-theme") and shutil.which("dracut") and shutil.which("dnf")):
         return {"pode": False, "ligada": False, "texto": "Só no Fedora com o Plymouth: neste sistema o boot fica como está."}
     ok, tema = run("plymouth-set-default-theme")
-    ligada = ok and tema.strip() == "sidera"
+    ligada = ok and tema.strip() in ("sidera", "sidera-estrela")
     return {"pode": BOOT_SCRIPT.is_file(), "ligada": ligada,
-            "texto": "Órbita, com a Vésper" if ligada else f"A do sistema ({tema.strip() or 'padrão'})"}
+            "texto": ("Órbita, com a estrela" if tema.strip() == "sidera-estrela" else "Órbita, com a Vésper") if ligada else f"A do sistema ({tema.strip() or 'padrão'})"}
 
 
 def boot_aplicar(ligar: bool) -> Resultado:
@@ -3407,6 +3410,10 @@ def _aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
             return False, "não achei o dicionário dessa língua"
     if por_origem.get("atualizacoes"):
         import sidera_atualizacoes
+        import sidera_mascote
+        for _, _, _, v, (_, alvo) in por_origem["atualizacoes"]:
+            if alvo == "VESPER" and not (r := sidera_mascote.acompanhar("avisos", bool(v)))[0]:
+                return r
         ok, out = sidera_atualizacoes.aplicar(**{alvo: str(int(v)) if tipo != "escolha" else v for _, _, tipo, v, (_, alvo) in por_origem["atualizacoes"]})
         if not ok:
             return False, out
@@ -4889,7 +4896,10 @@ _POSES_VESPER = {
 
 def nova_aba_vesper() -> None:
     """Copia as poses para dados/vesper: os navegadores só leem a pasta da página. Sem a arte instalada, lista vazia."""
+    import sidera_mascote
     import sidera_papeis
+    if not sidera_mascote.em("navegador"):                   # as configurações da página ficam guardadas para quando ela voltar
+        return _nova_aba_js("vesper", "SIDERA_VESPER", {"poses": [], "escondida": True})
     arte, dst = sidera_papeis.pasta_arte(), NOVA_ABA_DADOS / "vesper"
     poses = []
     for k, nome in _POSES_VESPER.items():
@@ -6377,6 +6387,9 @@ EXTRAS_BUSCA = [
     ("sobre", "legal", "Sobre → Licenças e privacidade",
      "licença licenças mit garantia créditos direitos autorais arte vésper terceiros privacidade dados conexões marca fedora",
      "Licença do código e da arte, projetos de terceiros e privacidade."),
+    ("mascote", "mascote", "Mascote",
+     "mascote vésper estrela boot login esconder tirar mostrar imagem aparência personagem",
+     "Escolha se a Vésper aparece no sistema."),
     ("papeis_vesper", "papeis_vesper", "Papéis da Vésper → Modelos",
      "papel de parede papéis vésper mascote cabelo curto longo tela de bloqueio modelo luar natal lado b duas moldura minha imagem roupa expressão texto montar salvar celular fundo",
      "Seis modelos com a Vésper: troque roupa, expressão e texto, use na área de trabalho ou salve em PNG."),
@@ -6449,11 +6462,16 @@ def busca_global(termo: str) -> list[dict]:
     if not t:
         return []
     r = []
+    import sidera_mascote
     for g, ident, rot, palavras, texto in EXTRAS_BUSCA:
+        if g == "papeis_vesper" and sidera_mascote.so_estrela():
+            continue
         if all(p in simples(sl.outras_palavras(rot) + f" {sl.outras_palavras(palavras)} " + sl.outras_palavras(texto)) for p in t.split()):
             r.append({"grupo": g, "ident": ident, "rotulo": rot, "texto": texto})
     for g, d in AJUSTES.items():
         for it in d["itens"]:
+            if sidera_mascote.escondido(it[0]):
+                continue
             texto = simples(" ".join(map(sl.outras_palavras, (d["titulo"], it[1], EXPLICA.get(it[0], "")))))
             if all(p in texto for p in t.split()):
                 r.append({"grupo": g, "ident": it[0], "rotulo": f"{d['titulo']} → {it[1]}",
@@ -6548,7 +6566,30 @@ def guia_blocos(nome: str) -> list[dict]:
                 par.append(linhas[i].strip())
                 i += 1
             blocos.append({"tipo": "paragrafo", "texto": " ".join(par)})
-    return blocos
+    return _blocos_sem_mascote(blocos)
+
+
+def _blocos_sem_mascote(blocos: list[dict]) -> list[dict]:
+    """Em "Só a estrela" o guia não fala dela: saem as linhas, os itens e as partes inteiras que são sobre a Vésper."""
+    import sidera_mascote
+    if not sidera_mascote.so_estrela():
+        return blocos
+    dela, r, pular = lambda x: re.search("v[ée]sper", str(x), re.I), [], 0
+    for b in blocos:
+        if b["tipo"] == "titulo":
+            if pular and b["nivel"] > pular:
+                continue
+            pular = b["nivel"] if dela(b["texto"]) else 0
+        if pular or b["tipo"] == "paragrafo" and dela(b["texto"]):
+            continue
+        for k in ("itens", "linhas"):
+            if k in b:
+                b = b | {k: [x for x in b[k] if not dela(x)]}
+                if not b[k]:
+                    break
+        else:
+            r.append(b)
+    return r
 
 
 def md_para_pango(txt: str) -> str:
@@ -6570,7 +6611,8 @@ def _pango_para_md(txt: str) -> str:
 
 def guia_markdown(nome: str) -> str:
     """O guia inteiro em markdown, na língua escolhida (TUI). Em português é o próprio arquivo."""
-    if sl.lingua() == "pt":
+    import sidera_mascote
+    if sl.lingua() == "pt" and not sidera_mascote.so_estrela():
         return guia_texto(nome)
     blocos = guia_blocos(nome)
     ancoras = {b["ancora"]: ancora_md(sl.tr(b["texto"])) for b in blocos if b["tipo"] == "titulo"}

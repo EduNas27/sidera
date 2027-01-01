@@ -56,7 +56,6 @@
 		<package name="libreoffice-impress"/>
 		<package name="libreoffice-gtk4"/>
 		<package name="libreoffice-langpack-pt-BR"/>
-		<package name="vesktop"/>
 		<package name="qbittorrent"/>
 		<package name="flatpak"/>
 		<package name="system-config-printer"/>

@@ -8,7 +8,7 @@ BuildArch:      noarch
 
 %description
 Roupas, expressões, acessórios e chibis em camadas, usados em App Sidera, Papéis
-da Vésper. São só imagens: a companheira de tela não vem junto e não é necessária.
+da Vésper. São só imagens.
 
 %install
 install -d %{buildroot}%{_datadir}

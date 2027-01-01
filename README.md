@@ -71,7 +71,7 @@ zsh + starship e um **app próprio** (com versão de terminal) para ajustar tudo
 
 </details>
 
-Ela também existe como companheira de tela, que conversa e roda só no seu computador: é um pacote à parte e opcional.
+Você escolhe onde ela aparece, ou deixa só a estrela: **App → Mascote**.
 
 ### ✦ Em números
 

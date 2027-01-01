@@ -49,6 +49,7 @@ sumir da barra: App → Barra e dock → Botão do Sidera → Pôr na barra.
 
 | Seção | O que dá para fazer |
 |---|---|
+| Mascote | A Vésper em todo lugar, só a estrela ou uma chave para cada lugar. |
 | Papel de parede | Clicar numa miniatura aplica. Importar imagem: recortar, preencher, ajustar ou usar como está; o original não muda. Transição, encaixe e troca automática. |
 | Papéis da Vésper | Seis modelos prontos, modo livre por camadas e os que você guardou, montados na resolução da sua tela. Use na área de trabalho ou no bloqueio, volte ao de antes ou salve em PNG. Em Movimento, animação e troca automática. |
 | Papéis animados | Um vídeo em repetição como papel de parede, com som opcional. Pausa sozinho com a tela coberta, bloqueada ou na bateria. |
@@ -241,11 +242,25 @@ As preferências ficam em **App → Arquivos e mídia → Sidera Galeria**.
 
 A Vésper tem 50 papéis de parede em **App → Papel de parede**, nos grupos Vésper, Natal e Yandere. Mais dois
 fundos feitos para o bloqueio aparecem só em **Tela de bloqueio**. Ela também recebe você em **App → Sobre e
-diagnóstico**, na Galeria quando a pasta está vazia, na tela de boot, na capa dos guias em PDF e, se quiser, no terminal. A companheira de tela é um pacote à parte e opcional.
+diagnóstico**, na Galeria quando a pasta está vazia, na tela de boot, na capa dos guias em PDF e, se quiser, no terminal.
+
+### Onde ela aparece
+
+**App → Mascote** (no menu do terminal, "Mascote"):
+
+| Modo | O que acontece |
+|---|---|
+| Em todo lugar | Ela aparece em todas as telas previstas |
+| Só a estrela | Nenhuma imagem ou fala dela; a estrela do Sidera fica no lugar |
+| Escolher onde | Uma chave para cada lugar. As chaves ficam guardadas se você mudar de modo e voltar |
+
+- **Da sua conta:** bloqueio, launcher, papel de parede padrão, avisos e apps, página inicial do navegador e Fastfetch. Muda na hora. Papel de parede e banner que você escolheu não são trocados.
+- **Do computador inteiro:** boot e login. Pedem a senha de administrador; o boot leva cerca de um minuto. Se falhar, o anterior continua.
+- **Na instalação pela ISO**, você escolhe entre as duas primeiras, e isso vira o padrão do computador e das contas novas. Quem já usa o Sidera não vê mudança até escolher.
 
 ### Papéis montados
 
-**App → Papéis da Vésper** (no menu do terminal, "Papéis da Vésper"). Funciona sem internet e sem a companheira instalada: só precisa dos desenhos dela (pacote `sidera-arte-vesper`). [In English](vesper-wallpapers.en.md).
+**App → Papéis da Vésper** (no menu do terminal, "Papéis da Vésper"). Funciona sem internet: só precisa dos desenhos dela (pacote `sidera-arte-vesper`). [In English](vesper-wallpapers.en.md).
 
 - **Modelos:** Luar, Natal, Lado B, Duas Vésper, Moldura e Minha imagem. Suas trocas ficam guardadas em cada um; **Voltar ao modelo original** desfaz.
 - **Livre:** o seu papel por camadas: Vésper (normal ou chibi), texto, marca do Sidera, lua, constelação, brilho e poeira, moldura, céu e imagens suas.
@@ -261,7 +276,7 @@ diagnóstico**, na Galeria quando a pasta está vazia, na tela de boot, na capa 
 - **Movimento:** aba com a animação e a troca automática, as duas desligadas de fábrica.
   - Animação **Leve** (estrelas piscando) ou **Completa** (ela também respira e pisca, e a poeira sobe). Só anima papéis aplicados por esta seção.
     Para com janela cobrindo a tela, tela cheia, tela bloqueada e, se você deixar assim, na bateria.
-  - Troca automática **por data**, **junto com a roupa da Vésper** (só com a companheira instalada) ou **por horário**, nesta ordem de força.
+  - Troca automática **por data** ou **por horário**, nesta ordem de força.
     Se você trocar à mão, o seu papel fica até a próxima mudança.
 - **Usar na área de trabalho:** em todos os monitores ou em um só. O login não muda.
 - **Voltar área de trabalho** (no terminal, **Voltar ao de antes**): devolve o papel anterior. Clicar de novo desfaz a volta.

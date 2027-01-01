@@ -2,6 +2,12 @@
 
 Frases curtas, para quem usa: aparecem em "Ver detalhes". Uma versão por bloco, a mais nova em cima.
 
+## 1.5.0 (2027-01-01)
+- Mascote: escolha se a Vésper aparece em todo lugar, só a estrela ou lugar por lugar. Nada muda até você escolher.
+- Boot, desligar, atualizar e login também têm a versão com a estrela.
+- Contas novas começam com a escolha feita na instalação.
+- As dicas que aparecem ao parar o mouse agora são traduzidas.
+
 ## 1.4.0 (2027-01-01)
 - Ponto de restauração antes de cada atualização, em discos Btrfs. Dá para voltar pelo app, com o kernel e o sistema sempre de acordo.
 - A sua pasta pessoal não volta no tempo, e dá para desfazer a volta.

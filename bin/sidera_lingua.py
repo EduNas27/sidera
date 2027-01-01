@@ -32,6 +32,7 @@ _mapa: dict[str, str] = {}
 _moldes: list[tuple[re.Pattern, str]] = []
 _rotulos: dict[str, str] = {}            # nome do ajuste em minúsculas, como sai nos avisos
 _lingua: str | None = None
+_trocas: dict[str, str] = {}            # texto → outro texto em português, antes de traduzir (a mascote escondida usa)
 
 
 # ------------------------------------------------------------------ escolha
@@ -197,7 +198,11 @@ def _achar(s: str) -> str | None:
 
 def tr(s, onde: str = ""):
     """O texto na língua escolhida. O que não é texto, ou não tem tradução, volta como veio."""
-    if lingua() == PADRAO or type(s) is not str or len(s) > 4000 or not re.search(r"[^\W\d_]", s):
+    if type(s) is not str or len(s) > 4000 or not re.search(r"[^\W\d_]", s):
+        return s
+    if _trocas and s.strip() in _trocas:
+        s = _trocas[s.strip()]
+    if lingua() == PADRAO:
         return s
     miolo = s.strip()
     v = _mapa.get(f"{miolo}§{onde}") if onde else None
@@ -205,8 +210,15 @@ def tr(s, onde: str = ""):
     return s if v is None else s.replace(miolo, v, 1)
 
 
+def trocar(d: dict[str, str]) -> None:
+    """Textos ditos de outro jeito. Chamar antes de ligar_gtk ou ligar_textual."""
+    _trocas.clear()
+    _trocas.update(d)
+
+
 def outras_palavras(s: str) -> str:
     """O texto e a tradução juntos, para a busca achar nas duas línguas."""
+    s = _trocas.get(s, s)
     t = tr(s)
     return s if t == s else f"{s} {t}"
 
@@ -219,10 +231,10 @@ _SETTERS = ("set_label", "set_title", "set_subtitle", "set_description", "set_to
 _gtk = False
 
 
-def ligar_gtk() -> None:
-    """Troca os textos em tudo o que o GTK e a libadwaita mostram. Em português, não muda nada."""
+def ligar_gtk(sempre: bool = False) -> None:
+    """Troca os textos em tudo o que o GTK e a libadwaita mostram. Em português, só com trocas ou sempre=True (trocas que podem vir depois)."""
     global _gtk
-    if lingua() == PADRAO or _gtk:
+    if (lingua() == PADRAO and not _trocas and not sempre) or _gtk:
         return
     _gtk = True
     import gi
@@ -246,6 +258,7 @@ def ligar_gtk() -> None:
         cls.__init__ = init
 
     def primeiro(cls, nome, i=0):                     # traduz o argumento i de um método
+        getattr(cls, nome, None)                      # o PyGObject só põe o método na classe quando alguém o usa
         original = cls.__dict__.get(nome)
         if original is None:
             return
@@ -277,8 +290,10 @@ def ligar_gtk() -> None:
                 continue
             if cls is not Gtk.Widget and "__init__" in cls.__dict__ and issubclass(cls, Gtk.Widget):
                 nascer(cls)                            # classes com construtor próprio no PyGObject
-            for s in _SETTERS:
-                primeiro(cls, s)
+            for c in cls.__mro__:                      # com classe própria no PyGObject (Widget), os métodos moram na de baixo
+                if c.__name__ == cls.__name__:
+                    for s in _SETTERS:
+                        primeiro(c, s)
             for f in ("new_with_label", "new_with_mnemonic"):
                 if f in cls.__dict__:
                     fabrica(cls, f)
@@ -306,9 +321,9 @@ def ligar_gtk() -> None:
 _textual = False
 
 
-def ligar_textual() -> None:
+def ligar_textual(sempre: bool = False) -> None:
     global _textual
-    if lingua() == PADRAO or _textual:
+    if (lingua() == PADRAO and not _trocas and not sempre) or _textual:
         return
     _textual = True
     from textual.app import App

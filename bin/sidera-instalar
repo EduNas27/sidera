@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""sidera-instalar — só na sessão de teste da ISO: duas perguntas antes de o instalador abrir.
+A mascote (em todo lugar ou só a estrela) e o codec de M4A. Grava em /etc/sidera; o instalador leva para o disco."""
+import importlib.machinery
+import importlib.util
+import os
+import sys
+import threading
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sidera_comum as sc  # noqa: E402
+import sidera_mascote as sm  # noqa: E402
+
+sc.sl.ligar_gtk()
+PASTA = Path(os.environ.get("SIDERA_ETC") or "/etc/sidera")
+MUSICA = Path("/usr/bin/sidera-musica")
+CSS = """
+.ms-cartao { padding: 10px; border-radius: 16px; border: 2px solid alpha(currentColor, 0.12); background: alpha(currentColor, 0.04); }
+.ms-cartao.marcado { border-color: @accent_bg_color; background: alpha(@accent_bg_color, 0.14); }
+.ms-cartao .dica, .dica { font-weight: 400; opacity: 0.72; }
+.ms-nome { font-weight: 600; font-size: 1.1em; }
+.ms-grande { font-weight: 700; font-size: 1.9em; }
+.ms-img { border-radius: 10px; }
+"""
+
+
+def cores() -> str:
+    """As cores do Sidera, as mesmas do app. Sem elas, as do GTK."""
+    try:
+        c = importlib.machinery.SourceFileLoader("sidera_app", str(Path(__file__).resolve().parent / "sidera-app"))
+        m = importlib.util.module_from_spec(importlib.util.spec_from_loader(c.name, c))
+        c.exec_module(m)
+        return m.css_da_paleta()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def rotulo(texto: str, classe: str) -> Gtk.Label:
+    return Gtk.Label(label=texto, xalign=0, wrap=True, css_classes=[classe])
+
+
+class Escolhas:
+    """Cartões de uma pergunta: clicar em um marca; Tab e Enter também."""
+
+    def __init__(self, caixa: Gtk.Box, itens: list[tuple], valor: str):
+        self.valor, self.cartoes = valor, {}
+        grupo = Gtk.CheckButton()
+        for k, nome, sub, img in itens:
+            b = Gtk.Button(hexpand=True, css_classes=["flat", "ms-cartao"])
+            c = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            if img:
+                p = Gtk.Picture.new_for_filename(str(img))
+                p.set_content_fit(Gtk.ContentFit.COVER)
+                p.set_size_request(380, 228)
+                p.set_overflow(Gtk.Overflow.HIDDEN)
+                p.add_css_class("ms-img")
+                c.append(p)
+            linha = Gtk.Box(spacing=12, margin_top=4, margin_bottom=4, margin_start=4)
+            r = Gtk.CheckButton(valign=Gtk.Align.START, can_target=False, can_focus=False)
+            r.set_group(grupo)
+            linha.append(r)
+            t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+            t.append(rotulo(nome, "ms-nome"))
+            t.append(rotulo(sub, "dica"))
+            linha.append(t)
+            c.append(linha)
+            b.set_child(c)
+            b.update_property([Gtk.AccessibleProperty.LABEL], [sc.sl.tr(nome)])
+            b.connect("clicked", lambda _b, k=k: self.marcar(k))
+            self.cartoes[k] = (b, r)
+            caixa.append(b)
+        self.marcar(valor)
+
+    def marcar(self, k: str):
+        self.valor = k
+        for n, (b, r) in self.cartoes.items():
+            r.set_active(n == k)
+            (b.add_css_class if n == k else b.remove_css_class)("marcado")
+
+
+def gravar(nome: str, texto: str) -> None:
+    PASTA.mkdir(parents=True, exist_ok=True)
+    (PASTA / nome).write_text(texto)
+
+
+class Janela(Adw.ApplicationWindow):
+    def __init__(self, app: Adw.Application):
+        super().__init__(application=app, title="Instalar o Sidera", default_width=1000, default_height=620)
+        self.pilha = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
+        v = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.pilha, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        v.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Instalar o Sidera")))
+        self.set_content(v)
+        ex = sc.DADOS / "imagens/mascote/exemplos"
+        ceu = sc.DADOS / "imagens/Wallpapers/sidera.png"
+        img = {k: f if (f := ex / f"{k}.jpg").is_file() else ceu for k in ("todo", "estrela")}
+        lado = Gtk.Box(spacing=18, homogeneous=True, vexpand=True, valign=Gtk.Align.CENTER)
+        self.mascote = Escolhas(lado, [("todo", "Em todo lugar", "A Vésper aparece ao ligar, no login, no launcher e nos avisos.", img["todo"]),
+                                       ("estrela", "Só a estrela", "A estrela do Sidera fica no lugar dela.", img["estrela"])], sm.pc()["modo"])
+        tem_musica = MUSICA.exists() or "SIDERA_ETC" in os.environ
+        self.pagina("mascote", "A Vésper pode aparecer no seu Sidera?", "Ela é a mascote do sistema. Você pode mudar isso depois.", lado,
+                    [("Continuar" if tem_musica else "Abrir o instalador", lambda: self.pilha.set_visible_child_name("codecs") if tem_musica else self.fim(), True)])
+        cima = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, vexpand=True, valign=Gtk.Align.CENTER)
+        self.codec = Escolhas(cima, [("nao", "Não baixar", "O Sidera Música avisa se você abrir um arquivo M4A, e dá para baixar depois.", None),
+                                     ("baixar", "Baixar depois de instalar", "O próprio Sidera Música baixa do projeto Electron no primeiro uso, com internet. Não vem dentro do Sidera.", None)], "nao")
+        self.pagina("codecs", "Músicas em M4A e AAC", "O Sidera vem só com codecs de código aberto. MP3, FLAC, OGG, Opus e WAV já tocam. Para M4A e AAC no Sidera Música, "
+                    "falta um codec que pode ter patente em alguns países.", cima,
+                    [("Voltar", lambda: self.pilha.set_visible_child_name("mascote"), False), ("Abrir o instalador", self.fim, True)])
+
+    def pagina(self, nome: str, titulo: str, sub: str, meio: Gtk.Widget, botoes: list[tuple]):
+        c = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_top=8, margin_bottom=22, margin_start=36, margin_end=36)
+        c.append(rotulo(titulo, "ms-grande"))
+        c.append(rotulo(sub, "dica"))
+        c.append(meio)
+        pe = Gtk.Box(spacing=10, halign=Gtk.Align.END)
+        for texto, fazer, forte in botoes:
+            b = Gtk.Button(label=texto, css_classes=["pill"] + (["suggested-action"] if forte else []))
+            b.connect("clicked", lambda _b, f=fazer: f())
+            pe.append(b)
+        c.append(pe)
+        self.pilha.add_named(c, nome)
+
+    def fim(self):
+        """Grava, troca a sessão de teste e abre o instalador. Um erro aqui nunca impede de instalar."""
+        self.set_sensitive(False)
+        m, v = self.mascote.valor, int(self.mascote.valor == "todo")
+
+        def fazer():
+            try:
+                gravar("mascote.conf", f"# Sidera: a mascote, escolhida na instalação.\nMODO={m}\nBOOT={v}\nLOGIN={v}\n")
+                gravar("codecs.conf", f"# Sidera Música: codec de M4A e AAC, escolhido na instalação.\nM4A={self.codec.valor}\n")
+                sm.definir(m)
+            except Exception as e:  # noqa: BLE001
+                print(f"sidera-instalar: {e}", file=sys.stderr)
+            GLib.idle_add(abrir)
+
+        def abrir():
+            if "SIDERA_ETC" in os.environ:                   # nos testes
+                self.get_application().quit()
+                return
+            os.execvp("liveinst", ["liveinst"])
+        threading.Thread(target=fazer, daemon=True).start()
+
+
+def main():
+    app = Adw.Application(application_id="local.sidera.Instalar")
+
+    def abrir(a):
+        if (j := a.get_active_window()) is not None:
+            return j.present()
+        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        Gtk.Settings.get_default().set_property("gtk-font-name", "Outfit 11")
+        p = Gtk.CssProvider()
+        p.load_from_string(cores() + CSS)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Janela(a).present()
+    app.connect("activate", abrir)
+    return app.run([])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

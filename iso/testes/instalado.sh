@@ -18,7 +18,7 @@ ok "cofre de senhas criado no login" '[ -e $H/.local/share/keyrings/login.keyrin
 ok "nenhum pedido de senha do cofre" '! pgrep -f gcr-prompter'
 ok "nada da live sobrou" '! id liveuser && ! grep -q initial_session /etc/greetd/config.toml'
 ok "Bazaar e Flathub" 'flatpak list --system --app | grep -q Bazaar && flatpak remotes --system | grep -q flathub'
-for p in firefox kitty luciole loupe showtime papers gnome-calculator gnome-system-monitor libreoffice-writer vesktop qbittorrent sidera-musica; do ok "programa: $p" "rpm -q $p"; done
+for p in firefox kitty luciole loupe showtime papers gnome-calculator gnome-system-monitor libreoffice-writer qbittorrent sidera-musica; do ok "programa: $p" "rpm -q $p"; done
 ok "abre no modo gráfico" '[ "$(systemctl get-default)" = graphical.target ]'
 ok "teclado do terminal e do login" 'grep -q "^XKBLAYOUT=" /etc/vconsole.conf'
 ok "acesso remoto (SSH) desligado" '! systemctl is-enabled sshd.service && ! ss -tln | grep -q ":22 "'

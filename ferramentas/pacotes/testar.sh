@@ -24,12 +24,12 @@ ok "nenhum link quebrado" '[ -z "$(find "$HOME/.local" "$HOME/.config" -xtype l)
 ok "sem as boas-vindas do Noctalia" '[ -e "$HOME/.local/state/noctalia/.setup-complete" ]'
 ok "umbriel aceita" 'umbriel config validate >/dev/null 2>&1'
 ok "noctalia aceita" 'noctalia config validate >/dev/null 2>&1'
-ok "histórico com 1 commit, sem remoto" '[ "$(git -C "$H" rev-list --count HEAD)" = 1 ] && [ -z "$(git -C "$H" remote)" ]'
+ok "histórico começa com a fábrica e a mascote, sem remoto" '[ "$(git -C "$H" rev-list --count HEAD)" = 2 ] && [ -z "$(git -C "$H" remote)" ]'
 ok "papéis da Vésper" '[ "$(find "$(xdg-user-dir PICTURES)/Wallpapers/Vesper" -name "*.jpg" | wc -l)" = 52 ]'
 ok "Papéis da Vésper: arte do pacote, 11 roupas nos dois cabelos" 'sc "import sidera_papeis as sp; assert str(sp.pasta_arte())==\"/usr/share/sidera-arte-vesper\"; r=sp.roupas(); assert len(r)==11 and all(sp.cabelos(k) for k,_ in r), r"'
 ok "Papéis da Vésper: monta e salva os seis" 'sc "import sidera_papeis as sp; from pathlib import Path; [sp._salvar(sp.montar(sp.modelo(i),1920,1080), Path.home()/f\"papel-{i}.png\") for i,_ in sp.modelos()]" && [ "$(find "$HOME" -maxdepth 1 -name "papel-*.png" | wc -l)" = 6 ]'
 ok "Papéis da Vésper: animação tem o que precisa" 'sc "import sidera_papeis as sp, sidera_papeis_vivo as v; assert any(p[\"parte\"]==\"vesper\" and p[\"pisca\"] for p in v.cena(sp.modelo(\"moldura\"),1280,720,\"completa\")); import ctypes; ctypes.CDLL(\"libgtk4-layer-shell.so.0\"); import gi; gi.require_version(\"Gtk4LayerShell\",\"1.0\")"'
-ok "Papéis da Vésper: sem a companheira, a troca pela roupa não aparece" 'sc "import sidera_papeis_troca as t; assert t.comando_vesper() is None"'
+ok "Papéis da Vésper: na conta nova, a troca pela roupa não aparece" 'sc "import sidera_papeis_troca as t; assert t.comando_vesper() is None"'
 ok "atualizações: unidades do sistema e da sessão válidas" '[ -z "$(systemd-analyze verify /usr/lib/systemd/system/sidera-atualiz* 2>&1 | grep -i sidera)" ] && [ -z "$(systemd-analyze --user verify /usr/lib/systemd/user/sidera-avisos* 2>&1 | grep -i "sidera-avisos.*:")" ]'
 ok "atualizações: o serviço é só do root, e o app acha o serviço" '[ "$(stat -c "%U %a" /usr/libexec/sidera/sidera-atualizador)" = "root 755" ] && sc "import sidera_atualizacoes as sa; assert sa.tem_servico()"'
 ok "atualizações: o ícone da barra passa na conferência do Noctalia" 'noctalia plugins lint /usr/share/sidera/sistema/noctalia/atualizacoes >/dev/null 2>&1'
@@ -44,6 +44,11 @@ ok "voltar ao último que funcionou" 'sc "
 sc._ULTIMO_OK.write_text(sc.run(\"git\",\"-C\",str(sc.REPO),\"rev-parse\",\"--short\",\"HEAD~1\")[1].strip()+chr(10))
 antes=sc.KITTY_CONF.read_text(); r=sc.restaurar_ultimo_funcionando(); print(r); assert r[0], r; assert sc.KITTY_CONF.read_text()!=antes
 assert sc._instalacao()[\"REPO\"]==str(sc.REPO)"'
+N="$HOME/.local/state/noctalia/settings.toml"
+ok "nada da conta de quem desenvolve" '! grep -rIlE "sidera-material|\"sidera/vesper|yandere-04|casal-5" "$HOME/.config" "$HOME/.local/state" "$H"'
+ok "mascote: conta nova segue o computador (em todo lugar)" 'sc "import sidera_mascote as m; assert m.modo()==\"todo\" and m.em(\"papel\") and m.em(\"avisos\")" && grep -q "Vesper/azul-01-constelacao.jpg" "$N" && grep -q "bloqueio-01-constelacao-vesper" "$N" && cmp -s /usr/share/sidera/imagens/mascote/launcher-banner.png "$(xdg-user-dir PICTURES)/Wallpapers/launcher-banner.png"'
+ok "mascote: só a estrela" 'sc "import sidera_mascote as m; r=m.definir(\"estrela\"); assert r[0], r" && grep -q "Wallpapers/sidera.png" "$N" && ! grep -q "azul-01\|bloqueio-01" "$N" && grep -q escondida "$HOME/.local/share/sidera/nova-aba/dados/vesper.js" && ! grep -q vesper "$HOME/.config/fastfetch/config.jsonc" && noctalia config validate >/dev/null 2>&1'
+ok "mascote: voltar ao de fábrica mantém a escolha" 'sidera-preparar --refazer >/dev/null 2>&1; sc "import sidera_mascote as m; assert m.so_estrela()" && ! grep -q "azul-01\|bloqueio-01" "$N"'
 ok "refazer" 'sidera-preparar --refazer >/dev/null 2>&1'
 mkdir -p "$HOME/clone/bin"; cp "$HOME/.config/sidera/instalacao.conf" "$HOME/ic"; sed -i "s|^REPO=.*|REPO=\"$HOME/clone\"|" "$HOME/.config/sidera/instalacao.conf"
 ok "não mexe em quem usa o repositório" 'sidera-preparar --refazer | grep "Não mudei nada" >/dev/null'

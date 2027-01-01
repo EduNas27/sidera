@@ -690,6 +690,8 @@ instala_ferramentas() {
     if tem python3; then faz python3 "$PROG/sidera_comum.py" nova-aba preparar >/dev/null || true; fi
     # "Editar na Galeria" no botão direito do Luciole (desliga em App → Arquivos e mídia)
     if tem python3; then faz env PYTHONPATH="$PROG" python3 -B -c 'import sidera_comum as sc; sc.galeria_menu(True)' || true; fi
+    # a mascote como foi escolhida na instalação do sistema (só em conta nova: quem já escolheu fica como está)
+    if $PACOTE && tem python3; then faz python3 -B "$PROG/sidera_mascote.py" novo || true; fi
     # foto com o nome e a marca, para o estilo Constelação do bloqueio
     if tem python3; then faz env PYTHONPATH="$PROG" python3 -B -c 'import sidera_comum as sc; sc.bloqueio_imagens()' || true; fi
 }

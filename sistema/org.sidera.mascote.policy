@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Sidera: o app troca o visual do boot e do login (a Vésper ou a estrela) pelo
+     ajudante /usr/libexec/sidera/sidera-mascote-root (dono root). -->
+<policyconfig>
+  <vendor>Sidera</vendor>
+  <action id="org.sidera.mascote">
+    <description>Change the boot and login artwork</description>
+    <description xml:lang="pt_BR">Trocar o visual do boot e do login</description>
+    <message>Authentication is required to change the boot and login screens for this computer</message>
+    <message xml:lang="pt_BR">Digite a senha de administrador para trocar o boot e o login deste computador</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/sidera/sidera-mascote-root</annotate>
+  </action>
+</policyconfig>

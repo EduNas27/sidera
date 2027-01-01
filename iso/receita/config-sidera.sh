@@ -41,6 +41,28 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 	cat $V
 	%end
 	EOF
+	# as escolhas da janela do Sidera que abre antes do instalador (bin/sidera-instalar): da live para o disco
+	cat > /usr/share/anaconda/post-scripts/91-sidera-escolhas.ks <<-'EOF'
+	%post --nochroot --log=/tmp/sidera-escolhas.log
+	D="${ANA_INSTALL_PATH:-/mnt/sysroot}"
+	[ -d "$D/etc" ] || exit 0
+	install -d -m755 "$D/etc/sidera"
+	for f in mascote.conf codecs.conf; do
+	    [ ! -f "/etc/sidera/$f" ] || install -m644 -o root -g root "/etc/sidera/$f" "$D/etc/sidera/$f"
+	done
+	%end
+	%post --log=/root/sidera-escolhas.log
+	C=/etc/sidera/mascote.conf; M=/usr/libexec/sidera/sidera-mascote-root
+	# com a Vésper é como a imagem já vem; só a estrela troca o login e refaz o initramfs (se falhar, fica o de antes)
+	if [ -x $M ] && grep -qs '^MODO=estrela' $C; then
+	    $M modo=estrela login=0 boot=0 || true
+	fi
+	restorecon -R /etc/sidera 2>/dev/null || true
+	cat $C
+	%end
+	EOF
+	# login com a Vésper, como o boot; quem escolher a estrela na instalação troca os dois
+	/usr/libexec/sidera/sidera-mascote-root modo=todo login=1
 	# o Cockpit vem junto com o instalador: sem o convite dele acima do login de texto
 	ln -sf /dev/null /etc/issue.d/cockpit.issue
 	# tela de boot Órbita (vem no pacote sidera-boot); o initramfs da live e o do instalado são gerados depois daqui
@@ -79,7 +101,9 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 		usermod -s /usr/bin/zsh liveuser
 		# o terminal de texto do 1º boot abre antes de o serviço de idioma responder: fixa o layout (só na live)
 		printf 'xkb-layout=br\nxkb-model=abnt2\n' > /etc/kmscon/kmscon.conf
-		sed -i -e 's/NoDisplay=true/NoDisplay=false/' /usr/share/applications/liveinst.desktop
+		sed -i -e 's/NoDisplay=true/NoDisplay=false/' -e 's|^Exec=.*|Exec=/usr/libexec/sidera/sidera-instalar|' /usr/share/applications/liveinst.desktop
+		# a janela que vem antes do instalador grava as escolhas aqui (só na live)
+		install -d -o liveuser -g liveuser /etc/sidera; chown liveuser:liveuser /etc/sidera/*.conf 2>/dev/null || true
 		# chaveiro sem senha: a live não tem senha, e sem isto apareceria um pedido em inglês
 		install -d -m 700 /home/liveuser/.local/share/keyrings
 		printf '[keyring]\ndisplay-name=Login\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' > /home/liveuser/.local/share/keyrings/login.keyring
@@ -96,7 +120,7 @@ if [[ "$kiwi_profiles" == *"Sidera"* ]]; then
 		S="$L/noctalia/settings.toml"
 		if [ -f "$S" ] && ! grep -q sidera_instalar "$S"; then
 		    sed -i '0,/^end = \[ /s//end = [ "sidera_instalar", /' "$S"
-		    printf '\n[widget.sidera_instalar]\nglyph = "device-desktop-down"\ntooltip = "Instalar o Sidera neste computador"\ntype = "custom_button"\n\n[widget.sidera_instalar.actions]\nleft = "exec liveinst"\n' >> "$S"
+		    printf '\n[widget.sidera_instalar]\nglyph = "device-desktop-down"\ntooltip = "Instalar o Sidera neste computador"\ntype = "custom_button"\n\n[widget.sidera_instalar.actions]\nleft = "exec /usr/libexec/sidera/sidera-instalar"\n' >> "$S"
 		fi
 		# a janela do instalador nasce pequena demais: abre centralizada, ocupando quase a tela toda
 		U="$HOME/.config/umbriel/sidera.toml"

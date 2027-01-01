@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Sidera (estrela)
+Description=A estrela pisca no centro da órbita
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/sidera-estrela
+ScriptFile=/usr/share/plymouth/themes/sidera-estrela/sidera.script

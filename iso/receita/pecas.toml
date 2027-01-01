@@ -50,13 +50,6 @@ nosso = "sidera"
 precisa = ["firefox"]
 
 [[peca]]
-id = "vesktop"
-grupo = "Internet"
-nome = "Vesktop"
-dica = "Discord"
-pacotes = ["vesktop"]
-
-[[peca]]
 id = "qbittorrent"
 grupo = "Internet"
 nome = "qBittorrent"

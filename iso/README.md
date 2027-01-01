@@ -39,7 +39,13 @@ Destinos: OneDrive, Google Drive, Dropbox, pCloud, Box, MEGA, Nextcloud ou WebDA
 - `plymouth-sidera/`: a tela de boot Órbita e o instalador dela (`aplicar` ou `voltar`).
 - `saida/`: o resultado (fora do git). `Sidera-45-Andromeda.iso` é a última; `geracao-N.iso` são as guardadas, cada uma com a lista de pacotes e as escolhas.
 
+## Antes do instalador
+
+"Instalar o Sidera" abre primeiro o `sidera-instalar`, com duas perguntas: a Vésper ou só a estrela, e se o Sidera Música deve baixar o codec de M4A e AAC no primeiro uso. As respostas vão para `/etc/sidera`, e o passo `91-sidera-escolhas.ks` as leva ao sistema instalado (boot, login e contas novas). O boot da própria ISO é sempre com a Vésper.
+
 ## Tela de boot Órbita
+
+Há uma versão só com a estrela, em `plymouth-sidera/tema-estrela`: `instalar-neste-pc.sh aplicar sidera-estrela`.
 
 | Ao ligar | Ao atualizar | Ao desligar |
 |---|---|---|

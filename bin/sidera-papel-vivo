@@ -31,7 +31,7 @@ import sidera_papeis as sp  # noqa: E402
 import sidera_papeis_vivo as spv  # noqa: E402
 
 LIBC = ctypes.CDLL(None)
-RESPIRO = 4.2                                           # segundos; o mesmo ritmo da companheira
+RESPIRO = 4.2                                           # segundos
 PONTOS = [(x / 23, y / 13) for x in range(24) for y in range(14)]
 
 

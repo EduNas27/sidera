@@ -17,7 +17,6 @@ function herdar(novo, de) {
 function original(id) {                                  // como o estilo é antes de qualquer mudança
   const e = estiloDe(id) || {};
   const c = limparCfg(mesclar(PADRAO, id === "meu" ? ler("meu-original", null) || e.config : e.config));
-  if (!VESPER.poses.length && c.itens.visiveis.vesper) mostrarModulo("vesper", false, c);     // sem a arte dela, sem buraco
   return c;
 }
 const comoEsta = (id) => id === ativo ? cfgReal() : guardados[id] ? limparCfg(mesclar(PADRAO, guardados[id])) : herdar(original(id), cfg);
@@ -123,7 +122,7 @@ function miniatura(id) {
     const s = el("span", { class: `m-mod m-${k}`, style: `left:${q[0]}%;top:${q[1]}%;width:${q[2]}%;height:${q[3]}%` }), o = c.modulos[k] || {};
     if (coluna || o.alinhar === "centro") s.classList.add("centro");
     if (k === "relogio") { s.textContent = "21:47"; s.style.fontSize = `calc(${q[3]} * .5cqw)`; s.classList.toggle("planeta", !!o.planeta); }
-    if (k === "vesper") { const po = poseDaVez(c); if (po) { s.append(el("img", { src: "dados/vesper/" + po.arquivo, alt: "", loading: "lazy" })); s.classList.toggle("busto", o.corte === "busto"); } }
+    if (k === "vesper") { const po = poseDaVez(c); if (po) { s.append(el("img", { src: "dados/vesper/" + po.arquivo, alt: "", loading: "lazy" })); s.classList.toggle("busto", o.corte === "busto"); } else s.append(document.querySelector("#b-vesper svg").cloneNode(true)); }
     if (k === "frase" && o.grande) s.classList.add("grande");
     if (k === "atalhos") {
       const n = Math.min(o.max || 6, atalhos.length || 6, 8); s.classList.add("v-" + o.visual);

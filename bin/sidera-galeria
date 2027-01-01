@@ -286,11 +286,20 @@ def fazer_grade(modelo, celula, minis: Miniaturas, ao_abrir) -> Gtk.GridView:
     return grade
 
 
+def sem_mascote() -> bool:
+    """A escolha do app Sidera (Mascote), lida daqui porque a Galeria também funciona sem ele."""
+    try:
+        d = json.loads((Path(GLib.get_user_config_dir()) / "sidera/mascote.json").read_text())
+        return d["modo"] == "estrela" or (d["modo"] == "onde" and not d["onde"]["avisos"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def vazio() -> Adw.StatusPage:
     pagina = Adw.StatusPage(icon_name="image-x-generic-symbolic", title="Nada por aqui",
                             description="Nenhuma foto, GIF ou vídeo nesta pasta.")
     vesper = next((p for p in (Path(__file__).resolve().parent.parent, Path("/usr/share/sidera")) if (p / "imagens/mascote/vesper-acenando.png").is_file()), None)
-    if vesper:                                  # o pacote só da Galeria não leva a arte: fica o ícone
+    if vesper and not sem_mascote():            # o pacote só da Galeria não leva a arte: fica o ícone
         try:
             pagina.set_paintable(Gdk.Texture.new_from_filename(str(vesper / "imagens/mascote/vesper-acenando.png")))
         except GLib.Error:

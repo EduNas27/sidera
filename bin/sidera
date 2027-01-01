@@ -29,9 +29,11 @@ import sidera_papeis_vivo as spv
 import sidera_atualizacoes as sa
 import sidera_zen as sz
 import sidera_zen_perfis as szp
+import sidera_mascote as sm
 import sidera_comum as sc
 
-sc.sl.ligar_textual()
+sc.sl.trocar(sm.textos())
+sc.sl.ligar_textual(sempre=True)
 
 
 def em_kitty() -> bool:
@@ -968,15 +970,18 @@ class BloqueioEstilo(Sub):
         yield Label("Vale no próximo bloqueio (Super+L). \"Meu atual\" guarda o que você já tinha.", classes="dica")
         yield Label("Visual")
         yield Select([(n, c) for c, n in sc.BLOQUEIO_ESTILOS], value=d["estilo"], allow_blank=False, id="be-estilo")
-        yield Label("Mostrar a Vésper (só na Constelação)")
-        yield Select(sim_nao, value=d["vesper"], allow_blank=False, id="be-vesper")
+        if not sm.so_estrela():
+            yield Label("Mostrar a Vésper (só na Constelação)")
+            yield Select(sim_nao, value=d["vesper"], allow_blank=False, id="be-vesper")
         yield Label("Botões Suspender, Reiniciar e Desligar, sem pedir senha (só na Constelação)")
         yield Select(sim_nao, value=d["energia"], allow_blank=False, id="be-energia")
         yield Button("Aplicar", id="be-ok", variant="primary")
 
     @on(Button.Pressed, "#be-ok")
     def ok(self):
-        self.status(sc.bloqueio_estilo({c: self.query_one(f"#be-{c}", Select).value for c in ("estilo", "vesper", "energia")}))
+        novos = {c: self.query_one(f"#be-{c}", Select).value for c in ("estilo", "vesper", "energia") if self.query(f"#be-{c}")}
+        r = sm.acompanhar("bloqueio", novos["vesper"]) if "vesper" in novos else (True, "")      # a mesma chave está em Mascote
+        self.status(sc.bloqueio_estilo(novos) if r[0] else r)
 
 
 class Backup(Sub):
@@ -1315,6 +1320,8 @@ class Colinha(Sub):
 
     def compose_corpo(self):
         txt = sc.COLINHA.read_text() if sc.COLINHA.exists() else "Colinha não encontrada."
+        if sm.so_estrela():
+            txt = "\n".join(x for x in txt.split("\n") if "Vésper" not in x)
         with VerticalScroll(id="rolagem"):
             yield Static(txt, markup=False)
 
@@ -1366,6 +1373,57 @@ class TelaBoot(Sub):
                 self.status(r)
             self.app.call_from_thread(mostrar)
         self.run_worker(fazer, thread=True)
+
+
+class Mascote(Sub):
+    TITULO = "Mascote"
+
+    def compose_corpo(self):
+        m, pc, onde = sm.modo(), sm.pc(), sm.chaves()
+        yield Label("Escolha se a Vésper aparece no sistema.", classes="dica")
+        yield Select([(f"{sc.sl.tr(n)}: {sc.sl.tr(s)}", k) for k, (n, s) in sm.MODOS.items()], value=m, allow_blank=False, id="ms-modo")
+        with VerticalScroll(classes="ajustes"):
+            if m == "onde":
+                for k, (n, _) in sm.DA_CONTA.items():
+                    with Horizontal(classes="linha"):
+                        yield Label(n, classes="rot")
+                        yield Switch(value=onde[k], id=f"ms-{k}", classes="ms-conta")
+            yield Label("Boot e login valem para o computador inteiro: pede a senha de administrador e leva cerca de um minuto.", classes="dica")
+            for k, (n, _) in sm.DO_PC.items():
+                with Horizontal(classes="linha"):
+                    yield Label(n, classes="rot")
+                    yield Switch(value=pc[k] if m == "onde" else m == "todo", id=f"ms-{k}", disabled=m != "onde")
+        yield Button("Aplicar no boot e no login", id="ms-pc", variant="primary")
+
+    @on(Select.Changed, "#ms-modo")
+    def trocar(self, ev: Select.Changed):
+        if ev.value != sm.modo() or not sm.escolheu() and ev.value != "onde":
+            self.fazer(sm.definir, ev.value)
+
+    @on(Switch.Changed, ".ms-conta")
+    def chave(self, ev: Switch.Changed):
+        k = ev.switch.id.removeprefix("ms-")
+        if ev.value != sm.em(k):
+            self.fazer(sm.definir, "onde", k, ev.value, de_novo=False)
+
+    @on(Button.Pressed, "#ms-pc")
+    def no_pc(self, ev: Button.Pressed):
+        ev.button.disabled = True
+        self.status("Refazendo a tela de boot… não desligue o computador.")
+        v = {k: self.query_one(f"#ms-{k}", Switch).value for k in sm.DO_PC}
+        self.fazer(sm.definir_pc, v["boot"], v["login"], sm.modo())
+
+    def fazer(self, fn, *a, de_novo=True):
+        def corpo():
+            r = fn(*a)
+
+            async def mostrar():
+                sc.sl.trocar(sm.textos())
+                if de_novo:
+                    await self.recompose()
+                self.status(r)
+            self.app.call_from_thread(mostrar)
+        self.run_worker(corpo, thread=True)
 
 
 class Constelacao(Sub):
@@ -1491,7 +1549,7 @@ class Ajustes(Sub):
         yield Label(g["dica"], classes="dica")
         self.anteriores = None
         with VerticalScroll(classes="ajustes"):
-            for ident, rot, tipo, lo, hi, _, _ in g["itens"]:
+            for ident, rot, tipo, lo, hi, _, _ in [i for i in g["itens"] if not sm.escondido(i[0])]:
                 with Horizontal(classes="linha", id=f"linha-{ident}"):
                     if tipo == "bool":
                         yield Label(rot, classes="rot")
@@ -1693,6 +1751,8 @@ class Zen(Sub):
             yield Button("Reiniciar para aplicar", id="zen-reiniciar", variant="warning", disabled=not sz.pendente())
         with Horizontal(classes="botoes"):
             for tela in ("estilos", "editar", "config-vesper", "config-fundo", "config-busca"):
+                if tela == "config-vesper" and not sm.em("navegador"):
+                    continue
                 yield Button(sz.PAGINAS[tela], id=f"zenp-{tela}")
         with Horizontal(classes="botoes"):
             yield Select([(e["nome"], k) for k, e in sorted(sc.nova_aba_estilos().items(), key=lambda x: x[1].get("ordem", 99)) if not e.get("falta")],
@@ -2609,7 +2669,8 @@ class Sobre(Sub):
     TITULO = "Sobre e diagnóstico"
 
     def compose_corpo(self):
-        yield Label("✦ Vésper, a mascote do Sidera, está por aqui.", classes="dica")
+        if sm.apps():
+            yield Label("✦ Vésper, a mascote do Sidera, está por aqui.", classes="dica")
         yield Static("\n".join(f"{n:<14} {v}" for n, v in sc.versoes()), markup=False)
         ult = sc.ultimo_funcionando()
         yield Label(f"Último funcionando: {ult or 'ainda não marcado (no próximo login com tudo válido)'}",
@@ -2765,6 +2826,7 @@ ITENS = [
     ("estilos", "Estilos prontos: Sidera, Vidro, Macio, Foco, Leve", Estilos),
     ("paleta", "Paleta: Sidera / Rosa / do papel de parede", Paleta),
     ("areas", "Estilo das áreas (pontos / números / símbolos)", Areas),
+    ("mascote", "Mascote: a Vésper em todo lugar, só a estrela ou escolher onde", Mascote),
     ("papel", "Papel de parede", Papel),
     ("papeis_vesper", "Papéis da Vésper: modelos prontos, modo livre e os seus", PapeisVesper),
     ("papeis_animados", "Papéis animados: vídeo na área de trabalho", PapeisAnimados),
@@ -2905,6 +2967,8 @@ class Sidera(App):
             yield Label("✦ Sidera — ajustes do tema", id="logo")
             itens = []
             for n, (chave, nome, _) in enumerate(ITENS):
+                if chave == "papeis_vesper" and sm.so_estrela():
+                    continue
                 if not chave:                             # título de grupo: não dá para escolher
                     itens.append(ListItem(Label(nome, classes="grupo"), id=f"grupo-{n}", disabled=True))
                     continue

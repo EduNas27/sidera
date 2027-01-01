@@ -6,8 +6,8 @@
 # As novidades (em português, mostradas em "Ver detalhes") ficam em novidades/<pacote>.md e viram o %changelog. Sem a
 # versão atual lá, não gera. O Sidera Música vem pronto de ~/Projetos/sidera-musica/dist (ou MUSICA=pasta).
 set -euo pipefail
-VERSAO=1.4.0
-MUSICA_V=1.4.1; TUI_V=1.3.1; LOGIN_V=1.0.0; ARTE_V=1.2.0
+VERSAO=1.5.0
+MUSICA_V=1.5.0; TUI_V=1.3.1; LOGIN_V=1.0.0; ARTE_V=1.2.0
 IMAGEM=localhost/sidera-montagem:45-2                    # Fedora 45 + ferramentas de RPM, criada uma vez neste PC
 aqui="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$aqui/../.." && pwd)"
 saida="${1:-$HOME/.local/opt/sidera-pacotes}"; mkdir -p "$saida"; saida="$(cd "$saida" && pwd)"; shift || true
@@ -47,7 +47,7 @@ for q in "${quais[@]}"; do
     sidera-arte-vesper) spec $q "$f/ferramentas/pacotes/sidera-arte-vesper.spec" $ARTE_V; montar+=("$q|$ARTE_V|1|/t/fonte") ;;
     constelacao)
         v="$(sed -n 's/^VERSAO = "\(.*\)"/\1/p' "$f/constelacao/constelacao/__init__.py")"
-        spec $q "$f/constelacao/ferramentas/constelacao.spec" "$v" 2; montar+=("$q|$v|2|/t/fonte/sidera/constelacao") ;;
+        spec $q "$f/constelacao/ferramentas/constelacao.spec" "$v" 1; montar+=("$q|$v|1|/t/fonte/sidera/constelacao") ;;
     sidera-galeria)
         v="$(sed -n 's/^VERSAO=//p' "$f/ferramentas/pacotes-galeria/gerar.sh")"; g="$tmp/fonte/galeria"; mkdir -p "$g"
         cp -R "$f/bin/sidera-galeria" "$f/bin/sidera_lingua.py" "$f/bin/idiomas" "$f/LICENSE" "$f/ferramentas/pacotes-galeria/local.sidera.Galeria.svg" "$g/"
@@ -56,7 +56,7 @@ for q in "${quais[@]}"; do
     sidera-musica)
         mkdir -p "$tmp/fonte/musica"; cp "$MUSICA/dist/Sidera-Musica-$MUSICA_V-x86_64.rpm" "$tmp/fonte/musica.rpm"; cp "$MUSICA/LICENSE" "$tmp/fonte/musica/"
         python3 "$aqui/licencas.py" npm "$MUSICA" "$tmp/fonte/musica/LICENCAS-npm.txt"
-        spec $q "$f/ferramentas/pacotes/sidera-musica.spec" $MUSICA_V 2; montar+=("$q|$MUSICA_V|2|/t/fonte") ;;
+        spec $q "$f/ferramentas/pacotes/sidera-musica.spec" $MUSICA_V 1; montar+=("$q|$MUSICA_V|1|/t/fonte") ;;
     sidera-musica-tui)
         mkdir -p "$tmp/fonte/tui"; cp "$MUSICA/dist/sidera-musica-tui-$TUI_V-1.x86_64.rpm" "$tmp/fonte/tui.rpm"; cp "$MUSICA/LICENSE" "$tmp/fonte/tui/"
         python3 "$aqui/licencas.py" rust "$MUSICA/sidera-musica-tui" "$tmp/fonte/tui/LICENCAS-rust.txt"

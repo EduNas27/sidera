@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Tela de boot do Sidera ("Órbita"), só para o Fedora.   sudo bash instalar-neste-pc.sh [aplicar|voltar]
+# Tela de boot do Sidera ("Órbita"), só para o Fedora.   sudo bash instalar-neste-pc.sh [aplicar [sidera|sidera-estrela]|voltar]
+# sidera = com a Vésper; sidera-estrela = só a estrela. Sem dizer qual, vale a escolha de /etc/sidera/mascote.conf.
 # Muda só o kernel que vai ligar no próximo boot e guarda o initramfs dele antes; os kernels antigos e a entrada de
 # recuperação ficam como estão. Não mexe no GRUB, no kernel nem na criptografia. Já aplicada: não faz nada.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Rode com sudo." >&2; exit 1; }
-aqui="$(cd "$(dirname "$0")" && pwd)"; tema=/usr/share/plymouth/themes/sidera; origem="$aqui/tema"; g=/var/lib/sidera-boot
-[ -d "$origem" ] || origem="$tema"                       # por RPM (sidera-boot) o tema já está no lugar
+aqui="$(cd "$(dirname "$0")" && pwd)"; g=/var/lib/sidera-boot
+nome="${2:-}"; [ -n "$nome" ] || { nome=sidera; ! grep -qs '^BOOT=0$' /etc/sidera/mascote.conf || nome=sidera-estrela; }
+case "$nome" in sidera|sidera-estrela) ;; *) echo "Tema desconhecido: $nome" >&2; exit 2 ;; esac
+tema="/usr/share/plymouth/themes/$nome"; origem="$tema"   # por RPM (sidera-boot) os dois temas já estão no lugar
 cmdline="${SIDERA_CMDLINE:-/proc/cmdline}"              # outro arquivo só nos testes
-tmp=""; trap 'rm -f "$tmp"' EXIT
+tmp=""; monta=""; trap 'rm -rf "$tmp" "$monta"' EXIT
 do_kernel() { k="$1"; img="/boot/initramfs-$k.img"; tmp="/boot/.initramfs-$k.sidera"; }
 kernel_do_boot() {   # o padrão do GRUB (depois de um dnf upgrade não é o que está em uso); sem ele, o mais novo
     local v; v="$(grubby --default-kernel 2>/dev/null || true)"; v="${v##*/vmlinuz-}"
@@ -28,23 +31,28 @@ gerar() {   # gera ao lado, confere e só então troca   gerar <o que precisa ex
 }
 command -v dracut >/dev/null && command -v plymouth-set-default-theme >/dev/null || { echo "Este sistema não usa o Plymouth com o dracut: a tela de boot fica como está." >&2; exit 1; }
 mkdir -p "$g"; chmod 700 "$g"
+if [ -d "$aqui/tema" ]; then                             # numa pasta clonada: o da estrela é o da Vésper com alguns arquivos trocados
+    monta="$(mktemp -d)"; origem="$monta"; cp "$aqui"/tema/* "$monta/"
+    [ "$nome" = sidera ] || { rm "$monta/sidera.plymouth"; cp "$aqui"/tema-estrela/* "$monta/"; }
+fi
+[ -f "$origem/$nome.plymouth" ] || { echo "Falta o tema $nome." >&2; exit 1; }
 case "${1:-aplicar}" in
 aplicar)
     do_kernel "$(kernel_do_boot)"
     [ -n "$k" ] && [ -f "$img" ] || { echo "Não achei o initramfs em /boot: a tela de boot fica como está." >&2; exit 1; }
     antes="$(plymouth-set-default-theme)"
-    if [ "$antes" = sidera ] && diff -rq "$origem" "$tema" >/dev/null 2>&1 && lsinitrd "$img" 2>/dev/null | grep 'themes/sidera/sidera.script$' >/dev/null; then
+    if [ "$antes" = "$nome" ] && diff -rq "$origem" "$tema" >/dev/null 2>&1 && lsinitrd "$img" 2>/dev/null | grep "themes/$nome/sidera.script$" >/dev/null; then
         echo "A tela de boot do Sidera já está aplicada."; exit 0
     fi
     [ "$(df --output=avail -m /boot | tail -1)" -gt 300 ] || { echo "Pouco espaço em /boot (preciso de 300 MB livres)." >&2; exit 1; }
     rpm -q plymouth-plugin-script >/dev/null || dnf install -y plymouth-plugin-script
-    [ "$antes" = sidera ] || echo "$antes" > "$g/tema-anterior"
+    case "$antes" in sidera|sidera-estrela) ;; *) echo "$antes" > "$g/tema-anterior" ;; esac
     [ -f "$g/initramfs-$k.img" ] || cp -a "$img" "$g/initramfs-$k.img"
     [ "$origem" = "$tema" ] || { install -d "$tema"; install -m644 "$origem"/* "$tema/"; }
     restorecon -R "$tema" 2>/dev/null || true
-    plymouth-set-default-theme sidera
-    gerar 'themes/sidera/sidera.script$' || { plymouth-set-default-theme "$antes"; exit 1; }
-    echo; echo "Pronto: a Vésper aparece no próximo boot (kernel $k). Cópia do anterior em $g"
+    plymouth-set-default-theme "$nome"
+    gerar "themes/$nome/sidera.script$" || { plymouth-set-default-theme "$antes"; exit 1; }
+    echo; echo "Pronto: a nova tela aparece no próximo boot (kernel $k). Cópia do anterior em $g"
     grep -qw rhgb "$cmdline" || echo "Aviso: o boot deste PC está sem a opção rhgb, então a tela pode não aparecer."
     echo "Para desfazer: sudo bash $(readlink -f "$0") voltar" ;;
 voltar)
@@ -56,5 +64,5 @@ voltar)
         echo "Refazendo $k…"; gerar ""
     done
     echo "Tela de boot anterior de volta." ;;
-*) echo "Uso: instalar-neste-pc.sh [aplicar|voltar]" >&2; exit 2 ;;
+*) echo "Uso: instalar-neste-pc.sh [aplicar [sidera|sidera-estrela]|voltar]" >&2; exit 2 ;;
 esac

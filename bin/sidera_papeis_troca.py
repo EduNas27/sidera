@@ -66,7 +66,7 @@ def _dia(t: str) -> tuple[int, int]:
 
 
 def comando_vesper() -> list[str] | None:
-    """O comando da companheira, tirado do serviço dela. None = não instalada."""
+    """O comando de quem informa a roupa dela, se existir neste computador."""
     for pasta in (spv.UNIDADES, Path("/etc/systemd/user"), Path("/usr/lib/systemd/user")):
         try:
             m = re.search(r"^ExecStart=(.+?)\s+servico\s*$", (pasta / "sidera-vesper.service").read_text(), re.M)
@@ -197,7 +197,7 @@ def mudar(tipo: str, **novos) -> sc.Resultado:
     except ValueError as e:
         return False, str(e)
     if tipo == "roupa" and novos.get("ligada") and not comando_vesper():
-        return False, "a companheira Vésper não está instalada"
+        return False, "falta quem informe a roupa da Vésper"
     with sp._trava():
         d = sp._conf()
         c = conf(d)

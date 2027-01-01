@@ -153,6 +153,7 @@ cd %{fonte}/sidera
 cp -R config estado documentos paginas papeis sistema imagens instalar.sh sincronizar.sh pacotes.conf LICENSE LICENCA-ARTE THIRD_PARTY_NOTICES.md $D/
 cp docs/*.md $D/docs/
 echo "%{version}" > $D/VERSAO
+python3 ferramentas/pacotes/fabrica.py $D                          # o que é da conta de quem desenvolve não vai no pacote
 
 # programas: tudo em /usr/libexec/sidera; em /usr/bin, só os comandos que a pessoa usa
 cp -R bin/. $P/
@@ -176,6 +177,10 @@ sed -i 's|/usr/local/libexec/sidera-digital-root|%{prog}/sidera-digital-root|g' 
 install -Dm755 $D/sistema/sidera-digital-root $P/sidera-digital-root
 install -Dm644 $D/sistema/org.sidera.digital.policy %{buildroot}%{_datadir}/polkit-1/actions/org.sidera.digital.policy
 
+# boot e login com a Vésper ou com a estrela
+mv $D/sistema/sidera-mascote-root $P/sidera-mascote-root; chmod 755 $P/sidera-mascote-root
+mv $D/sistema/org.sidera.mascote.policy %{buildroot}%{_datadir}/polkit-1/actions/org.sidera.mascote.policy
+
 # atualizações: o serviço do sistema (com polkit), os temporizadores e o aviso na sessão
 A=$D/sistema/atualizacoes
 install -Dm755 $A/sidera-atualizador $P/sidera-atualizador
@@ -194,8 +199,10 @@ ln -s ../sidera-atualizacoes-reinicio.service %{buildroot}%{_unitdir}/multi-user
 ln -s ../sidera-avisos.timer ../sidera-avisos-barra.path %{buildroot}%{_userunitdir}/graphical-session.target.wants/
 install -d %{buildroot}%{_sharedstatedir}/sidera/atualizacoes
 
-# tela de boot: o tema já fica onde o Plymouth procura; quem aplica é o app (ou a ISO)
+# tela de boot: os temas já ficam onde o Plymouth procura; quem aplica é o app (ou a ISO)
 cp -R iso/plymouth-sidera/tema %{buildroot}%{temas}/sidera
+cp -R iso/plymouth-sidera/tema %{buildroot}%{temas}/sidera-estrela   # o da estrela é o mesmo, com alguns arquivos trocados
+rm %{buildroot}%{temas}/sidera-estrela/sidera.plymouth; cp iso/plymouth-sidera/tema-estrela/* %{buildroot}%{temas}/sidera-estrela/
 install -Dm755 iso/plymouth-sidera/instalar-neste-pc.sh $P/tela-de-boot
 
 # PC lento ou máquina virtual sem aceleração: preparar o vídeo na 1ª vez passa do limite padrão e a sessão cairia
@@ -220,6 +227,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/*.desktop
 # nada do que é instalado pode depender de pasta pessoal
 ! grep -rInE '/home/[a-z]|/Projetos/|\.local/bin/(sidera|constelacao|umbriel)' %{buildroot}%{dados}/config %{buildroot}%{dados}/estado %{buildroot}%{dados}/sistema %{buildroot}%{_datadir}/applications %{buildroot}%{_datadir}/wayland-sessions
 [ -z "$(find %{buildroot} -type l -lname '/home/*')" ]
+# nem o que é da conta de quem desenvolve
+! grep -rIlE 'sidera-material|sidera/vesper|yandere-04|sidera-vesper\.toml' %{buildroot}%{dados}/config %{buildroot}%{dados}/estado
 # nem modelo, chave ou senha
 [ -z "$(find %{buildroot} -iname '*.gguf' -o -iname '*.env' -o -iname '*.key' -o -iname '*.pem')" ]
 
@@ -280,6 +289,7 @@ fi
 %{dados}/sincronizar.sh
 %{_datadir}/applications/sidera*.desktop
 %{_datadir}/polkit-1/actions/org.sidera.digital.policy
+%{_datadir}/polkit-1/actions/org.sidera.mascote.policy
 %{_datadir}/polkit-1/actions/org.sidera.atualizacoes.policy
 %{_datadir}/polkit-1/rules.d/org.sidera.atualizacoes.rules
 %{_datadir}/dbus-1/system.d/org.sidera.Atualizacoes1.conf
@@ -320,6 +330,7 @@ fi
 %dir %{prog}
 %{prog}/tela-de-boot
 %{temas}/sidera
+%{temas}/sidera-estrela
 
 %files papeis
 %license %{_licensedir}/sidera-papeis/LICENCA-ARTE

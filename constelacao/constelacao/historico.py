@@ -23,12 +23,25 @@ GUARDAR = 35 * 86400
 SERVICO = "constelacao-registro.service"
 
 
+def so_estrela() -> bool:
+    """App Sidera, Mascote: a Vésper não aparece em lugar nenhum."""
+    try:
+        return json.loads((CONFIG.parent / "mascote.json").read_text()).get("modo") == "estrela"
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def remetente() -> str:
+    return "Vésper" if config()["vesper"] else "Constelação"
+
+
 def config() -> dict:
     try:
         d = json.loads(CONFIG.read_text())
     except (OSError, ValueError):
         d = {}
-    return {k: d[k] if type(d.get(k)) is type(v) else v for k, v in PADRAO.items()}
+    c = {k: d[k] if type(d.get(k)) is type(v) else v for k, v in PADRAO.items()}
+    return {**c, "vesper": False} if so_estrela() else c
 
 
 def config_definir(**k) -> dict:
@@ -216,7 +229,7 @@ def registrar(passo=10):
             progs = None
         for a in vigia.ver(m, c, culpado):
             if c["avisar"]:
-                notificar("Vésper", aviso_txt(*a), a[0] == "bat")
+                notificar(remetente(), aviso_txt(*a), a[0] == "bat")
 
 
 def maior(lista, campo) -> str | None:

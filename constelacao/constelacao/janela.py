@@ -198,7 +198,7 @@ class Janela(Adw.ApplicationWindow):
         culpado = hi.maior(self.progs.lista, "mem" if m.mem_pct >= self.conf["mem"] else "cpu")
         for a in self.vigia.ver(m, self.conf, culpado):
             if self.conf["avisar"] and not self.is_active():
-                hi.notificar("Vésper", hi.aviso_txt(*a), a[0] == "bat")
+                hi.notificar(hi.remetente(), hi.aviso_txt(*a), a[0] == "bat")
             self.hdados = None
         self.h_ = self.humor.ver(m, self.conf, self.progs.lista)
         if m.ventoinha:
@@ -263,6 +263,7 @@ class Janela(Adw.ApplicationWindow):
         aj.connect("clicked", lambda *_: self._ajuda())
         fe = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.CENTER, tooltip_text="Fechar (c)")
         fe.connect("clicked", lambda *_: self.close())
+        self.b_vesper.set_visible(not hi.so_estrela())
         for x in (self.b_vesper, aj, fe):
             x.add_css_class("redondo")
             b.append(x)
@@ -440,7 +441,7 @@ class Janela(Adw.ApplicationWindow):
             return self.ir("programas")
         r = vesper.agir(ac, alvo, self.humor, self.h_["assunto"])
         if ac == "lembrar":
-            GLib.timeout_add_seconds(600, lambda: (self.m.descarregando and hi.notificar("Vésper", f"Bateria em {self.m.bat:.0f}%. O carregador, lembra?", True)) and False)
+            GLib.timeout_add_seconds(600, lambda: (self.m.descarregando and hi.notificar(hi.remetente(), f"Bateria em {self.m.bat:.0f}%. O carregador, lembra?", True)) and False)
             r = True, "Combinado. Eu chamo em 10 minutos, se a janela continuar aberta."
         if ac == "economia":
             self._perfil_mostrar(n.perfil_ler())
@@ -981,7 +982,7 @@ class Janela(Adw.ApplicationWindow):
         elif k == "b" and self.pag == "historico":
             ks = [p[0] for p in hi.PERIODOS]
             self.g_per[ks[(ks.index(self.periodo) + 1) % 4]].set_active(True)
-        elif k == "m":
+        elif k == "m" and not hi.so_estrela():
             self.b_vesper.set_active(not self.b_vesper.get_active())
         elif k == "h":
             self._ajuda()

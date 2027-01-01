@@ -1,0 +1,95 @@
+#!/usr/bin/python3 -I
+"""Boot e login com a Vésper ou com a estrela, para o computador inteiro. Roda como root, pelo pkexec ou no instalador.
+
+  sidera-mascote-root [modo=todo|estrela] [boot=0|1] [login=0|1]
+
+Guarda a escolha em /etc/sidera/mascote.conf. O boot só é refeito se a tela do Sidera já estiver em uso; se falhar, a de
+antes continua, e a escolha volta ao que era.
+"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+RAIZ = Path(os.environ["SIDERA_RAIZ"]) if os.environ.get("SIDERA_RAIZ") and os.getuid() else Path("/")      # outra raiz só nos testes, sem root
+CONF = RAIZ / "etc/sidera/mascote.conf"
+GREETER = RAIZ / "var/lib/noctalia-greeter/greeter.toml"
+FUNDOS = "/usr/share/sidera/imagens/Wallpapers/"
+FUNDO = {True: FUNDOS + "Vesper/bloqueio-01-constelacao-vesper.jpg", False: FUNDOS + "Vesper/bloqueio-02-constelacao.jpg"}
+CEU = FUNDOS + "sidera-bloqueio.png"                       # sem o pacote da arte dela
+MARCA = "# Sidera: fundo do login (App Sidera, Mascote)"
+ACEITA = {"modo": ("todo", "estrela"), "boot": ("0", "1"), "login": ("0", "1")}
+
+
+def gravar(f: Path, t: str) -> None:
+    """Troca inteira ou nada, com o dono e as permissões de antes."""
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f".{f.name}.novo")
+    tmp.write_text(t)
+    try:
+        s = f.stat()
+        os.chown(tmp, s.st_uid, s.st_gid)
+        os.chmod(tmp, s.st_mode & 0o7777)
+    except FileNotFoundError:
+        os.chmod(tmp, 0o644)
+    os.replace(tmp, f)
+    subprocess.run(["restorecon", str(f)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False) if RAIZ == Path("/") else None
+
+
+def login(v: bool) -> None:
+    if not GREETER.is_file():
+        return                                             # outra tela de login: fica só a escolha guardada
+    fundo = next((p for p in (FUNDO[v], FUNDO[False], CEU) if (RAIZ / p.lstrip("/")).is_file()), None)
+    t = re.sub(r"\n*" + re.escape(MARCA) + r"\n\[appearance\.wallpaper\]\n(?:[^\[\n].*\n?)*", "\n", GREETER.read_text())
+    if re.search(r"^\[appearance\.wallpaper\]", t, re.M):
+        raise RuntimeError("o login já tem um fundo escolhido à mão em greeter.toml: não mudei")
+    if fundo:
+        t = t.rstrip("\n") + f'\n\n{MARCA}\n[appearance.wallpaper]\npath = "{fundo}"\nfill_mode = "crop"\n'
+    gravar(GREETER, t)
+
+
+def boot(v: bool) -> None:
+    prog = RAIZ / "usr/libexec/sidera/tela-de-boot"
+    if not prog.is_file():
+        prog = Path(__file__).resolve().parent.parent / "iso/plymouth-sidera/instalar-neste-pc.sh"
+    atual = subprocess.run(["plymouth-set-default-theme"], capture_output=True, text=True, check=False).stdout.strip()
+    alvo = "sidera" if v else "sidera-estrela"
+    if not atual.startswith("sidera") or not prog.is_file():
+        return                                             # a tela do sistema está em uso: a escolha vale quando ligarem a do Sidera
+    r = subprocess.run(["/bin/bash", str(prog), "aplicar", alvo], capture_output=True, text=True, check=False)
+    sys.stdout.write(r.stdout)
+    if r.returncode:
+        ruins = [x for x in r.stderr.splitlines() if x.strip() and not x.startswith("dracut")]
+        raise RuntimeError((ruins[-1] if ruins else "Não deu certo.") + " O boot continua como estava.")
+
+
+def main() -> None:
+    pedido = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+    if not pedido or len(pedido) != len(sys.argv) - 1 or any(k not in ACEITA or v not in ACEITA[k] for k, v in pedido.items()):
+        sys.exit(__doc__)
+    if os.getuid() and RAIZ == Path("/"):
+        sys.exit("Precisa da senha de administrador.")
+    try:
+        antes = dict(re.findall(r"^(\w+)=(\w+)$", CONF.read_text(), re.M))
+    except OSError:
+        antes = {}
+    c = {"MODO": "todo", "BOOT": "1", "LOGIN": "0", **antes, **{k.upper(): v for k, v in pedido.items()}}
+    falhas = []
+    for k, fazer in (("login", login), ("boot", boot)):
+        if k not in pedido:
+            continue
+        try:
+            fazer(pedido[k] == "1")
+        except (OSError, RuntimeError) as e:
+            c[k.upper()] = antes.get(k.upper(), "1" if k == "boot" else "0")
+            falhas.append(str(e))
+    gravar(CONF, "# Sidera: a mascote neste computador. Quem grava é o App Sidera, em Mascote.\n# MODO é o padrão das contas novas; BOOT e LOGIN valem para todos.\n"
+           + "".join(f"{k}={c[k]}\n" for k in ("MODO", "BOOT", "LOGIN")))
+    if falhas:
+        sys.exit(" ".join(falhas))
+    print("Boot e login trocados." if {"boot", "login"} <= set(pedido) else "Boot trocado: aparece na próxima vez que ligar." if "boot" in pedido
+          else "Tela de login trocada." if "login" in pedido else "Padrão das contas novas guardado.")
+
+
+main()

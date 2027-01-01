@@ -271,7 +271,7 @@ class Terminal:
         for a in self.vigia.ver(m, self.conf, hi.maior(self.progs.lista, "mem" if m.mem_pct >= self.conf["mem"] else "cpu")):
             self.dados = None
             if self.conf["avisar"]:
-                hi.notificar("Vésper", hi.aviso_txt(*a), a[0] == "bat")
+                hi.notificar(hi.remetente(), hi.aviso_txt(*a), a[0] == "bat")
         self.h_ = self.humor.ver(m, self.conf, self.progs.lista)
         if self.conferir and time.time() > self.conferir[1]:
             p, self.conferir = self.conferir[0], None
@@ -280,7 +280,7 @@ class Terminal:
         if self.lembrete and time.time() > self.lembrete:
             self.lembrete = 0
             if m.descarregando:
-                hi.notificar("Vésper", f"Bateria em {m.bat:.0f}%. O carregador, lembra?", True)
+                hi.notificar(hi.remetente(), f"Bateria em {m.bat:.0f}%. O carregador, lembra?", True)
         if self.tela == "historico" and (not self.dados or time.time() - self.dados[0] > 60):
             self.ler_historico()
         if self.tela == "hardware" and (not self.secoes or volta % 10 == 0):
@@ -372,7 +372,7 @@ class Terminal:
             ok, t = n.perfil_definir(ks[(ks.index(self.perfil) + 1) % 3])
             self.perfil = n.perfil_ler()
             self.dizer(t)
-        elif k == "m":
+        elif k == "m" and not hi.so_estrela():
             self.conf = hi.config_definir(vesper=not self.conf["vesper"])
         elif k == "h":
             self.ajuda = True
@@ -547,7 +547,7 @@ class Terminal:
 
     def rodape(self):
         q = self.q
-        sair = ([("m", "esconder a Vésper" if self.conf["vesper"] else "mostrar a Vésper")] if q.w >= 110 and q.h >= 28 else []) + [("h", "ajuda")]
+        sair = ([("m", "esconder a Vésper" if self.conf["vesper"] else "mostrar a Vésper")] if q.w >= 110 and q.h >= 28 and not hi.so_estrela() else []) + [("h", "ajuda")]
         ks = {"geral": [("j k", "escolher"), ("z", "pausar"), ("v", "encerrar"), ("x", "perfil"), ("b", "avisos"), ("n", "procurar"), *sair, ("c", "sair")],
               "programas": [("j k", "escolher"), ("z", "pausar"), ("v", "encerrar"), ("espaço", "ramo"), ("b", "ordenar"), ("n", "procurar"), ("l", "serviços"), *sair, ("c", "sair")],
               "historico": [("j k", "mudar o dia"), ("l", "período"), ("b", "limites e avisos"), *sair, ("c", "sair")],

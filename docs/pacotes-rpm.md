@@ -29,7 +29,8 @@ Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escol
 | `/usr/libexec/sidera` | Programas que os atalhos e botões chamam |
 | `/usr/lib/sidera` | Constelação, Galeria, Sidera Música e a biblioteca do login |
 | `/usr/share/sidera` | Padrões, imagens, guias e modelos |
-| `/usr/share/plymouth/themes/sidera` | Tela de boot |
+| `/usr/share/plymouth/themes/sidera`, `sidera-estrela` | Tela de boot, com a Vésper e com a estrela |
+| `/etc/sidera` | Escolhas da instalação: `mascote.conf` e `codecs.conf` |
 | `/var/lib/sidera/atualizacoes` | Escolhas e lista das atualizações do computador |
 | `~/.config`, `~/.local/state` | Escolhas de cada pessoa: a atualização não troca |
 | `~/.local/share/sidera/historico` | Histórico para desfazer |
@@ -40,14 +41,14 @@ Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escol
 
 ```sh
 ferramentas/pacotes/gerar.sh ~/rpms                       # todos; ou: gerar.sh ~/rpms sidera sidera-musica
-ferramentas/pacotes/provar.sh ~/rpms                      # conta nova, atualização, clone e pacotes, ao mesmo tempo
+ferramentas/pacotes/provar.sh ~/rpms                      # conta nova, atualização, clone, pacotes e mascote, ao mesmo tempo
 ```
 
 - Usa contêiner sem internet, não instala nada no PC e só inclui o que está no git.
 - Mudou algo: suba a versão no começo do `gerar.sh` e escreva o resumo, em português, em `ferramentas/pacotes/novidades/<pacote>.md`. É o texto de "Ver detalhes"; sem ele, o pacote não é gerado.
 - O Sidera Música é reempacotado do que está em `sidera-musica/dist`.
 - A montagem falha se um padrão citar uma pasta pessoal ou se entrar arquivo `.env`, chave ou modelo `.gguf`.
-- O `provar.sh` usa a imagem `sidera-prova:110`: Fedora 45 com o Sidera 1.1.0 e as dependências.
+- O `provar.sh` usa a imagem `sidera-prova:150`: Fedora 45 com o Sidera 1.1.0, as dependências, `kernel-core` e `cryptsetup`, para a prova do boot.
 
 ## Passar uma conta para o pacote
 
@@ -57,6 +58,10 @@ ferramentas/pacotes/provar.sh ~/rpms                      # conta nova, atualiza
 | Pasta clonada | Nada muda até você rodar `sidera-preparar --migrar`; a pasta clonada não é alterada |
 
 Só mudam os caminhos dos programas. O que for alterado vai antes para `~/backup-sidera-<data>`. Programas de outros projetos em `~/.local/bin` ficam como estão.
+
+## Codecs
+
+Os pacotes trazem só codecs de código aberto. O `sidera-musica` leva a `libffmpeg.so` livre do projeto Electron, que toca MP3, FLAC, OGG, Opus e WAV. Para M4A e AAC no Sidera Música, a própria pessoa baixa a completa do Electron, pelo aviso do player ou em Configurações → Som; a soma é conferida e o arquivo fica em `~/.local/share/sidera-musica/codecs`. O `sidera-musica-tui` toca AAC com o Symphonia, um decodificador de código aberto.
 
 ## Licenças
 
@@ -128,5 +133,7 @@ No mesmo dia, a 1.2.0 em partes. Em contêiner: conta nova, atualização a part
 Ainda em 01/01/2027, a 1.3.0 com o serviço de atualizações: `provar.sh` sem falhas, e num contêiner com systemd, D-Bus e polkit de verdade, com pacotes reais do Fedora. Pacotes comuns entraram na hora; `mesa` e `wlroots` foram baixados e entraram ao reiniciar; só desligar não armou nada; uma conta comum, de fora, foi recusada. Na máquina virtual com disco cifrado e SELinux ativo, a partir do Sidera 1.0.5 da ISO: instalação sem senha por quem está na frente do PC, recusa de fora dele, e `mesa` e `wlroots` entrando ao reiniciar, com a tela de boot da Vésper.
 
 A 1.4.0: conta nova, atualização a partir da 1.1.1 e remoção em contêiner, e as telas com um serviço de mentira. **A volta a um ponto de restauração ainda não foi testada num disco de verdade.**
+
+A 1.5.0: conta nova, atualização, clone e remoção em contêiner. Com o dracut e o kernel do Fedora: troca do boot para a estrela e de volta, com o módulo da senha do disco presente nos dois, e uma falha do dracut que deixou o boot, o tema e a escolha como estavam. **Ligar um PC com o tema da estrela ainda não foi testado.**
 
 **Falta testar num PC de verdade:** entrar pela tela de login (inclusive se o cofre de senhas é criado sozinho), som, digital, bateria e o pacote `sidera-snapshots`.

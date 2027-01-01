@@ -156,6 +156,7 @@ function desenharVesper() {
   const s = secao("vesper"), im = s.querySelector("img"), p = poseDaVez(), v = mod("vesper");
   s.classList.toggle("busto", v.corte === "busto");
   s.classList.toggle("vazia", !p);
+  // sem a arte, ou com ela escondida, o CSS mostra a estrela no mesmo lugar: nunca um buraco
   if (p) { const src = "dados/vesper/" + p.arquivo; if (im.getAttribute("src") !== src) im.src = src; im.alt = "Vésper: " + p.nome; }
 }
 let falaSorteio = Math.random();
@@ -264,8 +265,9 @@ function arrastarEstrela(e, i) {
 function desenharEditor() {
   const u = document.querySelector("#editor-lista"); u.textContent = "";
   for (const k of Object.keys(ITENS)) {
+    if (k === "fala" && SEM_ELA) continue;
     const falta = k === "vesper" && !VESPER.poses.length;
-    u.append(el("label", { class: "linha" }, traco(ICONE_MOD[k]), el("span", {}, NOMES_CURTOS[k], falta ? el("small", {}, "arte dela não instalada") : null),
+    u.append(el("label", { class: "linha" }, traco(ICONE_MOD[k]), el("span", {}, NOMES_CURTOS[k], falta ? SEM_ELA ? null : el("small", {}, "arte dela não instalada: fica a estrela") : null),
       el("input", { type: "checkbox", class: "chave", checked: cfg.itens.visiveis[k], onchange: (e) => { mostrarModulo(k, e.target.checked); salvar(); tudo(); } })));
   }
   document.querySelector("#desfazer").disabled = !podeDesfazer();

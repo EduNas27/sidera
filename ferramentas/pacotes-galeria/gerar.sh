@@ -2,7 +2,7 @@
 # Gera o .rpm (dnf) e a AppImage da Sidera Galeria em contêineres, sem instalar nada no sistema.
 # Uso: gerar.sh [pasta de saída]   (padrão: ~/.local/opt/sidera-galeria)
 set -euo pipefail
-VERSAO=1.1.1
+VERSAO=1.1.2
 APPIMAGETOOL=https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
 IMAGEM=registry.fedoraproject.org/fedora:45
 aqui="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$aqui/../.." && pwd)"

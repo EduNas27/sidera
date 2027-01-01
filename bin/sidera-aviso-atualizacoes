@@ -27,6 +27,7 @@ from gi.repository import Gtk4LayerShell as LS  # noqa: E402
 
 import sidera_atualizacoes as sa  # noqa: E402
 import sidera_comum as sc  # noqa: E402
+import sidera_mascote as sm  # noqa: E402
 
 sc.sl.ligar_gtk()
 
@@ -103,7 +104,7 @@ class Aviso(Gtk.ApplicationWindow):
 
     def vesper(self) -> Gtk.Widget | None:
         """A Vésper, para quem ligou "Vésper nos avisos" e tem a arte instalada. Sem a arte, o aviso fica só com texto e ícones."""
-        if self.d["conf"]["VESPER"] != "1" or not sc.MASCOTE.exists():
+        if self.d["conf"]["VESPER"] != "1" or not sm.apps() or not sc.MASCOTE.exists():
             return None
         return Gtk.Image(file=str(sc.MASCOTE), pixel_size=92, halign=Gtk.Align.END)     # Gtk.Image respeita o tamanho; o Picture usaria o da arte
 
