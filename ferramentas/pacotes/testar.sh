@@ -30,6 +30,8 @@ ok "fonte Outfit" 'fc-list | grep -i outfit >/dev/null'
 ok "segunda vez não refaz" 'sidera-preparar | grep "Já configurado" >/dev/null'
 ok "app acha guias, página e ajudante" 'sc "assert sc.pasta_docs().is_relative_to(\"/usr/share/sidera\"); assert sc.digital_ajudante_situacao()==\"ok\", sc.digital_ajudante_situacao(); assert sc.nova_aba_autoconfig()==\"ok\", sc.nova_aba_autoconfig(); assert sc.PACOTE.exists()"'
 ok "ajuste grava e vira commit" 'sc "ok,m=sc.aplicar_ajustes(\"terminal\",{\"tam_kitty\":15} if any(i[0]==\"tam_kitty\" for i in sc.AJUSTES[\"terminal\"][\"itens\"]) else {next(i[0] for i in sc.AJUSTES[\"terminal\"][\"itens\"] if i[2]==\"int\"):15}); print(m); assert ok and \"commit\" in m, m"'
+ok "nove línguas no pacote, e cada uma traduz" 'sc "import sidera_lingua as sl; c=[x for x,_ in sl.linguas()]; assert len(c)==9, c; [sl.usar(x) for x in c if x!=\"pt\" and (sl.usar(x) or sl.tr(\"Papel de parede\"))==\"Papel de parede\" and 1/0]"'
+ok "o idioma escolhido vale ao abrir de novo" 'sc "ok,m=sc.aplicar_ajustes(\"idioma\",{\"idioma\":\"ru\"}); assert ok, m" && sc "import sidera_lingua as sl; assert sl.tr(\"Papel de parede\")==\"Обои\", sl.lingua()" && sc "sc.aplicar_ajustes(\"idioma\",{\"idioma\":\"pt\"})"'
 ok "histórico só tem configurações" '[ -z "$(git -C "$H" status --porcelain)" ] && [ ! -e "$H/bin" ]'
 ok "voltar ao último que funcionou" 'sc "
 sc._ULTIMO_OK.write_text(sc.run(\"git\",\"-C\",str(sc.REPO),\"rev-parse\",\"--short\",\"HEAD~1\")[1].strip()+chr(10))

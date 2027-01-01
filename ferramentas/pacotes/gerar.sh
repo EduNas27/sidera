@@ -4,7 +4,7 @@
 # Só entra o que está no git (índice atual): arquivos soltos na pasta ficam de fora.
 # A arte em camadas (papeis/arte) sai do pacote principal e vai para o sidera-arte-vesper.
 set -euo pipefail
-VERSAO=1.0.9
+VERSAO=1.1.0
 IMAGEM=localhost/sidera-montagem:45                      # Fedora 45 + rpm-build, criada uma vez neste PC
 aqui="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$aqui/../.." && pwd)"
 saida="${1:-$HOME/.local/opt/sidera-pacotes}"; mkdir -p "$saida"; saida="$(cd "$saida" && pwd)"
