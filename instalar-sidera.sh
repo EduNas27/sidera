@@ -77,6 +77,11 @@ fi
 
 # ------------------------------------------------------------------ 2. repositórios
 aviso "Repositórios: RPM Fusion, Terra e Flathub"
+# O Terra mudou a chave de pasta (31/12/2026) e o .repo dele ainda aponta para a antiga: sem importar, o dnf para no fim.
+chave_terra() {
+    local c; c="$(rpm -ql terra-gpg-keys 2>/dev/null | grep "terra$(rpm -E %fedora)\$" || true)"
+    if [ -n "$c" ]; then faz sudo rpm --import "$c"; fi
+}
 habilitado() { dnf repolist --enabled 2>/dev/null | grep "^$1[[:space:]]" >/dev/null; }
 v="$(rpm -E %fedora)"
 for t in free nonfree; do
@@ -88,6 +93,7 @@ else
     # shellcheck disable=SC2016  # $releasever é do dnf
     faz sudo dnf install -y --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
 fi
+chave_terra
 tem flatpak || faz sudo dnf install -y flatpak
 faz sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 faz sudo flatpak remote-modify --no-filter --enable flathub

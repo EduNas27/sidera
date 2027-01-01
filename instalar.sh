@@ -267,13 +267,18 @@ fontes_de() {
         fi
     done < <(copr_busca "$1")
 }
+# O Terra mudou a chave de pasta (31/12/2026) e o .repo dele ainda aponta para a antiga: sem importar, o dnf para no fim.
+chave_terra() {
+    local c; c="$(rpm -ql terra-gpg-keys 2>/dev/null | grep "terra$(rpm -E %fedora)\$" || true)"
+    if [ -n "$c" ]; then faz "${SUDO[@]}" rpm --import "$c"; fi
+}
 # habilita_fonte <tipo> <id>
 habilita_fonte() {
     local v; v="$(fedora_ver)"
     case "$1:$2" in
         conhecida:terra)
             # shellcheck disable=SC2016  # $releasever é do dnf, não do shell
-            faz "${SUDO[@]}" dnf install -y --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release ;;
+            faz "${SUDO[@]}" dnf install -y --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release; chave_terra ;;
         conhecida:rpmfusion-free|conhecida:rpmfusion-nonfree)
             local tipo="${2#rpmfusion-}"
             faz "${SUDO[@]}" dnf install -y "https://mirrors.rpmfusion.org/$tipo/fedora/rpmfusion-$tipo-release-$v.noarch.rpm" ;;
@@ -383,7 +388,7 @@ instala_pacotes() {
                 info "habilitando o repositório Terra (Noctalia, Umbriel, Luciole, Nerd Fonts)"
                 # shellcheck disable=SC2016  # $releasever é do dnf, não do shell
                 faz "${SUDO[@]}" dnf install -y --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
-            fi ;;
+            fi; chave_terra ;;
         arch)   $DRY || faz "${SUDO[@]}" pacman -Sy ;;
         debian) faz "${SUDO[@]}" apt-get update ;;
         opensuse) faz "${SUDO[@]}" zypper -n refresh ;;

@@ -522,6 +522,7 @@ curl -fL --remote-name-all "$R/{SHA256SUMS,sidera-1.1.0-1.fc45.noarch.rpm}" \\
 sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck \\
   --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
+sudo rpm --import $(rpm -ql terra-gpg-keys | grep 'terra45$')
 sudo dnf install ./sidera-1.1.0-*.rpm ./sidera-papeis-*.rpm \\
   ./sidera-arte-vesper-*.rpm ./constelacao-*.rpm
 ```
