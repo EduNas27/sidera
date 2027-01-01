@@ -15,6 +15,11 @@ if "clean" in args:
     estado.unlink(missing_ok=True)
 elif "reboot" in args:
     estado.write_text(estado.read_text().replace("download-complete", "ready"))
+elif "reinstall" in args:
+    if (P / "falha-dnf").exists():
+        print((P / "falha-dnf").read_text())
+        sys.exit(1)
+    (P / "estrago.json").unlink(missing_ok=True)
 elif "upgrade" in args:
     alvo = [a for a in args[args.index("upgrade") + 1:] if not a.startswith("-")]
     for i, n in enumerate(alvo, 1):

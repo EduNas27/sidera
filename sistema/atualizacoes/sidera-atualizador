@@ -3,6 +3,7 @@
 
   sidera-atualizador servico      o serviço (org.sidera.Atualizacoes1); quem decide o que cada pessoa pode é o polkit
   sidera-atualizador armar        ao reiniciar: se há algo baixado e a bateria permite, instala antes de o sistema abrir
+  sidera-atualizador pontos | voltar <id> | desistir     os pontos de restauração, pelo terminal (como root)
   sidera-atualizador consultar|planejar …   partes internas: leem os repositórios num processo à parte e respondem em JSON
 
 Só instala pacotes dos repositórios ligados neste computador, com a assinatura conferida pelo dnf. Nunca reinicia sozinho.
@@ -29,6 +30,11 @@ REPO = Path(_PROVA or "/usr/share/dnf5/repos.d") / "sidera.repo"
 TESTES = Path(_PROVA or "/etc/dnf/repos.override.d") / "60-sidera-testes.repo"
 LIBERADO = Path("/usr/share/sidera-repo/fedora-liberado")      # vem do pacote do repositório do Sidera, assinado
 DNF = [f"{_PROVA}/dnf"] if _PROVA else ["/usr/bin/dnf5"]
+RPM = [f"{_PROVA}/rpm"] if _PROVA else ["/usr/bin/rpm"]
+sys.path.insert(0, _PROVA or os.path.dirname(os.path.abspath(__file__)))          # na prova, um sidera_pontos de mentira
+import sidera_pontos as pontos  # noqa: E402
+
+DO_SIDERA = re.compile(r"^(constelacao|sidera(?!-logos|-release(?!-repo)))(-|$)")      # os dois que ficam de fora vêm da ISO, não do repositório
 
 LINHAS = ("seguranca", "sistema", "noctalia", "sidera")
 ESCOLHAS = ("automatica", "avisar", "desligada")
@@ -111,9 +117,28 @@ def vencido() -> bool:
         return False
 
 
-def ponto_pode() -> bool:
-    """O dnf cria um ponto de restauração sozinho neste computador? (pacote sidera-snapshots)"""
-    return any(Path("/etc/dnf/libdnf5-plugins/actions.d").glob("snapper.actions")) and Path("/etc/snapper/configs/root").exists()
+def criar_ponto(porque: str) -> None:
+    if config()["ponto"] and not pontos.motivo():
+        try:
+            pontos.criar(porque)
+        except pontos.Erro as e:
+            raise Falha(e.codigo, e.detalhe) from None
+
+
+def alterados() -> dict[str, dict]:
+    """Arquivos dos pacotes do Sidera que sumiram ou não são mais como vieram. Configuração mudada de propósito não conta."""
+    r: dict[str, dict] = {}
+    nomes = subprocess.run([*RPM, "-qa", "--qf", "%{NAME}\n"], capture_output=True, text=True, check=False).stdout.split()
+    for n in sorted(x for x in nomes if DO_SIDERA.match(x)):
+        for linha in subprocess.run([*RPM, "-V", "--nodeps", "--noscripts", n], capture_output=True, text=True, check=False, env=dict(os.environ, LC_ALL="C")).stdout.splitlines():
+            m = re.match(r"(missing|\S{8,9})\s+(?:([cdglr]) )?\s*(/.+?)(?: \(.*\))?$", linha)
+            if not m or m[2] == "g":
+                continue
+            if m[1] == "missing":
+                r.setdefault(n, {"faltando": [], "alterados": []})["faltando"].append(m[3])
+            elif m[2] != "c" and set(m[1]) - set(".?T"):        # só a data diferente não é estrago
+                r.setdefault(n, {"faltando": [], "alterados": []})["alterados"].append(m[3])
+    return r
 
 
 def testes() -> bool | None:
@@ -316,7 +341,7 @@ def principal_interno(acao: str) -> None:
 # ================================================================ ao reiniciar
 def armar() -> int:
     """Chamado quando o computador está desligando. Só vale se for para reiniciar: quem desliga não espera uma instalação ao ligar."""
-    if not preparado() or not ler(ESTADO / "preparado.json", {}).get("nevras"):
+    if pontos.volta() or not preparado() or not ler(ESTADO / "preparado.json", {}).get("nevras"):
         return 0
     fila = subprocess.run(["systemctl", "list-jobs", "--no-legend", "--plain"], capture_output=True, text=True, check=False).stdout
     if not re.search(r"\breboot\.target\s+start\b", fila) or os.path.lexists("/system-update"):
@@ -324,6 +349,10 @@ def armar() -> int:
     if bateria_baixa():
         print("bateria baixa: a atualização baixada fica para o próximo reinício")
         return 0
+    try:
+        criar_ponto("atualizacao")
+    except Falha as e:                                          # já foi aceita, e há o ponto de quando foi baixada: segue
+        print(f"sem ponto de restauração novo: {e.dados}")
     return subprocess.run([*DNF, "-y", "offline", "reboot"], env=dict(os.environ, DNF_SYSTEM_UPGRADE_NO_REBOOT="1"), check=False).returncode
 
 
@@ -338,10 +367,18 @@ XML = f"""<node><interface name="{NOME}">
 <method name="BaixarFedora"><arg type="s" direction="out"/></method>
 <method name="Reiniciar"><arg type="s" direction="out"/></method>
 <method name="Descartar"><arg type="s" direction="out"/></method>
+<method name="Pontos"><arg type="s" direction="out"/></method>
+<method name="Voltar"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
+<method name="Desistir"><arg type="s" direction="out"/></method>
+<method name="ApagarPonto"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
+<method name="Retomar"><arg type="s" direction="out"/></method>
+<method name="Verificar"><arg type="s" direction="out"/></method>
+<method name="Reparar"><arg type="s" direction="out"/></method>
 <method name="Automatico"><arg type="s" direction="out"/></method>
 <signal name="Mudou"><arg type="s"/></signal>
 </interface></node>"""
-ACAO = {"Configurar": "configurar", "Testes": "configurar", "Procurar": "procurar", "Planejar": "procurar", "Instalar": "instalar", "Descartar": "instalar", "Reiniciar": "reiniciar", "BaixarFedora": "versao"}
+ACAO = {"Configurar": "configurar", "Testes": "configurar", "Procurar": "procurar", "Planejar": "procurar", "Instalar": "instalar", "Descartar": "instalar", "Reiniciar": "reiniciar", "BaixarFedora": "versao",
+        "Pontos": "procurar", "Voltar": "voltar", "Desistir": "voltar", "ApagarPonto": "voltar", "Retomar": "instalar", "Verificar": "procurar", "Reparar": "instalar"}
 
 
 class Servico:
@@ -380,6 +417,8 @@ class Servico:
                 r = getattr(self, metodo.lower())(*dados)
             except Falha as e:
                 r = {"falha": e.dados}
+            except pontos.Erro as e:
+                r = {"falha": {"codigo": e.codigo, "detalhe": e.detalhe}}
             except Exception as e:  # noqa: BLE001  (o serviço não pode cair no meio de uma atualização)
                 print(f"{metodo}: {e!r}", file=sys.stderr, flush=True)
                 r = {"falha": {"codigo": "outro", "detalhe": str(e)[-300:]}}
@@ -414,7 +453,7 @@ class Servico:
 
     # ------------------------------------------------------------ métodos
     def estado(self) -> dict:
-        return self.agora() | {"config": config(), "ponto_pode": ponto_pode(), "testes": testes(), "preparado": preparado(), "versao": versao_fedora(), "lista": ler(ESTADO / "lista.json", None),
+        return self.agora() | {"config": config(), "ponto_motivo": pontos.motivo(), "volta": pontos.volta(), "voltou": ler(ESTADO / "voltou.json", None), "testes": testes(), "preparado": preparado(), "versao": versao_fedora(), "lista": ler(ESTADO / "lista.json", None),
                                "ultimo": ler(ESTADO / "ultimo.json", None)}
 
     def configurar(self, texto: str) -> dict:
@@ -438,7 +477,9 @@ class Servico:
             TESTES.unlink(missing_ok=True)
         return self.procurar(True)
 
-    def ocupar(self, fase: str) -> None:
+    def ocupar(self, fase: str, mexe: bool = False) -> None:
+        if mexe and pontos.volta():                             # o sistema de agora vai sair de cena: nada mais entra nele
+            raise Falha("volta_pronta")
         if not self.trava.acquire(blocking=False):
             raise Falha("ocupado")
         self.diz(fase)
@@ -521,7 +562,7 @@ class Servico:
     def instalar(self, linhas: list[str], confirmadas: list[str]) -> dict:
         if bateria_baixa():
             raise Falha("bateria", str(BATERIA_MIN))
-        self.ocupar("planejando")
+        self.ocupar("planejando", mexe=True)
         try:
             p = self._plano(linhas)
             if p.get("vazio"):
@@ -532,11 +573,15 @@ class Servico:
         except Falha:
             self.soltar()
             raise
+        (ESTADO / "voltou.json").unlink(missing_ok=True)
         threading.Thread(target=self._executar, args=(p, False)).start()
         return {"comecou": True}
 
     def _executar(self, p: dict, automatico: bool) -> None:
         try:
+            if p["agora"]:                                      # o que entra ao reiniciar ganha o seu ponto nessa hora
+                self.diz("guardando")
+                criar_ponto("atualizacao")
             self._instalar(p)
             r = {"quando": time.time(), "agora": len(p["agora"]), "depois": len(p["depois"]), "linhas": p["linhas"], "automatico": automatico}
         except Falha as e:
@@ -595,7 +640,7 @@ class Servico:
             raise Falha("nada")
         if bateria_baixa():
             raise Falha("bateria", str(BATERIA_MIN))
-        self.ocupar("baixando")
+        self.ocupar("baixando", mexe=True)
 
         def fazer():
             try:
@@ -611,6 +656,11 @@ class Servico:
 
     def reiniciar(self) -> dict:
         """Só quando a pessoa pede, pelo botão."""
+        if pontos.volta():
+            self.ocupar("reiniciando")
+            subprocess.Popen(["systemctl", "reboot"] if not _PROVA else ["true"])
+            self.soltar()
+            return {"comecou": True}
         if not preparado():
             raise Falha("nada")
         if bateria_baixa():
@@ -620,6 +670,7 @@ class Servico:
             self.refazer()
             if not preparado():
                 raise Falha("nada")
+            criar_ponto("atualizacao")
             self._dnf(["-y", "offline", "reboot"], "", 0, 0)
         finally:
             self.soltar()
@@ -634,6 +685,57 @@ class Servico:
         finally:
             self.soltar()
         return {"feito": True}
+
+    # ------------------------------------------------------------ pontos de restauração
+    def pontos(self) -> dict:
+        return {"motivo": pontos.motivo(), "volta": pontos.volta(), "pontos": pontos.listar()}
+
+    def _ponto(self, fase: str, fazer, *args) -> dict:
+        self.ocupar(fase)
+        try:
+            fazer(*args)
+        finally:
+            self.soltar()
+        return {"feito": True}
+
+    def voltar(self, ident: str) -> dict:
+        return self._ponto("voltando", pontos.voltar, ident)
+
+    def desistir(self) -> dict:
+        return self._ponto("descartando", pontos.desistir)
+
+    def apagarponto(self, ident: str) -> dict:
+        return self._ponto("descartando", pontos.apagar, ident)
+
+    def retomar(self) -> dict:
+        """Depois de uma volta, o automático fica parado: senão, a atualização desfeita entraria de novo em uma hora."""
+        (ESTADO / "voltou.json").unlink(missing_ok=True)
+        self.diz(self.fase, self.parte, self.texto)
+        return {"feito": True}
+
+    # ------------------------------------------------------------ verificar e reparar
+    def verificar(self) -> dict:
+        self.ocupar("verificando")
+        try:
+            return {"pacotes": alterados()}
+        finally:
+            self.soltar()
+
+    def reparar(self) -> dict:
+        self.ocupar("verificando", mexe=True)
+        try:
+            antes = alterados()
+            if antes:
+                try:
+                    self._dnf(["-y", "reinstall", *antes], "instalando", 0.0, 1.0)
+                except Falha as e:
+                    if "not available" in e.dados["detalhe"] or "No match" in e.dados["detalhe"]:
+                        raise Falha("reparo_repo") from None
+                    raise
+            restam = alterados() if antes else {}
+            return {"consertados": sum(len(v) for p in antes.values() for v in p.values()) - sum(len(v) for p in restam.values() for v in p.values()), "pacotes": restam}
+        finally:
+            self.soltar()
 
     # ------------------------------------------------------------ sozinho, a cada hora
     def limitada(self) -> bool:
@@ -661,6 +763,8 @@ class Servico:
             self._procurar(False)
 
     def automatico(self) -> dict:
+        if pontos.volta() or (ESTADO / "voltou.json").exists():
+            return {"motivo": "voltou"}
         if vencido() and not bateria_baixa():
             self.ocupar("planejando")
             try:
@@ -717,6 +821,21 @@ if __name__ == "__main__":
         Servico().laco.run()
     elif acao == "armar":
         sys.exit(armar())
+    elif acao in ("pontos", "desistir", "limpar-pontos") or sys.argv[1:2] == ["voltar"] and len(sys.argv) == 3:
+        try:
+            if sys.argv[1] == "voltar":
+                pontos.voltar(sys.argv[2])
+                print("Pronto. A volta acontece quando você reiniciar. Para desistir: sidera-atualizador desistir")
+            elif acao == "desistir":
+                pontos.desistir()
+            else:
+                for x in pontos.listar():
+                    if acao == "limpar-pontos":                 # ao remover o Sidera: ninguém mais cuidaria deles
+                        pontos.apagar(x["id"])
+                    else:
+                        print(x["id"], x["porque"], x["kernel"])
+        except pontos.Erro as e:
+            sys.exit(f"{e}")
     elif acao in ("consultar", "planejar"):
         principal_interno(acao)
     else:

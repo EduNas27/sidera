@@ -4142,6 +4142,7 @@ class Atualizacoes(Secao):
         self.contas, self.grupos, self.chaves, self.largura = {}, {}, {}, Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         for k, (nome, sub) in sa.LINHAS.items():
             self.linha(k, nome, sub, atuais[f"atu_{k}"])
+        self.sem_ponto = []                                     # some com a linha quando o disco não permite
         for ident in ("atu_ponto", "atu_icone", "atu_vesper"):
             self.chave(ident, atuais[ident])
         self.mais()
@@ -4202,6 +4203,8 @@ class Atualizacoes(Secao):
         r.append(tx)
         r.append(s)
         self.chaves[ident] = self.ancoras[ident] = s
+        if ident == "atu_ponto":
+            self.sem_ponto = [self.cartao.get_last_child(), r]
         self.cartao.append(r)
 
     def b_buscar(self, rot: str = "Buscar") -> Gtk.Button:
@@ -4235,36 +4238,54 @@ class Atualizacoes(Secao):
     def ver_estado(self, e):
         if not isinstance(e, dict) or "falha" in e:
             return
-        pode = e.get("ponto_pode")
-        s = self.chaves["atu_ponto"]
-        s.set_sensitive(bool(pode))
-        if not pode:
-            s.sub.set_text("Ainda não está preparado neste computador.")
+        sem = e.get("ponto_motivo", "")
+        for w in self.sem_ponto:
+            w.set_visible(not sem)
+        self.l_pontos.set_subtitle(sa.SEM_PONTO.get(sem) or "Volta o sistema para como estava antes de uma atualização.")
+        self.b_pontos.set_visible(not sem)
         self.l_testes.valor = bool(e.get("testes"))
         self.l_testes.set_active(self.l_testes.valor)
         self.l_testes.set_visible(e.get("testes") is not None)
-        self.mostrar_espera(e.get("preparado", 0), e.get("versao", 0))
+        if e.get("volta"):
+            self.mostrar_volta(e["volta"])
+        elif e.get("voltou"):
+            self.cartaz(f"O sistema voltou para {sa.quando(e['voltou']['ponto'])}", "As atualizações automáticas estão paradas, para a mesma atualização não entrar de novo.",
+                        botao("Retomar", lambda: self.executar(sa.retomar, depois=self.refazer), "suggested-action", "at-botao"))
+        else:
+            self.mostrar_espera(e.get("preparado", 0), e.get("versao", 0))
         if e.get("fase"):
             self.mudou_fase(e)
 
     def mostrar_espera(self, pronta: int, atual: int):
+        if not pronta:
+            return self.espera.set_visible(False)
+        self.cartaz("Falta reiniciar" if pronta == atual else f"O Fedora {pronta} está pronto para instalar",
+                    "O que foi baixado entra quando você reiniciar, antes de o sistema abrir. Nada reinicia sozinho.",
+                    botao("Descartar", lambda: self.executar(sa.descartar, depois=self.refazer), "flat", "at-botao"),
+                    botao("Reiniciar e instalar…", self.perguntar_reinicio, "suggested-action", "at-botao"))
+
+    def mostrar_volta(self, v: dict):
+        self.cartaz("Falta reiniciar para voltar", f"O sistema volta para {sa.quando(v['ponto']['quando'])}. O que você mudar no sistema até reiniciar fica de fora.",
+                    botao("Desistir", lambda: self.executar(sa.desistir, depois=self.refazer), "flat", "at-botao"),
+                    botao("Reiniciar…", lambda: self.perguntar("Reiniciar agora?", "Salve o que estiver aberto. O computador reinicia já no ponto escolhido.", "Reiniciar",
+                                                                lambda: self.executar(sa.reiniciar_e_instalar, ocupado="Reiniciando…")), "suggested-action", "at-botao"))
+
+    def cartaz(self, titulo: str, texto: str, *botoes: Gtk.Widget):
         while (f := self.espera.get_first_child()) is not None:
             self.espera.remove(f)
-        self.espera.set_visible(bool(pronta))
-        if not pronta:
-            return
         tx = caixa(espaco=2, hexpand=True, valign=Gtk.Align.CENTER)
-        tx.append(rotulo("Falta reiniciar" if pronta == atual else f"O Fedora {pronta} está pronto para instalar", "at-nome"))
-        tx.append(rotulo("O que foi baixado entra quando você reiniciar, antes de o sistema abrir. Nada reinicia sozinho.", "dica", wrap=True))
+        tx.append(rotulo(titulo, "at-nome", wrap=True))
+        tx.append(rotulo(texto, "dica", wrap=True))
         self.espera.append(tx)
-        for b in (botao("Descartar", lambda: self.executar(sa.descartar, depois=self.refazer), "flat", "at-botao"),
-                  botao("Reiniciar e instalar…", self.perguntar_reinicio, "suggested-action", "at-botao")):
+        for b in botoes:
             b.set_valign(Gtk.Align.CENTER)
             self.espera.append(b)
+        self.espera.set_visible(True)
 
     # ---------------------------------------------------------------- andamento
     FASES = {"procurando": "Procurando…", "planejando": "Vendo o que precisa ser trocado…", "baixando": "Baixando…", "instalando": "Instalando… Não desligue o computador.",
-             "descartando": "Um momento…", "reiniciando": "Reiniciando…"}
+             "descartando": "Um momento…", "guardando": "Guardando o ponto de restauração…", "voltando": "Preparando a volta…",
+             "verificando": "Conferindo os arquivos do Sidera…", "reiniciando": "Reiniciando…"}
 
     def mudou_fase(self, e: dict):
         antes, self.fase = self.fase, e["fase"]
@@ -4428,6 +4449,18 @@ class Atualizacoes(Secao):
         self.l_testes.valor = False
         self.l_testes.connect("notify::active", lambda *_: self.virou_testes())
         g.add(self.l_testes)
+        self.l_pontos = Adw.ActionRow(title="Voltar no tempo")
+        self.b_pontos = botao("Ver pontos", self.abrir_pontos, "flat")
+        self.b_pontos.set_valign(Gtk.Align.CENTER)
+        self.l_pontos.add_suffix(self.b_pontos)
+        g.add(self.l_pontos)
+        self.ancoras["atualizacoes_pontos"] = self.l_pontos
+        self.l_reparo = Adw.ActionRow(title="Verificar e reparar", subtitle="Procura arquivos do Sidera faltando ou alterados e conserta. Suas escolhas ficam como estão.")
+        self.b_reparo = botao("Verificar", self.verificar, "flat")
+        self.b_reparo.set_valign(Gtk.Align.CENTER)
+        self.l_reparo.add_suffix(self.b_reparo)
+        g.add(self.l_reparo)
+        self.ancoras["atualizacoes_reparo"] = self.l_reparo
         firm = Adw.ActionRow(title="Firmware", subtitle="BIOS e outras peças do computador. Fica fora das atualizações comuns.")
         bf = botao("Ver", lambda: self.ver_firmware(firm, bf), "flat")
         bf.set_valign(Gtk.Align.CENTER)
@@ -4451,6 +4484,65 @@ class Atualizacoes(Secao):
                 self.l_versao.set_subtitle(f"Recebe atualizações até {dia}/{m}/{a}.")
         em_thread(sa.historico, pronto=historico)
         em_thread(sa.suporte, pronto=suporte)
+
+    # ---------------------------------------------------------------- verificar e reparar
+    def verificar(self):
+        self.b_reparo.set_sensitive(False)
+        self.l_reparo.set_subtitle("Conferindo os arquivos do Sidera…")
+
+        def pronto(r):
+            self.b_reparo.set_sensitive(True)
+            if isinstance(r, tuple) or "falha" in r:
+                return self.l_reparo.set_subtitle(r[1] if isinstance(r, tuple) else sa.texto_erro(r["falha"]))
+            self.l_reparo.set_subtitle(GLib.markup_escape_text(sa.frase_verificar(r)))
+            if r["total"]:
+                arqs = [a for p in r["pacotes"].values() for x in p.values() for a in x]
+                lista = "\n".join(arqs[:8]) + (f"\ne mais {len(arqs) - 8}" if len(arqs) > 8 else "")
+                self.perguntar("Consertar os arquivos do Sidera?", sa.frase_verificar(r) + "\n\n" + lista + "\n\n" + sc.sl.tr("O Sidera baixa o pacote certo e põe os arquivos de volta. Suas escolhas não mudam."),
+                               "Consertar", self.reparar)
+        em_thread(sa.verificar, pronto=pronto)
+
+    def reparar(self):
+        self.b_reparo.set_sensitive(False)
+
+        def pronto(r):
+            self.b_reparo.set_sensitive(True)
+            self.l_reparo.set_subtitle(r[1])
+            self.aviso(r[1])
+        em_thread(sa.reparar, pronto=pronto)
+
+    # ---------------------------------------------------------------- voltar no tempo
+    def abrir_pontos(self):
+        dlg = Adw.Dialog(title="Voltar no tempo", content_width=600, content_height=520)
+        c = caixa(espaco=14, margin_top=6, margin_bottom=24, margin_start=20, margin_end=20)
+        c.append(rotulo("O Sidera guarda o sistema antes de cada atualização e fica com os cinco pontos mais novos. A sua pasta pessoal não volta no tempo.", "dica", wrap=True))
+        v = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=c, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        v.add_top_bar(Adw.HeaderBar())
+        dlg.set_child(v)
+        dlg.present(self.janela)
+
+        def pronto(r):
+            if isinstance(r, tuple) or "falha" in r:
+                return c.append(rotulo(r[1] if isinstance(r, tuple) else sa.texto_erro(r["falha"]), wrap=True))
+            if not r["pontos"]:
+                return c.append(Adw.StatusPage(icon_name="document-open-recent-symbolic", title="Nenhum ponto ainda", description="O primeiro aparece na próxima atualização."))
+            g = Adw.PreferencesGroup()
+            for p in r["pontos"]:
+                q = sa.quando(p["quando"])
+                l = Adw.ActionRow(title=q[0].upper() + q[1:], subtitle=GLib.markup_escape_text(f"{sc.sl.tr(sa.nome_ponto(p))} · Fedora {p['fedora']} · kernel {p['kernel'].split('-')[0]}"))
+                b = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text="Apagar este ponto", valign=Gtk.Align.CENTER)
+                b.add_css_class("flat")
+                b.connect("clicked", lambda _b, i=p["id"]: self.perguntar("Apagar este ponto?", "Não dá para desfazer. O sistema de agora não muda.", "Apagar",
+                                                                            lambda: (dlg.close(), self.executar(sa.apagar_ponto, i)), perigo=True))
+                l.add_suffix(b)
+                bv = botao("Voltar…", lambda p=p: self.perguntar(f"Voltar para {sa.quando(p['quando'])}?", sa.AVISO_VOLTA, "Voltar",
+                                                                lambda: (dlg.close(), self.executar(sa.voltar, p["id"], depois=self.refazer, ocupado="Preparando a volta…"))), "flat")
+                bv.set_valign(Gtk.Align.CENTER)
+                bv.set_sensitive(not r["volta"])
+                l.add_suffix(bv)
+                g.add(l)
+            c.append(g)
+        em_thread(sa.pontos, pronto=pronto)
 
     def versao(self, d: dict):
         """Uma versão nova do Fedora só aparece depois de testada e liberada para o Sidera."""

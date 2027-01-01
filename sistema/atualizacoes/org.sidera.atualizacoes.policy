@@ -37,4 +37,11 @@
     <message xml:lang="pt">Trocar a versão do Fedora exige a sua autorização.</message>
     <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin</allow_active></defaults>
   </action>
+  <action id="org.sidera.atualizacoes.voltar">
+    <description>Restore the system to an earlier point</description>
+    <description xml:lang="pt">Voltar o sistema a um ponto anterior</description>
+    <message>Restoring the system requires your authorization.</message>
+    <message xml:lang="pt">Voltar o sistema exige a sua autorização.</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
 </policyconfig>

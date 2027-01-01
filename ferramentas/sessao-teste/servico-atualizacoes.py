@@ -49,10 +49,11 @@ def esperar(t=10):
     return sa.servico("Estado")
 
 
-def pedidos():
+def pedidos(pontos=False):
+    """O que foi pedido ao dnf desde a última vez. Com pontos=True, também os pontos de restauração."""
     t = (P / "pedidos.log").read_text().splitlines() if (P / "pedidos.log").exists() else []
     arq("pedidos.log")
-    return t
+    return t if pontos else [x for x in t if not x.startswith("PONTO")]
 
 
 def bateria(nivel, tomada=False):
@@ -170,6 +171,47 @@ try:
     arq("sidera.repo", "")
     ok("canal de testes liga e desliga", sa.testes(True)[0] and "[sidera-testing]\nenabled=1" in (P / "60-sidera-testes.repo").read_text() and sa.servico("Estado")["testes"] is True
        and sa.testes(False)[0] and sa.servico("Estado")["testes"] is False)
+    # pontos de restauração
+    arq("pontos.json"), pedidos()
+    por(item("vim", "sistema"), item("kernel", "sistema", True))
+    sa.procurar(), sa.instalar(["sistema"]), esperar()
+    x = pedidos(True)
+    ok("guarda o ponto antes de instalar", x[0] == "PONTO atualizacao" and "vim-" in x[1], x)
+    ok("e outro antes do que entra ao reiniciar", sa.reiniciar_e_instalar()[0] and [y.split()[0] for y in pedidos(True)][0] == "PONTO")
+    sa.descartar(), pedidos()
+    por(item("vim", "sistema"))
+    sa.procurar(), arq("ponto-falha", ""), sa.instalar(["sistema"]), esperar()
+    ok("se o ponto falha, nada é instalado, e diz por quê", not pedidos() and "nada foi mudado" in sa.texto_erro(sa.guardado()["ultimo"]["falha"]))
+    arq("ponto-falha"), sa.aplicar(PONTO="0"), pedidos(True), sa.instalar(["sistema"]), esperar()
+    ok("chave desligada: instala sem ponto", not any(y.startswith("PONTO") for y in pedidos(True)))
+    sa.aplicar(PONTO="1"), arq("sem-ponto", "sem_btrfs"), por(item("vim", "sistema")), sa.procurar(), pedidos(True), sa.instalar(["sistema"]), esperar()
+    ok("sem Btrfs: instala, e a opção some com o motivo", len(pedidos(True)) == 1 and not sa.ponto_pode() and sa.pontos()["motivo"] in sa.SEM_PONTO)
+    arq("sem-ponto"), por(item("vim", "sistema"), item("openssh", "seguranca")), sa.procurar()
+    p = sa.pontos()["pontos"]
+    ok("lista os pontos, o mais novo primeiro", len(p) >= 2 and p[0]["quando"] >= p[1]["quando"], p)
+    ok("ponto que não existe", "não existe mais" in sa.voltar("nada")[1])
+    ok("prepara a volta", sa.voltar(p[1]["id"])[0] and sa.servico("Estado")["volta"]["ponto"]["id"] == p[1]["id"])
+    ok("com a volta pronta, nada instala nem conserta", all(sa.servico(*y)["falha"]["codigo"] == "volta_pronta" for y in (("Instalar", "asas", ["sistema"], []), ("Reparar",))))
+    ok("nem sozinho", sa.servico("Automatico") == {"motivo": "voltou"})
+    ok("desistir", sa.desistir()[0] and not sa.servico("Estado")["volta"])
+    arq("voltou.json", json.dumps({"quando": time.time(), "ponto": p[1]["quando"]})), envelhecer()
+    ok("depois de voltar, o automático espera", sa.servico("Automatico") == {"motivo": "voltou"} and sa.servico("Estado")["voltou"] and not pedidos())
+    ok("até a pessoa retomar", sa.retomar()[0] and sa.servico("Automatico") == {"comecou": True})
+    esperar(), pedidos()
+    ok("apaga um ponto", sa.apagar_ponto(p[1]["id"])[0] and p[1]["id"] not in [y["id"] for y in sa.pontos()["pontos"]])
+
+    # verificar e reparar
+    ok("nada estragado", sa.verificar() == {"pacotes": {}, "total": 0} and "tudo certo" in sa.frase_verificar(sa.verificar()))
+    arq("estrago.json", json.dumps({"sidera-app": ["missing     /usr/share/sidera/a b.png", "S.5....T.    /usr/libexec/sidera/x.py", ".......T.    /usr/share/sidera/so-data", "S.5....T.  c /etc/sidera.conf"],
+                                    "bash": ["S.5....T.    /usr/bin/bash"], "sidera-logos": ["missing     /usr/share/logo"]}))
+    r = sa.verificar()
+    ok("acha só o que é do Sidera; configuração e data não contam", r["pacotes"] == {"sidera-app": {"faltando": ["/usr/share/sidera/a b.png"], "alterados": ["/usr/libexec/sidera/x.py"]}} and not pedidos(), r)
+    arq("falha-dnf", "Installed packages for argument 'sidera-app' are not available in repositories")
+    ok("pacote fora do repositório: explica", "já não tem esta versão" in sa.reparar()[1])
+    arq("falha-dnf"), pedidos()
+    ok("reinstala só o pacote certo", sa.reparar() == (True, "Consertado. Suas escolhas não mudaram.") and pedidos() == ["-y reinstall sidera-app"])
+    por(item("kernel", "sistema", True)), sa.procurar()
+
     sa.barra()
     ok("número para a barra", json.loads(sa.BARRA.read_text())["n"] == 1)
 finally:

@@ -2,6 +2,11 @@
 
 Frases curtas, para quem usa: aparecem em "Ver detalhes". Uma versão por bloco, a mais nova em cima.
 
+## 1.4.0 (2027-01-01)
+- Ponto de restauração antes de cada atualização, em discos Btrfs. Dá para voltar pelo app, com o kernel e o sistema sempre de acordo.
+- A sua pasta pessoal não volta no tempo, e dá para desfazer a volta.
+- Verificar e reparar: acha arquivos do Sidera faltando ou alterados e conserta, sem mudar as suas escolhas.
+
 ## 1.3.0 (2027-01-01)
 - Tela de Atualizações nova: Segurança, Sistema, Noctalia, Sidera e Aplicativos, cada uma Automática, Avisar ou Desligada.
 - Aviso com Instalar, Depois e Ver detalhes, e um ícone na barra com o número de atualizações.

@@ -1,13 +1,13 @@
 [Unit]
 Description=Sidera: instala ao reiniciar o que já foi baixado
-RequiresMountsFor=/usr /var
+RequiresMountsFor=/usr /var /boot
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/bin/true
 ExecStop=/usr/libexec/sidera/sidera-atualizador armar
-TimeoutStopSec=60
+TimeoutStopSec=180
 
 [Install]
 WantedBy=multi-user.target

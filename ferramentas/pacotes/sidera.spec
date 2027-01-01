@@ -56,6 +56,9 @@ Requires:       polkit
 Requires:       dnf5
 Requires:       python3-libdnf5
 Requires:       python3-rpm
+# pontos de restauração: só agem em disco Btrfs
+Requires:       btrfs-progs
+Requires:       grubby
 Requires:       systemd
 Requires:       grim
 Requires:       rofi
@@ -176,6 +179,7 @@ install -Dm644 $D/sistema/org.sidera.digital.policy %{buildroot}%{_datadir}/polk
 # atualizações: o serviço do sistema (com polkit), os temporizadores e o aviso na sessão
 A=$D/sistema/atualizacoes
 install -Dm755 $A/sidera-atualizador $P/sidera-atualizador
+install -Dm644 $A/sidera_pontos.py $P/sidera_pontos.py
 install -Dm644 -t %{buildroot}%{_unitdir} $A/sidera-atualizador.service $A/sidera-atualizacoes.service $A/sidera-atualizacoes.timer $A/sidera-atualizacoes-reinicio.service
 install -Dm644 -t %{buildroot}%{_userunitdir} $A/sidera-avisos.service $A/sidera-avisos.timer $A/sidera-avisos-barra.service $A/sidera-avisos-barra.path
 install -Dm644 $A/org.sidera.Atualizacoes1.conf %{buildroot}%{_datadir}/dbus-1/system.d/org.sidera.Atualizacoes1.conf
@@ -230,11 +234,13 @@ fi
 %preun app
 if [ $1 -eq 0 ] && [ -d /run/systemd/system ]; then
     systemctl stop sidera-atualizacoes.timer || :
+    # sem o Sidera, ninguém mais mostraria nem apagaria os pontos de restauração
+    %{prog}/sidera-atualizador limpar-pontos || :
 fi
 
 %postun app
 if [ $1 -eq 0 ]; then
-    rm -rf %{_sharedstatedir}/sidera/atualizacoes
+    rm -rf %{_sharedstatedir}/sidera/atualizacoes %{_sharedstatedir}/sidera/pontos
     rmdir %{_sharedstatedir}/sidera 2>/dev/null || :
 fi
 

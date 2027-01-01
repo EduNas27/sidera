@@ -1878,6 +1878,11 @@ class Atualizacoes(Sub):
             yield Button("Baixar o Fedora novo", id="at-versao")
             yield Button("Últimas atualizações", id="at-historico")
             yield Button("Firmware (fwupd)", id="at-firmware")
+        with Horizontal(classes="botoes"):
+            yield Button("Verificar e reparar", id="at-reparar")
+            yield Button("Voltar no tempo", id="at-voltar")
+            yield Button("Desistir da volta", id="at-desistir")
+            yield Button("Retomar o automático", id="at-retomar")
 
     def on_mount(self):
         if not sa.tem_servico():
@@ -1904,6 +1909,12 @@ class Atualizacoes(Sub):
         pronta, tem = sa.preparado(), sa.ativas(d)
         for k, v in {"tudo": tem, "seguranca": d["novas"]["seguranca"], "reiniciar": pronta, "descartar": pronta, "versao": d.get("fedora_novo") and not pronta}.items():
             self.query_one(f"#at-{k}", Button).disabled = not v
+        e = sa.servico("Estado")
+        self.volta = e.get("volta")
+        for k, v in {"voltar": e.get("ponto_motivo") == "" and not self.volta, "desistir": self.volta, "retomar": e.get("voltou")}.items():
+            self.query_one(f"#at-{k}", Button).disabled = not v
+        if self.volta:
+            self.query_one("#at-reiniciar", Button).disabled = False
         escolha, r = dict(sa.ESCOLHAS), []
         for k, (nome, _) in sa.LINHAS.items():
             r.append(f"{nome}: {escolha[d['conf'][k.upper()]]}" + (f", {c}" if (c := sa.conta(d, k)) else ""))
@@ -1958,18 +1969,41 @@ class Atualizacoes(Sub):
             if b in perguntas:
                 self.certeza = b
                 return self.status(perguntas[b])
-        self.certeza = b if b in ("tudo", "seguranca") else ""
+        self.certeza = b if b in ("tudo", "seguranca", "reparar") else ""
         if b == "opcoes":
             return self.app.push_screen(tela_ajustes("atualizacoes")())
         if b == "procurar":
             return self.procurar()
+        if b == "voltar":
+            return self.pontos()
         if b == "historico":
             return self.query_one("#at-lista", Static).update("\n".join(f"{sa.quando(x['quando'])}: {x['pacotes']} pacotes" + ("" if x["ok"] else ", não terminou") + f"  ({x['comando']})" for x in sa.historico(20)) or "Nada ainda.")
         fazer = {"tudo": lambda: self.pedir(sa.ativas(self.dados)), "seguranca": lambda: self.pedir(["seguranca"]), "versao": sa.baixar_fedora,
-                 "reiniciar": sa.reiniciar_e_instalar, "descartar": sa.descartar, "firmware": sa.abrir_firmware}.get(b)
+                 "reiniciar": sa.reiniciar_e_instalar, "descartar": sa.descartar, "desistir": sa.desistir, "retomar": sa.retomar, "reparar": self.reparar, "firmware": sa.abrir_firmware}.get(b)
         if fazer:
             self.status("Um momento…")
             self.run_worker(lambda: self.app.call_from_thread(self.feito, b, fazer()), thread=True)
+
+    def reparar(self):
+        """O primeiro toque verifica; se houver estrago, o segundo conserta."""
+        if self.extras == ("reparar",):
+            self.extras = ()
+            return sa.reparar()
+        r = sa.verificar()
+        if "falha" in r:
+            return False, sa.texto_erro(r["falha"])
+        if not r["total"]:
+            return True, sa.frase_verificar(r)
+        self.extras = ("reparar",)
+        return False, sa.frase_verificar(r) + " Aperte de novo para consertar."
+
+    def pontos(self):
+        r = sa.pontos()
+        if "falha" in r:
+            return self.status(sa.texto_erro(r["falha"]))
+        if not r["pontos"]:
+            return self.status("Nenhum ponto ainda. O primeiro aparece na próxima atualização.")
+        self.app.push_screen(Pontos(r["pontos"]))
 
     def feito(self, b: str, r):
         self.status(r)
@@ -1977,6 +2011,46 @@ class Atualizacoes(Sub):
             self.acompanhar()
         elif r[0] and b == "descartar":
             self.procurar()
+        elif r[0] and b in ("desistir", "retomar") and (d := sa.guardado()):
+            self.mostrar(d)
+
+
+class Pontos(Sub):
+    """Voltar no tempo: a lista de pontos de restauração."""
+    TITULO = "Voltar no tempo"
+
+    def __init__(self, pontos: list[dict]):
+        super().__init__()
+        self.itens, self.certo = pontos, None
+
+    def compose_corpo(self):
+        yield Static("Voltar o sistema não muda a sua pasta pessoal. O sistema de hoje fica guardado, para desfazer.", markup=False)
+        yield ListView(*[ListItem(Label(f"{sa.quando(p['quando'])} · {sc.sl.tr(sa.nome_ponto(p))} · Fedora {p['fedora']} · kernel {p['kernel'].split('-')[0]}", markup=False)) for p in self.itens], id="lista")
+        with Horizontal(classes="botoes"):
+            yield Button("Voltar para este", id="po-voltar", variant="warning")
+            yield Button("Apagar este", id="po-apagar")
+
+    @on(Button.Pressed)
+    def apertar(self, ev: Button.Pressed):
+        i, b = self.query_one("#lista", ListView).index, (ev.button.id or "").removeprefix("po-")
+        if i is None or b not in ("voltar", "apagar"):
+            return
+        if self.certo != (b, i):
+            self.certo = (b, i)
+            return self.status("Programas e configurações do sistema voltam, incluindo senhas de contas e redes Wi-Fi. Aperte de novo para confirmar." if b == "voltar"
+                               else "Não dá para desfazer. Aperte de novo para apagar.")
+        self.certo = None
+        self.status("Um momento…")
+        self.run_worker(lambda: self.app.call_from_thread(self.feito, b, i, (sa.voltar if b == "voltar" else sa.apagar_ponto)(self.itens[i]["id"])), thread=True)
+
+    def feito(self, b: str, i: int, r):
+        self.status(r)
+        if r[0] and b == "apagar":
+            self.itens.pop(i)
+            self.query_one("#lista", ListView).pop(i)
+        elif r[0]:
+            for x in self.query(Button):
+                x.disabled = (x.id or "").startswith("po-")
 
 
 class SobreSistema(Sub):

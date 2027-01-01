@@ -65,6 +65,11 @@ ERROS = {
     "versao_pronta": "O Fedora novo já está baixado. Reinicie para instalar, ou descarte, antes de atualizar o resto.",
     "ao_reiniciar": "A última atualização não entrou ao reiniciar. O sistema continua como estava. Tente de novo.",
     "nada": "Não há nada para instalar.",
+    "ponto": "Não consegui guardar o ponto de restauração, então nada foi mudado. Tente de novo.",
+    "ponto_sumiu": "Este ponto de restauração não existe mais.",
+    "ponto_boot": "Este ponto não tem um kernel que abra aquele sistema, então nada foi mudado. Escolha outro.",
+    "volta_pronta": "A volta a um ponto de restauração está pronta. Reinicie, ou desista dela, antes de mudar o sistema.",
+    "reparo_repo": "Há arquivos para consertar, mas o repositório já não tem esta versão do pacote. Atualize o Sidera e verifique de novo.",
     "sem_servico": "O serviço de atualizações do Sidera não respondeu. Reinicie o computador e tente de novo.",
     "outro": "A atualização não terminou. Tente de novo.",
 }
@@ -140,9 +145,70 @@ def aplicar(**novo) -> sc.Resultado:
     return True, "Atualizações configuradas."
 
 
+SEM_PONTO = {
+    "sem_btrfs": "Este computador não tem: o disco não usa Btrfs, o formato que consegue guardar o sistema inteiro num instante.",
+    "disco_diferente": "Este computador não tem: o disco foi dividido de um jeito que o Sidera não sabe voltar com segurança.",
+    "boot_diferente": "Este computador não tem: a área de boot é diferente da do Fedora, e o kernel poderia ficar fora de acordo com o sistema.",
+}
+
+
 def ponto_pode() -> bool:
-    """Dá para criar o ponto de restauração neste computador? (pacote sidera-snapshots, com o snapper já configurado)"""
-    return bool(servico("Estado").get("ponto_pode")) if tem_servico() else False
+    """Dá para criar o ponto de restauração neste computador?"""
+    return servico("Estado").get("ponto_motivo", "x") == "" if tem_servico() else False
+
+
+def pontos() -> dict:
+    return servico("Pontos")
+
+
+def nome_ponto(p: dict) -> str:
+    return "Antes de voltar no tempo" if p["porque"] == "volta" else "Antes de atualizar"
+
+
+AVISO_VOLTA = ("Voltam: os programas, o kernel e as configurações do sistema, incluindo senhas de contas e redes Wi-Fi mudadas depois desse dia.\n\n"
+               "Não volta: a sua pasta pessoal. Documentos, fotos e as escolhas do seu Sidera ficam como estão agora.\n\n"
+               "O sistema de hoje fica guardado como um ponto, para você desfazer.")
+
+
+def _pedir(metodo: str, certo: str, *args) -> sc.Resultado:
+    r = servico(metodo, "s" * len(args), *args)
+    return (False, texto_erro(r["falha"])) if "falha" in r else (True, certo)
+
+
+def voltar(ident: str) -> sc.Resultado:
+    return _pedir("Voltar", "Pronto. Falta reiniciar para voltar.", ident)
+
+
+def desistir() -> sc.Resultado:
+    return _pedir("Desistir", "Tudo continua como estava.")
+
+
+def apagar_ponto(ident: str) -> sc.Resultado:
+    return _pedir("ApagarPonto", "Ponto apagado.", ident)
+
+
+def retomar() -> sc.Resultado:
+    return _pedir("Retomar", "As atualizações automáticas voltaram.")
+
+
+def verificar(r: dict | None = None) -> dict:
+    """{"total", "pacotes": {nome: {"faltando", "alterados"}}} ou {"falha"}. Sem `r`, pergunta ao serviço."""
+    r = r or servico("Verificar")
+    return r if "falha" in r else r | {"total": sum(len(x) for p in r["pacotes"].values() for x in p.values())}
+
+
+def frase_verificar(r: dict) -> str:
+    n, f = r["total"], sum(len(p["faltando"]) for p in r["pacotes"].values())
+    if not n:
+        return "Está tudo certo com os arquivos do Sidera."
+    return f"{f} faltando e {n - f} alterados, em: {', '.join(r['pacotes'])}."
+
+
+def reparar() -> sc.Resultado:
+    r = verificar(servico("Reparar"))
+    if "falha" in r:
+        return False, texto_erro(r["falha"])
+    return (False, "Alguns arquivos continuam diferentes. Atualize o Sidera e verifique de novo.") if r["total"] else (True, "Consertado. Suas escolhas não mudaram.")
 
 
 # ================================================================ o que há de novo
