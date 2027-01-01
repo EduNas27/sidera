@@ -318,6 +318,10 @@ O app, a TUI, o aviso e o ícone da barra são só clientes. Quem busca e instal
 - O que conta como parte delicada está na expressão `CRITICO`, no começo do `sidera-atualizador`.
 - O Fedora seguinte só aparece quando `/usr/share/sidera-repo/fedora-liberado` permite. Esse arquivo vem no `sidera-release-repo`.
 
+**Pontos de restauração** (`sidera_pontos.py`): retratos Btrfs em `sidera-pontos/`, no topo do disco. Antes de cada um, o `/boot` é copiado para `/var/lib/sidera/pontos/boot`, dentro do retrato, porque costuma ser outra partição. Para voltar, o serviço põe no `/boot` os kernels do ponto, cria um sistema novo a partir do retrato e troca os dois nomes de uma vez (`renameat2`). O sistema que sai vira um ponto. Pelo terminal: `sidera-atualizador pontos`, `voltar <id>` e `desistir`. Exige a raiz num subvolume chamado pelo nome, como o Fedora instala.
+
+**Verificar e reparar:** `rpm -V` nos pacotes do Sidera e `dnf reinstall` só dos que têm estrago. Configuração mudada e data de arquivo não contam.
+
 Provas, sem instalar nada no PC:
 
 ```sh

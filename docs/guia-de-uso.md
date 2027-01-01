@@ -358,7 +358,9 @@ Cada linha pode ficar **Automática** (instala sozinha), **Avisar** (mostra um a
 - **Se algo precisar de pacotes de outra linha**, o app mostra antes. Se a outra linha estiver Desligada, pergunta. Nas automáticas, só esse item espera o seu ok; o resto entra.
 - **O aviso** aparece no canto da tela. **Depois** silencia até o dia seguinte, e a mesma lista não aparece duas vezes no mesmo dia. Com Não perturbe ligado, ele espera.
 - **Bateria:** fora da tomada e abaixo de 30%, não instala. **Rede limitada:** nada é baixado sozinho.
-- **Ponto de restauração:** com o snapper configurado, o dnf guarda o sistema antes de cada atualização.
+- **Ponto de restauração:** em disco Btrfs, o Sidera guarda o sistema antes de cada atualização e fica com os cinco pontos mais novos.
+- **Voltar no tempo**, em Mais: o sistema volta a um ponto, com o kernel daquele dia. A sua pasta pessoal não volta. Dá para desistir antes de reiniciar e desfazer depois. As atualizações automáticas param até você retomar.
+- **Verificar e reparar**, em Mais: acha arquivos do Sidera faltando ou alterados e reinstala o pacote certo. Suas escolhas não mudam.
 - **Versão nova do Fedora:** só aparece depois de testada com o Sidera. Trocar de versão pede a senha.
 - **Firmware** fica fora das atualizações comuns: o app procura quando você pede e abre o fwupd, que pergunta antes.
 

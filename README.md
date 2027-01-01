@@ -5,7 +5,7 @@
 <h3 align="center">✦ O desktop azul-noite que se ajusta pela interface ✦</h3>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Fedora-45-4F8CFF?style=for-the-badge&labelColor=0A0E1A&logo=fedora&logoColor=8FB8FF" alt="Fedora 45">
+  <img src="https://img.shields.io/badge/Fedora-45-4F8CFF?style=for-the-badge&labelColor=0A0E1A" alt="Fedora Linux 45">
   <img src="https://img.shields.io/badge/Arch-suportado-6C7CFF?style=for-the-badge&labelColor=0A0E1A&logo=archlinux&logoColor=8FB8FF" alt="Arch">
   <img src="https://img.shields.io/badge/Noctalia-5.8-8FB8FF?style=for-the-badge&labelColor=0A0E1A" alt="Noctalia 5.8">
   <img src="https://img.shields.io/badge/Umbriel-1.1-8FB8FF?style=for-the-badge&labelColor=0A0E1A" alt="Umbriel 1.1">
@@ -191,15 +191,15 @@ Intel → `intel-media-driver` (RPM Fusion nonfree; troca o pacote em conflito s
 Para só saber onde um pacote existe, sem mudar nada: `./instalar.sh --procurar <pacote…>`.
 
 **Por pacotes (RPM), no Fedora 45:** os pacotes prontos estão no Release
-[Sidera 1.1.0](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.0), em nove línguas, com o Constelação 0.3.0:
+[Sidera 1.1.1](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.1), em nove línguas, com o Constelação 0.3.0:
 
 ```sh
 mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
-curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.0/{SHA256SUMS,sidera-1.1.0-1.fc45.noarch.rpm,sidera-papeis-1.1.0-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.0-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
+curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.1/{SHA256SUMS,sidera-1.1.1-1.fc45.noarch.rpm,sidera-papeis-1.1.1-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.1-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
 sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
 sudo rpm --import $(rpm -ql terra-gpg-keys | grep 'terra45$')
-sudo dnf install ./sidera-1.1.0-*.rpm ./sidera-papeis-1.1.0-*.rpm ./sidera-arte-vesper-1.1.0-*.rpm ./constelacao-0.3.0-*.rpm
+sudo dnf install ./sidera-1.1.1-*.rpm ./sidera-papeis-1.1.1-*.rpm ./sidera-arte-vesper-1.1.1-*.rpm ./constelacao-0.3.0-*.rpm
 ```
 
 A linha `rpm --import` é necessária desde 31/12/2026: o Terra mudou a chave de pasta e, sem ela, o `dnf` para com
@@ -237,6 +237,7 @@ manualmente", sem interromper o resto.
 | `--sim` | Responde "sim" às perguntas (instalar o paru, usar o zsh). |
 | `--externos` | Fedora: puxa de repositórios externos sem perguntar (a primeira fonte achada: Terra/RPM Fusion antes do COPR). |
 | `--sem-externos` | Fedora: nunca habilita repositório externo; o que faltar vai para "instalar manualmente". |
+| `--sem-codecs` | Não liga o RPM Fusion nem instala o ffmpeg completo e o driver de vídeo. Alguns codecs têm patente em certos países. Vale também no `instalar-sidera.sh`. |
 | `--greeter` | Troca a tela de login (GDM, SDDM…) pelo Noctalia Greeter sem perguntar. O gerenciador antigo só é desativado; vale no próximo boot. Volta: Ctrl+Alt+F3 → `sudo systemctl disable greetd && sudo systemctl enable --force gdm`. |
 | `--sem-greeter` | Mantém a tela de login atual. Sem nenhuma das duas, o instalador pergunta. |
 | `--sem-boot` | Fedora: não aplica a tela de boot do Sidera. Sem a opção, ela é aplicada; o initramfs anterior fica guardado e os kernels antigos não mudam. Volta: App → Sistema → Tela de boot, ou `./desinstalar.sh`. |
@@ -441,6 +442,9 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 01/01/2027 | Pacotes RPM 1.1.1 e Sidera Música 1.4.1, com as licenças de todos os projetos e a paleta Sidera Rosa | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.1); [Sidera Música](https://github.com/EduNas27/sidera-music/releases/tag/v1.4.1) | `sudo dnf downgrade` com os RPMs da 1.1.0 | — | — |
+| 01/01/2027 | Licenças e privacidade no app e na TUI, lista de projetos de terceiros, aviso de Fedora Remix e `--sem-codecs` nos instaladores | App → Sobre e diagnóstico; TUI → Sobre e diagnóstico | `git revert` do commit | — | — |
+| 01/01/2027 | Paleta opcional renomeada para Sidera Rosa (quem usava a antiga continua com ela, no nome novo) e licença da arte da Vésper explicada em `LICENCA-ARTE` e nos pacotes | App → Aparência; TUI → Aparência | `git revert` do commit | — | — |
 | 01/01/2027 | Pacotes RPM 1.1.0: nove línguas, Atualizações, Zen e estilos da página inicial, com o Constelação 0.3.0 | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.0); [instruções](docs/pacotes-rpm.md) | `sudo dnf downgrade` com os RPMs da 1.0.9 | — | — |
 | 01/01/2027 | Constelação 0.3.0 em RPM e Sidera Música 1.4.0 no `instalar-sidera.sh` (com a versão de terminal 1.3.0), os dois em nove línguas | [Constelação](https://github.com/EduNas27/sidera/releases/tag/constelacao-v0.3.0); [Sidera Música](https://github.com/EduNas27/sidera-music/releases/tag/v1.4.0) | `sudo dnf downgrade` com o RPM anterior | — | — |
 | 01/01/2027 | Instalação nova: os instaladores e as instruções importam a chave do Terra, que mudou de pasta em 31/12 e fazia o `dnf` parar. Manual técnico 2.9 e apresentação em PDF com os pacotes 1.1.0 | `instalar.sh` · `instalar-sidera.sh` · `docs/` | `git revert` do commit | — | — |
@@ -537,7 +541,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 | Índigo | `#6C7CFF` | Detalhes secundários |
 | Névoa | `#DCE6FF` | Texto claro |
 | Contorno | `#2A3550` | Linhas e bordas |
-| Yuno (opcional) | `#E46A9A` | Acento da paleta Yuno |
+| Rosa (opcional) | `#E46A9A` | Acento da paleta Rosa |
 
 Fontes: **Outfit** (interface e títulos) e **JetBrains Mono** (código e rótulos técnicos). Logos,
 símbolos, ícones e o manual de marca ficam em [`assets/marca/`](assets/marca/). As imagens deste
@@ -545,9 +549,16 @@ README são geradas por `ferramentas/readme/gerar.py` a partir dos logos.
 
 ## Licença e créditos
 
-O Sidera (scripts, configurações, app e imagens deste repositório) é distribuído sob a
-[licença MIT](LICENSE). As imagens foram geradas para o próprio tema. A personagem Vésper e a arte dela
-(papéis de parede, a prévia em vídeo, `papeis/arte`, `vesper-fetch/hd`, `vesper-fetch/ascii` e imagens do README) não entram na MIT: todos os direitos reservados à EduNasc.
+A ISO do Sidera é um Fedora Remix: contém software do Fedora® modificado e programas de fora dele. O Sidera não é
+fornecido, apoiado nem tem suporte do Projeto Fedora ou da Red Hat. O Fedora oficial, sem modificações, está em
+<https://fedoraproject.org/>. Fedora e Fedora Remix são marcas ou marcas registradas da Red Hat, Inc., ou de suas
+subsidiárias nos Estados Unidos e em outros países.
+
+O código do Sidera (scripts, configurações e app) é distribuído sob a [licença MIT](LICENSE), sem garantia.
+A personagem Vésper e a arte dela, criadas por Eduardo Nascimento com a ajuda do ChatGPT
+(papéis de parede, a prévia em vídeo, `papeis/arte`, `vesper-fetch/hd`, `vesper-fetch/ascii`, a tela de boot e imagens do README), não entram na MIT: todos os direitos reservados à EduNasc.
+Elas não podem ser redistribuídas sem autorização; veja [LICENCA-ARTE](LICENCA-ARTE). Os nomes e símbolos do Sidera e da EduNasc também ficam fora.
+Projetos de terceiros: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Conexões e dados: [Privacidade](docs/privacidade.md).
 
 A marca (logos, símbolos e ícones do Sidera e da EduNasc, o manual de marca em PDF e as fontes
 Outfit e JetBrains Mono com as licenças) fica em [`assets/marca/`](assets/marca/); veja o
@@ -602,7 +613,9 @@ Cada linha pode ficar **Automática** (instala sozinha), **Avisar** (mostra um a
 - **Se algo precisar de pacotes de outra linha**, o app mostra antes. Se a outra linha estiver Desligada, pergunta. Nas automáticas, só esse item espera o seu ok; o resto entra.
 - **O aviso** aparece no canto da tela. **Depois** silencia até o dia seguinte, e a mesma lista não aparece duas vezes no mesmo dia. Com Não perturbe ligado, ele espera.
 - **Bateria:** fora da tomada e abaixo de 30%, não instala. **Rede limitada:** nada é baixado sozinho.
-- **Ponto de restauração:** com o snapper configurado, o dnf guarda o sistema antes de cada atualização.
+- **Ponto de restauração:** em disco Btrfs, o Sidera guarda o sistema antes de cada atualização e fica com os cinco pontos mais novos.
+- **Voltar no tempo**, em Mais: o sistema volta a um ponto, com o kernel daquele dia. A sua pasta pessoal não volta. Dá para desistir antes de reiniciar e desfazer depois. As atualizações automáticas param até você retomar.
+- **Verificar e reparar**, em Mais: acha arquivos do Sidera faltando ou alterados e reinstala o pacote certo. Suas escolhas não mudam.
 - **Versão nova do Fedora:** só aparece depois de testada com o Sidera. Trocar de versão pede a senha.
 - **Firmware** fica fora das atualizações comuns: o app procura quando você pede e abre o fwupd, que pergunta antes.
 

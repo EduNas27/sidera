@@ -488,7 +488,7 @@ git clone https://github.com/EduNas27/sidera.git ~/sidera
 ### Sidera Música
 | Item | Valor |
 |---|---|
-| Pacote | `sidera-musica` 1.4.0 (RPM), com o app e a versão de terminal 1.3.0 |
+| Pacote | `sidera-musica` 1.4.1 (RPM), com o app e a versão de terminal 1.3.1 |
 | Abrir | Launcher → Sidera Música · no terminal, `sidera-musica-tui` ou `sm` |
 | Dependências | O `dnf` instala junto; o script acrescenta fontes de símbolos, `gvfs-smb`, `libsecret` e `playerctl` |
 | Origem e manual | Releases e pasta `docs/` de github.com/EduNas27/sidera-music (público) |
@@ -501,7 +501,7 @@ Vésper aparece ao abrir o terminal e no `Ctrl+L`; uma escolha já feita é mant
     parte="II")
 
 secao("9.2", "PARTE II · 9.2 · PACOTES RPM", "Pacotes RPM do Fedora", """
-Os pacotes instalam o Sidera como uma sessão da tela de login, sem clonar o repositório. Ficam no Release `sidera-v1.1.0` de
+Os pacotes instalam o Sidera como uma sessão da tela de login, sem clonar o repositório. Ficam no Release `sidera-v1.1.1` de
 `EduNas27/sidera`.
 
 | Pacote | O que traz | Precisa? |
@@ -516,15 +516,15 @@ Os pacotes instalam o Sidera como uma sessão da tela de login, sem clonar o rep
 ### Instalar no Fedora 45
 ```
 mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
-R=https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.0
-curl -fL --remote-name-all "$R/{SHA256SUMS,sidera-1.1.0-1.fc45.noarch.rpm}" \\
-  "$R/sidera-{papeis,arte-vesper}-1.1.0-1.fc45.noarch.rpm" \\
+R=https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.1
+curl -fL --remote-name-all "$R/{SHA256SUMS,sidera-1.1.1-1.fc45.noarch.rpm}" \\
+  "$R/sidera-{papeis,arte-vesper}-1.1.1-1.fc45.noarch.rpm" \\
   "$R/constelacao-0.3.0-1.fc45.noarch.rpm"
 sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck \\
   --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
 sudo rpm --import $(rpm -ql terra-gpg-keys | grep 'terra45$')
-sudo dnf install ./sidera-1.1.0-*.rpm ./sidera-papeis-*.rpm \\
+sudo dnf install ./sidera-1.1.1-*.rpm ./sidera-papeis-*.rpm \\
   ./sidera-arte-vesper-*.rpm ./constelacao-*.rpm
 ```
 Saia da sessão e escolha **Sidera** no login. O que existia vai para `~/backup-sidera-<data>`.

@@ -102,7 +102,7 @@ App → **Banner do launcher**. A prévia já mostra o recorte no formato do ban
 {img(_g("banner"), "App → Banner do launcher", 84)}
 
 ### Paleta e áreas de trabalho
-App → **Aparência**. **Paleta:** Sidera (azul-noite), Sidera Yuno ou gerada do papel de parede; bordas, Kitty, launcher e o app acompanham. **Áreas de trabalho:** pontos, números ou símbolos na barra.
+App → **Aparência**. **Paleta:** Sidera (azul-noite), Sidera Rosa ou gerada do papel de parede; bordas, Kitty, launcher e o app acompanham. **Áreas de trabalho:** pontos, números ou símbolos na barra.
 
 {img(_g("aparencia"), "App → Aparência", 84)}
 """),

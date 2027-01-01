@@ -86,6 +86,7 @@ class Testes(unittest.TestCase):
             m.ISO.write_text(texto)
             m.ISO.with_suffix(".iso.sha256").write_text(hashlib.sha256(texto.encode()).hexdigest() + "  Sidera.iso\n")
             m.ISO.with_suffix(".pacotes.txt").write_text(pac)
+            m.ISO.with_suffix(".fontes.txt").write_text(texto)
         nova("um", "a|(none)|1|1|x|\nb|(none)|1|1|x|\n")
         self.assertEqual(m.guardar_atual()["n"], 1)
         self.assertEqual(m.guardar_atual()["n"], 1)
@@ -95,6 +96,19 @@ class Testes(unittest.TestCase):
         (m.SAIDA / "geracao-2.iso").unlink()               # apagada: o número não se repete
         nova("tres", "a|(none)|3|1|x|\n")
         self.assertEqual(m.guardar_atual()["n"], 3)
+        self.assertEqual((m.SAIDA / "geracao-3.fontes.txt").read_text(), "tres")     # cada geração com o seu código-fonte
+
+    def test_outro_pc(self):
+        m.SAIDA.mkdir(parents=True, exist_ok=True)
+        (m.SAIDA / "geracao-7.iso").write_bytes(b"iso")
+        (m.SAIDA / "geracao-7.iso.sha256").write_text(hashlib.sha256(b"iso").hexdigest() + "  geracao-7.iso\n")
+        with tempfile.TemporaryDirectory() as t:
+            self.assertFalse(m.outro_pc(8, t)[0])
+            self.assertFalse(m.outro_pc(7, t + "/nada")[0])
+            ok, onde = m.outro_pc(7, t)
+            self.assertTrue(ok)
+            self.assertEqual(sorted(a.name for a in Path(onde).iterdir()), ["LEIA.md", "Sidera-g7.iso", "Sidera-g7.iso.sha256", "sidera-vm.sh"])
+            subprocess.run(["sha256sum", "-c", "--quiet", "Sidera-g7.iso.sha256"], cwd=onde, check=True)
 
     def test_fases(self):
         o = m.Geracao.onde

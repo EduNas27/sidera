@@ -808,22 +808,34 @@ def salvar_frase(texto: str, autor: str) -> Resultado:
 # ================================================================ paleta
 PALETAS = {
     "sidera": ("Sidera (azul-noite)", ("custom", "Sidera")),
-    "yuno": ("Sidera Yuno (alternativa)", ("custom", "Sidera Yuno")),
+    "rosa": ("Sidera Rosa (alternativa)", ("custom", "Sidera Rosa")),
     "wall": ("Gerada do papel de parede", ("wallpaper", "m3-content")),
 }
 
 
+# Até 01/01/2027 a "Sidera Rosa" tinha outro nome: quem já a usava, ou tem um perfil salvo com ela, não perde a escolha.
+PALETAS_DIR = CFG / "noctalia/palettes"
+ROSA_ANTIGA = "Sidera Yuno"
+
+
+def _nome_novo_paleta(valor: str) -> str:
+    return valor.replace(ROSA_ANTIGA, "Sidera Rosa")
+
+
 def paleta_disponivel(chave: str) -> bool:
-    return chave != "yuno" or (CFG / "noctalia/palettes/Sidera Yuno.json").exists()
+    return chave != "rosa" or any((PALETAS_DIR / f"{n}.json").exists() for n in ("Sidera Rosa", ROSA_ANTIGA))
 
 
 def paleta_atual() -> str:
     ok, out = nmsg("color-scheme-get")
-    return out if ok else "?"
+    return _nome_novo_paleta(out) if ok else "?"
 
 
 def aplicar_paleta(chave: str) -> Resultado:
     nome, alvo = PALETAS[chave]
+    nova, velha = PALETAS_DIR / "Sidera Rosa.json", PALETAS_DIR / f"{ROSA_ANTIGA}.json"
+    if chave == "rosa" and not nova.exists() and velha.exists():
+        nova.write_text(_nome_novo_paleta(velha.read_text()))
     ok, out = nmsg("color-scheme-set", *alvo)
     if ok:
         nmsg("templates-apply")
@@ -5287,8 +5299,9 @@ def perfil_aplicar(arq: Path, com_escala: bool = True) -> Resultado:
                 ok, msg = _alterar_atalho(ativos[acao], combo)
                 if not ok:
                     erros.append(f"atalho {nome_acao(acao)}: {msg}")
-        if p.get("paleta") and p["paleta"] != paleta_atual():
-            chave = next((k for k, (_, alvo) in PALETAS.items() if " ".join(alvo) == p["paleta"]), None)
+        salva = _nome_novo_paleta(p.get("paleta") or "")
+        if salva and salva != paleta_atual():
+            chave = next((k for k, (_, alvo) in PALETAS.items() if " ".join(alvo) == salva), None)
             if chave:
                 aplicar_paleta(chave)
         if abs(float(p.get("tamanho_ui", 1.0)) - tamanho_ui_atual()) > 0.001:
@@ -6361,6 +6374,9 @@ def digital_linha(linha: str) -> tuple[str, str, bool]:
 
 
 EXTRAS_BUSCA = [
+    ("sobre", "legal", "Sobre → Licenças e privacidade",
+     "licença licenças mit garantia créditos direitos autorais arte vésper terceiros privacidade dados conexões marca fedora",
+     "Licença do código e da arte, projetos de terceiros e privacidade."),
     ("papeis_vesper", "papeis_vesper", "Papéis da Vésper → Modelos",
      "papel de parede papéis vésper mascote cabelo curto longo tela de bloqueio modelo luar natal lado b duas moldura minha imagem roupa expressão texto montar salvar celular fundo",
      "Seis modelos com a Vésper: troque roupa, expressão e texto, use na área de trabalho ou salve em PNG."),
@@ -6452,6 +6468,25 @@ def busca_global(termo: str) -> list[dict]:
 
 
 # ================================================================ guias (Ajuda offline: docs/*.md do repositório)
+# Licenças e privacidade (Sobre, no app e na TUI): (chave, título, resumo, arquivo). Os arquivos vão no RPM em DADOS.
+LEGAL = [
+    ("codigo", "Código do Sidera", "Licença MIT, sem garantia.", "LICENSE"),
+    ("arte", "Arte da Vésper", "Todos os direitos reservados à EduNasc. Não pode ser redistribuída.", "LICENCA-ARTE"),
+    ("terceiros", "Projetos de terceiros", "Nome, licença e link do que vem dentro e do que é instalado junto.", "THIRD_PARTY_NOTICES.md"),
+    ("privacidade", "Privacidade", "O Sidera não envia dados de uso. Veja quais conexões ele faz.", "docs/privacidade.md"),
+]
+
+AVISO_REMIX = "A ISO do Sidera é um Fedora Remix, sem vínculo com o Projeto Fedora. O Fedora oficial está em fedoraproject.org."
+
+
+def legal_texto(chave: str) -> str:
+    arq = {k: a for k, _, _, a in LEGAL}[chave]
+    for p in (DADOS / arq, REPO / arq):
+        if p.is_file():
+            return p.read_text()
+    return f"Arquivo `{arq}` não encontrado."
+
+
 GUIAS = [("guia-rapido", "Guia rápido"), ("guia-de-uso", "Guia de uso"), ("referencia-tecnica", "Referência técnica")]
 
 

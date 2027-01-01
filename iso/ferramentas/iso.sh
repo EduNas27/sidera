@@ -32,4 +32,7 @@ python3 /projeto/ferramentas/kiwi-sem-root.py
 mkdir -p /obra/tmp; kiwi-ng --debug --temp-dir=/obra/tmp --shared-cache-dir=/obra/cache --type=iso --profile=Sidera-Live --kiwi-file=Sidera.kiwi system build --description . --target-dir /obra/sidera-iso
 iso=$(ls /obra/sidera-iso/*.iso | head -1); cp "$iso" "/saida/$NOME.parcial"; mv "/saida/$NOME.parcial" "/saida/$NOME.iso"
 cp /obra/sidera-iso/*.packages "/saida/$NOME.pacotes.txt"
+# de qual código-fonte saiu cada pacote: a ISO só pode ser publicada com ele (ferramentas/fontes.py)
+rpm --root /obra/sidera-iso/build/image-root -qa --qf '%{NAME}|%{SOURCERPM}|%{VENDOR}\n' | sort > "/saida/$NOME.fontes.txt" \
+    && [ -s "/saida/$NOME.fontes.txt" ] || echo "AVISO: sem a lista de código-fonte. Não publique esta ISO." >&2
 cd /saida; sha256sum "$NOME.iso" > "$NOME.iso.sha256"; ls -lh "$NOME.iso"

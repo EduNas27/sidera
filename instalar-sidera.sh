@@ -13,7 +13,9 @@
 # Registro em ~/.local/state/sidera/instalar-<data>.log. No fim: o que precisa de ação manual.
 # Nada de BIOS/firmware.
 #
-# Uso: ./instalar-sidera.sh [--dry-run] [--sem-greeter] [--sem-musica] [--sem-vesper-fetch] [--sem-atualizar] [--sem-boot]
+# Uso: ./instalar-sidera.sh [--dry-run] [--sem-greeter] [--sem-musica] [--sem-vesper-fetch] [--sem-atualizar] [--sem-boot] [--sem-codecs]
+#      --sem-codecs: não liga o RPM Fusion nem instala ffmpeg completo e driver de vídeo (alguns codecs têm patente em certos
+#      países). Miniaturas e gravação de vídeo em H.264/HEVC ficam de fora. O Terra é necessário: traz parte do desktop.
 #      ./instalar-sidera.sh --so-programas   só o Sidera Música e o vesper-fetch, com as dependências deles
 set -uo pipefail
 
@@ -21,10 +23,10 @@ R="$(cd "$(dirname "$0")" && pwd)"
 LOGDIR="${XDG_STATE_HOME:-$HOME/.local/state}/sidera"
 LOG="$LOGDIR/instalar-$(date +%Y-%m-%d-%H%M%S).log"
 # programas dos Releases: versão nova = trocar a tag, o arquivo e o sha256
-MUSICA_GH="EduNas27/sidera-music"; MUSICA_VER="1.4.0"; MUSICA_TAG="v1.4.0"
-MUSICA_ARQ="Sidera-Musica-1.4.0-x86_64.rpm"
-MUSICA_SHA="72c48c66a2cab7080411175ae127f3e6a3b9be2d72f637f00becb73d7e02f21b"
-DRY=false; GREETER=--greeter; MUSICA=true; VESPER_FETCH=true; ATUALIZAR=true; BOOT=true; SO_PROGRAMAS=false
+MUSICA_GH="EduNas27/sidera-music"; MUSICA_VER="1.4.1"; MUSICA_TAG="v1.4.1"
+MUSICA_ARQ="Sidera-Musica-1.4.1-x86_64.rpm"
+MUSICA_SHA="5c3127a1959f3f75566beceb8af3e8d6242b2c33a6f685f2e399967d359b32c5"
+DRY=false; GREETER=--greeter; MUSICA=true; VESPER_FETCH=true; ATUALIZAR=true; BOOT=true; CODECS=true; SO_PROGRAMAS=false
 for a in "$@"; do
     case "$a" in
         --dry-run) DRY=true ;;
@@ -34,7 +36,8 @@ for a in "$@"; do
         --so-programas) SO_PROGRAMAS=true ;;
         --sem-atualizar) ATUALIZAR=false ;;
         --sem-boot) BOOT=false ;;
-        -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --sem-codecs) CODECS=false ;;
+        -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "opção desconhecida: $a (veja --help)" >&2; exit 2 ;;
     esac
 done
@@ -76,7 +79,8 @@ else
 fi
 
 # ------------------------------------------------------------------ 2. repositórios
-aviso "Repositórios: RPM Fusion, Terra e Flathub"
+if $CODECS; then aviso "Repositórios de terceiros: RPM Fusion, Terra e Flathub (não são do Projeto Fedora)"
+else aviso "Repositórios de terceiros: Terra e Flathub (não são do Projeto Fedora)"; fi
 # O Terra mudou a chave de pasta (31/12/2026) e o .repo dele ainda aponta para a antiga: sem importar, o dnf para no fim.
 chave_terra() {
     local c; c="$(rpm -ql terra-gpg-keys 2>/dev/null | grep "terra$(rpm -E %fedora)\$" || true)"
@@ -85,6 +89,7 @@ chave_terra() {
 habilitado() { dnf repolist --enabled 2>/dev/null | grep "^$1[[:space:]]" >/dev/null; }
 v="$(rpm -E %fedora)"
 for t in free nonfree; do
+    $CODECS || break
     if habilitado "rpmfusion-$t"; then info "RPM Fusion $t: já habilitado"
     else faz sudo dnf install -y "https://mirrors.rpmfusion.org/$t/fedora/rpmfusion-$t-release-$v.noarch.rpm"; fi
 done
@@ -104,6 +109,7 @@ if $ATUALIZAR; then
     aviso "Atualizando o sistema (dnf upgrade)"
     faz sudo dnf upgrade --refresh -y || MANUAL+=("dnf upgrade falhou: rode 'sudo dnf upgrade --refresh' e de novo este script")
 fi
+if $CODECS; then
 aviso "Codecs e driver de vídeo (RPM Fusion)"
 # ffmpeg-free (Fedora) não decodifica H.264/HEVC: miniaturas de vídeo no Luciole e gravação. Troca, não install.
 if rpm -q ffmpeg >/dev/null 2>&1; then info "ffmpeg completo: já instalado"
@@ -118,6 +124,7 @@ for f in /sys/class/drm/card[0-9]/device/vendor; do
     else info "Intel: driver de vídeo ok"; fi
     break
 done
+fi
 # AMD: mesa-va-drivers-freeworld vem pelo pacotes.conf (install comum, não conflita).
 
 # ------------------------------------------------------------------ 3. dependências extras
@@ -135,6 +142,7 @@ aviso "Tema, Noctalia, Umbriel, greeter, app + TUI, configs, fontes, rofi (./ins
 ARGS=(--externos --sim "$GREETER")
 $DRY && ARGS+=(--dry-run)
 $BOOT || ARGS+=(--sem-boot)
+$CODECS || ARGS+=(--sem-codecs)
 if ! "$R/instalar.sh" "${ARGS[@]}"; then MANUAL+=("o ./instalar.sh terminou com erro: veja o registro $LOG"); fi
 
 # ------------------------------------------------------------------ 5. módulos Python (pip só se faltar)

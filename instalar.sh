@@ -10,6 +10,7 @@
 #       ./instalar.sh --sim         responde "sim" às perguntas (paru, zsh)
 #       ./instalar.sh --externos    Fedora: aceita repositórios externos sem perguntar
 #       ./instalar.sh --sem-externos  Fedora: nunca habilita repositório externo
+#       ./instalar.sh --sem-codecs  sem o RPM Fusion e sem os drivers de vídeo com codecs patenteados
 #       ./instalar.sh --greeter     troca a tela de login pelo Noctalia Greeter sem perguntar
 #       ./instalar.sh --sem-greeter  mantém a tela de login atual (GDM, SDDM…)
 #       ./instalar.sh --sem-boot    Fedora: não aplica a tela de boot do Sidera (Órbita, com a Vésper)
@@ -30,7 +31,7 @@ set -euo pipefail
 R="$(cd "$(dirname "$0")" && pwd)"
 C="${XDG_CONFIG_HOME:-$HOME/.config}"
 BK="$HOME/backup-sidera-$(date +%Y-%m-%d-%H%M%S)"
-DRY=false; SO_CONFIGS=false; SO_FERRAMENTAS=false; SIM=false; EXTERNOS=perguntar; GREETER=perguntar; PROCURAR=(); FIREFOX=perguntar; BOOT=true
+DRY=false; SO_CONFIGS=false; SO_FERRAMENTAS=false; SIM=false; EXTERNOS=perguntar; GREETER=perguntar; PROCURAR=(); FIREFOX=perguntar; BOOT=true; CODECS=true
 K="$R"; PESSOA=false; LENDO_CONFIGS=false          # K = de onde vêm config/, estado/ e documentos/
 for a in "$@"; do
     if [ "${#PROCURAR[@]}" -gt 0 ] || [ "${PROCURANDO:-}" = 1 ]; then PROCURAR+=("$a"); continue; fi
@@ -44,12 +45,13 @@ for a in "$@"; do
         --sem-greeter)           GREETER=nao ;;
         --sem-firefox)           FIREFOX=nao ;;
         --sem-boot)              BOOT=false ;;
+        --sem-codecs)            CODECS=false ;;
         --procurar)              PROCURANDO=1 ;;
         --dry-run)               DRY=true ;;
         --so-configs|--sem-sudo) SO_CONFIGS=true ;;
         --ferramentas)           SO_FERRAMENTAS=true ;;
         --sim|-y)                SIM=true ;;
-        -h|--help)               sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)               sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "opção desconhecida: $a (veja --help)" >&2; exit 2 ;;
     esac
 done
@@ -187,6 +189,7 @@ le_mapa() {
     while read -r item fed arc aur deb sus quando; do
         [[ -z "$item" || "$item" == \#* ]] && continue
         condicao_ok "$quando" || continue
+        if ! $CODECS && [[ "$item" == video-* ]]; then continue; fi
         case "$DISTRO" in
             fedora) col="$fed" ;; arch) col="$arc" ;; debian) col="$deb" ;; opensuse) col="$sus" ;; *) col="-" ;;
         esac
@@ -253,6 +256,7 @@ fontes_de() {
     local f id nome urls aviso_f u achou n=0 achados=0 linha dono base desc
     for f in "${FONTES_CONHECIDAS[@]}"; do
         IFS='|' read -r id nome urls aviso_f <<< "$f"
+        if ! $CODECS && [[ "$id" == rpmfusion-* ]]; then continue; fi
         grep -qE "^${id}[[:space:]]" < <(dnf repolist --enabled 2>/dev/null) && continue   # já habilitado: já foi procurado
         achou=false
         for u in $urls; do repo_tem "sidera-busca-$id" "$(url_de "$u")" "$1" && { achou=true; break; }; done

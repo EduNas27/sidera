@@ -10,6 +10,7 @@
   sidera-iso gerar [--rapida]   gera aqui mesmo, mostrando o progresso (Ctrl+C cancela)
   sidera-iso lista           ISOs prontas        sidera-iso mudou [N]        o que mudou na geração N
   sidera-iso testar [N]      abre numa máquina virtual       sidera-iso apagar N   manda para a lixeira
+sidera-iso outro-pc PASTA [N]   prepara ISO, máquinas virtuais prontas e guia para testar em outro PC
 
   sidera-iso editar          mostra nome da edição, papel de parede, teclado, fuso, arquivos e comandos
   sidera-iso editar CAMPO=VALOR…   muda (vazio volta ao padrão). Ex.: editar edicao=Pégaso teclado=br papel=~/foto.png
@@ -221,6 +222,11 @@ def principal() -> int:
     elif c == "testar":
         ok, msg = m.testar(ultima())
         print(msg)
+        return not ok
+    elif c == "outro-pc" and r:
+        n = int(r[1]) if len(r) > 1 else next((g["n"] for g in m.historico()), 0)
+        ok, msg = m.outro_pc(n, r[0])
+        print(f"Pronto: {msg}\nCopie a pasta para o outro PC e siga o LEIA.md." if ok else msg)
         return not ok
     elif c == "apagar" and r:
         ok, msg = m.apagar(int(r[0]))

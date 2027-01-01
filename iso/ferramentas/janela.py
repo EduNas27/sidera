@@ -288,6 +288,10 @@ class Janela(Editar, Nuvem, Adw.ApplicationWindow):
                 if texto:
                     r.add_row(Adw.ActionRow(title=titulo, subtitle=GLib.markup_escape_text(texto), css_classes=["property"], subtitle_selectable=True))
             self.linhas_envios(r, x["n"])
+            o = Adw.ActionRow(title="Testar em outro PC", subtitle="Junta a ISO, as máquinas virtuais prontas e o guia numa pasta", activatable=True)
+            o.add_suffix(Gtk.Image(icon_name="computer-symbolic"))
+            o.connect("activated", lambda _r, n=x["n"]: self.outro_pc(n))
+            r.add_row(o)
             if d.get("receita"):
                 u = Adw.ActionRow(title="Usar estas escolhas", subtitle="Volta Montar e Editar para como estavam nesta geração", activatable=True)
                 u.add_suffix(Gtk.Image(icon_name="edit-undo-symbolic"))
@@ -295,6 +299,35 @@ class Janela(Editar, Nuvem, Adw.ApplicationWindow):
                 r.add_row(u)
             g.add(r)
         self.prontas.append(g)
+
+    def outro_pc(self, n):
+        d = Adw.AlertDialog(heading="Testar em outro PC", body="Uma pasta com tudo: copie para o outro PC e siga o LEIA.md.")
+        g = Adw.PreferencesGroup(title="Máquinas virtuais prontas", description="Linux com virt-manager: bash sidera-vm.sh seguido do nome")
+        for nome, oque in (("live", "Só experimentar, sem disco"), ("uefi", "Instalar num PC comum"), ("seguro", "Instalar com Secure Boot"), ("bios", "Instalar num PC antigo")):
+            g.add(Adw.ActionRow(title=nome, subtitle=oque))
+        g.add(Adw.ActionRow(title="Outro programa (Windows, VirtualBox)", subtitle="4 GB de memória, 4 processadores, disco de 40 GB, UEFI. A tabela completa está no LEIA.md"))
+        d.set_extra_child(g)
+        d.add_response("nao", "Cancelar")
+        d.add_response("guia", "Ler o guia")
+        d.add_response("sim", "Escolher a pasta…")
+        d.set_response_appearance("sim", Adw.ResponseAppearance.SUGGESTED)
+
+        def fim(_d, r):
+            if r == "guia":
+                Gtk.FileLauncher.new(Gio.File.new_for_path(str(m.RAIZ / "docs/testar-em-outro-pc.md"))).launch(self, None, None)
+            elif r == "sim":
+                Gtk.FileDialog(title="Onde pôr a pasta do teste").select_folder(self, None, escolhida)
+
+        def escolhida(dlg, res):
+            try:
+                pasta = dlg.select_folder_finish(res).get_path()
+            except GLib.Error:
+                return
+            self.aviso("Copiando a ISO…")
+            em_thread(lambda: m.outro_pc(n, pasta), lambda r: self.aviso(str(r) if isinstance(r, Exception) else f"Pronto: {r[1]}" if r[0] else r[1]))
+        d.connect("response", fim)
+        self.dialogo = d
+        d.present(self)
 
     def pendrive(self, arq):
         """Quem grava é o Fedora Media Writer: ele mostra os pendrives e confirma antes de apagar."""

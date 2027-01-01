@@ -150,7 +150,7 @@ Para quem usa Btrfs com o snapper já configurado para a raiz.
 D=%{buildroot}%{dados}; P=%{buildroot}%{prog}
 install -d $D/docs $P %{buildroot}%{_bindir} %{buildroot}%{_datadir}/applications %{buildroot}%{temas}
 cd %{fonte}/sidera
-cp -R config estado documentos paginas papeis sistema imagens instalar.sh sincronizar.sh pacotes.conf $D/
+cp -R config estado documentos paginas papeis sistema imagens instalar.sh sincronizar.sh pacotes.conf LICENSE LICENCA-ARTE THIRD_PARTY_NOTICES.md $D/
 cp docs/*.md $D/docs/
 echo "%{version}" > $D/VERSAO
 
@@ -197,7 +197,6 @@ install -d %{buildroot}%{_sharedstatedir}/sidera/atualizacoes
 # tela de boot: o tema já fica onde o Plymouth procura; quem aplica é o app (ou a ISO)
 cp -R iso/plymouth-sidera/tema %{buildroot}%{temas}/sidera
 install -Dm755 iso/plymouth-sidera/instalar-neste-pc.sh $P/tela-de-boot
-printf 'Arte da Vésper. Copyright EduNasc. Todos os direitos reservados.\n' > LICENCA-arte
 
 # PC lento ou máquina virtual sem aceleração: preparar o vídeo na 1ª vez passa do limite padrão e a sessão cairia
 install -d %{buildroot}%{_userunitdir}/umbriel.service.d
@@ -211,7 +210,7 @@ install -Dm644 assets/marca/Fontes/Outfit/Outfit-Variable.ttf %{buildroot}%{_dat
 install -Dm644 ferramentas/pacotes/sidera.session %{buildroot}%{_datadir}/wayland-sessions/sidera.desktop
 for p in sidera sidera-app sidera-tema sidera-boot sidera-firefox sidera-snapshots; do install -Dm644 LICENSE %{buildroot}%{_licensedir}/$p/LICENSE; done
 install -Dm644 assets/marca/Fontes/Outfit/OFL.txt %{buildroot}%{_licensedir}/sidera-tema/OFL.txt
-for p in sidera-boot sidera-papeis; do install -Dm644 LICENCA-arte %{buildroot}%{_licensedir}/$p/LICENCA-arte; done
+for p in sidera-boot sidera-papeis; do install -Dm644 LICENCA-ARTE %{buildroot}%{_licensedir}/$p/LICENCA-ARTE; done
 # os módulos já vão compilados: a pasta é só leitura e o Python não teria onde guardar
 python3 -m compileall -q --invalidation-mode unchecked-hash -s %{buildroot} $P
 
@@ -272,6 +271,9 @@ fi
 %{dados}/bin
 %exclude %{dados}/bin/tela-de-boot
 %{dados}/docs
+%{dados}/LICENSE
+%{dados}/LICENCA-ARTE
+%{dados}/THIRD_PARTY_NOTICES.md
 %{dados}/paginas
 %{dados}/papeis
 %{dados}/sistema
@@ -314,13 +316,13 @@ fi
 
 %files boot
 %license %{_licensedir}/sidera-boot/LICENSE
-%license %{_licensedir}/sidera-boot/LICENCA-arte
+%license %{_licensedir}/sidera-boot/LICENCA-ARTE
 %dir %{prog}
 %{prog}/tela-de-boot
 %{temas}/sidera
 
 %files papeis
-%license %{_licensedir}/sidera-papeis/LICENCA-arte
+%license %{_licensedir}/sidera-papeis/LICENCA-ARTE
 %dir %{dados}
 %dir %{dados}/imagens
 %dir %{dados}/imagens/Wallpapers

@@ -200,14 +200,14 @@ TELAS = [
         "<pre>sudo dnf install -y git\ngit clone https://github.com/EduNas27/sidera.git ~/sidera\n~/sidera/instalar-sidera.sh</pre>"
         + cartoes([("Fedora", "O instalador completo cuida de drivers, programas, visual, Música e tela de boot."),
                    ("Arch Linux", "O <code>instalar.sh</code> usa o pacman e o AUR."),
-                   ("Pacotes RPM", "Prontos para o Fedora 45, no Release 1.1.0 do GitHub. Instale e escolha Sidera no login."),
+                   ("Pacotes RPM", "Prontos para o Fedora 45, no Release 1.1.1 do GitHub. Instale e escolha Sidera no login."),
                    ("ISO", "Sidera 45 Andrômeda: experimentar sem instalar, ou instalar do zero. Ainda não publicada.")], "q4")
         + "<p class='nota'>Não precisa de conta no GitHub.</p>"),
     ("ONDE ESTAMOS", "O que já funciona e o que vem a seguir", """<table>
 <tr><th>Peça</th><th>Hoje</th><th>Falta</th></tr>
-<tr><td>Sidera</td><td>Em uso no Fedora; pacotes 1.1.0 no GitHub; o instalador também atende o Arch</td><td>Assinar os pacotes e ter um repositório do <code>dnf</code></td></tr>
+<tr><td>Sidera</td><td>Em uso no Fedora; pacotes 1.1.1 no GitHub; o instalador também atende o Arch</td><td>Assinar os pacotes e ter um repositório do <code>dnf</code></td></tr>
 <tr><td>Constelação</td><td>0.3.0, em uso, com RPM no GitHub</td><td>A planta de outros aparelhos e o desenho de PC de mesa</td></tr>
-<tr><td>Sidera Música</td><td>App 1.4.0 e terminal 1.3.0, com download no GitHub</td><td>Pacote para Arch</td></tr>
+<tr><td>Sidera Música</td><td>App 1.4.1 e terminal 1.3.1, com download no GitHub</td><td>Pacote para Arch</td></tr>
 <tr><td>Sidera Galeria</td><td>1.1.0, em RPM e AppImage</td><td>Publicar os pacotes</td></tr>
 <tr><td>Vésper</td><td>0.16.1, em uso</td><td>Perfis e rotinas, parte dos rostos por idade e a licença</td></tr>
 <tr><td>Tela de boot</td><td>Em uso, com três cenas</td><td>—</td></tr>

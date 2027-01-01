@@ -2619,12 +2619,22 @@ class Sobre(Sub):
             yield Button("Registros", id="logs")
             yield Button("Exportar relatório", id="relatorio")
             yield Button("Restaurar último funcionando", id="restaurar", variant="error", disabled=not ult)
+        yield Label("Licenças e privacidade", classes="dica")
+        yield Label(sc.AVISO_REMIX, classes="dica")
+        with Horizontal(classes="botoes"):
+            for chave, titulo, _, _ in sc.LEGAL:
+                yield Button(titulo, id=f"legal-{chave}", classes="legal")
         yield Log(id="log")
 
     def escrever(self, txt: str):
         log = self.query_one("#log", Log)
         log.clear()
         log.write(txt)
+
+    @on(Button.Pressed, ".legal")
+    def legal(self, ev: Button.Pressed):
+        self.escrever(sc.legal_texto(ev.button.id.removeprefix("legal-")))
+        self.query_one("#log", Log).scroll_home(animate=False)
 
     @on(Button.Pressed, "#validar")
     def validar(self):
@@ -2753,7 +2763,7 @@ ITENS = [
     ("busca", "Buscar uma opção…  (/)", Busca),
     ("", "Visual", None),
     ("estilos", "Estilos prontos: Sidera, Vidro, Macio, Foco, Leve", Estilos),
-    ("paleta", "Paleta: Sidera / Yuno / do papel de parede", Paleta),
+    ("paleta", "Paleta: Sidera / Rosa / do papel de parede", Paleta),
     ("areas", "Estilo das áreas (pontos / números / símbolos)", Areas),
     ("papel", "Papel de parede", Papel),
     ("papeis_vesper", "Papéis da Vésper: modelos prontos, modo livre e os seus", PapeisVesper),

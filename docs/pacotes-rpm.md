@@ -1,6 +1,6 @@
 # O Sidera em pacotes do Fedora (RPM)
 
-Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escolher **Sidera** na tela de login. Os pacotes prontos ficam no [Release do GitHub](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.0).
+Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escolher **Sidera** na tela de login. Os pacotes prontos ficam no [Release do GitHub](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.1).
 
 > A versão 1.2.0, dividida em partes, está pronta neste ramo e **ainda não foi publicada**. O Release do GitHub e os comandos de instalação abaixo são da 1.1.0.
 
@@ -68,11 +68,11 @@ Só mudam os caminhos dos programas. O que for alterado vai antes para `~/backup
 
 ```sh
 mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
-curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.0/{SHA256SUMS,sidera-1.1.0-1.fc45.noarch.rpm,sidera-papeis-1.1.0-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.0-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
+curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.1/{SHA256SUMS,sidera-1.1.1-1.fc45.noarch.rpm,sidera-papeis-1.1.1-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.1-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
 sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
 sudo rpm --import $(rpm -ql terra-gpg-keys | grep 'terra45$')
-sudo dnf install ./sidera-1.1.0-*.rpm ./sidera-papeis-1.1.0-*.rpm ./sidera-arte-vesper-1.1.0-*.rpm ./constelacao-0.3.0-*.rpm
+sudo dnf install ./sidera-1.1.1-*.rpm ./sidera-papeis-1.1.1-*.rpm ./sidera-arte-vesper-1.1.1-*.rpm ./constelacao-0.3.0-*.rpm
 ```
 
 A linha `rpm --import` é necessária desde 31/12/2026: o Terra mudou a chave de pasta e, sem ela, o `dnf` para com
@@ -119,10 +119,14 @@ No mesmo dia, a 1.0.9 com o Constelação 0.2.0: instalação nova com os comand
 
 Em 01/01/2027, a 1.1.0 com o teste ampliado (as nove línguas): instalação nova e atualização a partir da 1.0.3 e da 1.0.9, com as configurações da conta antiga intactas, e o app aberto em russo numa tela de teste.
 
+No mesmo dia, a 1.1.1 (licenças e privacidade): instalação nova e atualização a partir da 1.0.3 e da 1.1.0, sem mudar nada nas configurações da conta.
+
 No mesmo dia, a 1.2.0 em partes. Em contêiner: conta nova, atualização a partir da 1.1.0, passagem de uma pasta clonada, arquivos, licenças e remoção, com `provar.sh`. Em máquina virtual com disco cifrado e SELinux ativo: atualização de um Sidera 1.0.5 instalado pela ISO, entrada pela tela de login, tela de boot e idioma do login, sem mudar as escolhas da conta.
 
 ![Conta nova na sessão Sidera](prints/2026-12-25-rpm-conta-nova.webp)
 
 Ainda em 01/01/2027, a 1.3.0 com o serviço de atualizações: `provar.sh` sem falhas, e num contêiner com systemd, D-Bus e polkit de verdade, com pacotes reais do Fedora. Pacotes comuns entraram na hora; `mesa` e `wlroots` foram baixados e entraram ao reiniciar; só desligar não armou nada; uma conta comum, de fora, foi recusada. Na máquina virtual com disco cifrado e SELinux ativo, a partir do Sidera 1.0.5 da ISO: instalação sem senha por quem está na frente do PC, recusa de fora dele, e `mesa` e `wlroots` entrando ao reiniciar, com a tela de boot da Vésper.
+
+A 1.4.0: conta nova, atualização a partir da 1.1.1 e remoção em contêiner, e as telas com um serviço de mentira. **A volta a um ponto de restauração ainda não foi testada num disco de verdade.**
 
 **Falta testar num PC de verdade:** entrar pela tela de login (inclusive se o cofre de senhas é criado sozinho), som, digital, bateria e o pacote `sidera-snapshots`.
