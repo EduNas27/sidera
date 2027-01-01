@@ -17,7 +17,7 @@ Gera a ISO do **Sidera 45 Andrômeda** escolhendo e editando o que vai nela, tes
 
 Só entra na ISO o que já tem commit no Sidera. Se uma geração falhar ou for cancelada, a ISO anterior continua no lugar.
 
-No terminal: `sidera-iso pecas`, `ligar`, `desligar`, `mais`, `menos`, `conferir`, `gerar [--rapida]`, `lista`, `mudou`, `testar`, `outro-pc`, `apagar`, `editar`, `receita`, `destinos`, `conectar`, `depois`, `enviar`, `envio`, `link`. `sidera-iso ajuda` explica cada um.
+No terminal: `sidera-iso pecas`, `ligar`, `desligar`, `mais`, `menos`, `conferir`, `gerar [--rapida]`, `lista`, `mudou`, `testar`, `outro-pc`, `apagar`, `editar`, `receita`, `destinos`, `conectar`, `depois`, `enviar`, `envio`, `link`, `renovar`, `automatico`, `adotar`. `sidera-iso ajuda` explica cada um.
 
 **Compactação:** *Menor* é a de sempre; *Rápida* termina antes e gera um arquivo maior, boa para testar.
 
@@ -30,6 +30,27 @@ Destinos: OneDrive, Google Drive, Dropbox, pCloud, Box, MEGA, Nextcloud ou WebDA
 - Se o envio parar no meio, SSH e pasta continuam de onde pararam; os outros recomeçam o arquivo.
 - As chaves de acesso ficam em `~/.config/sidera-iso/nuvem.conf`, que só a sua conta lê.
 - **Google Drive:** o Google está encerrando o acesso comum que o rclone empresta. Se a entrada for recusada, [crie um ID seu](https://rclone.org/drive/#making-your-own-client-id) e preencha na conexão.
+
+## Automático
+
+A aba **Automático** compara a última ISO com o que há hoje e renova a ISO sem ninguém mandar. Ela vê:
+
+- o **Sidera** (commits deste computador que mudam a ISO), o Constelação e o Sidera Música;
+- o **Noctalia**, o Umbriel, o kernel e os outros pacotes da ISO, no Fedora e no Terra;
+- um **Fedora novo**, quando ele sai de verdade (não o beta).
+
+**Quando sair algo novo** tem três opções: *Desligado*, *Só avisar* e *Gerar sozinho*. O relógio do sistema acorda a cada 3 horas, com a janela fechada, e respeita o intervalo escolhido. Para gerar sozinho, precisa estar na tomada, com internet sem limite e 25 GB livres; senão, tenta mais tarde. **Renovar agora** faz o mesmo na hora.
+
+Depois de gerar, ele confere a soma do arquivo, os pacotes essenciais, a versão do Sidera, a partida em BIOS e UEFI e a imagem do sistema inteira. ISO com problema aparece como “NÃO use”. Isso não substitui ligar a ISO num PC.
+
+- **Nunca envia nem publica**, mesmo com um destino na aba Nuvem.
+- Apaga só as automáticas além do limite escolhido. As suas ficam, e a última automática conferida também.
+- O que falhou só é tentado de novo quando algo mudar. “Renovar agora” tenta sempre.
+- Mudança do Sidera sem commit não entra na ISO.
+
+**Fedora novo:** quando a receita oficial, o espelho e o Terra já têm a versão, sai uma ISO de teste à parte, com o número dela no nome. A principal continua no Fedora de antes até você clicar em **Passar para o N** (ou `sidera-iso adotar N`); dá para voltar. Se o Fedora mudar algo que a receita usa, a geração falha e avisa: aí a receita precisa de conserto. Isto é só da ISO; quem já tem o Sidera instalado só recebe o Fedora novo pelo canal do `sidera-repo`.
+
+No terminal: `sidera-iso renovar`, `renovar ver`, `automatico gerar semanal`, `automatico desligado`. Registro: `journalctl --user -u sidera-iso-renovar`.
 
 ## Como é feito
 - `receita/`: o que o Sidera acrescenta à receita oficial do Fedora 45 (KIWI, commit fixo em `ferramentas/iso.sh`). `sidera.xml` é a lista completa; `pecas.toml` diz quais podem ser desligadas (peça nova = um bloco ali).
