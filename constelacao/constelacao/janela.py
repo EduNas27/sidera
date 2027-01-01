@@ -17,8 +17,10 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import desenho as d, historico as hi, maquina, nucleo as n, vesper  # noqa: E402
+from .lingua import ligar_gtk, tr  # noqa: E402
 from .programas import Programas, sinal, vivo  # noqa: E402
 
+ligar_gtk()                     # outra língua: troca os textos na hora de mostrar
 APP_ID = "local.sidera.Constelacao"
 CSS = """
 window.constelacao { background: radial-gradient(ellipse 62% 69% at 40% 48%, #14204a 0%, #0a1026 55%, #060914 100%); color: #e6ecff; }
@@ -772,7 +774,7 @@ class Janela(Adw.ApplicationWindow):
             c.line_to(X(t), 510)
             d.cor(c, d.LINHA, .12)
             c.stroke()
-            d.texto(c, X(t), 536, {"hora": time.strftime("%Hh%M", l), "dia": f"{i * 3}h", "semana": hi.DIAS[l.tm_wday] + f" {l.tm_mday}"}.get(self.periodo, f"{l.tm_mday}/{l.tm_mon}"), 14, d.FRACO, "m")
+            d.texto(c, X(t), 536, {"hora": time.strftime("%Hh%M", l), "dia": f"{i * 3}h", "semana": tr(hi.DIAS[l.tm_wday]) + f" {l.tm_mday}"}.get(self.periodo, f"{l.tm_mday}/{l.tm_mon}"), 14, d.FRACO, "m")
         # junta em faixas de ~2 px para não desenhar 40 mil pontos
         larg = max(60, (b - a) / 585)
         for i, (nome, col) in enumerate(self.TRILHAS):
@@ -830,7 +832,7 @@ class Janela(Adw.ApplicationWindow):
             if not any(k == col and abs(x - z) < 260 for k, z in ocup):       # rótulos não se atropelam
                 ocup.append((col, x))
                 esq = x > 1130
-                d.texto(c, x + (-24 if esq else 24), y + 5, hi.aviso_txt(tipo, v, prog) + time.strftime(", às %Hh%M", time.localtime(q)), 14, "#ffe2bd", "d" if esq else "e")
+                d.texto(c, x + (-24 if esq else 24), y + 5, hi.aviso_txt(tipo, v, prog) + tr(time.strftime(", às %Hh%M", time.localtime(q))), 14, "#ffe2bd", "d" if esq else "e")
         if self.hx and 230 <= self.hx <= 1400 and s:
             t = a + (self.hx - 230) / 1170 * (b - a)
             r = min(s, key=lambda r: abs(r[0] - t))

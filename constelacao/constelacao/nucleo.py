@@ -11,6 +11,8 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .lingua import lingua, tr
+
 SYS, PROC = Path("/sys"), Path("/proc")
 PERFIS = [("power-saver", "Economia"), ("balanced", "Equilíbrio"), ("performance", "Desempenho")]
 
@@ -40,7 +42,10 @@ def rodar(*cmd, limite=8) -> str:
 
 
 def num(v, casas=1) -> str:
-    return "—" if v is None else f"{v:,.{casas}f}".replace(",", "\0").replace(".", ",").replace("\0", ".")
+    if v is None:
+        return "—"
+    t = f"{v:,.{casas}f}"
+    return t if lingua() == "en" else t.replace(",", "\0").replace(".", ",").replace("\0", ".")
 
 
 def bytes_txt(b) -> str:
@@ -493,9 +498,10 @@ def bateria_detalhes() -> list:
 
 
 def relatorio(secoes) -> str:
-    t = [f"Constelação — {aparelho()}", time.strftime("Relatório de %d/%m/%Y, %H:%M"), ""]
+    t = [f"Constelação — {aparelho()}", tr(time.strftime("Relatório de %d/%m/%Y, %H:%M")), ""]
     for nome, linhas in secoes:
-        t += [nome, "-" * len(nome)] + [f"{a:<22} {b}" for a, b in linhas] + [""]
+        nome = tr(nome)
+        t += [nome, "-" * len(nome)] + [f"{tr(a):<22} {tr(b)}" for a, b in linhas] + [""]
     return "\n".join(t)
 
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 import math
 from functools import lru_cache
 
+from .lingua import tr
+
 import cairo
 import gi
 
@@ -32,7 +34,7 @@ def texto(c, x, y, t, tam, h=TEXTO, alinhar="e", peso=400, a=1.0, largura=None):
     f.set_absolute_size(tam * Pango.SCALE)
     f.set_weight(Pango.Weight(peso))
     l.set_font_description(f)
-    l.set_text(str(t), -1)
+    l.set_text(tr(str(t)), -1)
     if largura:
         l.set_width(int(largura * Pango.SCALE))
         l.set_ellipsize(Pango.EllipsizeMode.END)

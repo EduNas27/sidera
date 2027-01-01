@@ -9,6 +9,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from .lingua import tr
 from .nucleo import Medida, rodar
 
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "sidera/constelacao.json"
@@ -128,10 +129,10 @@ def janela(periodo: str, volta: int = 0) -> tuple[float, float]:
 
 def periodo_titulo(periodo, a, b) -> str:
     x, y = time.localtime(a), time.localtime(b - 1)
-    dia = lambda t: f"{t.tm_mday} de {MESES[t.tm_mon - 1]}"  # noqa: E731
+    dia = lambda t: tr(f"{t.tm_mday} de {MESES[t.tm_mon - 1]}")  # noqa: E731
     if periodo == "hora":
         return f"Das {time.strftime('%Hh%M', x)} às {time.strftime('%Hh%M', y)}"
-    return f"{DIAS[x.tm_wday]}, {dia(x)}" if periodo == "dia" else f"{dia(x)} a {dia(y)}"
+    return f"{tr(DIAS[x.tm_wday])}, {dia(x)}" if periodo == "dia" else f"{dia(x)} {tr('a', 'datas')} {dia(y)}"
 
 
 class Vigia:
@@ -160,13 +161,13 @@ class Vigia:
 
 
 def aviso_txt(tipo, valor, programa) -> str:
-    com = f", com o {programa}" if programa else ""
-    return {"calor": f"{valor:.0f} °C{com}", "mem": f"Memória em {valor:.0f}%{com}", "bat": f"Bateria em {valor:.0f}%"}[tipo]
+    com = tr(f", com o {programa}") if programa else ""
+    return {"calor": f"{valor:.0f} °C{com}", "mem": tr(f"Memória em {valor:.0f}%") + com, "bat": tr(f"Bateria em {valor:.0f}%")}[tipo]
 
 
 def notificar(titulo: str, texto: str, urgente=False):
     if shutil.which("notify-send"):
-        subprocess.Popen(["notify-send", "-a", "Constelação", "-i", "local.sidera.Constelacao", "-u", "critical" if urgente else "normal", titulo, texto],
+        subprocess.Popen(["notify-send", "-a", "Constelação", "-i", "local.sidera.Constelacao", "-u", "critical" if urgente else "normal", tr(titulo), tr(texto)],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

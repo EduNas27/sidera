@@ -5,6 +5,7 @@
   constelacao terminal [tela]                        abre no terminal
   constelacao relatorio                              escreve o relatório de hardware
   constelacao registrar                              o serviço que anota com a janela fechada
+  constelacao idioma [pt|en|es|auto]                 língua dos programas do Sidera; sem nada, mostra as que há
   constelacao registro [ligar|desligar]              liga ou desliga esse serviço; sem nada, diz como está
 """
 import os
@@ -28,13 +29,20 @@ def main(a):
         from constelacao.historico import registrar
         registrar()
     elif a and a[0] == "registro" and a[1:] in ([], ["ligar"], ["desligar"]):
-        from constelacao import historico
+        from constelacao import historico, lingua
         if not a[1:]:
             print("ligado" if historico.registro_ligado() else "desligado")
             return 0
         ok, msg = historico.registro_definir(a[1] == "ligar")
-        print(msg)
+        print(lingua.tr(msg))
         return 0 if ok else 1
+    elif a and a[0] == "idioma" and len(a) < 3:
+        from constelacao import lingua
+        if a[1:] and not lingua.definir(a[1]):
+            print("Línguas: " + ", ".join(c for c, _ in lingua.linguas()) + ", auto", file=sys.stderr)
+            return 1
+        for c, nome in [*lingua.linguas(), ("auto", "a do sistema")]:
+            print("*" if c == lingua.escolhida() else " ", c, nome)
     elif a and a[0] == "terminal":
         from constelacao.terminal import abrir
         return abrir(a[1] if len(a) > 1 and a[1] in TELAS else "geral")
