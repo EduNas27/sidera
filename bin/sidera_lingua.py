@@ -30,6 +30,7 @@ PADRAO = "pt"
 
 _mapa: dict[str, str] = {}
 _moldes: list[tuple[re.Pattern, str]] = []
+_rotulos: dict[str, str] = {}            # nome do ajuste em minúsculas, como sai nos avisos
 _lingua: str | None = None
 
 
@@ -87,6 +88,7 @@ def usar(cod: str, extra: dict | None = None) -> None:
     _lingua = cod
     _mapa.clear()
     _moldes.clear()
+    _rotulos.clear()
     _achar.cache_clear()
     if cod != PADRAO:
         for k, v in {**_ler(AQUI, cod), **(extra or {}), **_ler(MINHAS, cod)}.items():
@@ -97,6 +99,9 @@ def usar(cod: str, extra: dict | None = None) -> None:
                 _moldes.append((re.compile(rx, re.S), v))
             else:
                 _mapa[k] = v
+                if len(k) < 80 and "\n" not in k and "§" not in k:
+                    _rotulos.setdefault(k.split(" (")[0].lower(), v.split(" (")[0].lower())
+                    _rotulos[k.lower()] = v.lower()
         _moldes.sort(key=lambda m: -len(m[0].pattern))
 
 
@@ -107,6 +112,45 @@ def _conhecido(s: str) -> str | None:
     if "&" in s and (cru := html.unescape(s)) != s and cru in _mapa:      # texto escapado para o Pango
         return html.escape(_mapa[cru], quote=False)
     return None
+
+
+def _rotulo(x: str) -> str | None:
+    """A tradução de um nome em minúsculas, também quando ele vem de um molde ("aba {0}")."""
+    if x in _rotulos:
+        return _rotulos[x]
+    for rx, v in _moldes:
+        if m := rx.fullmatch(x[:1].upper() + x[1:]):
+            pecas = [_valor(g) for g in m.groups()]
+            if None not in pecas:
+                return re.sub(r"\{(\d)\}", lambda k: pecas[int(k[1])] if int(k[1]) < len(pecas) else k[0], v).lower()
+    return None
+
+
+def _valor(x: str) -> str | None:
+    """Um valor dos avisos: conhecido, ou só número e unidade."""
+    return _rotulos.get(x, None if ", " in x or re.search(r"[^\W\d_]{3}", x) else x)
+
+
+def _ajuste(p: str) -> str | None:
+    """Um "nome valor" dos avisos, se as duas partes forem conhecidas."""
+    for m in reversed(list(re.finditer(" ", p))):
+        if (v := _valor(p[m.end():])) is not None and (r := _rotulo(p[:m.start()])) is not None:
+            return f"{r} {v}"
+    return None
+
+
+def _ajustes(s: str) -> str | None:
+    """A lista dos avisos ("espessura da borda 2, cantos ligado"), ou None se alguma parte não for conhecida."""
+    partes, saida, i = s.removesuffix(".").split(", "), [], 0
+    while i < len(partes):
+        for j in range(min(len(partes), i + 5), i, -1):                    # nomes e valores também têm vírgula
+            if (v := _ajuste(", ".join(partes[i:j]))) is not None:
+                saida.append(v)
+                i = j
+                break
+        else:
+            return None
+    return ", ".join(saida) + ("." if s.endswith(".") else "")
 
 
 @functools.lru_cache(maxsize=8192)
@@ -125,6 +169,11 @@ def _achar(s: str) -> str | None:
             return re.sub(r"\{(\d)\}", peca, v)
     if (m := re.match(r"[^\w\s<>&~/.\"'(\[{-]+\s+", s)) and (d := _achar(s[m.end():])) is not None:      # ✦ Título
         return m[0] + d
+    if (m := re.match(r"(.+?)\. (.+)", s, re.S)) and (r := _ajustes(m[1][:1].lower() + m[1][1:])) and (d := _achar(m[2])):
+        return f"{r[:1].upper()}{r[1:]}. {d}"                              # aviso com recado
+    for m in re.finditer(": ", s):
+        if (r := _ajustes(s[m.end():])) is not None:                       # aviso: "Janelas: espessura da borda 2"
+            return f"{_achar(s[:m.start()]) or s[:m.start()]}: {r}"
     for sep in (" · ", " • ", " → ", "   ", "\n"):
         if sep in s:
             partes = s.split(sep)

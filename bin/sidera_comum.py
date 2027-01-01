@@ -6423,7 +6423,7 @@ def busca_global(termo: str) -> list[dict]:
         return []
     r = []
     for g, ident, rot, palavras, texto in EXTRAS_BUSCA:
-        if all(p in simples(sl.outras_palavras(rot) + f" {palavras} " + sl.outras_palavras(texto)) for p in t.split()):
+        if all(p in simples(sl.outras_palavras(rot) + f" {sl.outras_palavras(palavras)} " + sl.outras_palavras(texto)) for p in t.split()):
             r.append({"grupo": g, "ident": ident, "rotulo": rot, "texto": texto})
     for g, d in AJUSTES.items():
         for it in d["itens"]:
@@ -6513,6 +6513,39 @@ def md_para_pango(txt: str) -> str:
     t = re.sub(r"`([^`]+)`", r"<tt>\1</tt>", t)
     t = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", lambda m: f'<a href="{html.escape(m.group(2))}">{m.group(1)}</a>', t)
     return t
+
+
+def _pango_para_md(txt: str) -> str:
+    """O caminho de volta do md_para_pango (os dicionários guardam os trechos dos guias nesse formato)."""
+    import html
+    t = re.sub(r"</?b>", "**", re.sub(r"</?tt>", "`", txt))
+    return html.unescape(re.sub(r'<a href="([^"]*)">(.*?)</a>', r"[\2](\1)", t))
+
+
+def guia_markdown(nome: str) -> str:
+    """O guia inteiro em markdown, na língua escolhida (TUI). Em português é o próprio arquivo."""
+    if sl.lingua() == "pt":
+        return guia_texto(nome)
+    blocos = guia_blocos(nome)
+    ancoras = {b["ancora"]: ancora_md(sl.tr(b["texto"])) for b in blocos if b["tipo"] == "titulo"}
+
+    def trecho(x: str) -> str:
+        return re.sub(r"\]\(#([^)]+)\)", lambda m: f"](#{ancoras.get(m.group(1), m.group(1))})",
+                      _pango_para_md(sl.tr(md_para_pango(x))))
+
+    partes = []
+    for b in blocos:
+        if b["tipo"] == "titulo":
+            partes.append("#" * b["nivel"] + " " + sl.tr(b["texto"]))
+        elif b["tipo"] == "tabela" and b["linhas"]:
+            linhas = ["| " + " | ".join(trecho(c) for c in l) + " |" for l in b["linhas"]]
+            linhas.insert(1, "|" + " --- |" * len(b["linhas"][0]))
+            partes.append("\n".join(linhas))
+        elif b["tipo"] == "lista":
+            partes.append("\n".join(f"{f'{n}.' if b['numerada'] else '-'} {trecho(x)}" for n, x in enumerate(b["itens"], 1)))
+        elif b["tipo"] == "paragrafo":
+            partes.append(trecho(b["texto"]))
+    return "\n\n".join(partes) + "\n"
 
 
 # ================================================================ sobre o sistema (20/12)

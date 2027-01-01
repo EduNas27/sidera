@@ -2645,20 +2645,21 @@ class Ajuda(Sub):
         with Horizontal(classes="botoes"):
             for nome, titulo in sc.GUIAS + [("opcoes", "O que cada opção faz")]:
                 yield Button(titulo, id=f"g-{nome}")
-        yield MarkdownViewer(sc.guia_texto("guia-rapido"), show_table_of_contents=True, id="guia")
+        yield MarkdownViewer(sc.guia_markdown("guia-rapido"), show_table_of_contents=True, id="guia")
 
     @staticmethod
     def opcoes_md() -> str:
-        partes = ["# O que cada opção faz"]
+        tr = sc.sl.tr
+        partes = ["# " + tr("O que cada opção faz")]
         for d in sc.AJUSTES.values():
-            partes.append(f"## {d['titulo']}\n\n{d['dica']}\n")
-            partes += [f"- **{rot}:** {sc.explicacao(ident)}" for ident, rot, *_ in d["itens"]]
+            partes.append(f"## {tr(d['titulo'])}\n\n{tr(d['dica'])}\n")
+            partes += [f"- **{tr(rot)}:** {tr(sc.explicacao(ident))}" for ident, rot, *_ in d["itens"]]
         return "\n".join(partes)
 
     @on(Button.Pressed)
     def trocar(self, ev: Button.Pressed):
         nome = (ev.button.id or "").removeprefix("g-")
-        md = self.opcoes_md() if nome == "opcoes" else sc.guia_texto(nome)
+        md = self.opcoes_md() if nome == "opcoes" else sc.guia_markdown(nome)
         self.query_one("#guia").document.update(md)
 
 

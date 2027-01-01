@@ -723,7 +723,7 @@ async def tui():
             await t.mudar()
             await p.pause()
             confere(f"tui livre: muda {chave}", abs(e.atual[chave] - espera) < 1, e.atual[chave])
-        confere("tui livre: avisa que está solta", "solta" in str(t.query_one("#status").render()), t.query_one("#status").render())
+        confere("tui livre: avisa que está solta", sc.sl.tr("A Vésper está solta: o corte de baixo do desenho aparece.") in str(t.query_one("#status").render()), t.query_one("#status").render())
         t.query_one("#pl-campo").value = "roupa"
         await p.pause()
         t.query_one("#pl-opcao").value = "sueter"
@@ -789,7 +789,7 @@ async def tui():
         confere("tui banner livre: grava", sc.BANNER.exists())
         t.query_one("#livre-h").value = "140"
         t.ok()
-        confere("tui banner livre: recusa fora da faixa", "0 a 100" in str(t.query_one("#status").render()))
+        confere("tui banner livre: recusa fora da faixa", sc.sl.tr("Posição livre: posições de 0 a 100% e largura de 8 a 100%.") in str(t.query_one("#status").render()))
         if pasta:
             a.save_screenshot(str(pasta / "tui-banner.svg"))
         a.pop_screen()

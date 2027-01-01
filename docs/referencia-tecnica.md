@@ -19,7 +19,7 @@ ainda não muda pela interface.
 
 ## Arquitetura
 
-| Camada | Papel |
+| Camada | O que faz |
 |---|---|
 | Umbriel | Compositor Wayland: janelas, áreas de trabalho, atalhos, animações, efeitos, canto quente. |
 | Noctalia | Shell: barra, Central de controle, notificações, widgets da área de trabalho, bloqueio, paletas. |
