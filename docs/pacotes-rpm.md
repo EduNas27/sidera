@@ -118,6 +118,8 @@ No mesmo dia, a 1.0.9 com o Constelação 0.2.0: instalação nova com os comand
 
 Em 01/01/2027, a 1.1.0 com o teste ampliado (as nove línguas): instalação nova e atualização a partir da 1.0.3 e da 1.0.9, com as configurações da conta antiga intactas, e o app aberto em russo numa tela de teste.
 
+No mesmo dia, a 1.2.0 em partes. Em contêiner: conta nova, atualização a partir da 1.1.0, passagem de uma pasta clonada, arquivos, licenças e remoção, com `provar.sh`. Em máquina virtual com disco cifrado e SELinux ativo: atualização de um Sidera 1.0.5 instalado pela ISO, entrada pela tela de login, tela de boot e idioma do login, sem mudar as escolhas da conta.
+
 ![Conta nova na sessão Sidera](prints/2026-12-25-rpm-conta-nova.webp)
 
 **Falta testar num PC de verdade:** entrar pela tela de login (inclusive se o cofre de senhas é criado sozinho), som, digital, bateria e o pacote `sidera-snapshots`.
