@@ -123,6 +123,6 @@ No mesmo dia, a 1.2.0 em partes. Em contêiner: conta nova, atualização a part
 
 ![Conta nova na sessão Sidera](prints/2026-12-25-rpm-conta-nova.webp)
 
-Ainda em 01/01/2027, a 1.3.0 com o serviço de atualizações: `provar.sh` sem falhas, e num contêiner com systemd, D-Bus e polkit de verdade, com pacotes reais do Fedora. Pacotes comuns entraram na hora; `mesa` e `wlroots` foram baixados e entraram ao reiniciar; só desligar não armou nada; uma conta comum, de fora, foi recusada.
+Ainda em 01/01/2027, a 1.3.0 com o serviço de atualizações: `provar.sh` sem falhas, e num contêiner com systemd, D-Bus e polkit de verdade, com pacotes reais do Fedora. Pacotes comuns entraram na hora; `mesa` e `wlroots` foram baixados e entraram ao reiniciar; só desligar não armou nada; uma conta comum, de fora, foi recusada. Na máquina virtual com disco cifrado e SELinux ativo, a partir do Sidera 1.0.5 da ISO: instalação sem senha por quem está na frente do PC, recusa de fora dele, e `mesa` e `wlroots` entrando ao reiniciar, com a tela de boot da Vésper.
 
 **Falta testar num PC de verdade:** entrar pela tela de login (inclusive se o cofre de senhas é criado sozinho), som, digital, bateria e o pacote `sidera-snapshots`.
