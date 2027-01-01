@@ -34,6 +34,8 @@ sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/t
 sudo dnf install ./sidera-1.0.9-*.rpm ./sidera-papeis-*.rpm ./sidera-arte-vesper-*.rpm ./constelacao-*.rpm
 ```
 
+O [Constelação 0.3.0](https://github.com/EduNas27/sidera/releases/tag/constelacao-v0.3.0), em nove línguas, tem um Release só dele: baixe o arquivo e rode `sudo dnf install ./constelacao-0.3.0-*.rpm`. Os pacotes do Sidera 1.0.9 ainda são só em português.
+
 Para atualizar, baixe o Release novo e rode o último comando de novo: as suas configurações não mudam. Se você usa o `sidera-firefox` ou o `sidera-snapshots`, inclua o arquivo deles no mesmo comando: todos os `sidera-*` precisam ser da mesma versão, senão o `dnf` recusa.
 
 Saia da sessão e escolha **Sidera** na tela de login. A conta é configurada na primeira entrada; o que existia vai para `~/backup-sidera-<data>`. Para preparar antes de sair: `sidera-preparar`.

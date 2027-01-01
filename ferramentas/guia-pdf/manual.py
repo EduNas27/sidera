@@ -487,7 +487,7 @@ git clone https://github.com/EduNas27/sidera.git ~/sidera
 ### Sidera Música
 | Item | Valor |
 |---|---|
-| Pacote | `sidera-musica` 1.3.2 (RPM), com o app e a versão de terminal 1.2.0 |
+| Pacote | `sidera-musica` 1.4.0 (RPM), com o app e a versão de terminal 1.3.0 |
 | Abrir | Launcher → Sidera Música · no terminal, `sidera-musica-tui` ou `sm` |
 | Dependências | O `dnf` instala junto; o script acrescenta fontes de símbolos, `gvfs-smb`, `libsecret` e `playerctl` |
 | Origem e manual | Releases e pasta `docs/` de github.com/EduNas27/sidera-music (público) |

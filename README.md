@@ -201,6 +201,8 @@ sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/t
 sudo dnf install ./sidera-1.0.9-*.rpm ./sidera-papeis-*.rpm ./sidera-arte-vesper-*.rpm ./constelacao-*.rpm
 ```
 
+O [Constelação 0.3.0](https://github.com/EduNas27/sidera/releases/tag/constelacao-v0.3.0), em nove línguas, tem um Release só dele: baixe o arquivo e rode `sudo dnf install ./constelacao-0.3.0-*.rpm`. Os pacotes do Sidera 1.0.9 ainda são só em português.
+
 Depois, escolha **Sidera** na tela de login. O que cada pacote traz, como
 atualizar e como gerar os seus: [O Sidera em pacotes](docs/pacotes-rpm.md).
 
@@ -437,6 +439,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 01/01/2027 | Constelação 0.3.0 em RPM e Sidera Música 1.4.0 no `instalar-sidera.sh` (com a versão de terminal 1.3.0), os dois em nove línguas | [Constelação](https://github.com/EduNas27/sidera/releases/tag/constelacao-v0.3.0); [Sidera Música](https://github.com/EduNas27/sidera-music/releases/tag/v1.4.0) | `sudo dnf downgrade` com o RPM anterior | — | — |
 | 31/12/2026 | Mais línguas: francês, alemão, italiano, chinês simplificado, japonês e russo, em todos os programas. Os textos desenhados na tela da digital também passam a ser traduzidos | App → Sistema → Idioma; TUI → Idioma dos programas do Sidera | Escolher Português | — | — |
 | 31/12/2026 | Outras línguas: o resto dos textos do sistema em inglês e espanhol, com os três guias da Ajuda inteiros (no app e na TUI) e os avisos de cada ajuste. | App → Sistema → Idioma; TUI → Idioma dos programas do Sidera | Escolher Português | 057d6d5 | — |
 | 31/12/2026 | Outras línguas: módulo `sidera_lingua.py` com inglês e espanhol no app, na TUI, na Ajuda e no Constelação. O que não tiver tradução aparece em português. Língua nova: `ferramentas/idiomas.py nova fr Français` | App → Sistema → Idioma; TUI → Idioma dos programas do Sidera | Escolher Português | 1ab373c | — |
