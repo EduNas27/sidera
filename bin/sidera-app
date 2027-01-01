@@ -168,7 +168,7 @@ def texto_do_valor(item: tuple, v) -> str:
         return dict(lo).get(v, str(v))
     if tipo == "bool":
         return "ligado" if v else "desligado"
-    return f"{v * 100:.0f}%" if tipo == "pct" else f"{v:g}".replace(".", ",")
+    return f"{v * 100:.0f}%" if tipo == "pct" else sc.sl.decimal(f"{v:g}")
 
 
 def botao(texto: str, ao_clicar, *classes: str) -> Gtk.Button:

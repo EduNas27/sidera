@@ -198,7 +198,7 @@ def guardado() -> dict | None:
 
 
 def tamanho(b: float) -> str:
-    return f"{b / 1e9:.1f} GB".replace(".", ",") if b >= 1e9 else f"{b / 1e6:.0f} MB" if b >= 1e6 else f"{max(1, b / 1e3):.0f} KB"
+    return sc.sl.decimal(f"{b / 1e9:.1f} GB") if b >= 1e9 else f"{b / 1e6:.0f} MB" if b >= 1e6 else f"{max(1, b / 1e3):.0f} KB"
 
 
 def _s(n: int, um: str, muitos: str) -> str:

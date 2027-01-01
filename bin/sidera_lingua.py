@@ -82,6 +82,11 @@ def lingua() -> str:
     return _lingua
 
 
+def decimal(s: str) -> str:
+    """Número pronto com ponto: troca por vírgula, menos nas línguas que escrevem com ponto."""
+    return s if lingua() in ("en", "zh", "ja", "ko") else s.replace(".", ",")
+
+
 def usar(cod: str, extra: dict | None = None) -> None:
     """Carrega uma língua neste programa (sem gravar a escolha). `extra`: dicionário do próprio programa."""
     global _lingua

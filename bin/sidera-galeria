@@ -30,8 +30,10 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gly, GlyGtk4, GnomeDesktop, GObje
 try:                                                    # a Galeria também é instalada sozinha
     import sidera_lingua
     sidera_lingua.ligar_gtk()
+    decimal = sidera_lingua.decimal
 except ImportError:
-    pass
+    def decimal(s):
+        return s.replace(".", ",")
 
 APP_ID = "local.sidera.Galeria"
 CONF = Path(GLib.get_user_config_dir()) / "sidera" / "galeria.json"
@@ -1753,7 +1755,7 @@ class Editor(Adw.NavigationPage):
             grupo("Luz e cor", deslizar("brilho", "Brilho", -.5, .5, 0), deslizar("contraste", "Contraste", .4, 1.8, 1),
                   deslizar("saturacao", "Cor", 0, 2, 1))
         if tipo in (VIDEO, AUDIO, GIF):
-            grupo("Velocidade", escolha("velocidade", "Velocidade", [(f"{v:g}×".replace(".", ","), v) for v in
+            grupo("Velocidade", escolha("velocidade", "Velocidade", [(decimal(f"{v:g}×"), v) for v in
                                                                       (1.0, .25, .5, .75, 1.25, 1.5, 2.0, 3.0, 4.0)]))
         if som:
             grupo("Som", *([chave("mudo", "Tirar o som")] if tipo == VIDEO else []), deslizar("volume", "Volume", 0, 3, 1),

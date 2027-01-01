@@ -437,7 +437,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
-| 31/12/2026 | Mais línguas: francês, alemão e italiano, em todos os programas. Os textos desenhados na tela da digital também passam a ser traduzidos | App → Sistema → Idioma; TUI → Idioma dos programas do Sidera | Escolher Português | — | — |
+| 31/12/2026 | Mais línguas: francês, alemão, italiano e chinês simplificado, em todos os programas. Os textos desenhados na tela da digital também passam a ser traduzidos | App → Sistema → Idioma; TUI → Idioma dos programas do Sidera | Escolher Português | — | — |
 | 31/12/2026 | Outras línguas: o resto dos textos do sistema em inglês e espanhol, com os três guias da Ajuda inteiros (no app e na TUI) e os avisos de cada ajuste. | App → Sistema → Idioma; TUI → Idioma dos programas do Sidera | Escolher Português | 057d6d5 | — |
 | 31/12/2026 | Outras línguas: módulo `sidera_lingua.py` com inglês e espanhol no app, na TUI, na Ajuda e no Constelação. O que não tiver tradução aparece em português. Língua nova: `ferramentas/idiomas.py nova fr Français` | App → Sistema → Idioma; TUI → Idioma dos programas do Sidera | Escolher Português | 1ab373c | — |
 | 28/12/2026 | Demonstração do Sidera no navegador, no site: boot, login, área de trabalho, app Sidera, Música, Arquivos, Terminal e Constelação, com tour da Vésper. Publicada desativada | Painel do site → Demonstração | Painel do site → Demonstração → Desativar | — | — |

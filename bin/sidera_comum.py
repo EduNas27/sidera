@@ -6588,7 +6588,7 @@ def _ler(p: Path | str, padrao: str = "") -> str:
 
 def _gb(bytes_: float, casas: int = 0) -> str:
     v = bytes_ / 1024 ** 3
-    return f"{v:.{casas}f} GB".replace(".", ",") if casas else f"{round(v)} GB"
+    return sl.decimal(f"{v:.{casas}f} GB") if casas else f"{round(v)} GB"
 
 
 def _tamanho_disco(b: int) -> str:
@@ -6632,7 +6632,7 @@ def _cpu() -> dict:
     modelo = re.sub(r"^(AMD|Intel)\s+", "", limpo)
     return {"nome": modelo or nome or "?", "fabricante": fab, "vaga": "cpu", "completo": limpo or nome,
             "nucleos": f"{len(nucleos) or threads} núcleos · {threads} threads",
-            "freq": f"até {int(mhz) / 1e6:.1f} GHz".replace(".", ",") if mhz.isdigit() else "?",
+            "freq": sl.decimal(f"até {int(mhz) / 1e6:.1f} GHz") if mhz.isdigit() else "?",
             "selo": (fab, familia.upper() if familia.startswith("r") else familia, det or "CPU")}
 
 
