@@ -255,7 +255,7 @@ def _firmware() -> list[dict]:
 
 def versao_atual() -> int:
     m = re.search(r'^VERSION_ID="?(\d+)', sc._ler("/etc/os-release"), re.M)
-    return int(m[1]) if m and re.search(r"^ID=\"?fedora", sc._ler("/etc/os-release"), re.M) else 0
+    return int(m[1]) if m and re.search(r"^ID=\"?(fedora|sidera)\b", sc._ler("/etc/os-release"), re.M) else 0
 
 
 def suporte() -> str:
@@ -501,13 +501,15 @@ def assinatura(d: dict) -> str:
     return hashlib.sha256("|".join(sorted(t) + [str(len(d["baixadas"]))]).encode()).hexdigest()[:16]
 
 
+def _do_aviso(d: dict, k: str) -> list[dict]:
+    """O que esta linha tem para avisar. Na automática, só o que puxa algo de outra linha e espera o ok da pessoa."""
+    c = d["conf"][k.upper()]
+    return d["novas"][k] if c == "avisar" else [i for i in d["novas"][k] if i.get("nome") in d.get("espera_ok", [])] if c == "automatica" and k in DO_SERVICO else []
+
+
 def a_mostrar(d: dict) -> list[str]:
     """As linhas que pedem um aviso: as marcadas Avisar com novidade, e as automáticas que precisam de um ok."""
-    c = d["conf"]
-    r = [k for k in LINHAS if c[k.upper()] == "avisar" and d["novas"][k]]
-    if c["SEGURANCA"] == "automatica" and d.get("espera_ok"):
-        r.insert(0, "seguranca")
-    return r
+    return [k for k in LINHAS if _do_aviso(d, k)]
 
 
 def pode_mostrar(d: dict, agora: str = "") -> bool:
@@ -529,17 +531,18 @@ def frases_aviso(d: dict) -> list[tuple[str, str]]:
     """[(linha, texto)] do pop-up, como na tela: "Sistema: 12 pacotes, pede reinício"."""
     r = []
     for k in sorted(a_mostrar(d), key=("seguranca", "sidera", "noctalia", "sistema", "apps").index):
-        itens = d["novas"][k]
+        itens = _do_aviso(d, k)
         n = len(itens)
-        if k == "sidera":
+        if k == "seguranca" and d["conf"]["SEGURANCA"] == "automatica":
+            fala = f"Segurança: {n} correções precisam do seu ok" if n > 1 else "Segurança: 1 correção precisa do seu ok"
+        elif d["conf"][k.upper()] == "automatica":
+            fala = f"{LINHAS[k][0]}: {n} pacotes precisam do seu ok" if n > 1 else f"{LINHAS[k][0]}: 1 pacote precisa do seu ok"
+        elif k == "sidera":
             fala = f"Sidera: {n} novidades" if n > 1 else "Sidera: 1 novidade"
         elif k == "noctalia":
             fala = "Noctalia: versão nova já testada"
         elif k == "apps":
             fala = f"Aplicativos: {n} novos" if n > 1 else f"Aplicativos: {itens[0]['nome']}"
-        elif k == "seguranca" and d["conf"]["SEGURANCA"] == "automatica":
-            n = len(d["espera_ok"])
-            fala = f"Segurança: {n} correções precisam do seu ok" if n > 1 else "Segurança: 1 correção precisa do seu ok"
         else:
             nome = LINHAS[k][0]
             fala = (f"{nome}: {n} pacotes" if n > 1 else f"{nome}: 1 pacote") + (", pede reinício" if any(i["critico"] for i in itens) else "")
@@ -553,8 +556,8 @@ def titulo_aviso(d: dict) -> tuple[str, str]:
     linhas = a_mostrar(d)
     if not linhas:
         return "Falta reiniciar", "As atualizações já foram baixadas."
-    n = sum(len(d["novas"][k]) for k in linhas)
-    b = sum(i.get("tamanho", 0) for k in linhas for i in d["novas"][k])
+    n = sum(len(_do_aviso(d, k)) for k in linhas)
+    b = sum(i.get("tamanho", 0) for k in linhas for i in _do_aviso(d, k))
     return "Tem novidade no Sidera", (f"{n} atualizações" if n > 1 else "1 atualização") + (f", {tamanho(b)}" if b else "")
 
 

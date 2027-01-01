@@ -149,8 +149,6 @@ class Aviso(Gtk.ApplicationWindow):
     def instalar(self, confirmadas: tuple = ()):
         self.dizer("Preparando…", "Vendo o que precisa ser trocado.")
         servico = [k for k in self.linhas if k in sa.DO_SERVICO]
-        if "espera_ok" in self.d and self.d["espera_ok"] and "seguranca" not in servico:
-            servico.append("seguranca")
 
         def fazer():
             r = {"comecou": True}

@@ -4076,5 +4076,7 @@
 "Atual: Órbita, com a Vésper": "Current: Orbit, with Vésper",
 "Atual: Órbita": "Current: Orbit",
 "não achei as configurações do Noctalia": "could not find the Noctalia settings",
-"A sua conta": "Your account"
+"A sua conta": "Your account",
+"{0}: {1} pacotes precisam do seu ok": "{0}: {1} packages need your ok",
+"{0}: 1 pacote precisa do seu ok": "{0}: 1 package needs your ok"
 }

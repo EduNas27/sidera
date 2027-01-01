@@ -2,6 +2,11 @@
 
 Frases curtas, para quem usa: aparecem em "Ver detalhes". Uma versão por bloco, a mais nova em cima.
 
+## 1.5.1 (2027-01-01)
+- O aviso aparece também quando uma linha Automática precisa do seu ok. Antes, só Segurança avisava.
+- Se uma instalação falhar, o que já estava baixado para entrar ao reiniciar não se perde.
+- No Sidera instalado pela ISO, a tela de Atualizações mostra a versão certa do sistema.
+
 ## 1.5.0 (2027-01-01)
 - Mascote: escolha se a Vésper aparece em todo lugar, só a estrela ou lugar por lugar. Nada muda até você escolher.
 - Boot, desligar, atualizar e login também têm a versão com a estrela.

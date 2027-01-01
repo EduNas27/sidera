@@ -136,4 +136,6 @@ A 1.4.0: conta nova, atualização a partir da 1.1.1 e remoção em contêiner, 
 
 A 1.5.0: conta nova, atualização, clone e remoção em contêiner. Com o dracut e o kernel do Fedora: troca do boot para a estrela e de volta, com o módulo da senha do disco presente nos dois, e uma falha do dracut que deixou o boot, o tema e a escolha como estavam. **Ligar um PC com o tema da estrela ainda não foi testado.**
 
+A 1.5.1: o serviço de atualizações de ponta a ponta num contêiner com systemd, da 1.4.0 até a nova, com a instalação ao reiniciar (`testes/etapa8.sh`, no `sidera-repo`), e os apps abrindo com as pastas pessoais renomeadas (`ferramentas/pacotes/testar-pastas.sh`).
+
 **Falta testar num PC de verdade:** entrar pela tela de login (inclusive se o cofre de senhas é criado sozinho), som, digital, bateria e o pacote `sidera-snapshots`.

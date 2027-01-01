@@ -66,7 +66,7 @@ def curto(p: Path) -> str:
 
 _INST = _instalacao()
 REPO = Path(_INST["REPO"]) if _INST.get("REPO") else next(
-    (p for p in (HOME / "Projetos/sidera-dotfiles", HOME / "sidera", HOME / "sidera-dotfiles") if (p / ".git").exists()), HOME / "sidera")
+    (p for p in (HOME / "sidera", HOME / "sidera-dotfiles") if (p / ".git").exists()), HOME / "sidera")
 # De onde vêm o código, os guias e as páginas. No repositório clonado é o próprio REPO; instalado por RPM é
 # /usr/share/sidera (só leitura) e o REPO vira o histórico das configurações desta pessoa.
 PROGRAMAS = Path(__file__).resolve().parent             # bin/ do repositório ou, no RPM, /usr/libexec/sidera

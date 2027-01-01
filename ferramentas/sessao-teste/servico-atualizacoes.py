@@ -102,7 +102,7 @@ try:
     sa.instalar(["sidera"], ["noctalia"])
     esperar()
     x = pedidos()
-    ok("instalar outra coisa refaz o que esperava reiniciar", ["offline clean" in x[0], "sidera-" in x[1], "--offline kernel-" in x[2]] == [True] * 3, x)
+    ok("instalar outra coisa refaz o que esperava reiniciar", ["sidera-" in x[0], "offline clean" in x[1], "--offline kernel-" in x[2]] == [True] * 3, x)
     arq("vencido", "")
     sa.servico("Automatico")
     esperar()

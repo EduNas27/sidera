@@ -598,9 +598,9 @@ class Servico:
     def _instalar(self, p: dict) -> None:
         opcoes = ["-y", "--setopt=cacheonly=metadata"] + ([] if config()["ponto"] else ["--disable-plugin=actions"])
         if p["agora"]:
-            if preparado():                                     # o que estava pronto foi calculado sobre o sistema de antes: é refeito abaixo
-                self._dnf(["-y", "offline", "clean"], "", 0, 0)
             self._dnf([*opcoes, "upgrade", *p["agora"]], "instalando", 0.0, 0.5 if p["depois"] else 1.0)
+            if preparado():                                     # foi calculado sobre o sistema de antes: é refeito abaixo. Se o de cima falhar, ele continua valendo
+                self._dnf(["-y", "offline", "clean"], "", 0, 0)
         if p["depois"]:
             self._dnf([*opcoes, "upgrade", "--offline", *p["depois"]], "baixando", 0.5 if p["agora"] else 0.0, 1.0)
             if not preparado():
