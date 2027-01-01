@@ -9,11 +9,11 @@ Gera a ISO do **Sidera 45 Andrômeda** escolhendo e editando o que vai nela, tes
 2. Em **Editar** (opcional), mude o nome da edição, o papel de parede, o teclado e o fuso, inclua arquivos seus e comandos que rodam no fim. As escolhas podem ser guardadas como **receitas**, para ter mais de uma ISO.
 3. Em **Nuvem** (opcional), adicione um destino e escolha o que acontece quando a ISO fica pronta: **deixar só neste PC** ou **enviar**.
 4. Clique em **Gerar ISO**. Leva uns 20 minutos, sem senha, e continua se você fechar a janela. Os pacotes do Sidera, da Constelação e da Sidera Música são refeitos com a versão atual.
-5. Em **ISOs prontas**, teste na máquina virtual, envie, grave num pendrive (pelo Fedora Media Writer), veja o que mudou ou mande para a lixeira.
+5. Em **ISOs prontas**, teste na máquina virtual deste PC ou, abrindo a geração, em **Testar em outro PC** ([guia](docs/testar-em-outro-pc.md)), envie, grave num pendrive (pelo Fedora Media Writer), veja o que mudou ou mande para a lixeira.
 
 Só entra na ISO o que já tem commit no Sidera. Se uma geração falhar ou for cancelada, a ISO anterior continua no lugar.
 
-No terminal: `sidera-iso pecas`, `ligar`, `desligar`, `mais`, `menos`, `conferir`, `gerar [--rapida]`, `lista`, `mudou`, `testar`, `apagar`, `editar`, `receita`, `destinos`, `conectar`, `depois`, `enviar`, `envio`, `link`. `sidera-iso ajuda` explica cada um.
+No terminal: `sidera-iso pecas`, `ligar`, `desligar`, `mais`, `menos`, `conferir`, `gerar [--rapida]`, `lista`, `mudou`, `testar`, `outro-pc`, `apagar`, `editar`, `receita`, `destinos`, `conectar`, `depois`, `enviar`, `envio`, `link`. `sidera-iso ajuda` explica cada um.
 
 **Compactação:** *Menor* é a de sempre; *Rápida* termina antes e gera um arquivo maior, boa para testar.
 
@@ -22,7 +22,7 @@ O Sidera é um Fedora Remix. As [regras de marca do Fedora](https://docs.fedorap
 
 1. Nenhum `fedora-logos`, `fedora-release` ou `fedora-release-notes` na lista de pacotes (`testes/instalado.sh` confere).
 2. O aviso de Fedora Remix, com o link do Fedora oficial, perto do download.
-3. O código-fonte de cada pacote publicado junto: `ferramentas/fontes.py saida/<nome>.fontes.txt`, depois `--conferir` e, para o que não tem link, `--baixar`. ISOs antigas não têm esse arquivo: gere de novo.
+3. O código-fonte de cada pacote publicado junto: `ferramentas/fontes.py saida/<nome>.fontes.txt`, depois `--conferir` e, para o que não tem link, `--baixar PASTA --sem-link`. ISOs antigas não têm esse arquivo: gere de novo.
 4. Nada do RPM Fusion nem driver proprietário na imagem.
 
 ## Nuvem
