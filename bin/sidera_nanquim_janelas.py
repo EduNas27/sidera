@@ -12,8 +12,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
-gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gdk, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 from gi.repository import Gtk4LayerShell as LS  # noqa: E402
 
 import sidera_comum as sc  # noqa: E402
@@ -22,27 +21,7 @@ import sidera_nanquim_arte as arte  # noqa: E402
 import sidera_nanquim_papeis as sp  # noqa: E402
 
 tr = sc.sl.tr
-PESOS = {400: Pango.Weight.NORMAL, 500: Pango.Weight.MEDIUM, 600: Pango.Weight.SEMIBOLD, 700: Pango.Weight.BOLD}
-
-
-def texto(cr, s: str, x: float, y: float, tam: float, peso: int, cor: str, onde: str = "e", largura: float = 0, a: float = 1) -> float:
-    """Escreve com a linha de base em y; onde = e(squerda), c(entro), d(ireita). Devolve a largura. Comprido demais: termina em …"""
-    lay = PangoCairo.create_layout(cr)
-    f = Pango.FontDescription()
-    f.set_family("Outfit")
-    f.set_absolute_size(tam * Pango.SCALE)
-    f.set_weight(PESOS[peso])
-    lay.set_font_description(f)
-    lay.set_text(s, -1)
-    lay.set_single_paragraph_mode(True)
-    if largura and lay.get_pixel_size()[0] > largura:
-        lay.set_width(int(largura * Pango.SCALE))
-        lay.set_ellipsize(Pango.EllipsizeMode.END)
-    w = lay.get_pixel_size()[0]
-    arte.cor(cr, cor, a)
-    cr.move_to(x - (w / 2 if onde == "c" else w if onde == "d" else 0), y - lay.get_baseline() / Pango.SCALE)
-    PangoCairo.show_layout(cr, lay)
-    return w
+texto = arte.texto
 
 
 def quadro(cr, x, y, w, h, fundo: str | None, borda: str | None = None, e: float = 3, raio: float = 0) -> None:

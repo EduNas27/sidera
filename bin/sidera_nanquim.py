@@ -38,7 +38,8 @@ PALETA = "Sidera Nanquim"
 DOURADO = "#FFDF8A"
 
 OPCOES = {"versao": "pb", "destaque": "dourado", "reticula": "forte", "cantos": "retos", "barra": "inclinada", "contorno": False,
-          "usar_barra": True, "usar_musica": True, "usar_papeis": True, "usar_bloqueio": True}
+          "usar_barra": True, "usar_musica": True, "usar_papeis": True, "usar_bloqueio": True,
+          "bl_clima": True, "bl_sistema": True, "bl_avisos": True, "bl_musica": True, "bl_oculto": True}
 VALORES = {"versao": [("pb", "Preto e branco"), ("cor", "Colorida")], "destaque": [("dourado", "Dourado"), ("paleta", "Cor da paleta")],
            "reticula": [("nao", "Desligada"), ("suave", "Suave"), ("forte", "Forte")],
            "cantos": [("retos", "Retos"), ("leves", "Levemente arredondados")],
@@ -348,6 +349,9 @@ def alvo(op: dict, doc: dict) -> dict:
         r |= _barra(op, doc)
     if op["usar_papeis"]:
         r |= _papeis(op, doc)
+    if op["usar_bloqueio"]:
+        import sidera_nanquim_bloqueio
+        r |= sidera_nanquim_bloqueio.alvo(op, doc)
     return r
 
 
@@ -359,8 +363,8 @@ def _devolver(doc: dict, d: dict) -> dict:
     guardado = {_cam(k): v for k, v in d.get("guardado", {}).items()}
     for c, v in posto.items():
         agora = _pegar(doc, c)
-        if agora is AUSENTE or _igual(agora, v):
-            continue
+        if agora is AUSENTE or _igual(agora, v) or c[0] == "hooks" or c[-1] in ("nq_sistema", "nq_avisos", "nq_disco"):
+            continue                                        # os quadros vivos do bloqueio trocam de figura sozinhos
         if c[0] == "theme":                                 # trocou a paleta com o Preto e branco ligado: vale para o Sidera e a Colorida
             for t in (("theme", "source"), ("theme", "custom_palette")):
                 x = _pegar(doc, t)
@@ -507,6 +511,11 @@ def usar(qual: str) -> sc.Resultado:
         if qual == estilo():
             return True, f"{ESTILOS[qual][0]} já está em uso."
         r = _aplicar(opcoes(), qual == "nanquim")
+    if r[0] and qual == "sidera":                           # a presença da Vésper mudou enquanto o Nanquim estava em uso
+        import sidera_mascote as sm
+        b, f = sc.bloqueio_conf(), sc.bloqueio_atual()
+        if b["estilo"] == "constelacao" and f and f.name in {Path(x).name for x in sm.FUNDO.values()} and f.name != Path(sm.FUNDO[b["vesper"]]).name:
+            sc.bloqueio_estilo({"vesper": b["vesper"]})
     if r[0] and ativo("papeis"):                            # miniaturas do seletor prontas antes de abrir
         prog = Path(__file__).resolve().parent / "sidera-nanquim"
         if prog.exists():

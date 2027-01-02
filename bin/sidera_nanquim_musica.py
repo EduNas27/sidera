@@ -1,25 +1,21 @@
 """sidera_nanquim_musica — a janela de música do Nanquim: o que toca em qualquer player (MPRIS) e o equalizador do sistema."""
 from __future__ import annotations
 
-import hashlib
 import math
 import threading
 import time
-import urllib.request
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 import cairo
 from gi.repository import Gio, GLib
 
-import sidera_comum as sc
 import sidera_nanquim as sn
 import sidera_nanquim_arte as arte
 import sidera_som as ss
 from sidera_nanquim_janelas import Janela, quadro, texto, tr
 
 MP = "org.mpris.MediaPlayer2"
-CAPAS = sc.CACHE / "capas"
 
 
 class Player:
@@ -114,32 +110,6 @@ class Player:
             self.mudou()
 
 
-def capa(url: str):
-    """A capa do álbum em 256 px, guardada em cache; None se não houver."""
-    from PIL import Image, ImageOps
-    if not url:
-        return None
-    dst = CAPAS / (hashlib.sha1(url.encode()).hexdigest()[:16] + ".png")
-    u = urlparse(url)
-    if u.scheme == "file":
-        p = Path(unquote(u.path))
-        with Image.open(p) as im:                           # arquivos locais costumam ser temporários e reaproveitados: lê sempre
-            return arte.superficie(ImageOps.fit(im.convert("RGB"), (256, 256)))
-    if not dst.exists():
-        if u.scheme not in ("http", "https"):
-            return None
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=6) as r:
-            dados = r.read(6_000_000)
-        CAPAS.mkdir(parents=True, exist_ok=True)
-        import io
-        with Image.open(io.BytesIO(dados)) as im:
-            ImageOps.fit(im.convert("RGB"), (256, 256)).save(dst)
-        for velha in sorted(CAPAS.glob("*.png"), key=lambda x: x.stat().st_mtime)[:-60]:
-            velha.unlink(missing_ok=True)
-    with Image.open(dst) as im:
-        return arte.superficie(im)
-
-
 def minutos(s: float) -> str:
     s = max(0, int(s))
     return f"{s // 3600}:{s // 60 % 60:02}:{s % 60:02}" if s >= 3600 else f"{s // 60}:{s % 60:02}"
@@ -167,7 +137,7 @@ class Musica(Janela):
 
     def _capa(self, url):
         try:
-            s = capa(url)
+            s = arte.capa(url)
         except Exception:                                   # noqa: BLE001  sem internet ou imagem estranha: fica a estrela
             s = None
         GLib.idle_add(lambda: self.url == url and (setattr(self, "capa", s), self.area.queue_draw()) and False)
@@ -274,53 +244,9 @@ class Musica(Janela):
         arte.pontinhos(cr, X + 530, Y + 4, 300, 260, 10, (1, 0), (0, .9), c["sobre_bloco"], self.op["reticula"], .55)
         cr.restore()
         quadro(cr, X, Y, 830, 800, None, c["bloco"], 4, self.raio)
-        self.disco(cr, 253, Y + 179)
+        arte.vinil(cr, 253, Y + 179, 145, c, self.angulo, self.capa)
         self.faixa_de_cima(cr, Y)
         self.equalizador(cr, Y)
-
-    def disco(self, cr, x, y):
-        c, r = self.c, 145
-        for raio, k in ((r, "texto"), (r - 6, "fundo")):
-            arte.cor(cr, c[k])
-            cr.arc(x, y, raio, 0, math.tau)
-            cr.fill()
-        arte.cor(cr, c["traco2"])
-        cr.set_line_width(1.6)
-        for g in (82, 96, 110, 124):
-            cr.arc(x, y, g, 0, math.tau)
-            cr.stroke()
-        cr.save()
-        cr.translate(x, y)
-        cr.rotate(self.angulo)
-        arte.cor(cr, c["bloco"])
-        for a in (-1.83, 1.31):                             # os dois brilhos do vinil, que mostram o giro
-            cr.move_to(0, 0)
-            cr.arc(0, 0, r - 7, a, a + .27)
-            cr.close_path()
-        cr.fill()
-        cr.arc(0, 0, 61, 0, math.tau)
-        arte.cor(cr, c["ativo"])
-        cr.fill()
-        if self.capa:
-            cr.save()
-            cr.arc(0, 0, 58, 0, math.tau)
-            cr.clip()
-            cr.scale(116 / 256, 116 / 256)
-            cr.set_source_surface(self.capa, -128, -128)
-            cr.get_source().set_filter(cairo.FILTER_GOOD)
-            cr.paint()
-            cr.restore()
-            arte.cor(cr, c["fundo"])
-            cr.arc(0, 0, 11, 0, math.tau)
-            cr.fill()
-        else:
-            arte.estrela(cr, 0, 0, 46)
-            arte.cor(cr, c["sobre_ativo"])
-            cr.fill()
-        arte.cor(cr, c["texto"])
-        cr.arc(0, 0, 5, 0, math.tau)
-        cr.fill()
-        cr.restore()
 
     def faixa_de_cima(self, cr, Y):
         c, d = self.c, self.p.atual

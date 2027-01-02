@@ -2135,10 +2135,16 @@ class PapeisAnimados(Secao):
 
 class Bloqueio(Secao):
     TITULO, ICONE = "Tela de bloqueio", "system-lock-screen-symbolic"
-    GRUPOS = ("bloqueio_estilo", "bloqueio", "inatividade")
+    GRUPOS = ("bloqueio_nanquim", "bloqueio_estilo", "bloqueio", "inatividade")
     DICA = "Fundo, aparência e quando bloquear. Escolha a imagem, veja a prévia e clique em \"Usar esta\"."
 
     def construir(self):
+        if sn.ativo("bloqueio"):                            # a página do Nanquim tem fundo e quadros próprios
+            self.corpo.append(self.grupo_ajustes("bloqueio_nanquim"))
+            self.corpo.append(rotulo("O fundo, o estilo e os widgets do bloqueio do Sidera estão guardados e voltam com ele. Para usá-los já, desligue "
+                                     "“Usar em: bloqueio” em Aparência → Estilo.", "dica", wrap=True))
+            self.corpo.append(self.grupo_ajustes("inatividade"))
+            return
         self.corpo.append(self.grupo_estilo())
         self.escolhida = sc.bloqueio_atual() or sc.papel_atual()
         ov = Gtk.Overlay()

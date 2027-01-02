@@ -352,8 +352,74 @@ def musica(pasta):
     sn.usar("sidera")
 
 
+def bloqueio(pasta):
+    """Trava, erra a senha, acerta a senha, com os quadros vivos trocando no meio. Chamado pela bloqueio.sh (PAM de mentira)."""
+    import teclado
+    if "certa" not in "".join(p.read_text() for p in Path("/etc/pam.d").glob("login")) and "confere" not in Path("/etc/pam.d/login").read_text():
+        sys.exit("rode pela bloqueio.sh: fora dela, a senha errada contaria na sua conta")
+
+    def travada():
+        return json.loads(sc.nmsg("status")[1])["locked"]
+
+    def espera(v, s=6):
+        fim = time.monotonic() + s
+        while travada() != v and time.monotonic() < fim:
+            time.sleep(.1)
+        return travada() == v
+
+    def vivo(nome):
+        return sc._noctalia_tabela("lockscreen_widgets")["widget"][f"nq_{nome}"]["settings"]["image_path"]
+    sn.usar("sidera")
+    sn.padrao()
+    antes = marcas()
+    sm.em("bloqueio")
+    for versao in ("pb", "cor"):
+        sn.usar("nanquim")
+        sn.definir(versao=versao, bl_oculto=versao == "pb")
+        time.sleep(1)
+        k = teclado.Teclado()
+        sc.nmsg("session", "lock")
+        confere(f"bloqueio {versao}: trava", espera(True))
+        time.sleep(2)
+        confere(f"bloqueio {versao}: quadros vivos", "sistema-" in vivo("sistema") and "avisos-" in vivo("avisos") and "disco-" in vivo("disco"), vivo("sistema"))
+        foto(pasta, f"bloqueio-{versao}")
+        k.digita("cer")
+        v = vivo("avisos")
+        subprocess.run(["notify-send", "-a", "AyuGram", "Ana", "Você vem hoje?"], check=False)
+        time.sleep(1.5)
+        confere(f"bloqueio {versao}: aviso aparece com a tela travada", vivo("avisos") != v)
+        foto(pasta, f"bloqueio-{versao}-digitando")
+        k.digita("ta\n")
+        confere(f"bloqueio {versao}: a senha digitada sobrevive à troca dos quadros e abre", espera(False))
+        time.sleep(1.5)
+        confere(f"bloqueio {versao}: figuras apagadas ao abrir", vivo("avisos").endswith("vazio.png") and not list((Path(os.environ["XDG_RUNTIME_DIR"]) / "sidera-nanquim-bloqueio").glob("*.png")))
+        sc.nmsg("session", "lock")
+        espera(True)
+        time.sleep(1.5)
+        k.tecla("CAPS")
+        foto(pasta, f"bloqueio-{versao}-caps")
+        k.tecla("CAPS")
+        k.digita("errada\n")
+        confere(f"bloqueio {versao}: recusa a senha errada", not espera(False, 2.5))
+        foto(pasta, f"bloqueio-{versao}-errada")
+        k.digita("certa\n")
+        confere(f"bloqueio {versao}: abre depois do erro", espera(False))
+    # os quadros falham por inteiro: a senha tem de funcionar
+    sn.definir(bl_clima=False)
+    subprocess.run(["chmod", "000", str(Path(os.environ["XDG_RUNTIME_DIR"]) / "sidera-nanquim-bloqueio")], check=False)
+    sc.nmsg("session", "lock")
+    espera(True)
+    time.sleep(1.5)
+    foto(pasta, "bloqueio-sem-ajudante")
+    k.digita("certa\n")
+    confere("bloqueio: sem os quadros vivos, a senha abre igual", espera(False))
+    subprocess.run(["chmod", "700", str(Path(os.environ["XDG_RUNTIME_DIR"]) / "sidera-nanquim-bloqueio")], check=False)
+    sn.usar("sidera")
+    igual("bloqueio: volta ao Sidera idêntica", antes)
+
+
 if __name__ == "__main__":
-    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app", "papeis", "musica")]
+    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app", "papeis", "musica", "bloqueio")]
     if {"papeis", "musica"} & set(quais) and "layer-shell" not in os.environ.get("LD_PRELOAD", ""):
         os.execve(sys.executable, [sys.executable, *sys.argv], dict(os.environ, LD_PRELOAD="/usr/lib64/libgtk4-layer-shell.so.0"))
     pasta = next((Path(x) for x in sys.argv[1:] if x not in quais), None)

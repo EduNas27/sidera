@@ -164,6 +164,103 @@ def vesper(altura: int, contorno: str = "", roupa: str = "vestido", rosto: str =
     return im
 
 
+def texto(cr, s: str, x: float, y: float, tam: float, peso: int, tinta: str, onde: str = "e", largura: float = 0, a: float = 1) -> float:
+    """Escreve com a linha de base em y; onde = e(squerda), c(entro), d(ireita). Devolve a largura. Comprido demais: termina em …"""
+    import gi
+    gi.require_version("Pango", "1.0")
+    gi.require_version("PangoCairo", "1.0")
+    from gi.repository import Pango, PangoCairo
+    lay = PangoCairo.create_layout(cr)
+    f = Pango.FontDescription()
+    f.set_family("Outfit")
+    f.set_absolute_size(tam * Pango.SCALE)
+    f.set_weight(Pango.Weight(peso))
+    lay.set_font_description(f)
+    lay.set_text(s, -1)
+    lay.set_single_paragraph_mode(True)
+    if largura and lay.get_pixel_size()[0] > largura:
+        lay.set_width(int(largura * Pango.SCALE))
+        lay.set_ellipsize(Pango.EllipsizeMode.END)
+    w = lay.get_pixel_size()[0]
+    cor(cr, tinta, a)
+    cr.move_to(x - (w / 2 if onde == "c" else w if onde == "d" else 0), y - lay.get_baseline() / Pango.SCALE)
+    PangoCairo.show_layout(cr, lay)
+    return w
+
+
+def vinil(cr, x: float, y: float, r: float, c: dict, angulo: float = 0, foto=None) -> None:
+    """O disco, com a capa do álbum no centro ou a estrela."""
+    cr.save()
+    cr.translate(x, y)
+    cr.scale(r / 145, r / 145)
+
+    def bola(raio, k):
+        cor(cr, c[k])
+        cr.arc(0, 0, raio, 0, TAU)
+        cr.fill()
+    bola(145, "texto")
+    bola(139, "fundo")
+    cor(cr, c["traco2"])
+    cr.set_line_width(1.6)
+    for g in (82, 96, 110, 124):
+        cr.arc(0, 0, g, 0, TAU)
+        cr.stroke()
+    cr.rotate(angulo)
+    cor(cr, c["bloco"])
+    for a in (-1.83, 1.31):                                 # os dois brilhos do vinil, que mostram o giro
+        cr.move_to(0, 0)
+        cr.arc(0, 0, 138, a, a + .27)
+        cr.close_path()
+    cr.fill()
+    bola(61, "ativo")
+    if foto:
+        cr.save()
+        cr.arc(0, 0, 58, 0, TAU)
+        cr.clip()
+        cr.scale(116 / 256, 116 / 256)
+        cr.set_source_surface(foto, -128, -128)
+        cr.get_source().set_filter(cairo.FILTER_GOOD)
+        cr.paint()
+        cr.restore()
+        bola(11, "fundo")
+    else:
+        estrela(cr, 0, 0, 46)
+        cor(cr, c["sobre_ativo"])
+        cr.fill()
+    bola(5, "texto")
+    cr.restore()
+
+
+def capa(url: str):
+    """A capa do álbum em 256 px, guardada em cache; None se não houver."""
+    import urllib.request
+    from urllib.parse import unquote, urlparse
+
+    from PIL import Image, ImageOps
+    pasta = sc.CACHE / "capas"
+    if not url:
+        return None
+    dst = pasta / (hashlib.sha1(url.encode()).hexdigest()[:16] + ".png")
+    u = urlparse(url)
+    if u.scheme == "file":
+        p = Path(unquote(u.path))
+        with Image.open(p) as im:                           # arquivos locais costumam ser temporários e reaproveitados: lê sempre
+            return superficie(ImageOps.fit(im.convert("RGB"), (256, 256)))
+    if not dst.exists():
+        if u.scheme not in ("http", "https"):
+            return None
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=6) as r:
+            dados = r.read(6_000_000)
+        pasta.mkdir(parents=True, exist_ok=True)
+        import io
+        with Image.open(io.BytesIO(dados)) as im:
+            ImageOps.fit(im.convert("RGB"), (256, 256)).save(dst)
+        for velha in sorted(pasta.glob("*.png"), key=lambda x: x.stat().st_mtime)[:-60]:
+            velha.unlink(missing_ok=True)
+    with Image.open(dst) as im:
+        return superficie(im)
+
+
 def superficie(im):
     """PIL → Cairo."""
     from PIL import Image, ImageChops

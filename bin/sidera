@@ -2902,6 +2902,7 @@ ITENS = [
     ("", "Visual", None),
     ("estilo", "Estilo: Sidera ou Nanquim", Estilo),
     ("nanquim", "Estilo: opções do Nanquim", tela_ajustes("nanquim")),
+    ("bloqueio_nanquim", "Estilo: quadros do bloqueio no Nanquim", tela_ajustes("bloqueio_nanquim")),
     ("estilos", "Estilos prontos: Sidera, Vidro, Macio, Foco, Leve", Estilos),
     ("paleta", "Paleta: Sidera / Rosa / do papel de parede", Paleta),
     ("areas", "Estilo das áreas (pontos / números / símbolos)", Areas),
