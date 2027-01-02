@@ -2352,7 +2352,7 @@ MUSICA_TAMANHO_OPCOES = [("compacto", "Compacto"), ("medio", "Médio, com a capa
 NOTIF_POS_OPCOES = [("top_right", "Em cima, à direita"), ("top_center", "Em cima, no centro"),
                     ("top_left", "Em cima, à esquerda"), ("bottom_right", "Embaixo, à direita"),
                     ("bottom_center", "Embaixo, no centro"), ("bottom_left", "Embaixo, à esquerda")]
-BARRA_POS_OPCOES = [("top", "Em cima"), ("bottom", "Embaixo")]
+BARRA_POS_OPCOES = [("top", "Em cima"), ("bottom", "Embaixo"), ("left", "Esquerda"), ("right", "Direita")]
 CENTRAL_LATERAL_OPCOES = [("compact", "Só ícones"), ("full", "Ícones e nomes"), ("none", "Sem barra lateral")]
 # Abas da Central (ids do Noctalia 5.8, control_center.hidden_tabs). A Início não some.
 # O slider de brilho só existe na aba Monitor: a Início não tem e não há atalho rápido de brilho.
@@ -2921,6 +2921,7 @@ AJUSTES: dict[str, dict] = {
         ("nq_reticula", "Retícula (pontinhos)", "escolha", [("nao", "Desligada"), ("suave", "Suave"), ("forte", "Forte")], None, None, ("nanquim", "reticula")),
         ("nq_cantos", "Cantos", "escolha", [("retos", "Retos"), ("leves", "Levemente arredondados")], None, None, ("nanquim", "cantos")),
         ("nq_barra", "Barra", "escolha", [("inclinada", "Pontas inclinadas"), ("reta", "Retas")], None, None, ("nanquim", "barra")),
+        ("nq_pos", "Posição da barra", "escolha", BARRA_POS_OPCOES, None, None, ("nanquim", "pos")),
         ("nq_contorno", "Contorno claro na Vésper", "bool", 0, 1, 1, ("nanquim", "contorno")),
         ("nq_u_barra", "Usar em: barra", "bool", 0, 1, 1, ("nanquim", "usar_barra")),
         ("nq_u_paineis", "Usar em: painéis e avisos", "bool", 0, 1, 1, ("nanquim", "usar_paineis")),
@@ -3145,6 +3146,11 @@ def _amortecimento() -> float:
 _WEST: dict = {}
 
 
+def _nanquim_na_barra() -> bool:
+    import sidera_nanquim                              # ele usa este módulo
+    return sidera_nanquim.ativo("barra")
+
+
 def ajustes_atuais(grupo: str) -> dict:
     _WEST.clear()
     vals = {}
@@ -3153,6 +3159,9 @@ def ajustes_atuais(grupo: str) -> dict:
             import sidera_nanquim                      # ele usa este módulo
             nq = _WEST.setdefault("janelas", sidera_nanquim.janelas() if sidera_nanquim.ativo("janelas") else {})
             v = nq[alvo] if alvo in nq else _umbriel_valor(alvo, lo[0][0] if tipo == "escolha" else lo)
+        elif ident == "b_pos" and _nanquim_na_barra():
+            import sidera_nanquim
+            v = sidera_nanquim.opcoes()["pos"]
         elif origem == "wid":
             if alvo == "comportamento":
                 v = widgets_conf()["comportamento"]
@@ -3358,6 +3367,12 @@ def _aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
             por_origem["umbriel"] = [m for m in por_origem["umbriel"] if m[4][1] not in dele]
             if not r[0] or not any(por_origem.values()):
                 return r
+
+    if any(m[0] == "b_pos" for m in mud) and _nanquim_na_barra():      # a posição é da barra em uso; cada estilo lembra a sua
+        r = sidera_nanquim.definir(pos=next(m[3] for m in mud if m[0] == "b_pos"))
+        por_origem["noctalia"] = [m for m in por_origem["noctalia"] if m[0] != "b_pos"]
+        if not r[0] or not any(por_origem.values()):
+            return r
 
     linhas_novas = frozenset(BLOCO_BRILHO.splitlines())
     umb = [o for o in ("umbriel", "inativas", "umbriel_inv", "passo", "caps", "acao", "brilho", "mola", "canto",
@@ -5611,6 +5626,7 @@ EXPLICA = {
     "nq_reticula": "Os pontinhos de quadrinho na lua, nos quadros e no equalizador.",
     "nq_cantos": "Barra, painéis, janelas e avisos.",
     "nq_barra": "O corte dos dois blocos claros da barra.",
+    "nq_pos": "Borda da tela onde a barra fica.",
     "nq_contorno": "Uma linha clara em volta dela, para destacar do fundo nos papéis do Nanquim.",
     "nq_u_barra": "A barra do estilo, no lugar da barra e da dock do Sidera.",
     "nq_u_paineis": "Central, painéis e avisos com traço grosso e fundo liso.",
@@ -5673,7 +5689,7 @@ EXPLICA = {
     "b_altura": "Altura da barra do topo, em pixels.",
     "b_fonte": "Tamanho do texto da barra (1,0 = normal).",
     "b_capsula": "Transparência das cápsulas que agrupam os itens da barra.",
-    "b_pos": "Barra em cima ou embaixo.",
+    "b_pos": "Borda da tela onde a barra fica.",
     "b_esconder": "A barra some e volta quando o mouse chega na borda.",
     "n_pos": "Canto da tela onde aparecem as notificações.",
     "n_tempo": "Segundos até a notificação sumir sozinha (fica no histórico).",
@@ -5966,7 +5982,7 @@ EXPLICA = {
 
 # Padrão do Sidera, para "voltar ao padrão" e para os estilos prontos. Fora: pastas, atalhos da Central e o que é de cada aparelho.
 PADRAO = {
-    "nq_versao": "pb", "nq_destaque": "dourado", "nq_reticula": "forte", "nq_cantos": "retos", "nq_barra": "inclinada", "nq_contorno": False,
+    "nq_versao": "pb", "nq_destaque": "dourado", "nq_reticula": "forte", "nq_cantos": "retos", "nq_barra": "inclinada", "nq_pos": "top", "nq_contorno": False,
     "nq_bl_q1": "clima", "nq_bl_q2": "sistema", "nq_bl_q3": "avisos", "nq_bl_q4": "musica", "nq_bl_centro": "lua", "nq_bl_hora": True, "nq_bl_data": True, "nq_bl_oculto": True,
     "nq_u_barra": True, "nq_u_paineis": True, "nq_u_launcher": True, "nq_u_janelas": True, "nq_widgets": False,
     "nq_v_launcher": "igual", "nq_v_musica": "igual", "nq_v_papeis": "igual", "nq_v_bloqueio": "igual", "nq_u_musica": True, "nq_u_papeis": True, "nq_u_bloqueio": True,

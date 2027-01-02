@@ -1,6 +1,6 @@
 # Todas as opções do Sidera
 
-São 439 opções em 46 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
+São 440 opções em 46 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
 
 O sinal + marca o que fica em **Mais opções** no app. No terminal (`sidera`) aparece tudo.
 
@@ -162,7 +162,7 @@ Altura, posição e aparência da barra do Noctalia.
 |  | Altura (px) | 28 a 64 | 42 | Altura da barra do topo, em pixels. |
 |  | Tamanho do texto | 0,8 a 1,5 | 1 | Tamanho do texto da barra (1,0 = normal). |
 |  | Opacidade das cápsulas | 20% a 100% | 72% | Transparência das cápsulas que agrupam os itens da barra. |
-|  | Posição | Em cima, Embaixo | Em cima | Barra em cima ou embaixo. |
+|  | Posição | Em cima, Embaixo, Esquerda, Direita | Em cima | Borda da tela onde a barra fica. |
 |  | Esconder sozinha | liga ou desliga | desligado | A barra some e volta quando o mouse chega na borda. |
 |  | Relógio | sex 25 dez • 14:30, 14:30, 14:30:05, 25/12 • 14:30, sexta-feira, 25 de dezembro • 14:30 | sex 25 dez • 14:30 | O que o relógio da barra mostra. |
 |  | Distância da borda da tela (px) | 0 a 30 | 8 | 0 = barra encostada na borda. |
@@ -657,6 +657,7 @@ Vale na hora. Os ajustes ficam guardados quando você volta ao Sidera.
 |  | Retícula (pontinhos) | Desligada, Suave, Forte | Forte | Os pontinhos de quadrinho na lua, nos quadros e no equalizador. |
 |  | Cantos | Retos, Levemente arredondados | Retos | Barra, painéis, janelas e avisos. |
 |  | Barra | Pontas inclinadas, Retas | Pontas inclinadas | O corte dos dois blocos claros da barra. |
+|  | Posição da barra | Em cima, Embaixo, Esquerda, Direita | Em cima | Borda da tela onde a barra fica. |
 |  | Contorno claro na Vésper | liga ou desliga | desligado | Uma linha clara em volta dela, para destacar do fundo nos papéis do Nanquim. |
 |  | Usar em: barra | liga ou desliga | ligado | A barra do estilo, no lugar da barra e da dock do Sidera. |
 |  | Usar em: painéis e avisos | liga ou desliga | ligado | Central, painéis e avisos com traço grosso e fundo liso. |

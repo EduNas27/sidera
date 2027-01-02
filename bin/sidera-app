@@ -3207,8 +3207,8 @@ class Barra(Secao):
 
     def construir(self):
         if sn.ativo("barra"):
-            self.corpo.append(rotulo("O Nanquim está em uso e tem a própria barra: o que você mudar aqui vale para a barra do estilo Sidera. "
-                                     "A do Nanquim fica em Aparência → Estilo.", "dica", wrap=True))
+            self.corpo.append(rotulo("O Nanquim está em uso e tem a própria barra: aqui, só a posição vale para ela. O resto é da barra do estilo Sidera. "
+                                     "As outras opções da barra do Nanquim ficam em Aparência → Estilo.", "dica", wrap=True))
         self.corpo.append(self.grupo_ajustes("barra"))
         lados = sc.barra_widgets()
         for lado, nome in sc.LADOS_BARRA:

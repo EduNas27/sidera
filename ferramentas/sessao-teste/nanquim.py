@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Testa a aparência Nanquim na sessão isolada. Uso: sessao.sh python3 nanquim.py troca|opcoes|app [PASTA dos prints]"""
+"""Testa a aparência Nanquim na sessão isolada. Uso: sessao.sh python3 nanquim.py troca|opcoes|app|lados [PASTA dos prints]"""
 import hashlib
 import json
 import os
@@ -148,6 +148,33 @@ def paletas(pasta):
     print("mudou (paleta e mascote foram trocadas de propósito):", so)
 
 
+def lados(pasta):
+    """A barra nos quatro lados, nos dois estilos, pela opção Posição de Barra e dock. Cada estilo lembra o seu."""
+    sn.usar("sidera")
+    sn.padrao()
+    antes = marcas()
+    sn.usar("nanquim")
+    do_sidera = sc.cfg_get("bar.default.position")
+    for p in ("bottom", "left", "right", "top"):
+        ok, msg = sc.aplicar_ajustes("barra", {"b_pos": p})
+        time.sleep(1)
+        real = sc.nmsg("config-get", "bar.nanquim.position")[1]
+        confere(f"lados: Nanquim em {p}", ok and p in real and sc.ajustes_atuais("barra")["b_pos"] == sc.ajustes_atuais("nanquim")["nq_pos"] == p, f"{msg} {real}")
+        confere(f"lados: a do Sidera não muda com {p}", sc.cfg_get("bar.default.position") == do_sidera)
+        foto(pasta, f"lado-nanquim-{p}")
+    sc.aplicar_ajustes("barra", {"b_pos": "left"})
+    sn.usar("sidera")
+    sn.usar("nanquim")
+    confere("lados: o Nanquim lembra o lado", sc.ajustes_atuais("barra")["b_pos"] == "left")
+    sn.padrao()
+    sn.usar("sidera")
+    igual("lados: volta ao Sidera idêntica", antes)
+    for p in ("left", "right", "bottom", "top"):
+        ok, msg = sc.aplicar_ajustes("barra", {"b_pos": p})
+        confere(f"lados: Sidera em {p}", ok and sc.ajustes_atuais("barra")["b_pos"] == p and sn.opcoes()["pos"] == "top", msg)
+        foto(pasta, f"lado-sidera-{p}")
+
+
 def app(pasta):
     """A tela Aparência: cartões, controles só com o Nanquim, Destaque só na Colorida."""
     sn.usar("sidera")
@@ -162,7 +189,7 @@ def app(pasta):
     s = j.secoes["aparencia"]
     confere("app: Nanquim em uso", sn.estilo() == "nanquim" and "nanquim" in s.linhas)
     L = s.linhas["nanquim"]
-    confere("app: dezoito controles", len(L) == 18)
+    confere("app: dezenove controles", len(L) == 19)
     confere("app: Destaque apagado no preto e branco", not L["nq_destaque"].get_sensitive())
     tirar("app-nanquim-pb")
     L["nq_versao"].set_selected(1)
@@ -631,7 +658,7 @@ def boot(pasta):
 
 
 if __name__ == "__main__":
-    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app", "papeis", "musica", "bloqueio", "paletas", "modular", "separar", "boot")]
+    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app", "papeis", "musica", "bloqueio", "paletas", "modular", "separar", "boot", "lados")]
     if {"papeis", "musica"} & set(quais) and "layer-shell" not in os.environ.get("LD_PRELOAD", ""):
         os.execve(sys.executable, [sys.executable, *sys.argv], dict(os.environ, LD_PRELOAD="/usr/lib64/libgtk4-layer-shell.so.0"))
     pasta = next((Path(x) for x in sys.argv[1:] if x not in quais), None)

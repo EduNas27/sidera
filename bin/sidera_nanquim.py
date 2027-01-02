@@ -37,7 +37,7 @@ ROFI = sc.CFG / "sidera" / "nanquim-launcher.rasi"
 PALETA = "Sidera Nanquim"
 DOURADO = "#FFDF8A"
 
-OPCOES = {"versao": "pb", "destaque": "dourado", "reticula": "forte", "cantos": "retos", "barra": "inclinada", "contorno": False,
+OPCOES = {"versao": "pb", "destaque": "dourado", "reticula": "forte", "cantos": "retos", "barra": "inclinada", "pos": "top", "contorno": False,
           "usar_barra": True, "usar_paineis": True, "usar_launcher": True, "usar_janelas": True, "usar_musica": True, "usar_papeis": True, "usar_bloqueio": True,
           "widgets": False, "v_launcher": "igual", "v_musica": "igual", "v_papeis": "igual", "v_bloqueio": "igual",
           "bl_q1": "clima", "bl_q2": "sistema", "bl_q3": "avisos", "bl_q4": "musica", "bl_centro": "lua", "bl_hora": True, "bl_data": True, "bl_oculto": True}
@@ -48,6 +48,7 @@ VALORES = {"versao": [("pb", "Preto e branco"), ("cor", "Colorida")], "destaque"
            "reticula": [("nao", "Desligada"), ("suave", "Suave"), ("forte", "Forte")],
            "cantos": [("retos", "Retos"), ("leves", "Levemente arredondados")],
            "barra": [("inclinada", "Pontas inclinadas"), ("reta", "Retas")],
+           "pos": sc.BARRA_POS_OPCOES,
            "bl_centro": [("lua", "Lua de nanquim"), ("papel", "Seu papel de parede")], **{q: CONTEUDOS for q in QUADROS},
            **{f"v_{p}": sc.NQ_VERSAO_DE for p in ("launcher", "musica", "papeis", "bloqueio")}}
 ESTILOS = {"sidera": ("Sidera", "Vidro, cápsulas e a paleta azul-noite."), "nanquim": ("Nanquim", "Página de mangá: traço, retícula e cantos retos.")}
@@ -326,7 +327,8 @@ def _barra(op: dict, doc: dict) -> dict:
     antes = _pegar(doc, ("bar", "default", "start"))
     tem_vesper = isinstance(antes, list) and "vesper" in antes
     raio = 6 if op["cantos"] == "leves" else 0
-    b = {"position": "top", "thickness": 40, "margin_edge": 0, "margin_ends": 0, "margin_opposite_edge": 3, "padding": 0, "radius": 0, "background_opacity": 1.0,
+    em_pe = op["pos"] in ("left", "right")
+    b = {"position": op["pos"], "thickness": 40, "margin_edge": 0, "margin_ends": 0, "margin_opposite_edge": 3, "padding": 0, "radius": 0, "background_opacity": 1.0,
          "compositor_blur": False, "shadow": False, "contact_shadow": False, "concave_edge_corners": False, "border_width": 0.0,
          "reserve_space": True, "layer": "top", "font_weight": 500, "widget_spacing": 0, "capsule": False, "capsule_thickness": 1.0,
          "capsule_radius": 0.0, "capsule_padding": 0, "panel_overlap": 0, "hover_highlight": False,
@@ -341,6 +343,10 @@ def _barra(op: dict, doc: dict) -> dict:
          "nq_bandeja": {"type": "tray", "capsule": True, "capsule_opacity": 0.0, "capsule_padding": 8},
          "nq_rede": {"type": "network", "show_label": False}, "nq_bluetooth": {"type": "bluetooth"},
          "nq_volume": {"type": "volume", "show_label": False}, "nq_bateria": {"type": "battery"}}
+    for n in ("nq_marca", "nq_ponta", "nq_hora", "nq_musica", "nq_areas"):
+        w[n]["lado"] = op["pos"]
+    if em_pe:                                               # não cabe em 40 px; a porcentagem continua ao parar o mouse
+        w["nq_bateria"]["show_label"] = False
     r |= {("widget", n, k): v for n, t in w.items() for k, v in t.items()}
     r[("dock", "enabled")] = False
     return r
@@ -478,6 +484,8 @@ def _aplicar(op: dict, ligar: bool, limpar: bool = False, sem_posicoes: bool = F
     pessoais = _devolver(doc, d) if estava else {_cam(k): v for k, v in d.get("pessoais", {}).items()}
     if limpar:
         pessoais = {}
+    if op["pos"] != velhas["pos"]:                          # escolha nova de posição vale mais que a feita antes no Noctalia
+        pessoais.pop(("bar", "nanquim", "position"), None)
     bl.esquecer_posicoes(pessoais, op, velhas, sem_posicoes)
     origem = d.get("original") if estava else antes
     novo = {"estilo": "nanquim" if ligar else "sidera", "opcoes": op, "pessoais": {_txt(k): v for k, v in pessoais.items()}}
@@ -512,6 +520,10 @@ def _aplicar(op: dict, ligar: bool, limpar: bool = False, sem_posicoes: bool = F
                 texto = origem if _igual(tomllib.loads(origem), doc) else texto
             except tomllib.TOMLDecodeError:
                 pass
+    some = estava and velhas["usar_barra"] and not (ligar and op["usar_barra"])
+    if some:
+        sc.nmsg("plugin", f"{PLUGIN}:marca", "all", "sair")
+        time.sleep(.15)
     _gravar_conf(novo)                                      # antes do arquivo: se faltar luz aqui, ainda dá para voltar
     if texto != antes:
         _gravar(SETTINGS, texto)
@@ -520,6 +532,8 @@ def _aplicar(op: dict, ligar: bool, limpar: bool = False, sem_posicoes: bool = F
             _gravar(SETTINGS, antes)
             _gravar_conf(d)
             sc.nmsg("config-reload")
+            if some:
+                sc.nmsg("plugin", f"{PLUGIN}:marca", "all", "voltar")
             return False, f"o Noctalia recusou: {out}. Voltei ao que estava."
         if ok:
             _confirmar_config(texto)

@@ -13,6 +13,12 @@ id = "marca"
 entry = "marca.luau"
 
 [[widget.setting]]
+key = "lado"
+type = "string"
+label_key = "opcao.lado"
+default = "top"
+
+[[widget.setting]]
 key = "inclinada"
 type = "bool"
 label_key = "opcao.inclinada"
@@ -21,6 +27,12 @@ default = true
 [[widget]]
 id = "ponta"
 entry = "ponta.luau"
+
+[[widget.setting]]
+key = "lado"
+type = "string"
+label_key = "opcao.lado"
+default = "top"
 
 [[widget.setting]]
 key = "inclinada"
@@ -33,6 +45,12 @@ id = "areas"
 entry = "areas.luau"
 
 [[widget.setting]]
+key = "lado"
+type = "string"
+label_key = "opcao.lado"
+default = "top"
+
+[[widget.setting]]
 key = "destaque"
 type = "color"
 label_key = "opcao.destaque"
@@ -42,9 +60,21 @@ default = "primary"
 id = "hora"
 entry = "hora.luau"
 
+[[widget.setting]]
+key = "lado"
+type = "string"
+label_key = "opcao.lado"
+default = "top"
+
 [[widget]]
 id = "musica"
 entry = "musica.luau"
+
+[[widget.setting]]
+key = "lado"
+type = "string"
+label_key = "opcao.lado"
+default = "top"
 
 [[widget.setting]]
 key = "janela"
@@ -52,7 +82,7 @@ type = "bool"
 label_key = "opcao.janela"
 default = true
 
-# A linha de 3 px embaixo da barra: o Noctalia só sabe desenhar a borda em volta dela toda.
+# A linha de 3 px entre a barra e a tela (marca.luau a põe no lado certo): o Noctalia só sabe desenhar a borda em volta dela toda.
 [[layer]]
 id = "linha"
 entry = "linha.luau"
@@ -61,7 +91,7 @@ anchors = ["top", "left", "right"]
 width = 0
 height = 3
 margins = { top = 40 }
-visible = true
+visible = false
 exclusive_zone = -1
 keyboard = "none"
 click_through = true
