@@ -103,10 +103,12 @@ def opcoes(pasta):
                 ok, msg = sc.aplicar_ajustes(g, {ident: v})
                 leu = sc.ajustes_atuais(g)[ident]
                 confere(f"opções: {ident} = {v}", ok and leu == v and sn.opcoes()[alvo] == v, msg if not ok else "")
-                if g == "bloqueio_nanquim" and ident != "nq_bl_oculto":
+                if g == "bloqueio_nanquim" and alvo in (*sn.QUADROS, "bl_hora", "bl_data"):
                     ordem = sn.tomllib.loads(sn.SETTINGS.read_text())["lockscreen_widgets"]["widget_order"]
-                    nome = {"bl_clima": "nq_clima", "bl_sistema": "nq_sistema", "bl_avisos": "nq_avisos", "bl_musica": "nq_tocar"}[alvo]
-                    confere(f"opções: quadro de {ident} {'sai' if not v else 'volta'}", (nome in ordem) == (v and (alvo != "bl_clima" or sb.tem_clima())))
+                    op = sn.opcoes()
+                    quero = {n for n, k in (("nq_hora", "bl_hora"), ("nq_data", "bl_data")) if op[k]}
+                    quero |= {n for n, que in sb.DONO.items() if sb.onde(op, que) and (que != "clima" or sb.tem_clima())}
+                    confere(f"opções: widgets certos com {ident} = {v}", {i for i in ordem if i.startswith("nq_")} == quero)
             sc.aplicar_ajustes(g, {ident: sc.PADRAO[ident]})
     sn.usar("sidera")
     igual("opções: volta ao Sidera idêntica", antes)
@@ -171,8 +173,17 @@ def app(pasta):
     j.secoes["aparencia"].padrao_nanquim()
     girar(4)
     confere("app: Restaurar padrão do Nanquim", sn.opcoes() == sn.OPCOES)
+    j.ir_para("bloqueio", "bloqueio_nanquim")
+    girar(1)
+    L = j.secoes["bloqueio"].linhas["bloqueio_nanquim"]
+    L["nq_bl_q1"].set_selected(3)
+    girar(5)
+    confere("app: bloqueio, a troca aparece nos dois quadros", (L["nq_bl_q1"].valor, L["nq_bl_q4"].valor, sn.opcoes()["bl_q4"]) == ("musica", "clima", "clima"))
+    tirar("app-bloqueio")
+    j.ir_para("aparencia", "estilo")
+    girar(1)
     j.secoes["aparencia"].trocar_aparencia("sidera")
-    girar(4)
+    girar(6)
     confere("app: volta ao Sidera", sn.estilo() == "sidera" and "nanquim" not in j.secoes["aparencia"].linhas)
     import sidera_som as ss
     j.ir_para("som", "equalizador")
@@ -376,6 +387,74 @@ def musica(pasta):
     sn.usar("sidera")
 
 
+def modular(pasta):
+    """Quadros que trocam de lugar e o que se faz no editor do Noctalia."""
+    sn.usar("sidera")
+    sn.padrao()
+    antes = marcas()
+    sn.usar("nanquim")
+    sc.nmsg("config-set", "location.address", '"São Paulo"')
+    time.sleep(1)
+    sn.atualizar()
+
+    def lidos():
+        return sn.tomllib.loads(sn.SETTINGS.read_text())["lockscreen_widgets"]
+
+    def por(caminho, v):
+        ok = sc.nmsg("config-set", "lockscreen_widgets." + caminho, v)[0]
+        time.sleep(.6)
+        return ok
+    sn.definir(bl_q1="musica")
+    op = sn.opcoes()
+    confere("modular: trocam de lugar", (op["bl_q1"], op["bl_q4"]) == ("musica", "clima"), str(op))
+    confere("modular: recusa repetido", not sn.definir(bl_q2="avisos", bl_q3="avisos")[0] and sn.opcoes() == op)
+    W = lidos()["widget"]
+    confere("modular: a música foi para a esquerda e o clima para a direita", W["nq_disco"]["cx"] < 600 < W["nq_clima"]["cx"])
+    sn.definir(bl_q1="clima", bl_q4="musica")
+    pag = sc.cfg_get("lockscreen.wallpaper")
+    confere("modular: o editor mexe na hora", por("widget.nq_hora.cx", "500.0") and por("widget.nq_sistema.cy", "300.0"))
+    sn.atualizar()
+    time.sleep(.5)
+    W = lidos()["widget"]
+    confere("modular: a posição fica", (W["nq_hora"]["cx"], W["nq_sistema"]["cy"]) == (500, 300))
+    confere("modular: a página acompanha", sc.cfg_get("lockscreen.wallpaper") != pag)
+    sn.definir(versao="cor")
+    sn.usar("sidera")
+    sn.usar("nanquim")
+    W = lidos()["widget"]
+    confere("modular: a posição sobrevive à outra versão e à ida ao Sidera", (W["nq_hora"]["cx"], W["nq_sistema"]["cy"]) == (500, 300))
+    por("widget_order", json.dumps([i for i in lidos()["widget_order"] if i not in ("nq_data", "nq_avisos")]))
+    sn.atualizar()
+    op = sn.opcoes()
+    confere("modular: apagar no editor desliga a opção", op["bl_data"] is False and op["bl_q3"] == "nada", str(op))
+    sn.definir(bl_q3="sistema")
+    confere("modular: mudou de quadro, esquece a posição antiga", lidos()["widget"]["nq_sistema"]["cy"] != 300 and lidos()["widget"]["nq_hora"]["cx"] == 500)
+    confere("modular: voltar às posições", sn.bloqueio_posicoes()[0] and lidos()["widget"]["nq_hora"]["cx"] != 500 and sn.opcoes()["bl_q3"] == "sistema")
+    sn.definir(bl_centro="papel", bl_q1="citacao")
+    foto_pag = sc.cfg_get("lockscreen.wallpaper")
+    confere("modular: papel de parede no centro", Path(foto_pag).is_file())
+    if pasta:
+        import shutil
+        shutil.copy(foto_pag, pasta / "modular.png")
+    p = subprocess.Popen([str(RAIZ / "bin/sidera-nanquim"), "editar-bloqueio"])
+    time.sleep(3)
+    cam = subprocess.run(["umbriel", "layers"], capture_output=True, text=True).stdout
+    confere("modular: o editor abre", "lockscreen-widgets-editor" in cam and p.poll() is None, cam if "editor" not in cam else "")
+    sc.nmsg("lockscreen-widgets-exit")
+    try:
+        confere("modular: o ajudante do editor termina", p.wait(12) == 0)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        confere("modular: o ajudante do editor termina", False)
+    sc.nmsg("config-unset", "location.address")
+    sn.usar("sidera")
+    sn.padrao()
+    d = [k for k, v in marcas().items() if antes.get(k) != v]
+    print("arquivos diferentes:", d)
+    antes_w = sn.tomllib.loads(sn.SETTINGS.read_text())
+    confere("modular: nada do Nanquim fica no Sidera", "nq_" not in json.dumps(antes_w) and "nanquim" not in json.dumps(antes_w).lower())
+
+
 def bloqueio(pasta):
     """Trava, erra a senha, acerta a senha, com os quadros vivos trocando no meio. Chamado pela bloqueio.sh (PAM de mentira)."""
     import teclado
@@ -431,8 +510,16 @@ def bloqueio(pasta):
         foto(pasta, f"bloqueio-{versao}-errada")
         k.digita("certa\n")
         confere(f"bloqueio {versao}: abre depois do erro", espera(False))
+    sn.definir(bl_q1="musica", bl_q2="avisos", bl_q3="citacao", bl_centro="papel")
+    time.sleep(1)
+    sc.nmsg("session", "lock")
+    espera(True)
+    time.sleep(2.5)
+    foto(pasta, f"bloqueio-trocado-{os.environ.get('VERSAO', '')}")
+    k.digita("certa\n")
+    confere("bloqueio: com os quadros trocados, a senha abre", espera(False))
     # os quadros falham por inteiro: a senha tem de funcionar
-    sn.definir(bl_clima=False)
+    sn.definir(bl_q1="nada")
     subprocess.run(["chmod", "000", str(Path(os.environ["XDG_RUNTIME_DIR"]) / "sidera-nanquim-bloqueio")], check=False)
     sc.nmsg("session", "lock")
     espera(True)
@@ -448,7 +535,7 @@ def bloqueio(pasta):
 
 
 if __name__ == "__main__":
-    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app", "papeis", "musica", "bloqueio", "paletas")]
+    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app", "papeis", "musica", "bloqueio", "paletas", "modular")]
     if {"papeis", "musica"} & set(quais) and "layer-shell" not in os.environ.get("LD_PRELOAD", ""):
         os.execve(sys.executable, [sys.executable, *sys.argv], dict(os.environ, LD_PRELOAD="/usr/lib64/libgtk4-layer-shell.so.0"))
     pasta = next((Path(x) for x in sys.argv[1:] if x not in quais), None)

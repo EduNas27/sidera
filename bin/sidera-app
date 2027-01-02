@@ -499,7 +499,7 @@ class Secao(Gtk.ScrolledWindow):
             ok, msg = res
             if ok:
                 r.valor = novo
-                self.conferir(chave)
+                self.reler(chave)
                 self.janela.aviso_desfazer(msg, lambda: self.desfazer_um(chave, ident, r, antigo))
             else:
                 self.aviso(f"⚠ {msg}")
@@ -510,7 +510,15 @@ class Secao(Gtk.ScrolledWindow):
     def desfazer_um(self, chave: str, ident: str, r, antigo):
         self.por_valor(r, antigo)
         self.conferir(chave)
-        self.executar(sc.aplicar_ajustes, chave, {ident: antigo}, ocupado="Desfazendo…")
+        self.executar(sc.aplicar_ajustes, chave, {ident: antigo}, depois=lambda _ok: self.reler(chave), ocupado="Desfazendo…")
+
+    def reler(self, chave: str):
+        """Nos quadros do bloqueio, uma escolha pode trocar outra de lugar."""
+        if chave == "bloqueio_nanquim":
+            for k, v in sc.ajustes_atuais(chave).items():
+                if k in self.linhas[chave] and self.linhas[chave][k].valor != v:
+                    self.por_valor(self.linhas[chave][k], v)
+        self.conferir(chave)
 
     def testar_previa(self, tipo: str, valor: float, depois=None):
         """Aplica na hora e pergunta se mantém; sem resposta em 15 s, volta sozinho."""
@@ -2149,6 +2157,11 @@ class Bloqueio(Secao):
     def construir(self):
         if sn.ativo("bloqueio"):                            # a página do Nanquim tem fundo e quadros próprios
             self.corpo.append(self.grupo_ajustes("bloqueio_nanquim"))
+            g = Adw.PreferencesGroup(title="Posição e tamanho", description="No editor do Noctalia você arrasta, redimensiona, apaga e acrescenta widgets. "
+                                     "Ao concluir, as caixas da página acompanham o que mudou de lugar.")
+            g.add(linha_botao("Editar na tela", "Abre o editor do Noctalia com os widgets do bloqueio", botao("Abrir", lambda: self.executar(sc.editor_bloqueio), "flat")))
+            g.add(linha_botao("Voltar às posições do Nanquim", "O conteúdo de cada quadro não muda", botao("Voltar", lambda: self.executar(sn.bloqueio_posicoes), "flat")))
+            self.corpo.append(g)
             self.corpo.append(rotulo("O fundo, o estilo e os widgets do bloqueio do Sidera estão guardados e voltam com ele. Para usá-los já, desligue "
                                      "“Usar em: bloqueio” em Aparência → Estilo.", "dica", wrap=True))
             self.corpo.append(self.grupo_ajustes("inatividade"))

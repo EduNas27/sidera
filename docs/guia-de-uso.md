@@ -311,8 +311,15 @@ retícula e cantos retos, em **Preto e branco** ou **Colorida** (esta segue a pa
 - Os dois atalhos só existem com o Nanquim em uso, e não entram se você já usa a combinação para outra coisa.
 - A Vésper segue a escolha em **Mascote** e nunca muda de cor.
 
-**Tela de bloqueio:** cinco quadros, com a hora e a senha no centro. Em **App → Tela de bloqueio** você escolhe quais aparecem (clima, sistema,
-notificações, música) e se o conteúdo das notificações fica oculto, que é o padrão. Quem pede a senha e lê a digital é o Noctalia, como no Sidera.
+**Tela de bloqueio:** quatro quadros em volta da hora e da senha. Em **App → Tela de bloqueio** (no menu do terminal, "Estilo: quadros do bloqueio no Nanquim"):
+
+- **Cada quadro** mostra o que você escolher: clima, sistema, notificações, música, citação ou nada. Escolher algo que já está em outro quadro troca os dois de lugar.
+- **Centro:** a lua de nanquim ou o seu papel de parede. **Hora** e **data** ligam separadas.
+- **Editar na tela** abre o editor do Noctalia: arraste, redimensione, apague ou acrescente widgets. A posição fica guardada, mesmo indo ao Sidera e voltando.
+  **Voltar às posições do Nanquim** desfaz só isso.
+- **Ocultar o conteúdo das notificações** vem ligado.
+
+Quem pede a senha e lê a digital é o Noctalia, como no Sidera.
 Sistema, notificações e disco vêm de um ajudante que só funciona com a tela bloqueada. Se ele falhar, esses quadros ficam vazios e a senha continua funcionando.
 O quadro das notificações mostra o que chegou **depois** do bloqueio. O clima usa a cidade escolhida nas Configurações do Noctalia → Localização.
 

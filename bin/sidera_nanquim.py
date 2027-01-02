@@ -39,11 +39,14 @@ DOURADO = "#FFDF8A"
 
 OPCOES = {"versao": "pb", "destaque": "dourado", "reticula": "forte", "cantos": "retos", "barra": "inclinada", "contorno": False,
           "usar_barra": True, "usar_musica": True, "usar_papeis": True, "usar_bloqueio": True,
-          "bl_clima": True, "bl_sistema": True, "bl_avisos": True, "bl_musica": True, "bl_oculto": True}
+          "bl_q1": "clima", "bl_q2": "sistema", "bl_q3": "avisos", "bl_q4": "musica", "bl_centro": "lua", "bl_hora": True, "bl_data": True, "bl_oculto": True}
+QUADROS = ("bl_q1", "bl_q2", "bl_q3", "bl_q4")
+CONTEUDOS = sc.NQ_QUADRO
 VALORES = {"versao": [("pb", "Preto e branco"), ("cor", "Colorida")], "destaque": [("dourado", "Dourado"), ("paleta", "Cor da paleta")],
            "reticula": [("nao", "Desligada"), ("suave", "Suave"), ("forte", "Forte")],
            "cantos": [("retos", "Retos"), ("leves", "Levemente arredondados")],
-           "barra": [("inclinada", "Pontas inclinadas"), ("reta", "Retas")]}
+           "barra": [("inclinada", "Pontas inclinadas"), ("reta", "Retas")],
+           "bl_centro": [("lua", "Lua de nanquim"), ("papel", "Seu papel de parede")], **{q: CONTEUDOS for q in QUADROS}}
 ESTILOS = {"sidera": ("Sidera", "Vidro, cápsulas e a paleta azul-noite."), "nanquim": ("Nanquim", "Página de mangá: traço, retícula e cantos retos.")}
 
 
@@ -192,6 +195,9 @@ def _trava():
 
 def opcoes() -> dict:
     d = _ler_conf().get("opcoes", {})
+    for q, velha in zip(QUADROS, ("bl_clima", "bl_sistema", "bl_avisos", "bl_musica")):      # antes, cada quadro só ligava e desligava
+        if d.get(velha) is False:
+            d.setdefault(q, "nada")
     return {k: d[k] if k in d and (k not in VALORES or d[k] in dict(VALORES[k])) else v for k, v in OPCOES.items()}
 
 
@@ -342,7 +348,7 @@ def _papeis(op: dict, doc: dict) -> dict:
             ("wallpaper", "monitors"): {n: {"path": str(p)} for n in sorted(nomes)}}
 
 
-def alvo(op: dict, doc: dict) -> dict:
+def alvo(op: dict, doc: dict, pessoais: dict | None = None) -> dict:
     """{caminho no settings.toml: valor} para estas opções. doc = as configurações na aparência do Sidera."""
     r = {}
     if op["usar_barra"]:
@@ -351,7 +357,7 @@ def alvo(op: dict, doc: dict) -> dict:
         r |= _papeis(op, doc)
     if op["usar_bloqueio"]:
         import sidera_nanquim_bloqueio
-        r |= sidera_nanquim_bloqueio.alvo(op, doc)
+        r |= sidera_nanquim_bloqueio.alvo(op, doc, pessoais or {})
     return r
 
 
@@ -363,8 +369,12 @@ def _devolver(doc: dict, d: dict) -> dict:
     guardado = {_cam(k): v for k, v in d.get("guardado", {}).items()}
     for c, v in posto.items():
         agora = _pegar(doc, c)
-        if agora is AUSENTE or _igual(agora, v) or c[0] == "hooks" or c[-1] in ("nq_sistema", "nq_avisos", "nq_disco"):
-            continue                                        # os quadros vivos do bloqueio trocam de figura sozinhos
+        if agora is AUSENTE or _igual(agora, v) or c[0] == "hooks":
+            continue
+        if c[0] == "lockscreen_widgets":                    # editor do bloqueio: guarda só o que mudou em cada widget
+            import sidera_nanquim_bloqueio as bl
+            bl.guardar_edicao(pessoais, c, agora, v)
+            continue
         if c[0] == "theme":                                 # trocou a paleta com o Preto e branco ligado: vale para o Sidera e a Colorida
             for t in (("theme", "source"), ("theme", "custom_palette")):
                 x = _pegar(doc, t)
@@ -414,7 +424,7 @@ def _confirmar_config(texto: str) -> None:
             _gravar(SETTINGS, texto)
 
 
-def _aplicar(op: dict, ligar: bool, limpar: bool = False) -> sc.Resultado:
+def _aplicar(op: dict, ligar: bool, limpar: bool = False, sem_posicoes: bool = False) -> sc.Resultado:
     """Chamado com a trava. Escreve tudo de uma vez; se o Noctalia recusar, volta o arquivo de antes."""
     d = _ler_conf()
     try:
@@ -426,18 +436,24 @@ def _aplicar(op: dict, ligar: bool, limpar: bool = False) -> sc.Resultado:
     except tomllib.TOMLDecodeError as e:
         return False, f"não consegui ler as configurações do Noctalia; nada mudou ({e})"
     estava = d.get("estilo") == "nanquim"
+    import sidera_nanquim_bloqueio as bl
+    velhas = opcoes()
+    if estava and velhas["usar_bloqueio"] and not limpar:
+        op = bl.tirados_no_editor(op, velhas, doc, d.get("posto", {}))
     pessoais = _devolver(doc, d) if estava else {_cam(k): v for k, v in d.get("pessoais", {}).items()}
     if limpar:
         pessoais = {}
+    bl.esquecer_posicoes(pessoais, op, velhas, sem_posicoes)
     origem = d.get("original") if estava else antes
     novo = {"estilo": "nanquim" if ligar else "sidera", "opcoes": op, "pessoais": {_txt(k): v for k, v in pessoais.items()}}
     if d.get("lua") and not limpar:
         novo["lua"] = d["lua"]
     if ligar:
-        poe = alvo(op, doc)
+        poe = alvo(op, doc, pessoais)
+        soltos = {c: v for c, v in pessoais.items() if c[0] != "lockscreen_widgets"}      # os do bloqueio já entraram em alvo()
         if op["usar_barra"]:
-            poe |= {c: v for c, v in pessoais.items() if c in poe or any(c[:len(t)] == t for t in MINHAS)}
-        poe |= {c: v for c, v in pessoais.items() if c in poe}
+            poe |= {c: v for c, v in soltos.items() if c in poe or any(c[:len(t)] == t for t in MINHAS)}
+        poe |= {c: v for c, v in soltos.items() if c in poe}
         novo["original"] = origem
         novo["guardado"] = {_txt(c): None if (v := _pegar(doc, c)) is AUSENTE else {"v": v} for c in poe if not any(c[:len(t)] == t for t in MINHAS)}
         novo["posto"] = {_txt(c): v for c, v in poe.items()}
@@ -557,7 +573,15 @@ def definir(**novos) -> sc.Resultado:
         if k not in OPCOES or (k in VALORES and v not in dict(VALORES[k])) or (k not in VALORES and not isinstance(v, bool)):
             return False, f"opção inválida: {k}={v}"
     with _trava():
-        op = opcoes() | novos
+        op = opcoes()
+        for q in [k for k in novos if k in QUADROS and novos[k] != "nada"]:      # já estava em outro quadro: os dois trocam de lugar
+            for outro in QUADROS:
+                if outro not in novos and op[outro] == novos[q]:
+                    op[outro] = op[q]
+        op |= novos
+        usados = [op[q] for q in QUADROS if op[q] != "nada"]
+        if len(usados) != len(set(usados)):
+            return False, "cada conteúdo só pode estar em um quadro"
         if estilo() == "nanquim":
             r = _aplicar(op, True)
             return (True, "Nanquim atualizado.") if r[0] else r
@@ -607,6 +631,15 @@ def acompanhar_paleta() -> None:
     op = opcoes()
     if ativo("papeis") and op["versao"] == "cor" and sc.paleta_atual().split(" ")[0] != "wallpaper":
         atualizar()
+
+
+def bloqueio_posicoes() -> sc.Resultado:
+    """Posição e tamanho dos widgets do bloqueio voltam aos do Nanquim; o que está em cada quadro não muda."""
+    with _trava():
+        if not ativo("bloqueio"):
+            return False, "o bloqueio do Nanquim não está em uso"
+        r = _aplicar(opcoes(), True, sem_posicoes=True)
+    return (True, "Posições do bloqueio de volta às do Nanquim.") if r[0] else r
 
 
 def padrao() -> sc.Resultado:

@@ -1,6 +1,6 @@
 # Todas as opções do Sidera
 
-São 428 opções em 46 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
+São 431 opções em 46 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
 
 O sinal + marca o que fica em **Mais opções** no app. No terminal (`sidera`) aparece tudo.
 
@@ -669,11 +669,14 @@ Vale no próximo bloqueio, com a aparência Nanquim em uso.
 
 | | Opção | Valores | Padrão | O que faz |
 |---|---|---|---|---|
-|  | Clima | liga ou desliga | ligado | Temperatura e previsão do Noctalia. Sem internet, o quadro fica com o último valor ou um aviso. |
-|  | Sistema | liga ou desliga | ligado | CPU, memória, temperatura e disco. |
-|  | Notificações | liga ou desliga | ligado | O que chegou desde que a tela foi bloqueada. |
+|  | Quadro de cima, à esquerda | Clima, Sistema, Notificações, Música, Citação, Vazio | Clima | Escolher algo que já está em outro quadro troca os dois de lugar. |
+|  | Quadro de baixo, à esquerda | Clima, Sistema, Notificações, Música, Citação, Vazio | Sistema | Escolher algo que já está em outro quadro troca os dois de lugar. |
+|  | Quadro de cima, à direita | Clima, Sistema, Notificações, Música, Citação, Vazio | Notificações | Escolher algo que já está em outro quadro troca os dois de lugar. |
+|  | Quadro de baixo, à direita | Clima, Sistema, Notificações, Música, Citação, Vazio | Música | Escolher algo que já está em outro quadro troca os dois de lugar. |
+|  | Centro | Lua de nanquim, Seu papel de parede | Lua de nanquim | Atrás da hora e da senha. O papel de parede é o da aparência Sidera; no Preto e branco, ele fica sem cor. |
+|  | Hora | liga ou desliga | ligado | A hora grande no centro. |
+|  | Data | liga ou desliga | ligado | O dia da semana e a data, embaixo da hora. |
 |  | Ocultar o conteúdo das notificações | liga ou desliga | ligado | Mostra só o nome do app e quantas chegaram. |
-|  | Música | liga ou desliga | ligado | Disco, nome da música e os botões. |
 
 ## Idioma
 

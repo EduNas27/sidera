@@ -567,6 +567,10 @@ def bloqueio_estilo(novos: dict) -> Resultado:
 
 
 def editor_bloqueio() -> Resultado:
+    import sidera_nanquim                              # ele usa este módulo
+    if sidera_nanquim.ativo("bloqueio"):
+        abrir(str(Path(__file__).resolve().parent / "sidera-nanquim"), "editar-bloqueio")
+        return True, "Editor aberto"
     return nmsg("lockscreen-widgets-edit")
 
 
@@ -2506,6 +2510,7 @@ GALERIA_ZOOM = [("real", "Tamanho real"), ("1.5", "1,5×"), ("2.0", "2×"), ("3.
 PIP_CANTOS = [("bottom_right", "Embaixo, à direita"), ("bottom_left", "Embaixo, à esquerda"), ("top_right", "Em cima, à direita"),
               ("top_left", "Em cima, à esquerda")]
 CAST_CORES = [("", "Sem moldura"), ("#FF5C7AFF", "Vermelha"), ("#FFB454FF", "Laranja"), ("#5FE3A1FF", "Verde"), ("#C792EAFF", "Roxa")]
+NQ_QUADRO = [("clima", "Clima"), ("sistema", "Sistema"), ("avisos", "Notificações"), ("musica", "Música"), ("citacao", "Citação"), ("nada", "Vazio")]
 AJUSTES: dict[str, dict] = {
     "janelas": {"titulo": "Janelas", "dica": "Bordas, cantos, espaço e transparência. Vale na hora.", "itens": [
         ("borda", "Espessura da borda (px)", "int", 0, 8, 1, ("umbriel", "appearance.border_width")),
@@ -2874,11 +2879,14 @@ AJUSTES: dict[str, dict] = {
         ("nq_u_bloqueio", "Usar em: bloqueio", "bool", 0, 1, 1, ("nanquim", "usar_bloqueio")),
     ]},
     "bloqueio_nanquim": {"titulo": "Quadros do bloqueio (Nanquim)", "dica": "Vale no próximo bloqueio, com a aparência Nanquim em uso.", "itens": [
-        ("nq_bl_clima", "Clima", "bool", 0, 1, 1, ("nanquim", "bl_clima")),
-        ("nq_bl_sistema", "Sistema", "bool", 0, 1, 1, ("nanquim", "bl_sistema")),
-        ("nq_bl_avisos", "Notificações", "bool", 0, 1, 1, ("nanquim", "bl_avisos")),
+        ("nq_bl_q1", "Quadro de cima, à esquerda", "escolha", NQ_QUADRO, None, None, ("nanquim", "bl_q1")),
+        ("nq_bl_q2", "Quadro de baixo, à esquerda", "escolha", NQ_QUADRO, None, None, ("nanquim", "bl_q2")),
+        ("nq_bl_q3", "Quadro de cima, à direita", "escolha", NQ_QUADRO, None, None, ("nanquim", "bl_q3")),
+        ("nq_bl_q4", "Quadro de baixo, à direita", "escolha", NQ_QUADRO, None, None, ("nanquim", "bl_q4")),
+        ("nq_bl_centro", "Centro", "escolha", [("lua", "Lua de nanquim"), ("papel", "Seu papel de parede")], None, None, ("nanquim", "bl_centro")),
+        ("nq_bl_hora", "Hora", "bool", 0, 1, 1, ("nanquim", "bl_hora")),
+        ("nq_bl_data", "Data", "bool", 0, 1, 1, ("nanquim", "bl_data")),
         ("nq_bl_oculto", "Ocultar o conteúdo das notificações", "bool", 0, 1, 1, ("nanquim", "bl_oculto")),
-        ("nq_bl_musica", "Música", "bool", 0, 1, 1, ("nanquim", "bl_musica")),
     ]},
     "idioma": {"titulo": "Idioma", "dica": "Língua dos programas do Sidera. Vale quando cada um abre.", "itens": [
         ("idioma", "Idioma dos programas", "escolha", [*sl.linguas(), ("auto", "O mesmo do sistema")], None, None, ("idioma", "IDIOMA")),
@@ -5539,11 +5547,11 @@ EXPLICA = {
     "nq_u_barra": "Barra, Central, avisos, launcher, cantos das janelas e as cores. Desligado, ficam como no Sidera.",
     "nq_u_musica": "O clique na música da barra abre a janela com o disco e o equalizador.",
     "nq_u_papeis": "Papel de parede próprio do estilo e o seletor em faixas.",
-    "nq_bl_clima": "Temperatura e previsão do Noctalia. Sem internet, o quadro fica com o último valor ou um aviso.",
-    "nq_bl_sistema": "CPU, memória, temperatura e disco.",
-    "nq_bl_avisos": "O que chegou desde que a tela foi bloqueada.",
+    **{f"nq_bl_q{i}": "Escolher algo que já está em outro quadro troca os dois de lugar." for i in (1, 2, 3, 4)},
+    "nq_bl_centro": "Atrás da hora e da senha. O papel de parede é o da aparência Sidera; no Preto e branco, ele fica sem cor.",
+    "nq_bl_hora": "A hora grande no centro.",
+    "nq_bl_data": "O dia da semana e a data, embaixo da hora.",
     "nq_bl_oculto": "Mostra só o nome do app e quantas chegaram.",
-    "nq_bl_musica": "Disco, nome da música e os botões.",
     "nq_u_bloqueio": "A tela de bloqueio em quadros de mangá.",
     "idioma": "Muda os textos do app, do menu no terminal e das outras ferramentas. O que ainda não foi traduzido aparece em português.",
     "atu_seguranca": "Correções urgentes do Fedora",
@@ -5886,7 +5894,7 @@ EXPLICA = {
 # Padrão do Sidera, para "voltar ao padrão" e para os estilos prontos. Fora: pastas, atalhos da Central e o que é de cada aparelho.
 PADRAO = {
     "nq_versao": "pb", "nq_destaque": "dourado", "nq_reticula": "forte", "nq_cantos": "retos", "nq_barra": "inclinada", "nq_contorno": False,
-    "nq_bl_clima": True, "nq_bl_sistema": True, "nq_bl_avisos": True, "nq_bl_oculto": True, "nq_bl_musica": True,
+    "nq_bl_q1": "clima", "nq_bl_q2": "sistema", "nq_bl_q3": "avisos", "nq_bl_q4": "musica", "nq_bl_centro": "lua", "nq_bl_hora": True, "nq_bl_data": True, "nq_bl_oculto": True,
     "nq_u_barra": True, "nq_u_musica": True, "nq_u_papeis": True, "nq_u_bloqueio": True,
     "idioma": "pt", "borda": 2, "cantos": 10, "espaco": 12, "inativas": 0.92, "escurecer": 0.0, "borda_ext": 0, "titulo": "off",
     "titulo_alt": 28, "titulo_lado": "right", "brilho": "", "brilho_int": 1.2, "brilho_alcance": 48, "brilho_todas": False,
@@ -5972,7 +5980,7 @@ DEPENDE = {**{k: "brilho" for k in ("brilho_int", "brilho_alcance", "brilho_toda
                                        "a_area", "a_visao", "a_menus", "a_elastica")},
            **{k: "titulo" for k in ("titulo_alt", "titulo_lado")}, **{k: "foco_mouse" for k in ("foco_sobe", "foco_espera")},
            **{f"{k}_atraso": k for k in ("quente", "quente_top_right", "quente_bottom_left", "quente_bottom_right")},
-           "nq_destaque": "nq_versao=cor", "nq_bl_oculto": "nq_bl_avisos", "b_esperta": "b_esconder", "b_raio": "b_fundo", "b_sombra": "b_fundo", "p_vel": "p_anim", "p_tela_raio": "p_tela",
+           "nq_destaque": "nq_versao=cor", "b_esperta": "b_esconder", "b_raio": "b_fundo", "b_sombra": "b_fundo", "p_vel": "p_anim", "p_tela_raio": "p_tela",
            "z_vidro": "z_cores", "z_visual": "z_cores", "z_cantos": "!z_igual", "w_minutos": "w_auto", "w_ordem": "w_auto", "w_cheia": "w_auto", "i_bloquear_min": "i_bloquear", "i_tela_min": "i_tela",
            "i_suspender_min": "i_suspender", "bl_desfoque": "bl_janelas", "vf_segundos": "!vf_continua",
            "arq_previa_larg": "arq_previa", "arq_medir_max": "arq_medir",

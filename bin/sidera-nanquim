@@ -4,6 +4,7 @@
   sidera-nanquim papeis     seletor de papéis de parede em faixas
   sidera-nanquim musica     o que está tocando e o equalizador
   sidera-nanquim aquecer    prepara as miniaturas do seletor (chamado ao escolher o estilo)
+  sidera-nanquim editar-bloqueio    o editor do Noctalia; ao fechar, a página se ajusta ao que mudou de lugar
   sidera-nanquim bloqueou | desbloqueou     os quadros vivos da tela de bloqueio (chamados pelo Noctalia)
 
 O desenho é em Cairo, por cima da área de trabalho (gtk4-layer-shell). Opções em app Sidera → Aparência → Estilo.
@@ -19,9 +20,9 @@ if CMD == "aquecer":
     import sidera_nanquim_papeis
     sidera_nanquim_papeis.aquecer()
     sys.exit(0)
-if CMD in ("bloqueou", "desbloqueou"):
+if CMD in ("bloqueou", "desbloqueou", "editar-bloqueio"):
     import sidera_nanquim_bloqueio
-    sys.exit(getattr(sidera_nanquim_bloqueio, CMD)())
+    sys.exit(getattr(sidera_nanquim_bloqueio, CMD.split("-")[0])())
 if CMD not in ("papeis", "musica"):
     sys.exit(__doc__.strip())
 

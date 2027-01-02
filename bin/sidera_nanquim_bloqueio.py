@@ -33,9 +33,16 @@ import sidera_nanquim_arte as arte
 VIVAS = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "sidera-nanquim-bloqueio"
 VAZIO = sn.ARTE / "vazio.png"
 CX, CY, CW, CH = 637, 838, 506, 158                         # a caixa da senha, com lugar para os recados do Noctalia em cima do campo
-#         quadro: (x, y, largura, altura) da figura viva, nas medidas da prévia
-FIGURAS = {"sistema": (60, 606, 344, 398), "avisos": (1446, 64, 408, 470), "disco": (1416, 636, 440, 312)}
-LIGA = {"sistema": "bl_sistema", "avisos": "bl_avisos", "disco": "bl_musica"}
+#         figura viva: (largura, altura) nas medidas da prévia
+FIGURAS = {"sistema": (344, 398), "avisos": (408, 470), "disco": (440, 312)}
+TAMANHO = {"clima": (400, 330), "sistema": (344, 398), "avisos": (408, 470), "musica": (440, 378)}
+#         quadro: contorno na página e o lugar livre dentro dele (x, y, largura, altura)
+AREAS = {"bl_q1": ([(24, 24), (560, 24), (500, 500), (24, 540)], (56, 68, 400, 430)),
+         "bl_q2": ([(24, 562), (497, 522), (430, 1056), (24, 1056)], (60, 606, 370, 420)),
+         "bl_q3": ([(1404, 24), (1896, 24), (1896, 600), (1377, 566)], (1446, 64, 408, 470)),
+         "bl_q4": ([(1376, 588), (1896, 622), (1896, 1056), (1354, 1056)], (1416, 636, 440, 400))}
+DONO = {"nq_clima": "clima", "nq_sistema": "sistema", "nq_avisos": "avisos", "nq_disco": "musica", "nq_antes": "musica", "nq_tocar": "musica",
+        "nq_depois": "musica"}
 ALTURA_AVISO = 100
 
 
@@ -46,7 +53,88 @@ def tem_clima() -> bool:
     return c.get("enabled", True) and bool(l.get("auto_locate") or l.get("address") or l.get("latitude") or l.get("longitude"))
 
 
-def pagina(W: int, H: int, op: dict, c: dict, com_vesper: bool, com_clima: bool = True) -> cairo.ImageSurface:
+def onde(op: dict, conteudo: str) -> str:
+    return next((q for q in sn.QUADROS if op[q] == conteudo), "")
+
+
+def lugar(q: str, conteudo: str) -> tuple[float, float, float]:
+    """(x, y, escala) do conteúdo dentro do quadro. Só diminui, quando o quadro é menor que o original dele."""
+    x, y, l, a = AREAS[q][1]
+    w, h = TAMANHO[conteudo]
+    return x, y, min(1, l / w, a / h)
+
+
+def _citacao(cr, c: dict, x: float, y: float, w: float, h: float) -> None:
+    """A citação da área de trabalho, do maior tamanho que couber."""
+    import gi
+    gi.require_version("Pango", "1.0")
+    gi.require_version("PangoCairo", "1.0")
+    from gi.repository import Pango, PangoCairo
+    frase, autor = sc.frase_atual()
+    arte.estrela(cr, x + 20, y + 20, 20)
+    arte.cor(cr, c["ativo"])
+    cr.fill()
+    if not frase.strip():
+        arte.texto(cr, sc.sl.tr("Escreva a citação em Widgets"), x, y + 84, 21, 400, c["apoio"], largura=w)
+        return
+    for tam in range(34, 15, -2):
+        lay = PangoCairo.create_layout(cr)
+        f = Pango.FontDescription()
+        f.set_family("Outfit")
+        f.set_weight(Pango.Weight(600))
+        f.set_absolute_size(tam * Pango.SCALE)
+        lay.set_font_description(f)
+        lay.set_width(int(w * Pango.SCALE))
+        lay.set_wrap(Pango.WrapMode.WORD_CHAR)
+        lay.set_text(frase.strip(), -1)
+        if lay.get_pixel_size()[1] <= h - 120:
+            break
+    else:
+        lay.set_height(int((h - 120) * Pango.SCALE))
+        lay.set_ellipsize(Pango.EllipsizeMode.END)
+    arte.cor(cr, c["texto"])
+    cr.move_to(x, y + 62)
+    PangoCairo.show_layout(cr, lay)
+    if autor.strip():
+        arte.texto(cr, "— " + autor.strip(), x, y + 62 + lay.get_pixel_size()[1] + 38, 21, 400, c["apoio"], largura=w)
+
+
+def _dentro(x: float, y: float, pts) -> bool:
+    r = False
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            r = not r
+    return r
+
+
+def molduras(ws: dict, mex: dict) -> list[tuple[float, float, float, float]]:
+    """As caixas desenhadas atrás dos widgets do centro e dos que a pessoa tirou do quadro, nas medidas da prévia."""
+    def ret(i):
+        w = ws[i]
+        kx, ky, e = 1920 / w["placement_width"], 1080 / w["placement_height"], min(w["placement_width"] / 1920, w["placement_height"] / 1080)
+        l, a = w["box_width"] / e, w["box_height"] / e
+        return w["cx"] * kx - l / 2, w["cy"] * ky - a / 2, l, a
+
+    def folga(r, e, c, d, b):
+        return tuple(round(v, 1) for v in (r[0] - e, r[1] - c, r[2] + e + d, r[3] + c + b))
+    r = []
+    h, d = (folga(ret(i), 14, 8, 14, b) if i in ws else None for i, b in (("nq_hora", 18), ("nq_data", 18)))
+    if h and d and h[0] < d[0] + d[2] and d[0] < h[0] + h[2] and h[1] < d[1] + d[3] and d[1] < h[1] + h[3]:      # juntas: uma caixa só
+        x, y = min(h[0], d[0]), min(h[1], d[1])
+        r.append((x, y, round(max(h[0] + h[2], d[0] + d[2]) - x, 1), round(max(h[1] + h[3], d[1] + d[3]) - y, 1)))
+    else:
+        r += [x for x in (h, d) if x]
+    for i, w in ws.items():
+        if w["type"] == "login_box":
+            r.append(folga(ret(i), 24, 80, 24, 18))
+        elif i in mex and i in ("nq_clima", "nq_sistema", "nq_avisos", "nq_disco"):
+            x, y, l, a = ret(i)
+            if not any(_dentro(x + l / 2, y + a / 2, pts) for pts, _ in AREAS.values()):
+                r.append(folga((x, y, l, a), 18, 18, 18, 18))
+    return r
+
+
+def pagina(W: int, H: int, op: dict, c: dict, com_vesper: bool, com_clima: bool = True, caixas=((776, 62, 412, 190), (CX, CY, CW, CH)), foto=None) -> cairo.ImageSurface:
     s = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
     cr = cairo.Context(s)
     sx, sy = W / 1920, H / 1080
@@ -56,71 +144,97 @@ def pagina(W: int, H: int, op: dict, c: dict, com_vesper: bool, com_clima: bool 
 
     def area(pts):
         arte.poligono(cr, [(x * sx, y * sy) for x, y in pts])
-
-    def dentro(pts, fundo):
+    nivel = op["reticula"]
+    for q, (pts, (lx, ly, ll, la)) in AREAS.items():
+        que = op[q]
+        x0, y0 = min(x for x, _ in pts), min(y for _, y in pts)
+        w, h = max(x for x, _ in pts) - x0, max(y for _, y in pts) - y0
+        esq = x0 < 960
         cr.save()
         area(pts)
         cr.clip()
-        arte.cor(cr, c[fundo])
+        arte.cor(cr, c["papel" if que == "sistema" else "fundo"])
         cr.paint()
-
-    nivel = op["reticula"]
-    dentro([(24, 24), (560, 24), (500, 500), (24, 540)], "fundo")                                   # clima
-    if not op["bl_clima"]:
-        arte.pontinhos(cr, 24 * sx, 24 * sy, 540 * sx, 520 * sy, 14 * k, (0, 0), (1, 1), c["reticula"], nivel, .8)
-    elif not com_clima:
-        arte.estrela(cr, 86 * sx, 104 * sy, 26 * k)
-        arte.cor(cr, c["ativo"])
-        cr.fill()
-        arte.texto(cr, sc.sl.tr("Clima"), 130 * sx, 116 * sy, 34 * k, 700, c["texto"])
-        arte.texto(cr, sc.sl.tr("Escolha a cidade nas Configurações"), 70 * sx, 176 * sy, 21 * k, 400, c["apoio"])
-        arte.texto(cr, sc.sl.tr("do Noctalia, em Localização."), 70 * sx, 206 * sy, 21 * k, 400, c["apoio"])
-    cr.restore()
-    dentro([(24, 562), (497, 522), (430, 1056), (24, 1056)], "papel")                               # sistema
-    arte.pontinhos(cr, 24 * sx, 522 * sy, 474 * sx, 534 * sy, 10 * k, (1, 0), (.1, .9), c["fundo"], nivel, .6)
-    cr.restore()
-    dentro([(1404, 24), (1896, 24), (1896, 600), (1377, 566)], "fundo")                             # avisos
-    if not op["bl_avisos"]:
-        arte.pontinhos(cr, 1377 * sx, 24 * sy, 520 * sx, 576 * sy, 14 * k, (1, 0), (0, 1), c["reticula"], nivel, .8)
-    cr.restore()
-    dentro([(1376, 588), (1896, 622), (1896, 1056), (1354, 1056)], "fundo")                         # música
-    arte.pontinhos(cr, 1640 * sx, 640 * sy, 256 * sx, 416 * sy, 11 * k, (1, 1), (.15, .1), c["reticula"], nivel, .8)
-    cr.restore()
+        if que == "sistema":
+            arte.pontinhos(cr, x0 * sx, y0 * sy, (w + 1) * sx, h * sy, 10 * k, (1, 0), (.1, .9), c["fundo"], nivel, .6)
+        elif que == "musica":
+            arte.pontinhos(cr, (x0 + w - 256) * sx, (y0 + 52) * sy, 256 * sx, (h - 52) * sy, 11 * k, (1, 1), (.15, .1), c["reticula"], nivel, .8)
+        elif que == "nada":
+            arte.pontinhos(cr, x0 * sx, y0 * sy, (w + 4) * sx, (h + 4) * sy, 14 * k, (0, 0) if esq else (1, 0), (1, 1) if esq else (0, 1), c["reticula"], nivel, .8)
+        elif que == "citacao" or que == "clima" and not com_clima:
+            cr.translate(lx * sx, ly * sy)
+            cr.scale(k, k)
+            if que == "citacao":
+                _citacao(cr, c, 0, 0, ll - 10, la)
+            else:
+                arte.estrela(cr, 30, 36, 26)
+                arte.cor(cr, c["ativo"])
+                cr.fill()
+                arte.texto(cr, sc.sl.tr("Clima"), 74, 48, 34, 700, c["texto"])
+                arte.texto(cr, sc.sl.tr("Escolha a cidade nas Configurações"), 14, 108, 21, 400, c["apoio"], largura=ll - 14)
+                arte.texto(cr, sc.sl.tr("do Noctalia, em Localização."), 14, 138, 21, 400, c["apoio"], largura=ll - 14)
+        cr.restore()
 
     cr.save()                                                                                       # o centro
     area([(584, 24), (1380, 24), (1330, 1056), (454, 1056)])
     cr.clip()
     x0, w = 454 * sx, 926 * sx
-    cr.save()
-    cr.translate(x0, 24 * sy)
-    arte.cena(cr, w, H - 48 * sy, c, 7, .5, .5, .38 * min(1, w / (H * .8)), nivel)
+    if foto is not None:
+        z = max(w / foto.width, (H - 48 * sy) / foto.height)
+        im = foto.resize((math.ceil(foto.width * z), math.ceil(foto.height * z)))
+        arte.por_imagem(cr, im, x0 + (w - im.width) / 2, 24 * sy + (H - 48 * sy - im.height) / 2)
+    else:
+        cr.save()
+        cr.translate(x0, 24 * sy)
+        arte.cena(cr, w, H - 48 * sy, c, 7, .5, .5, .38 * min(1, w / (H * .8)), nivel)
+        cr.restore()
+        if com_vesper and (im := arte.vesper(round(720 * k), c["texto"] if op["contorno"] else "")):
+            arte.por_imagem(cr, im, 890 * sx - im.width / 2, 1056 * sy - im.height)
     cr.restore()
-    if com_vesper and (im := arte.vesper(round(720 * k), c["texto"] if op["contorno"] else "")):
-        arte.por_imagem(cr, im, 890 * sx - im.width / 2, 1056 * sy - im.height)
-    cr.restore()
-
-    def caixa(x, y, w, h):
-        x, w = x * sx, w * sx
-        y, h = y * sy, h * sy
+    for x, y, l, a in caixas:
+        x, l, y, a = x * sx, l * sx, y * sy, a * sy
         for d, cor in ((0, "fundo"), (4, "texto"), (8, "fundo")):
             arte.cor(cr, c[cor])
-            cr.rectangle(x + d * k, y + d * k, w - 2 * d * k, h - 2 * d * k)
+            cr.rectangle(x + d * k, y + d * k, l - 2 * d * k, a - 2 * d * k)
             cr.fill()
-    caixa(776, 62, 412, 190)
-    caixa(CX, CY, CW, CH)
     return s
 
 
-def fundo(op: dict) -> Path:
+def _papel_da_pessoa(doc: dict, tela: str) -> Path | None:
+    """O papel de parede da aparência Sidera. doc = as configurações nela."""
+    for cam in (("wallpaper", "monitors", tela, "path"), ("wallpaper", "default", "path")):
+        p = sn._pegar(doc, cam)
+        if isinstance(p, str) and (p := Path(p).expanduser()).is_file():
+            return p
+    return None
+
+
+def fundo(op: dict, doc: dict | None = None, ws: dict | None = None, mex: dict | None = None) -> Path:
     import sidera_mascote as sm
     c, com, clima = sn.cores(op), sm.em("bloqueio"), tem_clima()
     W, H = sc.resolucao_tela()
-    chave = hashlib.sha1(json.dumps([arte.VERSAO_ARTE, 3, c, [op[k] for k in ("versao", "reticula", "contorno", "bl_clima", "bl_avisos")], com, clima, W, H], sort_keys=True).encode()).hexdigest()[:10]
+    tela, LW, LH = sc._tela_widgets()
+    caixas = molduras(ws if ws is not None else widgets(op, tela, LW, LH), mex or {})
+    de = _papel_da_pessoa(doc or {}, tela) if op["bl_centro"] == "papel" else None
+    frase = sc.frase_atual() if onde(op, "citacao") else ""
+    chave = hashlib.sha1(json.dumps([arte.VERSAO_ARTE, 4, c, [op[k] for k in ("versao", "reticula", "contorno", *sn.QUADROS)], com, clima, W, H, caixas, frase,
+                                     [str(de), de.stat().st_mtime] if de else "", sc.sl.tr("Clima")], sort_keys=True).encode()).hexdigest()[:10]
     p = arte.PASTA / f"bloqueio-{chave}.png"
     if not p.exists():
+        foto = None
+        if de:
+            try:
+                from PIL import Image
+                with Image.open(de) as im:
+                    foto = im.convert("RGB")
+                if op["versao"] == "pb":
+                    foto = foto.convert("L")
+                foto = foto.convert("RGBA")
+            except Exception as e:                          # noqa: BLE001  imagem que não abre: fica a lua
+                print(f"papel do centro: {e}", file=sys.stderr)
         arte.PASTA.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(".parte")
-        pagina(W, H, op, c, com, clima).write_to_png(str(tmp))
+        pagina(W, H, op, c, com, clima, caixas, foto).write_to_png(str(tmp))
         tmp.replace(p)
         for velho in sorted(arte.PASTA.glob("bloqueio-*.png"), key=lambda x: x.stat().st_mtime)[:-6]:
             velho.unlink()
@@ -138,18 +252,26 @@ def widgets(op: dict, tela: str, W: int, H: int) -> dict:
     lingua = (os.environ.get("LC_TIME") or os.environ.get("LANG") or "pt")[:2]
     data = "{:%A, %d de %B}" if lingua in ("pt", "es") else "{:%A, %d %B}"
     hora = {"clock_style": "digital", "shadow": False, "center_text": True, "color": "on_surface"}
-    r = {"nq_hora": w("clock", 790, 70, 384, 130, format="{:%H:%M}", font_family="Outfit", **hora),
-         "nq_data": w("clock", 800, 200, 364, 34, format=data, font_family="Outfit", **hora)}
-    if op["bl_clima"] and tem_clima():
-        r["nq_clima"] = w("weather", 56, 70, 400, 330, show_forecast=True, forecast_days=4, color="on_surface", font_family="Outfit", shadow=False)
-    for nome, (x, y, l, a) in FIGURAS.items():
-        if op[LIGA[nome]]:
-            r[f"nq_{nome}"] = w("sticker", x, y, l, a, image_path=str(VAZIO), opacity=1.0)
-    if op["bl_musica"]:
-        for i, (ident, glifo, acao) in enumerate((("antes", "player-track-prev", "previous"), ("tocar", "player-pause", "toggle"), ("depois", "player-track-next", "next"))):
-            r[f"nq_{ident}"] = w("button", 1420 + i * 80, 960, 66, 54, glyph=glifo, label="", command=f"noctalia msg media {acao}", variant="primary")
-            r[f"nq_{ident}"]["settings"]["background"] = True
-            r[f"nq_{ident}"]["settings"]["background_radius"] = 0.0
+    r = {}
+    if op["bl_hora"]:
+        r["nq_hora"] = w("clock", 790, 70, 384, 130, format="{:%H:%M}", font_family="Outfit", **hora)
+    if op["bl_data"]:
+        r["nq_data"] = w("clock", 800, 200, 364, 34, format=data, font_family="Outfit", **hora)
+    for q in sn.QUADROS:
+        que = op[q]
+        if que not in TAMANHO or que == "clima" and not tem_clima():
+            continue
+        x, y, z = lugar(q, que)
+        if que == "clima":
+            r["nq_clima"] = w("weather", x, y, 400 * z, 330 * z, show_forecast=True, forecast_days=4, color="on_surface", font_family="Outfit", shadow=False)
+            continue
+        fig = "disco" if que == "musica" else que
+        r[f"nq_{fig}"] = w("sticker", x, y, FIGURAS[fig][0] * z, FIGURAS[fig][1] * z, image_path=str(VAZIO), opacity=1.0)
+        if que == "musica":
+            for i, (ident, glifo, acao) in enumerate((("antes", "player-track-prev", "previous"), ("tocar", "player-pause", "toggle"), ("depois", "player-track-next", "next"))):
+                r[f"nq_{ident}"] = w("button", x + (4 + i * 80) * z, y + 324 * z, 66 * z, 54 * z, glyph=glifo, label="", command=f"noctalia msg media {acao}", variant="primary")
+                r[f"nq_{ident}"]["settings"]["background"] = True
+                r[f"nq_{ident}"]["settings"]["background_radius"] = 0.0
     r[f"lockscreen-login-box@{tela}"] = w("login_box", CX + 24, CY + 80, CW - 48, 60, layout="compact", background_opacity=0.0, input_opacity=0.0,
                                           background_color="surface", background_radius=0.0, input_radius=6.0 if op["cantos"] == "leves" else 0.0,
                                           center_password_text=True, show_caps_lock=True, show_password_reveal=True, show_login_button=True,
@@ -159,21 +281,105 @@ def widgets(op: dict, tela: str, W: int, H: int) -> dict:
     return r
 
 
-def alvo(op: dict, doc: dict) -> dict:
+# ================================================================ o que a pessoa mexe no editor do Noctalia
+ORDEM = ("lockscreen_widgets", "widget_order")
+LUGAR = ("cx", "cy", "box_width", "box_height")
+
+
+def _meu(ident: str) -> bool:
+    return ident.startswith(("nq_", "lockscreen-login-box@"))
+
+
+def guardar_edicao(pessoais: dict, c: tuple, agora, posto) -> None:
+    """Chamado por sidera_nanquim._devolver: anota a diferença entre o widget de agora e o que o Nanquim pôs."""
+    if c == ORDEM:
+        novos = [i for i in agora if not _meu(i)] if isinstance(agora, list) else []
+        pessoais.pop(c, None)
+        if novos:
+            pessoais[c] = novos                             # só os que ela acrescentou
+        return
+    if len(c) != 3 or c[1] != "widget" or not isinstance(agora, dict):
+        return
+    dif = dict(pessoais.get(c, {}))
+    for k in (*LUGAR, "rotation"):
+        if k in agora and not sn._igual(agora[k], posto.get(k)):
+            dif[k] = agora[k]
+            if k in LUGAR:
+                dif["de"] = [agora.get("placement_width", posto["placement_width"]), agora.get("placement_height", posto["placement_height"])]
+    aj = {k: v for k, v in agora.get("settings", {}).items() if k != "image_path" and not sn._igual(v, posto.get("settings", {}).get(k))}
+    if aj:
+        dif["settings"] = dif.get("settings", {}) | aj
+    if dif:
+        pessoais[c] = dif
+
+
+def com_edicao(w: dict, dif: dict) -> dict:
+    """O widget do Nanquim com o que a pessoa mudou; a posição acompanha se a escala ou a resolução mudar."""
+    kx, ky = (w["placement_width"] / dif["de"][0], w["placement_height"] / dif["de"][1]) if dif.get("de") else (1, 1)
+    k = {"cx": kx, "cy": ky, "box_width": min(kx, ky), "box_height": min(kx, ky), "rotation": 1}
+    return w | {a: round(dif[a] * z, 2) for a, z in k.items() if a in dif} | {"settings": w["settings"] | dif.get("settings", {})}
+
+
+def tirados_no_editor(op: dict, velhas: dict, doc: dict, posto: dict) -> dict:
+    """Apagar um widget no editor é o mesmo que desligá-lo nas opções."""
+    havia, ha = posto.get(sn._txt(ORDEM)), sn._pegar(doc, ORDEM)
+    if not isinstance(havia, list) or not isinstance(ha, list):
+        return op
+    op = dict(op)
+    for i in set(havia) - set(ha):
+        k = {"nq_hora": "bl_hora", "nq_data": "bl_data"}.get(i)
+        if k and op[k] == velhas[k]:
+            op[k] = False
+        elif i in ("nq_clima", "nq_sistema", "nq_avisos", "nq_disco") and (q := onde(velhas, DONO[i])) and op[q] == velhas[q]:
+            op[q] = "nada"
+    return op
+
+
+def esquecer_posicoes(pessoais: dict, op: dict, velhas: dict, todas: bool) -> None:
+    """Mudou de quadro: a posição antiga não vale mais para esse conteúdo."""
+    foram = {v for q in sn.QUADROS if op[q] != velhas[q] for v in (op[q], velhas[q])}
+    for c in [c for c in pessoais if c[0] == "lockscreen_widgets"]:
+        if todas or len(c) == 3 and DONO.get(c[2]) in foram:
+            del pessoais[c]
+
+
+def editar() -> int:
+    """Abre o editor do Noctalia e, quando ele fecha, refaz a página: as caixas acompanham os widgets."""
+    if not sc.nmsg("lockscreen-widgets-edit")[0]:
+        return 1
+
+    def aberto():
+        ok, out = sc.run("umbriel", "layers")
+        return ok and "lockscreen-widgets-editor" in out
+    fim = time.monotonic() + 5
+    while not aberto():
+        if time.monotonic() > fim:
+            return 1
+        time.sleep(.2)
+    while aberto():
+        time.sleep(.5)
+    time.sleep(.6)                                          # o Noctalia grava ao fechar
+    sn.atualizar()
+    return 0
+
+
+def alvo(op: dict, doc: dict, pessoais: dict) -> dict:
     """O pedaço do settings.toml desta tela (ver sidera_nanquim.alvo)."""
+    tela, W, H = sc._tela_widgets()
+    mex = {c[2]: v for c, v in pessoais.items() if c[:2] == ("lockscreen_widgets", "widget")}
+    ws = {i: com_edicao(w, mex[i]) if i in mex else w for i, w in widgets(op, tela, W, H).items()}
     try:
-        p = fundo(op)
+        p = fundo(op, doc, ws, mex)
     except Exception as e:                                  # noqa: BLE001  sem a página, o bloqueio fica como está
         print(f"bloqueio do Nanquim: {e}", file=sys.stderr)
         return {}
-    tela, W, H = sc._tela_widgets()
-    ws = widgets(op, tela, W, H)
     ordem = sn._pegar(doc, ("lockscreen_widgets", "widget_order"))
     outras = [i for i in (ordem if isinstance(ordem, list) else []) if i.startswith("lockscreen-login-box@") and i not in ws]
+    outras += [i for i in pessoais.get(ORDEM, []) if i not in outras]
     r = {("lockscreen", "wallpaper"): str(p), ("lockscreen", "blur_intensity"): 0.0, ("lockscreen", "blurred_desktop"): False,
          ("lockscreen", "tint_intensity"): 0.0, ("lockscreen_widgets", "enabled"): True, ("lockscreen_widgets", "widget_order"): [*ws, *outras]}
     r |= {("lockscreen_widgets", "widget", i): w for i, w in ws.items()}
-    if any(op[x] for x in LIGA.values()):
+    if figuras(op):
         prog = str(Path(__file__).resolve().parent / "sidera-nanquim")
         if (Path.home() / ".local/bin/sidera-nanquim").exists():
             prog = "~/.local/bin/sidera-nanquim"            # a pasta do projeto pode mudar de lugar; o atalho não
@@ -187,8 +393,13 @@ def alvo(op: dict, doc: dict) -> dict:
 
 
 # ================================================================ as figuras vivas
+def figuras(op: dict) -> list[str]:
+    """As que têm quadro agora."""
+    return [f for f, que in (("sistema", "sistema"), ("avisos", "avisos"), ("disco", "musica")) if onde(op, que)]
+
+
 def _tela(nome: str, e: float):
-    _x, _y, w, h = FIGURAS[nome]
+    w, h = FIGURAS[nome]
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, round(w * e), round(h * e))
     cr = cairo.Context(s)
     cr.scale(e, e)
@@ -397,7 +608,7 @@ class Ajudante:
 
     def rodar(self):
         VIVAS.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if self.op["bl_avisos"]:
+        if onde(self.op, "avisos"):
             threading.Thread(target=self.ouvir, daemon=True).start()
         medir()
         time.sleep(.25)
@@ -406,7 +617,7 @@ class Ajudante:
             for nome, faz in (("avisos", lambda: avisos(self.c, self.e, self.lista, self.op["bl_oculto"])),
                               ("disco", lambda: disco(self.c, self.e, self.musica(), self.capa)),
                               ("sistema", lambda: sistema(self.c, self.e, medir()))):
-                if self.op[LIGA[nome]] and (nome != "sistema" or volta % 3 == 0):
+                if nome in figuras(self.op) and (nome != "sistema" or volta % 3 == 0):
                     try:
                         self.por(nome, faz())
                     except Exception as e:                  # noqa: BLE001  um quadro com problema não derruba os outros
@@ -424,9 +635,8 @@ class Ajudante:
     def arrumar(self):
         if self.p:
             self.p.terminate()
-        for nome in FIGURAS:
-            if self.op[LIGA[nome]]:
-                sc.nmsg("config-set", f"lockscreen_widgets.widget.nq_{nome}.settings.image_path", json.dumps(str(VAZIO)))
+        for nome in figuras(self.op):
+            sc.nmsg("config-set", f"lockscreen_widgets.widget.nq_{nome}.settings.image_path", json.dumps(str(VAZIO)))
         for p in VIVAS.glob("*.png"):
             p.unlink(missing_ok=True)
 
@@ -459,7 +669,7 @@ def bloqueou() -> int:
             a.rodar()
         finally:
             a.arrumar()
-    if a.op["bl_clima"] and tem_clima() != ("nq_clima" in ((sc._noctalia_tabela("lockscreen_widgets") or {}).get("widget_order") or [])):
+    if onde(a.op, "clima") and tem_clima() != ("nq_clima" in ((sc._noctalia_tabela("lockscreen_widgets") or {}).get("widget_order") or [])):
         sn.atualizar()                                      # a cidade foi escolhida (ou apagada) depois: vale no próximo bloqueio
     return 0
 
