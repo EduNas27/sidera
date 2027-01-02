@@ -105,7 +105,7 @@ São Paulo só como exemplo; na Preto e branco aparece o aviso de quando não h�
 - As figuras ficam só na memória e são apagadas ao desbloquear. Com o conteúdo oculto, o texto das notificações nem é guardado.
 """),
 ("TESTES", "O que foi testado", """
-Tudo em sessão isolada ou em contêiner, sem usar a tela real.
+Primeiro em sessão isolada e em contêiner. Depois, em 02/01/2027, também na sessão real, menos o bloqueio.
 
 | Teste | Resultado |
 |---|---|
@@ -115,6 +115,8 @@ Tudo em sessão isolada ou em contêiner, sem usar a tela real.
 | Seletor de papéis e janela de música | Sem falha |
 | Equalizador | A curva medida confere, segue a troca de saída e, desligado, o som passa direto |
 | Bloqueio | Aceita a senha certa, recusa a errada, avisa do Caps Lock e abre mesmo com os quadros quebrados |
+| Na sessão real: as duas versões, papéis e música | Abrem e fecham; a volta ao Sidera não deixa diferença em nenhum arquivo |
+| Equalizador no alto-falante e no áudio USB | Curva igual à esperada; liga e desliga com som tocando |
 | Instalação do zero pelo pacote | 40 verificações, sem falha |
 
 O bloqueio foi testado com uma **autenticação de teste**, não com a sua conta.
@@ -123,25 +125,27 @@ O bloqueio foi testado com uma **autenticação de teste**, não com a sua conta
 
 - A primeira troca levava quase 8 s por causa do desenho do bloqueio. Caiu para cerca de 2 s.
 - O seletor podia ler uma miniatura ainda sendo gravada. Agora ela é gravada de uma vez.
+- Na sessão real, voltar ao Sidera podia deixar a barra e o papel do Nanquim na tela. Agora o Sidera confere se o Noctalia releu a configuração.
+- Desligar o equalizador podia deixar mudo o que estivesse tocando. Agora o som passa para a saída antes de o filtro ser encerrado.
 
 <div class="caixa aviso"><b>Incidente.</b> O primeiro teste isolado do bloqueio usou o leitor de digital real e marcou a sessão como bloqueada por um tempo.
 O teste foi encerrado, a marca voltou ao normal e os seguintes ficaram separados da conta.</div>
 """),
 ("PRÓXIMOS PASSOS", "Falta você testar", """
-1. Entre com a sua conta em outro terminal (`Ctrl+Alt+F3`) e volte à sessão gráfica.
+1. Entre com a sua conta em outro terminal (`Ctrl+Alt+F3`) e volte à sessão gráfica (`Ctrl+Alt+F1`).
 2. Abra **App → Aparência → Estilo** e escolha **Nanquim**.
 3. Bloqueie e teste a senha certa, **uma** senha errada e a digital. Se puder, repita com o Wi-Fi desligado.
-4. Ouça o equalizador no alto-falante, no fone e no Bluetooth.
+4. Ouça o equalizador num fone Bluetooth.
 5. Reinicie e veja se a Nanquim continua em uso.
 6. Para o quadro do clima, escolha a cidade em Configurações do Noctalia → Localização.
 
 <div class="caixa aviso"><b>Se a tela não destravar:</b> no outro terminal, rode <code>loginctl list-sessions</code> e depois
-<code>loginctl unlock-session &lt;número da sessão com seat0&gt;</code>.</div>
+<code>loginctl unlock-session &lt;número da sessão com tty1&gt;</code>.</div>
 
 ### Pendências
 
 - Atualizar o documento no claude.ai e os manuais em PDF que já existiam.
-- Gerar o pacote de novo antes de publicar: a correção das miniaturas veio depois da última montagem.
+- Gerar o pacote de novo antes de publicar: três correções vieram depois da última montagem.
 - Confirmar a versão. A Nanquim está na 1.5.1, ainda não publicada.
 - Publicar só com a sua aprovação.
 

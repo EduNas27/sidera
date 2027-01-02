@@ -96,4 +96,14 @@ confere("som: não salva por cima de um pronto", not ss.salvar("Rock")[0])
 confere("som: desliga", ss.mudar(ligado=False)[0])
 time.sleep(.5)
 confere("som: desligado volta ao direto", not ss._no_vivo() and np.abs(db(grava("caixa")) - ref).max() < .05)
+toca = subprocess.Popen(["pw-play", "-P", "{ node.name = musica }", str(D / "tons.wav")])
+time.sleep(.5)
+onde = []
+for liga in (True, False, True, False):                     # ligar e desligar com música tocando
+    ss.mudar(ligado=liga)
+    time.sleep(.25)
+    elos = subprocess.run(["pw-link", "-l"], capture_output=True, text=True).stdout
+    onde.append(f"musica:output_FL\n  |-> {ss.NO if liga else 'caixa'}:playback_FL" in elos)
+confere("som: música tocando não fica muda ao ligar e desligar", all(onde) and toca.poll() is None, str(onde))
+toca.wait()
 sys.exit(f"{len(erros)} falha(s)" if erros else 0)

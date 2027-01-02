@@ -189,6 +189,7 @@ def _ligar(g: list[float]) -> sc.Resultado:
     elif os.environ.get("SIDERA_TESTE"):
         return True, ""                                     # a sessão isolada usa o som de verdade: não mexer nele
     else:
+        ativo = sc.run("systemctl", "--user", "is-active", UNIDADE)[0]
         ok, out = spv.unidade(UNIDADE, f"""[Unit]
 Description=Equalizador do Sidera (filtro do PipeWire)
 After=pipewire.service wireplumber.service
@@ -206,7 +207,8 @@ WantedBy=pipewire.service
 """)
         if not ok:
             return False, f"o equalizador não ligou: {out}"
-        sc.run("systemctl", "--user", "restart", UNIDADE)
+        if ativo:                                           # já rodava com o arquivo antigo; recém-ligado não precisa
+            sc.run("systemctl", "--user", "restart", UNIDADE)
     fim = time.monotonic() + 4
     while time.monotonic() < fim:
         if _no_vivo():
@@ -216,19 +218,44 @@ WantedBy=pipewire.service
     return False, "o PipeWire não aceitou o equalizador; o som continua passando direto"
 
 
+def _sair_do_caminho() -> str:
+    """Antes de encerrar o filtro, o WirePlumber passa os programas para a saída. Sem isto, o que estivesse tocando ficava mudo
+    até outro som começar. Devolve o número do filtro."""
+    no = _no_vivo()
+    if no and shutil.which("pw-metadata") and sc.run("pw-metadata", "-n", "filters", no, "filter.smart.disabled", "true", "Spa:String:JSON", timeout=5)[0]:
+        fim = time.monotonic() + 1
+        while time.monotonic() < fim:
+            ok, out = sc.run("pw-link", "-l", timeout=5)
+            if not ok or f"|-> {NO}:" not in out:
+                break
+            time.sleep(.05)
+        time.sleep(.1)
+    return no
+
+
+def _esquecer(no: str) -> None:
+    """O número pode ser reaproveitado: a marca de "fora do caminho" não pode sobrar para o próximo."""
+    if no:
+        sc.run("pw-metadata", "-n", "filters", "-d", no, timeout=5)
+
+
 def _desligar() -> sc.Resultado:
     global _proc
     import sidera_papeis_vivo as spv
+    if DIRETO or not os.environ.get("SIDERA_TESTE"):
+        no = _sair_do_caminho()
     if DIRETO:
         if _proc:
             _proc.terminate()
             _proc.wait()
             _proc = None
+        _esquecer(no)
         return True, ""
     if os.environ.get("SIDERA_TESTE"):
         return True, ""
     r = spv.unidade(UNIDADE, None)
     PW_CONF.unlink(missing_ok=True)
+    _esquecer(no)
     return r
 
 

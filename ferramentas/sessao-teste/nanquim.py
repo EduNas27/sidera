@@ -81,6 +81,14 @@ def troca(pasta):
     for q in ("nanquim", "sidera") * 3:                    # cliques seguidos
         sn.usar(q)
     igual("troca: seis trocas seguidas", antes)
+    sc.aplicar_papel(outro)                                # agora o último a gravar o arquivo é o Noctalia, como no uso real
+    time.sleep(1.5)
+    sn.usar("nanquim")
+    time.sleep(1)
+    sn.usar("sidera")
+    time.sleep(1)
+    barra = sc.nmsg("config-get", "bar.order")[1]
+    confere("troca: o Noctalia também volta, e não só o arquivo", sc.papel_atual() == outro and "nanquim" not in barra, f"{sc.papel_atual()} {barra}")
 
 
 def opcoes(pasta):

@@ -387,6 +387,33 @@ def _devolver(doc: dict, d: dict) -> dict:
     return pessoais
 
 
+def _carregou(doc: dict) -> bool:
+    """O Noctalia em execução já está com o que doc diz? (barra, quadros do bloqueio e papel)"""
+    for c, marca in ((("bar", "order"), "nanquim"), (("lockscreen_widgets", "widget_order"), "nq_")):
+        ok, out = sc.nmsg("config-get", ".".join(c))
+        if ok and (marca in out) != (marca in json.dumps(_pegar(doc, c) if _pegar(doc, c) is not AUSENTE else "")):
+            return False
+    quer = _pegar(doc, ("wallpaper", "monitors", sc.SAIDA, "path"))
+    return quer is AUSENTE or not Path(str(quer)).expanduser().exists() or sc.papel_atual() == Path(str(quer)).expanduser()
+
+
+def _confirmar_config(texto: str) -> None:
+    """O Noctalia ignora o arquivo idêntico ao último que ele mesmo gravou, e a volta ao Sidera devolve justamente esse.
+    Se não releu, recebe o mesmo conteúdo com uma linha vazia a mais e, depois de ler, o arquivo exato."""
+    doc = tomllib.loads(texto)
+
+    def espera(seg: float) -> bool:
+        fim = time.monotonic() + seg
+        while not (leu := _carregou(doc)) and time.monotonic() < fim:
+            time.sleep(.1)
+        return leu
+    if not espera(1):
+        _gravar(SETTINGS, texto + "\n")
+        espera(3)
+        if SETTINGS.read_text() == texto + "\n":            # se o Noctalia gravou algo nesse meio-tempo, fica o dele
+            _gravar(SETTINGS, texto)
+
+
 def _aplicar(op: dict, ligar: bool, limpar: bool = False) -> sc.Resultado:
     """Chamado com a trava. Escreve tudo de uma vez; se o Noctalia recusar, volta o arquivo de antes."""
     d = _ler_conf()
@@ -440,6 +467,8 @@ def _aplicar(op: dict, ligar: bool, limpar: bool = False) -> sc.Resultado:
             _gravar_conf(d)
             sc.nmsg("config-reload")
             return False, f"o Noctalia recusou: {out}. Voltei ao que estava."
+        if ok:
+            _confirmar_config(texto)
     parte = op if ligar and op["usar_barra"] else None
     _umbriel(op if ligar else None)
     _launcher(parte)
