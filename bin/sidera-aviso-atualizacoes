@@ -5,6 +5,7 @@ Quem decide se ele aparece é sidera_atualizacoes.py avisar. Aqui só se mostra 
 e Ver detalhes. Fica embaixo de janelas em tela cheia e não rouba o teclado.
 """
 import os
+import re
 import sys
 import warnings
 from pathlib import Path
@@ -28,20 +29,25 @@ from gi.repository import Gtk4LayerShell as LS  # noqa: E402
 import sidera_atualizacoes as sa  # noqa: E402
 import sidera_comum as sc  # noqa: E402
 import sidera_mascote as sm  # noqa: E402
+import sidera_nanquim as sn  # noqa: E402
 
 sc.sl.ligar_gtk()
 
 
 def css() -> str:
-    c = sc.cores()
+    """O pop-up segue o estilo em uso, como as notificações: vidro e cantos redondos no Sidera; traço de 3 px no Nanquim."""
+    c, nq = sc.cores(), sn.ativo("paineis")
+    raio = 6 if nq and sn.opcoes()["cantos"] == "leves" else 0
+    botao, foco = (raio, "sd-texto") if nq else (14, "sd-secundaria")
+    jeito = (f"border-radius: {raio}px; background: {c['sd-fundo']}; border: 3px solid {c['sd-secundaria']};" if nq else
+             f"border-radius: 24px; background: {c['sd-superficie']}; border: 1px solid alpha({c['sd-secundaria']}, 0.30); box-shadow: 0 8px 22px alpha(black, 0.45);")
     return f"""
     window.aviso {{ background: transparent; }}
-    .cartao {{ margin: 10px; padding: 22px 24px 18px 24px; border-radius: 24px; background: {c['sd-superficie']};
-              border: 1px solid alpha({c['sd-secundaria']}, 0.30); box-shadow: 0 8px 22px alpha(black, 0.45); }}
+    .cartao {{ margin: 10px; padding: 22px 24px 18px 24px; {jeito} }}
     .cartao label {{ font-family: Outfit, sans-serif; color: {c['sd-texto']}; }}
     .cartao .titulo {{ font-size: 14pt; font-weight: 600; }}
     .cartao .menor {{ color: {c['sd-texto2']}; }}
-    .cartao button {{ font-family: Outfit, sans-serif; border-radius: 14px; padding: 9px 18px; border: none; box-shadow: none; background: alpha({c['sd-secundaria']}, 0.13); }}
+    .cartao button {{ font-family: Outfit, sans-serif; border-radius: {botao}px; padding: 9px 18px; border: none; box-shadow: none; background: alpha({c['sd-secundaria']}, 0.13); }}
     .cartao button:hover {{ background: alpha({c['sd-secundaria']}, 0.22); }}
     .cartao button label {{ font-weight: 600; }}
     .cartao button.principal {{ background: {c['sd-secundaria']}; }}
@@ -49,8 +55,14 @@ def css() -> str:
     .cartao button.principal:hover {{ background: shade({c['sd-secundaria']}, 1.08); }}
     .cartao button.link {{ background: none; padding: 4px 0; min-height: 0; }}
     .cartao button.link label {{ color: {c['sd-secundaria']}; font-weight: 400; text-decoration: none; }}
-    .cartao button:focus-visible {{ outline: 2px solid {c['sd-secundaria']}; outline-offset: 2px; }}
+    .cartao button:focus-visible {{ outline: 2px solid {c[foco]}; outline-offset: 2px; }}
     """
+
+
+def icone(k: str) -> Gtk.Image:
+    """O ícone da linha, com a cor da paleta em uso."""
+    svg = re.sub(r"#[0-9a-fA-F]{6}", sc.cores()["sd-secundaria"], (Path(__file__).resolve().parent / f"icones/at-{k}.svg").read_text())
+    return Gtk.Image(paintable=Gdk.Texture.new_from_bytes(GLib.Bytes.new(svg.encode())), pixel_size=20)
 
 
 def texto(t: str, *classes: str) -> Gtk.Label:
@@ -120,7 +132,7 @@ class Aviso(Gtk.ApplicationWindow):
         self.caixa.append(cab)
         for k, fala in sa.frases_aviso(self.d):
             l = Gtk.Box(spacing=12, margin_top=8)
-            l.append(Gtk.Image(file=str(Path(__file__).resolve().parent / f"icones/at-{k}.svg"), pixel_size=20))
+            l.append(icone(k))
             l.append(texto(fala))
             self.caixa.append(l)
         if self.linhas:

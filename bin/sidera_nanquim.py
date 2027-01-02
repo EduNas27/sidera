@@ -359,7 +359,8 @@ def _paineis(op: dict) -> dict:
             ("shell", "panel", "transparency_mode"): "solid", ("shell", "panel", "borders"): True, ("shell", "panel", "border_color"): "secondary",
             ("shell", "panel", "border_width"): 3.0, ("shell", "panel", "shadow"): False,
             ("shell", "panel", "control_center_placement"): "floating", ("shell", "panel", "session_placement"): "floating",
-            ("notification", "background_opacity"): 1.0, ("notification", "border_color"): "secondary"}
+            ("notification", "background_opacity"): 1.0, ("notification", "border_color"): "secondary", ("notification", "border_width"): 3.0,
+            ("osd", "background_opacity"): 1.0, ("osd", "border_color"): "secondary", ("osd", "border_width"): 3.0}
 
 
 def papel(op: dict) -> Path | None:

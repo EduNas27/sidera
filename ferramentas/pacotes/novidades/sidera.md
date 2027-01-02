@@ -6,6 +6,7 @@ Frases curtas, para quem usa: aparecem em "Ver detalhes". Uma versão por bloco,
 - Atualizações também para quem baixou o Sidera pelo GitHub, sem pacote: App → Atualizações. Suas escolhas continuam como estão.
 - Nesse caso, no Fedora, um botão liga também as atualizações do sistema, do Noctalia e de segurança.
 - A barra também pode ficar à esquerda ou à direita: App → Barra e dock → Posição. Vale para o estilo em uso, e cada um lembra o seu lado.
+- No Nanquim, as notificações, o aviso de volume e brilho e o pop-up de atualizações seguem o traço e os cantos do estilo.
 - Escolha a versão do Sidera: App → Atualizações → Versão do Sidera. Dá para ir para uma mais antiga e voltar.
 
 ## 1.5.1 (2027-01-01)

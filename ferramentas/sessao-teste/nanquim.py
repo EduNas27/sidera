@@ -58,6 +58,8 @@ def troca(pasta):
     time.sleep(1.5)
     confere("troca: papel do Nanquim", "lua-de-nanquim-preto" in str(sc.papel_atual()), str(sc.papel_atual()))
     confere("troca: barra do Nanquim", "nanquim" in sc.nmsg("config-get", "bar.order")[1])
+    for t in ("notification", "osd"):                      # os avisos seguem o estilo, como os painéis
+        confere(f"troca: {t} com o traço do Nanquim", float(sc.cfg_get(f"{t}.border_width") or 0) == 3 and sc.cfg_get(f"{t}.border_color") == "secondary")
     confere("troca: umbriel aceita", subprocess.run(["umbriel", "config", "validate"], capture_output=True).returncode == 0)
     foto(pasta, "pb")
     sn.definir(versao="cor")
