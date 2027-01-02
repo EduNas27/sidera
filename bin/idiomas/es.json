@@ -3919,5 +3919,17 @@
 "o equalizador precisa do PipeWire (pacote pipewire-utils)": "el ecualizador necesita PipeWire (paquete pipewire-utils)",
 "som áudio equalizador graves agudos vocal rock noite fone alto-falante bluetooth faixas ganho volume pipewire": "sonido audio ecualizador graves agudos vocal rock noche auriculares altavoz bluetooth bandas ganancia volumen pipewire",
 "são dez números": "son diez números",
-"só dá para apagar os ajustes que você salvou": "solo puedes eliminar los ajustes que guardaste"
+"só dá para apagar os ajustes que você salvou": "solo puedes eliminar los ajustes que guardaste",
+"As saídas de som ficam sempre prontas.": "Las salidas de sonido quedan siempre listas.",
+"As saídas de som voltam a dormir sem uso.": "Las salidas de sonido vuelven a dormir sin uso.",
+"Manter as saídas sempre prontas": "Mantener las salidas siempre listas",
+"Manter as saídas sempre prontas: o som começa na hora ao conectar o fone ou depois de um tempo parado.": "Mantener las salidas siempre listas: el sonido empieza al instante al conectar los auriculares o tras un rato en silencio.",
+"O som começa na hora ao conectar o fone ou depois de um tempo parado.": "El sonido empieza al instante al conectar los auriculares o tras un rato en silencio.",
+"O som começa na hora ao conectar o fone ou depois de um tempo parado. Gasta um pouco mais de bateria. O som para por um instante ao mudar.": "El sonido empieza al instante al conectar los auriculares o tras un rato en silencio. Gasta un poco más de batería. El sonido se detiene un instante al cambiarlo.",
+"Saídas de som": "Salidas de sonido",
+"Saídas sempre prontas: desligado": "Salidas siempre listas: desactivado",
+"Saídas sempre prontas: ligado": "Salidas siempre listas: activado",
+"Som → Saídas de som": "Sonido → Salidas de sonido",
+"guardado, mas só vale na próxima sessão: {0}": "guardado, pero solo vale en la próxima sesión: {0}",
+"som áudio fone alto-falante usb demora atraso começo cortado acordar dormir saída conectar wireplumber": "sonido audio auriculares altavoz usb demora retraso inicio cortado despertar dormir salida conectar wireplumber"
 }

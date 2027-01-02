@@ -3919,5 +3919,17 @@
 "o equalizador precisa do PipeWire (pacote pipewire-utils)": "イコライザーには PipeWire（pipewire-utils パッケージ）が必要です",
 "som áudio equalizador graves agudos vocal rock noite fone alto-falante bluetooth faixas ganho volume pipewire": "音 オーディオ イコライザー 低音 高音 ボーカル ロック 夜 ヘッドホン スピーカー bluetooth バンド ゲイン 音量 pipewire",
 "são dez números": "数字は10個です",
-"só dá para apagar os ajustes que você salvou": "削除できるのは自分で保存したプリセットだけです"
+"só dá para apagar os ajustes que você salvou": "削除できるのは自分で保存したプリセットだけです",
+"As saídas de som ficam sempre prontas.": "音声出力は常に準備完了の状態になります。",
+"As saídas de som voltam a dormir sem uso.": "音声出力は使わないと再びスリープします。",
+"Manter as saídas sempre prontas": "出力を常に準備しておく",
+"Manter as saídas sempre prontas: o som começa na hora ao conectar o fone ou depois de um tempo parado.": "出力を常に準備しておく: ヘッドホンをつないだときや、しばらく無音だったあとも、すぐに音が出ます。",
+"O som começa na hora ao conectar o fone ou depois de um tempo parado.": "ヘッドホンをつないだときや、しばらく無音だったあとも、すぐに音が出ます。",
+"O som começa na hora ao conectar o fone ou depois de um tempo parado. Gasta um pouco mais de bateria. O som para por um instante ao mudar.": "ヘッドホンをつないだときや、しばらく無音だったあとも、すぐに音が出ます。 電池の消費が少し増えます。変更時に音が一瞬止まります。",
+"Saídas de som": "音声出力",
+"Saídas sempre prontas: desligado": "出力を常に準備: オフ",
+"Saídas sempre prontas: ligado": "出力を常に準備: オン",
+"Som → Saídas de som": "サウンド → 音声出力",
+"guardado, mas só vale na próxima sessão: {0}": "保存しましたが、次のセッションから有効です: {0}",
+"som áudio fone alto-falante usb demora atraso começo cortado acordar dormir saída conectar wireplumber": "音 音声 オーディオ ヘッドホン スピーカー usb 遅延 遅れ 途切れ 復帰 スリープ 出力 接続 wireplumber"
 }

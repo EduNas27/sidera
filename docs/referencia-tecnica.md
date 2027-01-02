@@ -343,6 +343,7 @@ ferramentas/sessao-teste/sessao.sh python3 ferramentas/sessao-teste/atualizacoes
   sessão, só com a tela bloqueada; com "Ocultar o conteúdo", o texto nem é guardado.
 - `sidera_som.py`: um `filter-chain` do PipeWire com `filter.smart`, no serviço de usuário `sidera-equalizador.service`. O ganho geral desce só o que a curva
   passa de 0 dB. Desligado, o serviço não existe.
+- Saídas sempre prontas: `~/.config/wireplumber/wireplumber.conf.d/60-sidera-som.conf` com `session.suspend-timeout-seconds = 0` e `node.always-process = true` nas saídas ALSA. Ligar ou desligar reinicia o WirePlumber (`sidera_som.py acordada sim|nao`).
 - Testes, todos em sessão isolada (`ferramentas/sessao-teste/`): `sessao.sh python3 nanquim.py troca|opcoes|paletas|app|papeis|musica PASTA`, `som.sh`, e
   `bloqueio.sh PASTA` (`VERSAO=pb|cor` para dividir), que trava a tela com um PAM de mentira, num espaço de nomes próprio: a senha errada do teste nunca chega à sua conta.
 

@@ -883,6 +883,14 @@ class Som(Secao):
         self.apaga = botao("Apagar este ajuste", self.apagar, "pill")
         b.append(self.apaga)
         self.corpo.append(b)
+        g = Adw.PreferencesGroup(title="Saídas de som")
+        self.ancoras["saidas"] = g
+        self.acorda = Adw.SwitchRow(title="Manter as saídas sempre prontas", active=ss.acordada(), sensitive=bool(shutil.which("wireplumber")),
+                                    subtitle="O som começa na hora ao conectar o fone ou depois de um tempo parado. Gasta um pouco mais de bateria. O som para por um instante ao mudar.")
+        self.acorda.connect("notify::active", lambda r, _p: r.get_active() != ss.acordada() and self.executar(
+            ss.manter_acordada, r.get_active(), depois=lambda _ok: self.acorda.set_active(ss.acordada())))
+        g.add(self.acorda)
+        self.corpo.append(g)
         self.lendo, self.espera = False, 0
         self.mostrar()
 

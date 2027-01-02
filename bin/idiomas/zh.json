@@ -3919,5 +3919,17 @@
 "o equalizador precisa do PipeWire (pacote pipewire-utils)": "均衡器需要 PipeWire（pipewire-utils 软件包）",
 "som áudio equalizador graves agudos vocal rock noite fone alto-falante bluetooth faixas ganho volume pipewire": "声音 音频 均衡器 低音 高音 人声 摇滚 夜晚 耳机 扬声器 蓝牙 频段 增益 音量 pipewire",
 "são dez números": "需要十个数字",
-"só dá para apagar os ajustes que você salvou": "只能删除你保存的预设"
+"só dá para apagar os ajustes que você salvou": "只能删除你保存的预设",
+"As saídas de som ficam sempre prontas.": "声音输出始终保持就绪。",
+"As saídas de som voltam a dormir sem uso.": "声音输出闲置时会重新休眠。",
+"Manter as saídas sempre prontas": "让输出始终保持就绪",
+"Manter as saídas sempre prontas: o som começa na hora ao conectar o fone ou depois de um tempo parado.": "让输出始终保持就绪: 插入耳机时或静音一段时间后，声音会立即响起。",
+"O som começa na hora ao conectar o fone ou depois de um tempo parado.": "插入耳机时或静音一段时间后，声音会立即响起。",
+"O som começa na hora ao conectar o fone ou depois de um tempo parado. Gasta um pouco mais de bateria. O som para por um instante ao mudar.": "插入耳机时或静音一段时间后，声音会立即响起。 会多耗一点电。更改时声音会短暂中断。",
+"Saídas de som": "声音输出",
+"Saídas sempre prontas: desligado": "输出始终就绪：关",
+"Saídas sempre prontas: ligado": "输出始终就绪：开",
+"Som → Saídas de som": "声音 → 声音输出",
+"guardado, mas só vale na próxima sessão: {0}": "已保存，但下次会话才生效：{0}",
+"som áudio fone alto-falante usb demora atraso começo cortado acordar dormir saída conectar wireplumber": "声音 音频 耳机 扬声器 usb 延迟 开头 截断 唤醒 休眠 输出 连接 wireplumber"
 }

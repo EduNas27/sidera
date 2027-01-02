@@ -850,6 +850,13 @@ class Som(Sub):
             yield Button("Usar as faixas", id="eq-usar")
             yield Button("Salvar com o nome", id="eq-salvar")
             yield Button("Apagar o ajuste com o nome", id="eq-apagar")
+        yield Label("Manter as saídas sempre prontas: o som começa na hora ao conectar o fone ou depois de um tempo parado.")
+        with Horizontal(classes="botoes"):
+            yield Button(self.saidas(), id="eq-acordada")
+
+    def saidas(self) -> str:
+        import sidera_som as ss
+        return "Saídas sempre prontas: ligado" if ss.acordada() else "Saídas sempre prontas: desligado"
 
     @on(Button.Pressed)
     def apertou(self, ev: Button.Pressed):
@@ -869,6 +876,9 @@ class Som(Sub):
             r = ss.salvar(nome)
         elif i == "eq-apagar":
             r = ss.apagar(nome)
+        elif i == "eq-acordada":
+            r = ss.manter_acordada(not ss.acordada())
+            ev.button.label = sc.sl.tr(self.saidas())
         else:
             return
         d = ss.estado()

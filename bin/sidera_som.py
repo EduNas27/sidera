@@ -5,7 +5,7 @@ Ligado, um filtro do próprio PipeWire (module-filter-chain) entra entre os prog
 "filtro esperto": ele segue a saída padrão quando se troca de alto-falante para fone ou Bluetooth, e o volume continua sendo o da
 saída. Desligado, o filtro não existe e o som passa direto.
 
-  sidera_som.py status | ligar | desligar | usar AJUSTE | faixa FREQUENCIA dB | salvar NOME | apagar NOME
+  sidera_som.py status | ligar | desligar | usar AJUSTE | faixa FREQUENCIA dB | salvar NOME | apagar NOME | acordada sim|nao
 """
 from __future__ import annotations
 
@@ -38,6 +38,7 @@ CONF = sc.CFG / "sidera" / "equalizador.json"
 PW_CONF = sc.CFG / "sidera" / "equalizador-pipewire.conf"
 UNIDADE = "sidera-equalizador.service"
 NO = "sidera_equalizador"
+WP_CONF = sc.CFG / "wireplumber" / "wireplumber.conf.d" / "60-sidera-som.conf"
 DIRETO = os.environ.get("SIDERA_SOM_DIRETO") == "1"         # teste: sem systemd, no PipeWire do próprio teste
 
 
@@ -329,6 +330,35 @@ def apagar(nome: str) -> sc.Resultado:
     return True, f"Ajuste “{nome}” apagado."
 
 
+def acordada() -> bool:
+    return WP_CONF.is_file()
+
+
+def manter_acordada(sim: bool) -> sc.Resultado:
+    """As saídas de som ficam ativas desde que são conectadas. De fábrica, o WirePlumber desliga o aparelho depois de 5 s sem som,
+    e muitos fones USB e placas demoram a acordar. O WirePlumber só lê isto ao iniciar: o som para por um instante."""
+    with _trava():
+        if sim == acordada():
+            return True, "Nada mudou."
+        if not sim:
+            WP_CONF.unlink()
+        else:
+            WP_CONF.parent.mkdir(parents=True, exist_ok=True)
+            WP_CONF.write_text("""# Criado pelo Sidera (sidera_som.py): mude em app Sidera → Som, não aqui.
+monitor.alsa.rules = [
+  {
+    matches = [ { node.name = "~alsa_output.*" } ]
+    actions = { update-props = { session.suspend-timeout-seconds = 0, node.always-process = true } }
+  }
+]
+""")
+        if not DIRETO and not os.environ.get("SIDERA_TESTE"):
+            ok, out = sc.run("systemctl", "--user", "restart", "wireplumber.service")
+            if not ok:
+                return False, f"guardado, mas só vale na próxima sessão: {out}"
+    return True, "As saídas de som ficam sempre prontas." if sim else "As saídas de som voltam a dormir sem uso."
+
+
 def main(a: list[str]) -> int:
     if not a or a[0] == "status":
         d = estado()
@@ -337,7 +367,8 @@ def main(a: list[str]) -> int:
         return 0
     try:
         r = {"ligar": lambda: mudar(ligado=True), "desligar": lambda: mudar(ligado=False), "usar": lambda: mudar(ajuste=a[1]),
-             "faixa": lambda: mudar_faixa(int(a[1]), float(a[2])), "salvar": lambda: salvar(a[1]), "apagar": lambda: apagar(a[1])}[a[0]]()
+             "faixa": lambda: mudar_faixa(int(a[1]), float(a[2])), "salvar": lambda: salvar(a[1]), "apagar": lambda: apagar(a[1]),
+             "acordada": lambda: manter_acordada({"sim": True, "nao": False}[a[1]])}[a[0]]()
     except (KeyError, IndexError, ValueError):
         print(__doc__.strip(), file=sys.stderr)
         return 2

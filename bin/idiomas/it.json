@@ -3919,5 +3919,17 @@
 "o equalizador precisa do PipeWire (pacote pipewire-utils)": "l’equalizzatore richiede PipeWire (pacchetto pipewire-utils)",
 "som áudio equalizador graves agudos vocal rock noite fone alto-falante bluetooth faixas ganho volume pipewire": "suono audio equalizzatore bassi alti voce rock notte cuffie altoparlante bluetooth bande guadagno volume pipewire",
 "são dez números": "servono dieci numeri",
-"só dá para apagar os ajustes que você salvou": "puoi eliminare solo i preset salvati da te"
+"só dá para apagar os ajustes que você salvou": "puoi eliminare solo i preset salvati da te",
+"As saídas de som ficam sempre prontas.": "Le uscite audio restano sempre pronte.",
+"As saídas de som voltam a dormir sem uso.": "Le uscite audio tornano a dormire se inutilizzate.",
+"Manter as saídas sempre prontas": "Tieni le uscite sempre pronte",
+"Manter as saídas sempre prontas: o som começa na hora ao conectar o fone ou depois de um tempo parado.": "Tieni le uscite sempre pronte: l’audio parte subito quando colleghi le cuffie o dopo un periodo di silenzio.",
+"O som começa na hora ao conectar o fone ou depois de um tempo parado.": "L’audio parte subito quando colleghi le cuffie o dopo un periodo di silenzio.",
+"O som começa na hora ao conectar o fone ou depois de um tempo parado. Gasta um pouco mais de bateria. O som para por um instante ao mudar.": "L’audio parte subito quando colleghi le cuffie o dopo un periodo di silenzio. Consuma un po’ più di batteria. L’audio si ferma un istante quando cambi.",
+"Saídas de som": "Uscite audio",
+"Saídas sempre prontas: desligado": "Uscite sempre pronte: disattivato",
+"Saídas sempre prontas: ligado": "Uscite sempre pronte: attivato",
+"Som → Saídas de som": "Audio → Uscite audio",
+"guardado, mas só vale na próxima sessão: {0}": "salvato, ma vale solo dalla prossima sessione: {0}",
+"som áudio fone alto-falante usb demora atraso começo cortado acordar dormir saída conectar wireplumber": "suono audio cuffie altoparlante usb ritardo inizio tagliato risveglio dormire uscita collegare wireplumber"
 }

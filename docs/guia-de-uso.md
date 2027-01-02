@@ -322,6 +322,9 @@ O quadro das notificações mostra o que chegou **depois** do bloqueio. O clima 
 Segue a saída em uso (alto-falante, fone ou Bluetooth). Desligado, o som passa direto, sem processamento. Mexer numa faixa muda para **Meu ajuste**;
 **Salvar como…** guarda com um nome. Precisa do PipeWire (pacote `pipewire-utils`).
 
+**Saídas sempre prontas** (na mesma página): de fábrica, o sistema desliga a saída depois de 5 segundos sem som, e alguns fones USB demoram a acordar.
+Ligada, o som começa na hora ao conectar o fone ou depois de um tempo parado. Gasta um pouco mais de bateria e não vale para Bluetooth.
+
 ## Bloqueio Constelação
 
 **App → Tela de bloqueio → Estilo** (no menu do terminal, "Tela de bloqueio: estilo, Vésper e botões").

@@ -3919,5 +3919,17 @@
 "o equalizador precisa do PipeWire (pacote pipewire-utils)": "l’égaliseur a besoin de PipeWire (paquet pipewire-utils)",
 "som áudio equalizador graves agudos vocal rock noite fone alto-falante bluetooth faixas ganho volume pipewire": "son audio égaliseur graves aigus voix rock nuit casque haut-parleur bluetooth bandes gain volume pipewire",
 "são dez números": "il faut dix nombres",
-"só dá para apagar os ajustes que você salvou": "vous ne pouvez supprimer que les préréglages enregistrés par vous"
+"só dá para apagar os ajustes que você salvou": "vous ne pouvez supprimer que les préréglages enregistrés par vous",
+"As saídas de som ficam sempre prontas.": "Les sorties audio restent toujours prêtes.",
+"As saídas de som voltam a dormir sem uso.": "Les sorties audio se remettent en veille sans usage.",
+"Manter as saídas sempre prontas": "Garder les sorties toujours prêtes",
+"Manter as saídas sempre prontas: o som começa na hora ao conectar o fone ou depois de um tempo parado.": "Garder les sorties toujours prêtes: le son démarre aussitôt en branchant le casque ou après un moment de silence.",
+"O som começa na hora ao conectar o fone ou depois de um tempo parado.": "Le son démarre aussitôt en branchant le casque ou après un moment de silence.",
+"O som começa na hora ao conectar o fone ou depois de um tempo parado. Gasta um pouco mais de bateria. O som para por um instante ao mudar.": "Le son démarre aussitôt en branchant le casque ou après un moment de silence. Consomme un peu plus de batterie. Le son s’arrête un instant lors du changement.",
+"Saídas de som": "Sorties audio",
+"Saídas sempre prontas: desligado": "Sorties toujours prêtes : désactivé",
+"Saídas sempre prontas: ligado": "Sorties toujours prêtes : activé",
+"Som → Saídas de som": "Son → Sorties audio",
+"guardado, mas só vale na próxima sessão: {0}": "enregistré, mais actif seulement à la prochaine session : {0}",
+"som áudio fone alto-falante usb demora atraso começo cortado acordar dormir saída conectar wireplumber": "son audio casque haut-parleur usb délai retard début coupé réveil veille sortie brancher wireplumber"
 }
