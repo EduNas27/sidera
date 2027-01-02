@@ -223,7 +223,7 @@ def papeis(pasta):
     t = time.monotonic()
     while (not j.minis or any(v is None for v in j.minis.values())) and time.monotonic() - t < 40:
         girar(.2)
-    confere("papéis: miniaturas prontas", all(j.minis.values()), f"{len(j.minis)} em {time.monotonic() - t:.1f} s")
+    confere("papéis: miniaturas prontas", all(j.minis.values()), f"{len(j.minis)} em {time.monotonic() - t:.1f} s; faltou: {[Path(k).name for k, v in j.minis.items() if not v]}")
     confere("papéis: começa no papel em uso", j.atual.chave == "lua")
     foto(pasta, "seletor")
     tecla("Right")

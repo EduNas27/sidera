@@ -298,7 +298,9 @@ def miniatura(p: Path, largura: int = 320, altura: int = 180) -> Path:
         dst.parent.mkdir(parents=True, exist_ok=True)
         with Image.open(p) as im:
             im.seek(0)
-            ImageOps.fit(im.convert("RGBA"), (largura, altura)).save(dst)
+            parte = dst.with_name(f"{chave}.{os.getpid()}-{threading.get_ident()}.parte")
+            ImageOps.fit(im.convert("RGBA"), (largura, altura)).save(parte, "PNG")
+            parte.replace(dst)                              # de uma vez: outro programa pode estar lendo esta miniatura agora
     return dst
 
 
