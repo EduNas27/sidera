@@ -595,6 +595,11 @@ def _umbriel(op: dict | None) -> None:
         os.utime(UMBRIEL)                                    # mesma lista, conteúdo novo: faz o Umbriel ler de novo
 
 
+def _lembrete() -> str:
+    import sidera_login
+    return sidera_login.lembrete()
+
+
 def usar(qual: str) -> sc.Resultado:
     if qual not in ESTILOS:
         return False, "estilo desconhecido"
@@ -611,7 +616,7 @@ def usar(qual: str) -> sc.Resultado:
         prog = Path(__file__).resolve().parent / "sidera-nanquim"
         if prog.exists():
             subprocess.Popen([str(prog), "aquecer"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    return (True, sc.sl.tr(f"Estilo {ESTILOS[qual][0]} em uso.") + sc.boot_lembrete()) if r[0] else r
+    return (True, sc.sl.tr(f"Estilo {ESTILOS[qual][0]} em uso.") + _lembrete()) if r[0] else r
 
 
 def definir(**novos) -> sc.Resultado:
@@ -634,7 +639,7 @@ def definir(**novos) -> sc.Resultado:
             return False, "cada conteúdo só pode estar em um quadro"
         if estilo() == "nanquim":
             r = _aplicar(op, True)
-            return (True, sc.sl.tr("Nanquim atualizado.") + (sc.boot_lembrete() if "versao" in novos else "")) if r[0] else r
+            return (True, sc.sl.tr("Nanquim atualizado.") + (_lembrete() if "versao" in novos else "")) if r[0] else r
         _gravar_conf(_ler_conf() | {"opcoes": op})
     return True, "Guardado. Vale quando você escolher o Nanquim."
 

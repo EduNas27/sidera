@@ -404,6 +404,11 @@ GRUB). Só troca se o novo tiver o tema e, com disco criptografado, a criptograf
 `~/.config/sidera/boot.json`. Telas: `sidera`, `sidera-estrela`, `sidera-nanquim-pb` e `sidera-nanquim-cor` (as duas últimas saem de `iso/plymouth-sidera/ferramentas/nanquim.py`).
 Provas: `iso/plymouth-sidera/ferramentas/vm-teste.sh <pasta>` (máquina virtual com disco criptografado), `testar-telas.sh` (trocas, no contêiner) e `nanquim.py boot` (a opção).
 
+**Tela de login:** `bin/sidera_login.py` (desenho, `status`, `aplicar`, `lembrete`) e `sistema/sidera-login-root` (pkexec, `org.sidera.login`). O Noctalia Greeter só aceita cores,
+cantos, relógio e fundo: os quadros são desenhados numa imagem do tamanho da tela, em `/usr/local/share/sidera/login`. O ajudante recebe cores e imagem pela entrada, confere tudo, troca
+só a aparência em `greeter.toml` (bloco marcado, no fim), repete o fundo nos monitores que o Sync do Noctalia configurou e guarda o que trocou em `/var/lib/sidera-login/antes.json`.
+O que está aplicado fica em `/etc/sidera/login.conf`. Provas: `sessao.sh python3 login.py opcao|telas` (o greeter de verdade com um greetd de mentira).
+
 **Desinstalar:** `./desinstalar.sh` (`--dry-run`, `--sim`) desfaz, com pergunta, o que já tem
 desinstalação: hoje a página inicial do Firefox (tira os dois arquivos do autoconfig de toda pasta de
 Firefox encontrada, apaga `nova-aba.conf` e `~/.local/share/sidera/nova-aba`). Tarefas e notas ficam

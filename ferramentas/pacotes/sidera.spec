@@ -182,6 +182,9 @@ install -Dm644 $D/sistema/org.sidera.digital.policy %{buildroot}%{_datadir}/polk
 # boot e login com a Vésper ou com a estrela
 mv $D/sistema/sidera-mascote-root $P/sidera-mascote-root; chmod 755 $P/sidera-mascote-root
 mv $D/sistema/org.sidera.mascote.policy %{buildroot}%{_datadir}/polkit-1/actions/org.sidera.mascote.policy
+# estilo da tela de login
+mv $D/sistema/sidera-login-root $P/sidera-login-root; chmod 755 $P/sidera-login-root
+mv $D/sistema/org.sidera.login.policy %{buildroot}%{_datadir}/polkit-1/actions/org.sidera.login.policy
 
 # atualizações: o serviço do sistema (com polkit), os temporizadores e o aviso na sessão
 A=$D/sistema/atualizacoes
@@ -298,6 +301,7 @@ fi
 %{_datadir}/applications/sidera*.desktop
 %{_datadir}/polkit-1/actions/org.sidera.digital.policy
 %{_datadir}/polkit-1/actions/org.sidera.mascote.policy
+%{_datadir}/polkit-1/actions/org.sidera.login.policy
 %{_datadir}/polkit-1/actions/org.sidera.atualizacoes.policy
 %{_datadir}/polkit-1/rules.d/org.sidera.atualizacoes.rules
 %{_datadir}/dbus-1/system.d/org.sidera.Atualizacoes1.conf

@@ -4270,5 +4270,22 @@
 "Tela de boot: acompanhar o tema, Sidera, Nanquim ou a do sistema": "Boot screen: follow the theme, Sidera, Nanquim or the system's",
 "Ao ligar, desligar e pedir a senha do disco: acompanha o tema, fica sempre em uma ou volta à do sistema.": "When starting, shutting down and asking for the disk password: follows the theme, stays on one or goes back to the system's.",
 "Em uso": "In use",
-"Só tinta e papel, ou a paleta em uso.": "Only ink and paper, or the palette in use."
+"Só tinta e papel, ou a paleta em uso.": "Only ink and paper, or the palette in use.",
+"A que estava antes do Nanquim": "The one from before Nanquim",
+"Uma página de mangá, com a lua e a cidade": "A manga page, with the moon and the city",
+"Uma página de mangá, nas cores da paleta": "A manga page, in the palette's colours",
+"Este computador usa outra tela de login: ela fica como está.": "This computer uses another login screen: it stays as it is.",
+"As telas de boot e de login ainda são as anteriores: aplique em Sistema, Tela de boot e Tela de login.": "The boot and login screens are still the previous ones: apply them in System, Boot screen and Login screen.",
+"A tela de login ainda é a anterior: aplique em Sistema, Tela de login.": "The login screen is still the previous one: apply it in System, Login screen.",
+"tela de login desconhecida": "unknown login screen",
+"Falta uma parte do Sidera para mudar o login.": "A part of Sidera needed to change the login is missing.",
+"Não consegui desenhar a tela de login: {0}": "Could not draw the login screen: {0}",
+"Não deu certo. O login continua como estava.": "It did not work. The login stays as it was.",
+"Escolha guardada. A tela de login já é essa.": "Choice saved. The login screen is already this one.",
+"Tela de login trocada: aparece na próxima vez que você sair ou ligar.": "Login screen changed: it appears the next time you log out or start up.",
+"Onde você digita a senha ao ligar ou ao sair. Vale para todos que usam este computador e pede a senha de administrador.": "Where you type your password when starting up or after logging out. Applies to everyone who uses this computer and asks for the administrator password.",
+"O tema mudou: aplique para a tela de login acompanhar.": "The theme changed: apply so the login screen follows it.",
+"Tela de login: acompanhar o tema, Sidera ou Nanquim": "Login screen: follow the theme, Sidera or Nanquim",
+"Sistema → Tela de login": "System → Login screen",
+"Onde você digita a senha ao ligar ou ao sair: acompanha o tema, ou fica sempre na do Sidera ou na do Nanquim.": "Where you type your password when starting up or after logging out: follows the theme, or always stays on Sidera's or Nanquim's."
 }

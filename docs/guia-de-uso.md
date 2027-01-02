@@ -310,6 +310,8 @@ retícula e cantos retos, em **Preto e branco** ou **Colorida** (esta segue a pa
 - **Música:** clique na música da barra ou `Super+Shift+M`. Disco, controles e o equalizador.
 - **Tela de boot** (Sistema → Tela de boot): acompanhar o tema, sempre Sidera, sempre Nanquim (preto e branco ou colorida) ou a do sistema. O boot nunca muda sozinho:
   quando o tema troca, o Sidera avisa, e você toca em **Aplicar**. Pede a senha de administrador e leva um ou dois minutos.
+- **Tela de login** (Sistema → Tela de login): acompanhar o tema, sempre Sidera ou sempre Nanquim. Funciona como a de boot, mas troca na hora: aparece na próxima vez que você sair
+  ou ligar. Lá a hora, a senha e os botões de energia são do Noctalia Greeter; clima, música e avisos não aparecem antes de entrar na conta.
 - **Cada parte liga separada** ("Usar em"): barra, painéis e avisos, launcher, janelas, música, papéis de parede e bloqueio. O que ficar desligado continua como no Sidera.
 - **Versões misturadas** (Mais opções): launcher, música, papel de parede e bloqueio podem usar Preto e branco ou Colorida, diferente do resto. Barra, painéis, terminal e
   bordas dividem a mesma paleta e seguem a versão do estilo.

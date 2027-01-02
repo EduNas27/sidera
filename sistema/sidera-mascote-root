@@ -19,6 +19,7 @@ FUNDOS = "/usr/share/sidera/imagens/Wallpapers/"
 FUNDO = {True: FUNDOS + "Vesper/bloqueio-01-constelacao-vesper.jpg", False: FUNDOS + "Vesper/bloqueio-02-constelacao.jpg"}
 CEU = FUNDOS + "sidera-bloqueio.png"                       # sem o pacote da arte dela
 MARCA = "# Sidera: fundo do login (App Sidera, Mascote)"
+MARCA_NANQUIM = "# Sidera: login do Nanquim"
 ACEITA = {"modo": ("todo", "estrela"), "boot": ("0", "1"), "login": ("0", "1")}
 
 
@@ -40,6 +41,8 @@ def gravar(f: Path, t: str) -> None:
 def login(v: bool) -> None:
     if not GREETER.is_file():
         return                                             # outra tela de login: fica só a escolha guardada
+    if MARCA_NANQUIM in GREETER.read_text():
+        return                                             # o login do Nanquim está em uso: a escolha vale na próxima vez que ele for aplicado
     fundo = next((p for p in (FUNDO[v], FUNDO[False], CEU) if (RAIZ / p.lstrip("/")).is_file()), None)
     t = re.sub(r"\n*" + re.escape(MARCA) + r"\n\[appearance\.wallpaper\]\n(?:[^\[\n].*\n?)*", "\n", GREETER.read_text())
     if re.search(r"^\[appearance\.wallpaper\]", t, re.M):

@@ -1,0 +1,194 @@
+#!/usr/bin/python3 -I
+"""A tela de login no estilo do Nanquim, ou de volta à de antes, para o computador inteiro. Roda como root, pelo pkexec.
+
+  sidera-login-root nanquim     lê da entrada um JSON: {"tela", "chave", "cores": {nome: "#RRGGBB"}, "imagem": PNG em base64}
+  sidera-login-root sidera      desfaz
+
+Só muda a aparência em greeter.toml: usuário, sessão, teclado, digital e senha ficam como estão. O que foi trocado fica guardado para
+voltar igual. O arquivo novo é conferido antes de gravar; se algo falhar, o login continua como estava.
+"""
+import base64
+import binascii
+import hashlib
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+RAIZ = Path(os.environ["SIDERA_RAIZ"]) if os.environ.get("SIDERA_RAIZ") and os.getuid() else Path("/")      # outra raiz só nos testes, sem root
+GREETER = RAIZ / "var/lib/noctalia-greeter/greeter.toml"
+SYNC = GREETER.with_name("sync.toml")
+GUARDADO = RAIZ / "var/lib/sidera-login/antes.json"
+CONF = RAIZ / "etc/sidera/login.conf"                        # o que está aplicado, para o app ler sem senha
+MASCOTE = RAIZ / "etc/sidera/mascote.conf"
+IMAGENS = RAIZ / "usr/local/share/sidera/login"              # o usuário do greeter não enxerga as pastas das pessoas
+INICIO, FIM = "# Sidera: login do Nanquim (App Sidera, Tela de login)", "# Sidera: fim do login do Nanquim"
+MARCA_MASCOTE = "# Sidera: fundo do login (App Sidera, Mascote)"
+CORES = ("primary", "on_primary", "secondary", "on_secondary", "tertiary", "on_tertiary", "error", "on_error", "surface", "on_surface",
+         "surface_variant", "on_surface_variant", "outline", "shadow", "hover", "on_hover")
+CHAVES = {("appearance", "scheme"): '"Synced"', ("appearance", "theme_mode"): '"dark"', ("appearance", "corner_radius_scale"): "0.0",
+          ("appearance", "font_family"): '"Outfit"', ("appearance", "hide_logo"): "true", ("appearance", "scheme_selector_position"): '"hidden"',
+          ("appearance", "power_buttons_position"): '"bottom-right"', ("clock", "position"): '"top-left"', ("clock", "time_font_size"): "72",
+          ("clock", "date_font_size"): "18"}
+TABELA = re.compile(r"^\s*\[\s*([^\[\]]+?)\s*\]\s*(?:#.*)?$")
+
+
+def gravar(f: Path, dados: bytes, modo: int) -> None:
+    """Troca inteira ou nada, com o dono e as permissões de antes. Não segue atalhos deixados na pasta do greeter."""
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f".{f.name}.novo")
+    tmp.unlink(missing_ok=True)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb") as a:
+        try:
+            s = os.lstat(f)
+            os.fchown(fd, s.st_uid, s.st_gid)
+            os.fchmod(fd, s.st_mode & 0o777)
+        except FileNotFoundError:
+            os.fchmod(fd, modo)
+        a.write(dados)
+        a.flush()
+        os.fsync(fd)
+    os.replace(tmp, f)
+    if RAIZ == Path("/"):
+        subprocess.run(["restorecon", str(f)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+
+def por(linhas: list[str], tabela: str, chave: str, valor: str | None) -> str | None:
+    """Troca a linha de uma chave e devolve a de antes. Sem valor, tira a linha; sem a tabela, cria."""
+    i = next((n for n, x in enumerate(linhas) if (m := TABELA.match(x)) and m[1] == tabela), None)
+    if i is None:
+        if valor is not None:
+            linhas += ["", f"[{tabela}]", valor]
+        return None
+    fim = next((n for n in range(i + 1, len(linhas)) if linhas[n].lstrip().startswith("[")), len(linhas))
+    for n in range(i + 1, fim):
+        if re.match(rf"\s*{chave}\s*=", linhas[n]):
+            antes = linhas[n]
+            linhas[n:n + 1] = [] if valor is None else [valor]
+            return antes
+    if valor is not None:
+        linhas.insert(i + 1, valor)
+    return None
+
+
+def ler(linhas: list[str], tabela: str, chave: str) -> str | None:
+    copia = list(linhas)
+    return por(copia, tabela, chave, None)
+
+
+def desfazer(t: str, g: dict) -> str:
+    """Tira o bloco do Nanquim e devolve o que ele trocou. O que a pessoa mudou depois fica."""
+    if INICIO not in t:
+        return t
+    t = re.sub(r"\n*" + re.escape(INICIO) + r"\n.*?" + re.escape(FIM) + r"\n?", "\n", t, flags=re.S)
+    linhas = t.rstrip("\n").split("\n")
+    for tabela, chave, antes, nosso in reversed(g.get("trocas", [])):
+        if ler(linhas, tabela, chave) == nosso:
+            por(linhas, tabela, chave, antes)
+    for tabela in g.get("criadas", []):                     # a tabela que só existia por nossa causa
+        i = next((n for n, x in enumerate(linhas) if (m := TABELA.match(x)) and m[1] == tabela), None)
+        if i is not None and not any(x.strip() and not x.lstrip().startswith("[") for x in linhas[i + 1:i + 2]):
+            del linhas[i]
+    t = "\n".join(linhas).rstrip("\n") + "\n"
+    return t + ("\n" + g["blocos"] if g.get("blocos") else "")
+
+
+def separar(t: str) -> tuple[str, str]:
+    """(o arquivo sem as tabelas de paleta e de fundo, essas tabelas)."""
+    fica, sai, dentro = [], [], False
+    for x in t.split("\n"):
+        if x.strip() == MARCA_MASCOTE:                       # o comentário anda junto com a tabela de baixo
+            dentro = True
+        elif m := TABELA.match(x):
+            dentro = bool(re.fullmatch(r"appearance\.(palette|wallpaper|wallpapers\..+)", m[1]))
+        (sai if dentro else fica).append(x)
+    return "\n".join(fica).rstrip("\n") + "\n", ("\n".join(sai).strip("\n") + "\n") if sai else ""
+
+
+def telas(t: str) -> list[str]:
+    """Monitores com fundo próprio, do Sync do Noctalia ou à mão: sem repetir aqui, neles apareceria o fundo antigo."""
+    nomes = set()
+    for texto in (t, SYNC.read_text() if SYNC.is_file() else ""):
+        try:
+            d = tomllib.loads(texto)
+            nomes |= {*d.get("appearance", {}).get("wallpapers", {})}
+        except (tomllib.TOMLDecodeError, AttributeError):
+            pass
+    return sorted(n for n in nomes if isinstance(n, str) and len(n) < 200 and n.isprintable())
+
+
+def nanquim(t: str, pedido: dict) -> tuple[str, dict, str, bytes]:
+    cores, tela, chave = pedido.get("cores"), pedido.get("tela"), pedido.get("chave")
+    if not isinstance(cores, dict) or set(cores) != set(CORES) or not all(isinstance(v, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", v) for v in cores.values()):
+        raise ValueError("cores inválidas")
+    if tela not in ("nanquim-pb", "nanquim-cor") or not isinstance(chave, str) or not re.fullmatch(r"[0-9a-f]{6,40}", chave):
+        raise ValueError("pedido inválido")
+    png = base64.b64decode(pedido["imagem"], validate=True)
+    if png[:8] != b"\x89PNG\r\n\x1a\n" or png[12:16] != b"IHDR" or not all(300 <= n <= 8192 for n in struct.unpack(">II", png[16:24])):
+        raise ValueError("a imagem não é um PNG do tamanho de uma tela")
+    imagem = IMAGENS / f"nanquim-{hashlib.sha256(png).hexdigest()[:12]}.png"
+    monitores = telas(t)
+    t, blocos = separar(t)
+    linhas = t.rstrip("\n").split("\n")
+    tinha = {m[1] for x in linhas if (m := TABELA.match(x))}
+    trocas = [[tb, ch, por(linhas, tb, ch, f"{ch} = {v}"), f"{ch} = {v}"] for (tb, ch), v in CHAVES.items()]
+    caminho = json.dumps("/" + str(imagem.relative_to(RAIZ)))
+    b = [INICIO, "[appearance.palette]", *(f'{k} = "{cores[k]}"' for k in CORES)]
+    for nome in ("wallpaper", *(f"wallpapers.{json.dumps(n)}" for n in monitores)):
+        b += [f"[appearance.{nome}]", f"path = {caminho}", 'fill_mode = "crop"']
+    t = "\n".join(linhas).rstrip("\n") + "\n\n" + "\n".join([*b, FIM]) + "\n"
+    return t, {"trocas": trocas, "blocos": blocos, "criadas": [x for x in ("appearance", "clock") if x not in tinha]}, str(imagem), png
+
+
+def main() -> None:
+    if len(sys.argv) != 2 or sys.argv[1] not in ("nanquim", "sidera"):
+        sys.exit(__doc__)
+    if os.getuid() and RAIZ == Path("/"):
+        sys.exit("Precisa da senha de administrador.")
+    if not GREETER.is_file() or GREETER.is_symlink():
+        sys.exit("Não achei o greeter.toml do Noctalia Greeter.")
+    try:
+        antes = json.loads(GUARDADO.read_text())
+    except (OSError, ValueError):
+        antes = {}
+    try:
+        t = desfazer(original := GREETER.read_text(), antes)
+        tela, chave, imagem, png = "sidera", "sidera", "", b""
+        if sys.argv[1] == "nanquim":
+            pedido = json.loads(sys.stdin.buffer.read(64 << 20))
+            tela, chave = pedido.get("tela"), pedido.get("chave")
+            t, antes, imagem, png = nanquim(t, pedido)
+        tomllib.loads(t)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, binascii.Error) as e:
+        sys.exit(f"{e}. O login continua como estava.")
+    try:
+        if imagem:
+            gravar(Path(imagem), png, 0o644)
+            for p in (IMAGENS, IMAGENS.parent):
+                p.chmod(0o755)
+            gravar(GUARDADO, json.dumps(antes, ensure_ascii=False).encode(), 0o600)
+        if t != original:
+            gravar(GREETER, t.encode(), 0o644)
+        gravar(CONF, f"# Sidera: a tela de login em uso. Quem grava é o App Sidera, em Tela de login.\nTELA={tela}\nCHAVE={chave}\n".encode(), 0o644)
+        CONF.parent.chmod(0o755)
+    except OSError as e:
+        sys.exit(f"{e}. O login continua como estava.")
+    for velha in IMAGENS.glob("nanquim-*.png"):
+        if str(velha) != imagem:
+            velha.unlink(missing_ok=True)
+    if tela == "sidera":                                     # a Mascote pode ter mudado enquanto o Nanquim estava em uso
+        try:
+            if MASCOTE.stat().st_mtime > GUARDADO.stat().st_mtime and (m := re.search(r"^LOGIN=([01])$", MASCOTE.read_text(), re.M)):
+                subprocess.run([sys.executable, "-I", str(Path(__file__).resolve().with_name("sidera-mascote-root")), f"login={m[1]}"], stdout=subprocess.DEVNULL, check=False)
+        except OSError:
+            pass
+        GUARDADO.unlink(missing_ok=True)
+    print("Tela de login trocada.")
+
+
+main()

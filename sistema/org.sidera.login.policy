@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Sidera: o app troca o estilo da tela de login (Sidera ou Nanquim) pelo
+     ajudante /usr/libexec/sidera/sidera-login-root (dono root). -->
+<policyconfig>
+  <vendor>Sidera</vendor>
+  <action id="org.sidera.login">
+    <description>Change the login screen style</description>
+    <description xml:lang="pt_BR">Trocar o estilo da tela de login</description>
+    <message>Authentication is required to change the login screen of this computer</message>
+    <message xml:lang="pt_BR">Digite a senha de administrador para trocar a tela de login deste computador</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/sidera/sidera-login-root</annotate>
+  </action>
+</policyconfig>

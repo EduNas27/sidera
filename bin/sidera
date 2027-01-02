@@ -29,6 +29,7 @@ import sidera_papeis_vivo as spv
 import sidera_atualizacoes as sa
 import sidera_zen as sz
 import sidera_zen_perfis as szp
+import sidera_login
 import sidera_mascote as sm
 import sidera_comum as sc
 
@@ -1434,6 +1435,35 @@ class TelaBoot(Sub):
         self.run_worker(fazer, thread=True)
 
 
+class TelaLogin(Sub):
+    TITULO = "Tela de login"
+
+    def compose_corpo(self):
+        s = sidera_login.status()
+        yield Label(f"Atual: {s['texto']}", classes="dica")
+        if s["pendente"]:
+            yield Label("O tema mudou: aplique para a tela de login acompanhar.", classes="aviso")
+        yield Label("Onde você digita a senha ao ligar ou ao sair. Vale para todos que usam este computador e pede a senha de administrador.", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Select([(sc.sl.tr(n), k) for k, (n, _) in sidera_login.TELAS.items()], value=s["escolha"], allow_blank=False, id="login-tela", disabled=not s["pode"])
+            yield Button("Aplicar", id="login-aplicar", variant="primary", disabled=not s["pode"])
+
+    @on(Button.Pressed, "#login-aplicar")
+    def mudar(self, ev: Button.Pressed):
+        escolha = self.query_one("#login-tela", Select).value
+        ev.button.disabled = True
+        self.status("Trocando a tela de login…")
+
+        def fazer():
+            r = sidera_login.aplicar(escolha)
+
+            async def mostrar():
+                await self.recompose()
+                self.status(r)
+            self.app.call_from_thread(mostrar)
+        self.run_worker(fazer, thread=True)
+
+
 class Mascote(Sub):
     TITULO = "Mascote"
 
@@ -2448,7 +2478,7 @@ class FotoPerfil(Sub):
 
 
 _TELAS_GRUPO: dict[str, type] = {"miniaturas": Miniaturas, "celular": Celular, "bloqueio_estilo": BloqueioEstilo, "padroes": Padroes, "navegador": Navegador, "zen": Zen, "atualizacoes": Atualizacoes, "atualizacoes_lista": Atualizacoes,
-                                 "sobre_sistema": SobreSistema, "avatar": FotoPerfil, "boot": TelaBoot, "constelacao": Constelacao}
+                                 "sobre_sistema": SobreSistema, "avatar": FotoPerfil, "boot": TelaBoot, "login": TelaLogin, "constelacao": Constelacao}
 
 
 def tela_do_grupo(grupo: str):
@@ -3013,6 +3043,7 @@ ITENS = [
     ("sons", "Sons do sistema", tela_ajustes("sons")),
     ("bateria", "Bateria: limite de carga", Bateria),
     ("boot", "Tela de boot: acompanhar o tema, Sidera, Nanquim ou a do sistema", TelaBoot),
+    ("login", "Tela de login: acompanhar o tema, Sidera ou Nanquim", TelaLogin),
     ("avatar", "Sistema: foto do perfil (login, bloqueio, Noctalia, rofi, Firefox)", FotoPerfil),
     ("atualizacoes", "Atualizações: Fedora, Flatpak, firmware e versão nova", Atualizacoes),
     ("sobre_sistema", "Sobre o sistema: hardware, rede, uso agora (Simples / Com selos)", SobreSistema),
