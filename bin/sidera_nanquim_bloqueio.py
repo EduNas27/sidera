@@ -544,7 +544,8 @@ def _limpo(t: str) -> str:
 
 class Ajudante:
     def __init__(self):
-        self.op, self.c = sn.opcoes(), sn.cores()
+        self.op = sn.op_de("bloqueio")
+        self.c = sn.cores(self.op)
         W, H = sc.resolucao_tela()
         self.e = min(W / 1920, H / 1080)
         self.lista: list[dict] = []

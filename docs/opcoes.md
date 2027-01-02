@@ -1,6 +1,6 @@
 # Todas as opções do Sidera
 
-São 431 opções em 46 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
+São 439 opções em 46 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
 
 O sinal + marca o que fica em **Mais opções** no app. No terminal (`sidera`) aparece tudo.
 
@@ -658,10 +658,18 @@ Vale na hora. Os ajustes ficam guardados quando você volta ao Sidera.
 |  | Cantos | Retos, Levemente arredondados | Retos | Barra, painéis, janelas e avisos. |
 |  | Barra | Pontas inclinadas, Retas | Pontas inclinadas | O corte dos dois blocos claros da barra. |
 |  | Contorno claro na Vésper | liga ou desliga | desligado | Uma linha clara em volta dela, para destacar do fundo nos papéis do Nanquim. |
-|  | Usar em: barra e painéis | liga ou desliga | ligado | Barra, Central, avisos, launcher, cantos das janelas e as cores. Desligado, ficam como no Sidera. |
+|  | Usar em: barra | liga ou desliga | ligado | A barra do estilo, no lugar da barra e da dock do Sidera. |
+|  | Usar em: painéis e avisos | liga ou desliga | ligado | Central, painéis e avisos com traço grosso e fundo liso. |
+|  | Usar em: launcher | liga ou desliga | ligado | Launcher, ações rápidas e ajuda de atalhos. |
+|  | Usar em: janelas | liga ou desliga | ligado | Cantos, borda, sombra e desfoque. O que você mudar em Janelas fica guardado só para o Nanquim. |
 |  | Usar em: música | liga ou desliga | ligado | O clique na música da barra abre a janela com o disco e o equalizador. |
 |  | Usar em: papéis de parede | liga ou desliga | ligado | Papel de parede próprio do estilo e o seletor em faixas. |
 |  | Usar em: bloqueio | liga ou desliga | ligado | A tela de bloqueio em quadros de mangá. |
+|  | Widgets da área de trabalho | liga ou desliga | desligado | Relógio, música, citação e GIF da área de trabalho. De fábrica, o Nanquim os esconde. |
+| + | Versão do launcher | A mesma do estilo, Preto e branco, Colorida | A mesma do estilo | Use Preto e branco ou Colorida só aqui, diferente do resto. |
+| + | Versão da música | A mesma do estilo, Preto e branco, Colorida | A mesma do estilo | Use Preto e branco ou Colorida só aqui, diferente do resto. |
+| + | Versão do papel de parede | A mesma do estilo, Preto e branco, Colorida | A mesma do estilo | Use Preto e branco ou Colorida só aqui, diferente do resto. |
+| + | Versão do bloqueio | A mesma do estilo, Preto e branco, Colorida | A mesma do estilo | Use Preto e branco ou Colorida só aqui, diferente do resto. |
 
 ## Quadros do bloqueio (Nanquim)
 

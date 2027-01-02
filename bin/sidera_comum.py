@@ -851,7 +851,7 @@ def rofi_do_estilo() -> list[str]:
 def aplicar_paleta(chave: str) -> Resultado:
     nome, alvo = PALETAS[chave]
     import sidera_nanquim                              # ele usa este módulo
-    if sidera_nanquim.ativo("barra") and sidera_nanquim.opcoes()["versao"] == "pb":
+    if sidera_nanquim.ativo() and sidera_nanquim.tema_pb():
         sidera_nanquim.aplicar_paleta_guardada(*alvo)
         return True, f"Paleta {nome} guardada. Aparece na versão Colorida do Nanquim e no estilo Sidera."
     nova, velha = PALETAS_DIR / "Sidera Rosa.json", PALETAS_DIR / f"{ROSA_ANTIGA}.json"
@@ -2510,6 +2510,7 @@ GALERIA_ZOOM = [("real", "Tamanho real"), ("1.5", "1,5×"), ("2.0", "2×"), ("3.
 PIP_CANTOS = [("bottom_right", "Embaixo, à direita"), ("bottom_left", "Embaixo, à esquerda"), ("top_right", "Em cima, à direita"),
               ("top_left", "Em cima, à esquerda")]
 CAST_CORES = [("", "Sem moldura"), ("#FF5C7AFF", "Vermelha"), ("#FFB454FF", "Laranja"), ("#5FE3A1FF", "Verde"), ("#C792EAFF", "Roxa")]
+NQ_VERSAO_DE = [("igual", "A mesma do estilo"), ("pb", "Preto e branco"), ("cor", "Colorida")]
 NQ_QUADRO = [("clima", "Clima"), ("sistema", "Sistema"), ("avisos", "Notificações"), ("musica", "Música"), ("citacao", "Citação"), ("nada", "Vazio")]
 AJUSTES: dict[str, dict] = {
     "janelas": {"titulo": "Janelas", "dica": "Bordas, cantos, espaço e transparência. Vale na hora.", "itens": [
@@ -2873,10 +2874,18 @@ AJUSTES: dict[str, dict] = {
         ("nq_cantos", "Cantos", "escolha", [("retos", "Retos"), ("leves", "Levemente arredondados")], None, None, ("nanquim", "cantos")),
         ("nq_barra", "Barra", "escolha", [("inclinada", "Pontas inclinadas"), ("reta", "Retas")], None, None, ("nanquim", "barra")),
         ("nq_contorno", "Contorno claro na Vésper", "bool", 0, 1, 1, ("nanquim", "contorno")),
-        ("nq_u_barra", "Usar em: barra e painéis", "bool", 0, 1, 1, ("nanquim", "usar_barra")),
+        ("nq_u_barra", "Usar em: barra", "bool", 0, 1, 1, ("nanquim", "usar_barra")),
+        ("nq_u_paineis", "Usar em: painéis e avisos", "bool", 0, 1, 1, ("nanquim", "usar_paineis")),
+        ("nq_u_launcher", "Usar em: launcher", "bool", 0, 1, 1, ("nanquim", "usar_launcher")),
+        ("nq_u_janelas", "Usar em: janelas", "bool", 0, 1, 1, ("nanquim", "usar_janelas")),
         ("nq_u_musica", "Usar em: música", "bool", 0, 1, 1, ("nanquim", "usar_musica")),
         ("nq_u_papeis", "Usar em: papéis de parede", "bool", 0, 1, 1, ("nanquim", "usar_papeis")),
         ("nq_u_bloqueio", "Usar em: bloqueio", "bool", 0, 1, 1, ("nanquim", "usar_bloqueio")),
+        ("nq_widgets", "Widgets da área de trabalho", "bool", 0, 1, 1, ("nanquim", "widgets")),
+        ("nq_v_launcher", "Versão do launcher", "escolha", NQ_VERSAO_DE, None, None, ("nanquim", "v_launcher")),
+        ("nq_v_musica", "Versão da música", "escolha", NQ_VERSAO_DE, None, None, ("nanquim", "v_musica")),
+        ("nq_v_papeis", "Versão do papel de parede", "escolha", NQ_VERSAO_DE, None, None, ("nanquim", "v_papeis")),
+        ("nq_v_bloqueio", "Versão do bloqueio", "escolha", NQ_VERSAO_DE, None, None, ("nanquim", "v_bloqueio")),
     ]},
     "bloqueio_nanquim": {"titulo": "Quadros do bloqueio (Nanquim)", "dica": "Vale no próximo bloqueio, com a aparência Nanquim em uso.", "itens": [
         ("nq_bl_q1", "Quadro de cima, à esquerda", "escolha", NQ_QUADRO, None, None, ("nanquim", "bl_q1")),
@@ -3093,7 +3102,9 @@ def ajustes_atuais(grupo: str) -> dict:
     vals = {}
     for ident, _, tipo, lo, hi, _, (origem, alvo) in AJUSTES[grupo]["itens"]:
         if origem == "umbriel":
-            v = _umbriel_valor(alvo, lo[0][0] if tipo == "escolha" else lo)
+            import sidera_nanquim                      # ele usa este módulo
+            nq = _WEST.setdefault("janelas", sidera_nanquim.janelas() if sidera_nanquim.ativo("janelas") else {})
+            v = nq[alvo] if alvo in nq else _umbriel_valor(alvo, lo[0][0] if tipo == "escolha" else lo)
         elif origem == "wid":
             if alvo == "comportamento":
                 v = widgets_conf()["comportamento"]
@@ -3290,6 +3301,15 @@ def _aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
     por_origem: dict[str, list] = {}
     for m in mud:
         por_origem.setdefault(m[4][0], []).append(m)
+
+    import sidera_nanquim                              # ele usa este módulo
+    if por_origem.get("umbriel") and sidera_nanquim.ativo("janelas"):      # o Nanquim tem os próprios cantos, borda, sombra e desfoque
+        dele = {m[4][1]: m[3] for m in por_origem["umbriel"] if m[4][1] in sidera_nanquim.JANELAS}
+        if dele:
+            r = sidera_nanquim.definir_janelas(dele)
+            por_origem["umbriel"] = [m for m in por_origem["umbriel"] if m[4][1] not in dele]
+            if not r[0] or not any(por_origem.values()):
+                return r
 
     linhas_novas = frozenset(BLOCO_BRILHO.splitlines())
     umb = [o for o in ("umbriel", "inativas", "umbriel_inv", "passo", "caps", "acao", "brilho", "mola", "canto",
@@ -5544,7 +5564,12 @@ EXPLICA = {
     "nq_cantos": "Barra, painéis, janelas e avisos.",
     "nq_barra": "O corte dos dois blocos claros da barra.",
     "nq_contorno": "Uma linha clara em volta dela, para destacar do fundo nos papéis do Nanquim.",
-    "nq_u_barra": "Barra, Central, avisos, launcher, cantos das janelas e as cores. Desligado, ficam como no Sidera.",
+    "nq_u_barra": "A barra do estilo, no lugar da barra e da dock do Sidera.",
+    "nq_u_paineis": "Central, painéis e avisos com traço grosso e fundo liso.",
+    "nq_u_launcher": "Launcher, ações rápidas e ajuda de atalhos.",
+    "nq_u_janelas": "Cantos, borda, sombra e desfoque. O que você mudar em Janelas fica guardado só para o Nanquim.",
+    "nq_widgets": "Relógio, música, citação e GIF da área de trabalho. De fábrica, o Nanquim os esconde.",
+    **{f"nq_v_{p}": "Use Preto e branco ou Colorida só aqui, diferente do resto." for p in ("launcher", "musica", "papeis", "bloqueio")},
     "nq_u_musica": "O clique na música da barra abre a janela com o disco e o equalizador.",
     "nq_u_papeis": "Papel de parede próprio do estilo e o seletor em faixas.",
     **{f"nq_bl_q{i}": "Escolher algo que já está em outro quadro troca os dois de lugar." for i in (1, 2, 3, 4)},
@@ -5895,7 +5920,8 @@ EXPLICA = {
 PADRAO = {
     "nq_versao": "pb", "nq_destaque": "dourado", "nq_reticula": "forte", "nq_cantos": "retos", "nq_barra": "inclinada", "nq_contorno": False,
     "nq_bl_q1": "clima", "nq_bl_q2": "sistema", "nq_bl_q3": "avisos", "nq_bl_q4": "musica", "nq_bl_centro": "lua", "nq_bl_hora": True, "nq_bl_data": True, "nq_bl_oculto": True,
-    "nq_u_barra": True, "nq_u_musica": True, "nq_u_papeis": True, "nq_u_bloqueio": True,
+    "nq_u_barra": True, "nq_u_paineis": True, "nq_u_launcher": True, "nq_u_janelas": True, "nq_widgets": False,
+    "nq_v_launcher": "igual", "nq_v_musica": "igual", "nq_v_papeis": "igual", "nq_v_bloqueio": "igual", "nq_u_musica": True, "nq_u_papeis": True, "nq_u_bloqueio": True,
     "idioma": "pt", "borda": 2, "cantos": 10, "espaco": 12, "inativas": 0.92, "escurecer": 0.0, "borda_ext": 0, "titulo": "off",
     "titulo_alt": 28, "titulo_lado": "right", "brilho": "", "brilho_int": 1.2, "brilho_alcance": 48, "brilho_todas": False,
     "desfoque": True, "v_raio": 5, "sombra": True, "sombra_tam": 22, "v_passes": 2, "v_luz": 0.9, "v_contraste": 0.9,
@@ -5972,7 +5998,7 @@ MAIS = set("""borda_ext titulo titulo_alt titulo_lado brilho_alcance brilho_toda
     arq_discos arq_rede arq_recente arq_status arq_abas arq_abas_meio arq_caminho arq_b_lateral arq_b_acima arq_b_busca arq_b_nova arq_b_ordem
     arq_b_visao arq_b_tarefas arq_menu_curto arq_menu_icones arq_fechar arq_titulo arq_ssd arq_parado
     arq_c_created arq_c_accessed arq_c_owner arq_c_group arq_c_permissions arq_c_location arq_c_items
-    esc_inverter esc_ocultos esc_lado gal_mudo z_visual""".split())
+    esc_inverter esc_ocultos esc_lado gal_mudo z_visual nq_v_launcher nq_v_musica nq_v_papeis nq_v_bloqueio""".split())
 DEPENDE = {**{k: "brilho" for k in ("brilho_int", "brilho_alcance", "brilho_todas")},
            **{k: "desfoque" for k in ("v_raio", "v_passes", "v_luz", "v_contraste", "v_cor", "v_grao")},
            **{k: "sombra" for k in ("sombra_tam", "sombra_y", "sombra_x")},
@@ -5980,7 +6006,7 @@ DEPENDE = {**{k: "brilho" for k in ("brilho_int", "brilho_alcance", "brilho_toda
                                        "a_area", "a_visao", "a_menus", "a_elastica")},
            **{k: "titulo" for k in ("titulo_alt", "titulo_lado")}, **{k: "foco_mouse" for k in ("foco_sobe", "foco_espera")},
            **{f"{k}_atraso": k for k in ("quente", "quente_top_right", "quente_bottom_left", "quente_bottom_right")},
-           "nq_destaque": "nq_versao=cor", "b_esperta": "b_esconder", "b_raio": "b_fundo", "b_sombra": "b_fundo", "p_vel": "p_anim", "p_tela_raio": "p_tela",
+           **{f"nq_v_{p}": f"nq_u_{p}" for p in ("launcher", "musica", "papeis", "bloqueio")}, "b_esperta": "b_esconder", "b_raio": "b_fundo", "b_sombra": "b_fundo", "p_vel": "p_anim", "p_tela_raio": "p_tela",
            "z_vidro": "z_cores", "z_visual": "z_cores", "z_cantos": "!z_igual", "w_minutos": "w_auto", "w_ordem": "w_auto", "w_cheia": "w_auto", "i_bloquear_min": "i_bloquear", "i_tela_min": "i_tela",
            "i_suspender_min": "i_suspender", "bl_desfoque": "bl_janelas", "vf_segundos": "!vf_continua",
            "arq_previa_larg": "arq_previa", "arq_medir_max": "arq_medir",
@@ -5991,6 +6017,8 @@ DEPENDE["d_escala"] = "d_ampliar"
 
 def vale(ident: str, valores: dict) -> bool:
     """Falso quando a opção não faz efeito com a escolha atual (ex.: intensidade com o brilho desligado)."""
+    if ident == "nq_destaque":                         # o Preto e branco não tem cor de destaque
+        return "cor" in [v for k, v in valores.items() if k == "nq_versao" or k.startswith("nq_v_")] or "nq_versao" not in valores
     dono = DEPENDE.get(ident)
     if dono and dono.startswith("!"):                  # vale quando a outra está desligada
         return not valores.get(dono[1:], False)

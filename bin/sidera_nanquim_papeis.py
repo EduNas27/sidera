@@ -39,7 +39,7 @@ def _titulo(p: Path) -> str:
 def lista() -> list[Item]:
     import sidera_nanquim_arte as arte
     import sidera_papeis_vivo as spv
-    op, itens = sn.opcoes(), []
+    op, itens = sn.op_de("papeis"), []
     com = sm.em("papel")
     for sem in (False, True) if com else (True,):
         try:

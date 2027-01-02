@@ -162,7 +162,7 @@ def app(pasta):
     s = j.secoes["aparencia"]
     confere("app: Nanquim em uso", sn.estilo() == "nanquim" and "nanquim" in s.linhas)
     L = s.linhas["nanquim"]
-    confere("app: dez controles", len(L) == 10)
+    confere("app: dezoito controles", len(L) == 18)
     confere("app: Destaque apagado no preto e branco", not L["nq_destaque"].get_sensitive())
     tirar("app-nanquim-pb")
     L["nq_versao"].set_selected(1)
@@ -455,6 +455,48 @@ def modular(pasta):
     confere("modular: nada do Nanquim fica no Sidera", "nq_" not in json.dumps(antes_w) and "nanquim" not in json.dumps(antes_w).lower())
 
 
+def separar(pasta):
+    """Cada parte liga sozinha e tem a própria versão; Janelas do app vale com o Nanquim em uso."""
+    sn.usar("sidera")
+    sn.padrao()
+    antes = marcas()
+    partes = ("barra", "paineis", "launcher", "janelas", "musica", "papeis", "bloqueio")
+
+    def sinais():
+        d = sn.tomllib.loads(sn.SETTINGS.read_text())
+        u = sn.UMB_ARQ.read_text() if sn.UMB_ARQ.exists() else ""
+        return {"barra": d.get("bar", {}).get("order") == ["nanquim"], "paineis": d.get("shell", {}).get("panel", {}).get("border_width") == 3,
+                "launcher": sn.ROFI.exists(), "janelas": "corner_radius = 0" in u, "musica": "nanquim musica" in u,
+                "papeis": "lua-de-nanquim" in json.dumps(d.get("wallpaper", {})), "bloqueio": "nq_" in json.dumps(d.get("lockscreen_widgets", {}))}
+    sn.usar("nanquim")
+    for so in partes:
+        ok = sn.definir(**{f"usar_{p}": p == so for p in partes})[0]
+        s = sinais()
+        confere(f"separar: só {so}", ok and s == {p: p == so for p in partes}, str([p for p in partes if s[p] != (p == so)] or ""))
+        confere(f"separar: umbriel aceita com só {so}", subprocess.run(["umbriel", "config", "validate"], capture_output=True).returncode == 0)
+    sn.definir(**{f"usar_{p}": True for p in partes})
+    r = sc.aplicar_ajustes("janelas", {"cantos": 14, "espaco": 20})
+    raio = subprocess.run(["umbriel", "config", "get", "appearance.corner_radius"], capture_output=True, text=True).stdout.strip()
+    confere("separar: Janelas do app vale no Nanquim", r[0] and raio == "14" and sc.ajustes_atuais("janelas")["cantos"] == 14, f"{r} {raio}")
+    sn.definir(versao="cor")
+    confere("separar: e fica ao trocar de versão", sc.ajustes_atuais("janelas")["cantos"] == 14)
+    sn.definir(cantos="leves")
+    confere("separar: escolher os cantos do estilo vale para as janelas", sc.ajustes_atuais("janelas")["cantos"] == 6)
+    sc.aplicar_ajustes("janelas", {"espaco": 12})
+    sn.definir(versao="pb", v_launcher="cor", v_papeis="cor", v_bloqueio="cor", v_musica="cor", cantos="retos")
+    time.sleep(1)
+    tema = subprocess.run(["rofi", "-theme", str(sc.CFG / "rofi/sidera.rasi"), *sc.rofi_do_estilo(), "-dump-theme"], capture_output=True, text=True)
+    confere("separar: launcher na Colorida com a barra em Preto e branco", sn.cores(sn.opcoes() | {"versao": "cor"})["fundo"].lower() in sn.ROFI.read_text().lower()
+            and sn.tema_pb() and tema.returncode == 0 and not tema.stderr.strip(), tema.stderr[:200])
+    confere("separar: papel na Colorida", "colorida" in str(sc.papel_atual()), str(sc.papel_atual()))
+    foto(pasta, "separar-misto")
+    sn.definir(widgets=True)
+    confere("separar: widgets da área de trabalho voltam", sn.tomllib.loads(sn.SETTINGS.read_text()).get("desktop_widgets", {}).get("enabled") is not False)
+    sn.padrao()
+    sn.usar("sidera")
+    igual("separar: volta ao Sidera idêntica", antes)
+
+
 def bloqueio(pasta):
     """Trava, erra a senha, acerta a senha, com os quadros vivos trocando no meio. Chamado pela bloqueio.sh (PAM de mentira)."""
     import teclado
@@ -535,7 +577,7 @@ def bloqueio(pasta):
 
 
 if __name__ == "__main__":
-    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app", "papeis", "musica", "bloqueio", "paletas", "modular")]
+    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app", "papeis", "musica", "bloqueio", "paletas", "modular", "separar")]
     if {"papeis", "musica"} & set(quais) and "layer-shell" not in os.environ.get("LD_PRELOAD", ""):
         os.execve(sys.executable, [sys.executable, *sys.argv], dict(os.environ, LD_PRELOAD="/usr/lib64/libgtk4-layer-shell.so.0"))
     pasta = next((Path(x) for x in sys.argv[1:] if x not in quais), None)

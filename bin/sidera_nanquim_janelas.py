@@ -59,7 +59,7 @@ class Janela(Gtk.ApplicationWindow):
         LS.set_keyboard_mode(self, LS.KeyboardMode.EXCLUSIVE)
         for b in (LS.Edge.TOP, LS.Edge.BOTTOM, LS.Edge.LEFT, LS.Edge.RIGHT):
             LS.set_anchor(self, b, True)
-        self.op = sn.opcoes()
+        self.op = sn.op_de(self.NOME.rsplit("-", 1)[1]) if self.NOME != "sidera-nanquim" else sn.opcoes()
         self.c = sn.cores(self.op)
         self.raio = 6 if self.op["cantos"] == "leves" else 0
         self.anima = True

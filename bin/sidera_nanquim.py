@@ -38,15 +38,18 @@ PALETA = "Sidera Nanquim"
 DOURADO = "#FFDF8A"
 
 OPCOES = {"versao": "pb", "destaque": "dourado", "reticula": "forte", "cantos": "retos", "barra": "inclinada", "contorno": False,
-          "usar_barra": True, "usar_musica": True, "usar_papeis": True, "usar_bloqueio": True,
+          "usar_barra": True, "usar_paineis": True, "usar_launcher": True, "usar_janelas": True, "usar_musica": True, "usar_papeis": True, "usar_bloqueio": True,
+          "widgets": False, "v_launcher": "igual", "v_musica": "igual", "v_papeis": "igual", "v_bloqueio": "igual",
           "bl_q1": "clima", "bl_q2": "sistema", "bl_q3": "avisos", "bl_q4": "musica", "bl_centro": "lua", "bl_hora": True, "bl_data": True, "bl_oculto": True}
 QUADROS = ("bl_q1", "bl_q2", "bl_q3", "bl_q4")
 CONTEUDOS = sc.NQ_QUADRO
+JANELAS = ("appearance.corner_radius", "appearance.border_width", "appearance.shadow.enabled", "appearance.blur.enabled")      # do Umbriel, com valor próprio no Nanquim
 VALORES = {"versao": [("pb", "Preto e branco"), ("cor", "Colorida")], "destaque": [("dourado", "Dourado"), ("paleta", "Cor da paleta")],
            "reticula": [("nao", "Desligada"), ("suave", "Suave"), ("forte", "Forte")],
            "cantos": [("retos", "Retos"), ("leves", "Levemente arredondados")],
            "barra": [("inclinada", "Pontas inclinadas"), ("reta", "Retas")],
-           "bl_centro": [("lua", "Lua de nanquim"), ("papel", "Seu papel de parede")], **{q: CONTEUDOS for q in QUADROS}}
+           "bl_centro": [("lua", "Lua de nanquim"), ("papel", "Seu papel de parede")], **{q: CONTEUDOS for q in QUADROS},
+           **{f"v_{p}": sc.NQ_VERSAO_DE for p in ("launcher", "musica", "papeis", "bloqueio")}}
 ESTILOS = {"sidera": ("Sidera", "Vidro, cápsulas e a paleta azul-noite."), "nanquim": ("Nanquim", "Página de mangá: traço, retícula e cantos retos.")}
 
 
@@ -198,7 +201,30 @@ def opcoes() -> dict:
     for q, velha in zip(QUADROS, ("bl_clima", "bl_sistema", "bl_avisos", "bl_musica")):      # antes, cada quadro só ligava e desligava
         if d.get(velha) is False:
             d.setdefault(q, "nada")
+    if "usar_barra" in d:                                   # antes, a barra levava estas três junto
+        for p in ("usar_paineis", "usar_launcher", "usar_janelas"):
+            d.setdefault(p, d["usar_barra"])
     return {k: d[k] if k in d and (k not in VALORES or d[k] in dict(VALORES[k])) else v for k, v in OPCOES.items()}
+
+
+def op_de(parte: str, op: dict | None = None) -> dict:
+    """As opções com a versão daquela parte: launcher, musica, papeis ou bloqueio."""
+    op = op or opcoes()
+    v = op[f"v_{parte}"]
+    return op if v == "igual" else op | {"versao": v}
+
+
+def tema_pb(op: dict | None = None) -> bool:
+    """A paleta do Noctalia (barra, painéis, terminal, bordas) está no Preto e branco do Nanquim?"""
+    op = op or opcoes()
+    return op["versao"] == "pb" and (op["usar_barra"] or op["usar_paineis"])
+
+
+def janelas(op: dict | None = None) -> dict:
+    """Cantos, borda, sombra e desfoque das janelas no Nanquim: o do estilo e, por cima, o que a pessoa mudou em Janelas."""
+    op = op or opcoes()
+    meus = _ler_conf().get("janelas", {})
+    return dict(zip(JANELAS, (6 if op["cantos"] == "leves" else 0, 3, False, False))) | {k: v for k, v in meus.items() if k in JANELAS}
 
 
 def estilo() -> str:
@@ -316,15 +342,18 @@ def _barra(op: dict, doc: dict) -> dict:
          "nq_rede": {"type": "network", "show_label": False}, "nq_bluetooth": {"type": "bluetooth"},
          "nq_volume": {"type": "volume", "show_label": False}, "nq_bateria": {"type": "battery"}}
     r |= {("widget", n, k): v for n, t in w.items() for k, v in t.items()}
-    r |= {("shell", "font_family"): "Outfit", ("shell", "corner_radius_scale"): raio / 12, ("shell", "popup_shadows"): False,
-          ("shell", "panel", "transparency_mode"): "solid", ("shell", "panel", "borders"): True, ("shell", "panel", "border_color"): "secondary",
-          ("shell", "panel", "border_width"): 3.0, ("shell", "panel", "shadow"): False, ("dock", "enabled"): False,
-          ("shell", "panel", "control_center_placement"): "floating", ("shell", "panel", "session_placement"): "floating",
-          ("notification", "background_opacity"): 1.0, ("notification", "border_color"): "secondary",
-          ("desktop_widgets", "enabled"): False}
-    if not cor:                                             # na Colorida o tema não muda: as cores acompanham a paleta em uso
-        r |= {("theme", "source"): "custom", ("theme", "custom_palette"): PALETA, ("theme", "mode"): "dark"}
+    r[("dock", "enabled")] = False
     return r
+
+
+def _paineis(op: dict) -> dict:
+    """Central, painéis e avisos."""
+    raio = 6 if op["cantos"] == "leves" else 0
+    return {("shell", "font_family"): "Outfit", ("shell", "corner_radius_scale"): raio / 12, ("shell", "popup_shadows"): False,
+            ("shell", "panel", "transparency_mode"): "solid", ("shell", "panel", "borders"): True, ("shell", "panel", "border_color"): "secondary",
+            ("shell", "panel", "border_width"): 3.0, ("shell", "panel", "shadow"): False,
+            ("shell", "panel", "control_center_placement"): "floating", ("shell", "panel", "session_placement"): "floating",
+            ("notification", "background_opacity"): 1.0, ("notification", "border_color"): "secondary"}
 
 
 def papel(op: dict) -> Path | None:
@@ -353,11 +382,17 @@ def alvo(op: dict, doc: dict, pessoais: dict | None = None) -> dict:
     r = {}
     if op["usar_barra"]:
         r |= _barra(op, doc)
+    if op["usar_paineis"]:
+        r |= _paineis(op)
+    if tema_pb(op):                                         # na Colorida o tema não muda: as cores acompanham a paleta em uso
+        r |= {("theme", "source"): "custom", ("theme", "custom_palette"): PALETA, ("theme", "mode"): "dark"}
+    if not op["widgets"]:
+        r[("desktop_widgets", "enabled")] = False
     if op["usar_papeis"]:
-        r |= _papeis(op, doc)
+        r |= _papeis(op_de("papeis", op), doc)
     if op["usar_bloqueio"]:
         import sidera_nanquim_bloqueio
-        r |= sidera_nanquim_bloqueio.alvo(op, doc, pessoais or {})
+        r |= sidera_nanquim_bloqueio.alvo(op_de("bloqueio", op), doc, pessoais or {})
     return r
 
 
@@ -448,6 +483,8 @@ def _aplicar(op: dict, ligar: bool, limpar: bool = False, sem_posicoes: bool = F
     novo = {"estilo": "nanquim" if ligar else "sidera", "opcoes": op, "pessoais": {_txt(k): v for k, v in pessoais.items()}}
     if d.get("lua") and not limpar:
         novo["lua"] = d["lua"]
+    if d.get("janelas") and not limpar:
+        novo["janelas"] = d["janelas"]
     if ligar:
         poe = alvo(op, doc, pessoais)
         soltos = {c: v for c, v in pessoais.items() if c[0] != "lockscreen_widgets"}      # os do bloqueio já entraram em alvo()
@@ -465,6 +502,7 @@ def _aplicar(op: dict, ligar: bool, limpar: bool = False, sem_posicoes: bool = F
         if op["usar_barra"]:
             _ligar_plugin()
             _por(doc, ("plugins", "enabled"), [*[x for x in lista if x != PLUGIN], PLUGIN])
+        if tema_pb(op):
             _paleta_garantir()
         texto = _escrever_toml(doc)
     else:
@@ -485,11 +523,10 @@ def _aplicar(op: dict, ligar: bool, limpar: bool = False, sem_posicoes: bool = F
             return False, f"o Noctalia recusou: {out}. Voltei ao que estava."
         if ok:
             _confirmar_config(texto)
-    parte = op if ligar and op["usar_barra"] else None
     _umbriel(op if ligar else None)
-    _launcher(parte)
+    _launcher(op_de("launcher", op) if ligar and op["usar_launcher"] else None)
     if texto != antes:
-        pb = parte and op["versao"] == "pb"
+        pb = ligar and tema_pb(op)
         origem_cor, nome = _tema()
         _confirmar_cores(_paleta_custom(PALETA if pb else nome) if pb or origem_cor == "custom" else None)
     return True, ""
@@ -519,7 +556,11 @@ def _launcher(op: dict | None) -> None:
         return
     r = 6 if op["cantos"] == "leves" else 0
     c = cores(op)
-    _gravar(ROFI, f"window {{ border: 3px; border-color: {c['bloco']}; border-radius: {r}px; background-color: {c['fundo']}; }} "
+    # o rofi lê as cores geradas pelo Noctalia; estas entram por cima, para o launcher poder ter a própria versão
+    sd = {"fundo": c["fundo"], "superficie": mistura(c["fundo"], c["texto"], .055), "variante": mistura(c["fundo"], c["texto"], .14), "primaria": c["ativo"],
+          "on-primaria": c["sobre_ativo"], "secundaria": c["bloco"], "texto": c["texto"], "texto2": c["apoio"], "contorno": c["traco2"], "erro": c["erro"]}
+    _gravar(ROFI, "* { " + " ".join(f"sd-{k}: {v};" for k, v in sd.items()) + " } "
+                  f"window {{ border: 3px; border-color: {c['bloco']}; border-radius: {r}px; background-color: {c['fundo']}; }} "
                   f"mode-switcher, banner, button, inputbar, listview, element, entry {{ border-radius: {r}px; }} icon-energia {{ border-radius: {r}px; }}\n")
 
 
@@ -530,16 +571,21 @@ def _umbriel(op: dict | None) -> None:
     except OSError:
         return
     sem = re.sub(r',\s*"sidera-nanquim\.toml"', "", t)
-    if op is None or not any(op[f"usar_{p}"] for p in ("barra", "papeis", "musica")):
+    if op is None or not any(op[f"usar_{p}"] for p in ("janelas", "papeis", "musica")):
         if sem != t:
             _gravar(UMBRIEL, sem)
         UMB_ARQ.unlink(missing_ok=True)
         return
     # tecla que a pessoa já usa continua dela
     ocupados = re.findall(r'^\s*"([^"]+)"\s*=', "\n".join(p.read_text(errors="ignore") for p in UMBRIEL.parent.glob("*.toml") if p != UMB_ARQ), re.M)
+    j = janelas(op)
+    raio, borda, sombra, vidro = (j[k] for k in JANELAS)
+    # bordas: seguem a paleta do Noctalia; se ele ficou na do Sidera, o Preto e branco pinta só elas
+    regras = "".join(f'\n[[window_rule]]\n{"match.is_focused = false" + chr(10) if k == "unfocused" else ""}border_color_{k} = "{c}FF"\n'
+                     for k, c in (("focused", PB["bloco"]), ("unfocused", PB["traco2"]))) if op["versao"] == "pb" and not tema_pb(op) else ""
     _gravar(UMB_ARQ, "# Aparência Nanquim (app Sidera → Aparência → Estilo). Criado e apagado por sidera_nanquim.py.\n"
-                     + (f"[appearance]\ncorner_radius = {6 if op['cantos'] == 'leves' else 0}\nborder_width = 3\n\n"
-                        "[appearance.shadow]\nenabled = false\n\n[appearance.blur]\nenabled = false\n" if op["usar_barra"] else "")
+                     + (f"[appearance]\ncorner_radius = {raio}\nborder_width = {borda}\n\n[appearance.shadow]\nenabled = {str(sombra).lower()}\n\n"
+                        f"[appearance.blur]\nenabled = {str(vidro).lower()}\n{regras}" if op["usar_janelas"] else "")
                      + "\n[keybinds]\n" + "".join(f'"{k}" = {{ action = "spawn sh -c \'{sc.CHAMA}/sidera-nanquim {t_}\'", repeat = false }}\n'
                                                   for p, k, t_ in (("papeis", "Mod+Shift+W", "papeis"), ("musica", "Mod+Shift+M", "musica")) if op[f"usar_{p}"] and k not in ocupados))
     com, n = re.subn(r'(\[include\.optional\]\s*files\s*=\s*\[[^\]]*?)(,?\s*)\]', r'\1, "sidera-nanquim.toml"]', sem, count=1)
@@ -579,6 +625,10 @@ def definir(**novos) -> sc.Resultado:
                 if outro not in novos and op[outro] == novos[q]:
                     op[outro] = op[q]
         op |= novos
+        if "cantos" in novos:                               # escolha nova de cantos vale também para as janelas
+            d = _ler_conf()
+            d.get("janelas", {}).pop(JANELAS[0], None)
+            _gravar_conf(d)
         usados = [op[q] for q in QUADROS if op[q] != "nada"]
         if len(usados) != len(set(usados)):
             return False, "cada conteúdo só pode estar em um quadro"
@@ -587,6 +637,16 @@ def definir(**novos) -> sc.Resultado:
             return (True, "Nanquim atualizado.") if r[0] else r
         _gravar_conf(_ler_conf() | {"opcoes": op})
     return True, "Guardado. Vale quando você escolher o Nanquim."
+
+
+def definir_janelas(novos: dict) -> sc.Resultado:
+    """Ajustes de Janelas mudados com o Nanquim em uso: ficam com ele, e os do Sidera não mudam."""
+    with _trava():
+        d = _ler_conf()
+        d["janelas"] = d.get("janelas", {}) | {k: v for k, v in novos.items() if k in JANELAS}
+        _gravar_conf(d)
+        r = _aplicar(opcoes(), True)
+    return (True, "Janelas do Nanquim atualizadas.") if r[0] else r
 
 
 def atualizar() -> None:
@@ -605,7 +665,7 @@ def usar_lua(com_vesper: bool) -> sc.Resultado:
         _gravar_conf(d)
         if estilo() != "nanquim":
             return True, "Guardado para quando o Nanquim estiver em uso."
-        p = papel(opcoes())
+        p = papel(op_de("papeis"))
         if p:
             sc.nmsg("wallpaper-set", str(p))
             time.sleep(.3)                                  # o Noctalia grava a escolha; _aplicar lê de lá
@@ -629,7 +689,7 @@ def movimento() -> bool:
 def acompanhar_paleta() -> None:
     """Depois de trocar a paleta no app: o papel da Colorida muda junto. Paleta tirada do próprio papel não entra, para não girar em círculo."""
     op = opcoes()
-    if ativo("papeis") and op["versao"] == "cor" and sc.paleta_atual().split(" ")[0] != "wallpaper":
+    if estilo() == "nanquim" and "cor" in [op["versao"]] + [op[f"v_{p}"] for p in ("launcher", "papeis", "bloqueio")] and sc.paleta_atual().split(" ")[0] != "wallpaper":
         atualizar()
 
 
@@ -648,7 +708,7 @@ def padrao() -> sc.Resultado:
         if estilo() == "nanquim":
             r = _aplicar(dict(OPCOES), True, limpar=True)
             return (True, "Nanquim de volta ao padrão.") if r[0] else r
-        _gravar_conf(_ler_conf() | {"opcoes": dict(OPCOES), "pessoais": {}})
+        _gravar_conf(_ler_conf() | {"opcoes": dict(OPCOES), "pessoais": {}, "janelas": {}})
     return True, "Nanquim de volta ao padrão."
 
 

@@ -2588,6 +2588,8 @@ class Janelas(Secao):
             "conferido antes de ficar.")
 
     def construir(self):
+        if sn.ativo("janelas"):
+            self.corpo.append(rotulo("Com o Nanquim em uso, cantos, borda, sombra e desfoque mudados aqui valem só para ele. Os do Sidera ficam guardados.", "dica", wrap=True))
         for g in self.GRUPOS:
             self.corpo.append(self.grupo_ajustes(g))
         g = Adw.PreferencesGroup(
