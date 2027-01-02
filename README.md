@@ -83,14 +83,14 @@ Você escolhe onde ela aparece, ou deixa só a estrela: **App → Mascote**.
 
 ```sh
 sudo dnf install -y git
-git clone https://github.com/EduNas27/sidera.git ~/sidera
+git clone https://github.com/sideralinux/sidera.git ~/sidera
 ~/sidera/instalar-sidera.sh
 ```
 
 Não precisa de conta no GitHub. Num Fedora limpo, o `instalar-sidera.sh` faz tudo de uma vez, sem perguntas: snapshot
 antes, RPM Fusion, Terra, Flathub, `dnf upgrade`, ffmpeg completo e driver de vídeo (troca os pacotes do
 Fedora que conflitam), dependências, Noctalia, Umbriel, greeter, app + TUI, configs, fontes, rofi, zsh
-como shell, ajudante root, o [Sidera Música](https://github.com/EduNas27/sidera-music) (app e versão de terminal,
+como shell, ajudante root, o [Sidera Música](https://github.com/sideralinux/sidera-music) (app e versão de terminal,
 comando `sm`) e a Vésper no terminal ao abrir e no `Ctrl+L`. Pode rodar de novo; registro em `~/.local/state/sidera/`.
 No fim, aplica a tela de boot do Sidera (Órbita, com a Vésper); para manter a sua, use `--sem-boot`.
 Opções: `--dry-run`, `--sem-greeter`, `--sem-musica`, `--sem-vesper-fetch`, `--sem-atualizar`, `--sem-boot`. Outras distros: `./instalar.sh`.
@@ -143,7 +143,7 @@ O mesmo texto em Markdown está aqui (pasta [`docs/`](docs/)) e na **Ajuda** do 
 | [Guia rápido](docs/guia-rapido.md) | Uma página: atalhos principais e as tarefas mais comuns |
 | [Guia de uso](docs/guia-de-uso.md) | Como usar e ajustar tudo pela interface; desfazer e recuperar |
 | [Vésper no terminal](docs/vesper-fetch.md) · [PDF](docs/Sidera%20%E2%80%94%20V%C3%A9sper%20no%20terminal.pdf) | Ativar, desativar e mudar a Vésper ao abrir o terminal e no Ctrl+L |
-| [Sidera Música no terminal](https://github.com/EduNas27/sidera-music/blob/main/docs/manual-sidera-musica-tui.md) · [PDF](https://github.com/EduNas27/sidera-music/blob/main/docs/Sidera%20M%C3%BAsica%20%E2%80%94%20Manual%20da%20vers%C3%A3o%20de%20terminal.pdf) | Player no terminal (`sm`): teclas, layouts, playlists, letra e som |
+| [Sidera Música no terminal](https://github.com/sideralinux/sidera-music/blob/main/docs/manual-sidera-musica-tui.md) · [PDF](https://github.com/sideralinux/sidera-music/blob/main/docs/Sidera%20M%C3%BAsica%20%E2%80%94%20Manual%20da%20vers%C3%A3o%20de%20terminal.pdf) | Player no terminal (`sm`): teclas, layouts, playlists, letra e som |
 | [O Sidera em pacotes (RPM)](docs/pacotes-rpm.md) | Gerar, instalar em outro Fedora e como funciona |
 | [Avaliação da ISO](docs/avaliacao-iso.md) | O que falta para o Sidera virar um sistema instalável |
 | [ISO e tela de boot](iso/README.md) | Como gerar e testar a ISO, e o tema de boot Órbita |
@@ -174,7 +174,7 @@ Antes de tudo, veja o que ele faria, sem mudar nada:
 
 ```sh
 sudo dnf install -y git
-git clone https://github.com/EduNas27/sidera.git ~/sidera
+git clone https://github.com/sideralinux/sidera.git ~/sidera
 cd ~/sidera && ./instalar.sh
 ```
 
@@ -191,11 +191,11 @@ Intel → `intel-media-driver` (RPM Fusion nonfree; troca o pacote em conflito s
 Para só saber onde um pacote existe, sem mudar nada: `./instalar.sh --procurar <pacote…>`.
 
 **Por pacotes (RPM), no Fedora 45:** os pacotes prontos estão no Release
-[Sidera 1.1.1](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.1), em nove línguas, com o Constelação 0.3.0:
+[Sidera 1.1.1](https://github.com/sideralinux/sidera/releases/tag/sidera-v1.1.1), em nove línguas, com o Constelação 0.3.0:
 
 ```sh
 mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
-curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.1/{SHA256SUMS,sidera-1.1.1-1.fc45.noarch.rpm,sidera-papeis-1.1.1-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.1-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
+curl -fL --remote-name-all "https://github.com/sideralinux/sidera/releases/download/sidera-v1.1.1/{SHA256SUMS,sidera-1.1.1-1.fc45.noarch.rpm,sidera-papeis-1.1.1-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.1-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
 sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
 sudo rpm --import $(rpm -ql terra-gpg-keys | grep 'terra45$')
@@ -212,7 +212,7 @@ atualizar e como gerar os seus: [O Sidera em pacotes](docs/pacotes-rpm.md).
 
 ```sh
 sudo pacman -S --needed git
-git clone https://github.com/EduNas27/sidera.git ~/sidera
+git clone https://github.com/sideralinux/sidera.git ~/sidera
 cd ~/sidera && ./instalar.sh
 ```
 
@@ -443,12 +443,13 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
 | 02/01/2027 | Aparência Nanquim, **ainda não publicada**: página de mangá em preto e branco ou colorida, com barra, papéis em faixas, janela de música, bloqueio em quadros e equalizador do sistema. A Sidera continua sendo a de fábrica | App → Aparência → Estilo; App → Som; App → Tela de bloqueio; TUI → Estilo, Som | App → Aparência → Estilo → Sidera | — | — |
+| 02/01/2027 | Sidera 1.6.0, **ainda não publicado**: Atualizações também na pasta clonada, serviço do Fedora ligado por um botão e escolha da versão do Sidera | App → Atualizações | `sistema/atualizacoes/ligar.sh desligar` ou `./desinstalar.sh` | [Pacotes](docs/pacotes-rpm.md) | — |
 | 01/01/2027 | Sidera 1.5.1 em pacotes separados, **ainda não publicado**: atualizações numa tela só, ponto de restauração, Verificar e reparar, escolha da mascote e só codecs livres | App → Atualizações; App → Mascote | `sudo dnf downgrade` para a versão anterior | [Pacotes](docs/pacotes-rpm.md) | — |
-| 01/01/2027 | Pacotes RPM 1.1.1 e Sidera Música 1.4.1, com as licenças de todos os projetos e a paleta Sidera Rosa | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.1); [Sidera Música](https://github.com/EduNas27/sidera-music/releases/tag/v1.4.1) | `sudo dnf downgrade` com os RPMs da 1.1.0 | — | — |
+| 01/01/2027 | Pacotes RPM 1.1.1 e Sidera Música 1.4.1, com as licenças de todos os projetos e a paleta Sidera Rosa | [Release](https://github.com/sideralinux/sidera/releases/tag/sidera-v1.1.1); [Sidera Música](https://github.com/sideralinux/sidera-music/releases/tag/v1.4.1) | `sudo dnf downgrade` com os RPMs da 1.1.0 | — | — |
 | 01/01/2027 | Licenças e privacidade no app e na TUI, lista de projetos de terceiros, aviso de Fedora Remix e `--sem-codecs` nos instaladores | App → Sobre e diagnóstico; TUI → Sobre e diagnóstico | `git revert` do commit | — | — |
 | 01/01/2027 | Paleta opcional renomeada para Sidera Rosa (quem usava a antiga continua com ela, no nome novo) e licença da arte da Vésper explicada em `LICENCA-ARTE` e nos pacotes | App → Aparência; TUI → Aparência | `git revert` do commit | — | — |
-| 01/01/2027 | Pacotes RPM 1.1.0: nove línguas, Atualizações, Zen e estilos da página inicial, com o Constelação 0.3.0 | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.0); [instruções](docs/pacotes-rpm.md) | `sudo dnf downgrade` com os RPMs da 1.0.9 | — | — |
-| 01/01/2027 | Constelação 0.3.0 em RPM e Sidera Música 1.4.0 no `instalar-sidera.sh` (com a versão de terminal 1.3.0), os dois em nove línguas | [Constelação](https://github.com/EduNas27/sidera/releases/tag/constelacao-v0.3.0); [Sidera Música](https://github.com/EduNas27/sidera-music/releases/tag/v1.4.0) | `sudo dnf downgrade` com o RPM anterior | — | — |
+| 01/01/2027 | Pacotes RPM 1.1.0: nove línguas, Atualizações, Zen e estilos da página inicial, com o Constelação 0.3.0 | [Release](https://github.com/sideralinux/sidera/releases/tag/sidera-v1.1.0); [instruções](docs/pacotes-rpm.md) | `sudo dnf downgrade` com os RPMs da 1.0.9 | — | — |
+| 01/01/2027 | Constelação 0.3.0 em RPM e Sidera Música 1.4.0 no `instalar-sidera.sh` (com a versão de terminal 1.3.0), os dois em nove línguas | [Constelação](https://github.com/sideralinux/sidera/releases/tag/constelacao-v0.3.0); [Sidera Música](https://github.com/sideralinux/sidera-music/releases/tag/v1.4.0) | `sudo dnf downgrade` com o RPM anterior | — | — |
 | 01/01/2027 | Instalação nova: os instaladores e as instruções importam a chave do Terra, que mudou de pasta em 31/12 e fazia o `dnf` parar. Manual técnico 2.9 e apresentação em PDF com os pacotes 1.1.0 | `instalar.sh` · `instalar-sidera.sh` · `docs/` | `git revert` do commit | — | — |
 | 31/12/2026 | Mais línguas: francês, alemão, italiano, chinês simplificado, japonês e russo, em todos os programas. Os textos desenhados na tela da digital também passam a ser traduzidos | App → Sistema → Idioma; TUI → Idioma dos programas do Sidera | Escolher Português | — | — |
 | 31/12/2026 | Outras línguas: o resto dos textos do sistema em inglês e espanhol, com os três guias da Ajuda inteiros (no app e na TUI) e os avisos de cada ajuste. | App → Sistema → Idioma; TUI → Idioma dos programas do Sidera | Escolher Português | 057d6d5 | — |
@@ -469,7 +470,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 | 26/12/2026 | Página inicial em estilos (Elegante, Minimalista, Completo, Meu, Constelação, Órbita, Visual novel, Diário, Trabalho, Terminal e Yandere): cada módulo liga, move e muda de tamanho na própria página, com desfazer; Vésper, céu do Sidera ou papel de parede atual; cores do tema. Zen Browser: janela de vidro, lateral que some sozinha | Página → ✦ (estilos), ✎ (editar), ⚙; `~/.config/sidera/zen.conf` | `git revert` do commit; `python3 bin/sidera_zen.py restaurar` | cb8d2aa | |
 | 26/12/2026 | Manual técnico 2.8 em PDF (24 páginas): Papéis da Vésper, Constelação e pacotes RPM; inventário, arquivos e limitações revistos | [PDF](docs/Sidera%20%E2%80%94%20Manual%20t%C3%A9cnico%20e%20guia%20r%C3%A1pido.pdf); `ferramentas/guia-pdf/manual.py` | `git revert` do commit | e0b04fd | — |
 | 26/12/2026 | Apresentação do ecossistema em PDF atualizada e publicada no repositório (22 telas): entram o Constelação, os Papéis da Vésper e os pacotes 1.0.9 | [PDF](docs/Sidera%20%E2%80%94%20Apresenta%C3%A7%C3%A3o%20do%20ecossistema.pdf); `ferramentas/guia-pdf/ecossistema.py` | `git revert` do commit | 62c7912 | [Constelação](docs/prints/2026-12-26-constelacao-visao-geral.webp) |
-| 26/12/2026 | Pacotes RPM publicados no Release Sidera 1.0.9, com os Papéis da Vésper e o Constelação 0.2.0 | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.0.9); [Instalação](#fedora) | `sudo dnf remove sidera constelacao` | 8068005 | — |
+| 26/12/2026 | Pacotes RPM publicados no Release Sidera 1.0.9, com os Papéis da Vésper e o Constelação 0.2.0 | [Release](https://github.com/sideralinux/sidera/releases/tag/sidera-v1.0.9); [Instalação](#fedora) | `sudo dnf remove sidera constelacao` | 8068005 | — |
 | 26/12/2026 | Constelação 0.2.0: o desenho é o notebook de verdade, com a marca e o lugar de cada peça; atalho, entrada no app e na TUI, instalador e ISO | `Ctrl+Shift+Esc`; App → Sistema → Constelação; TUI → Constelação | `git revert` do commit | 7069d6b | [janela](constelacao/capturas/janela-visao-geral.webp) |
 | 26/12/2026 | Papéis da Vésper: seis modelos, modo livre por camadas e Meus; cabelo longo ou curto; uso na área de trabalho e no bloqueio; animação em camada própria e troca automática por data, roupa ou horário (desligadas de fábrica); pacote `sidera-arte-vesper` | App → Papéis da Vésper; TUI → Papéis da Vésper | Voltar área de trabalho; Voltar bloqueio; Movimento → Parado | dab05d4 | [movimento](docs/prints/2026-12-26-papeis-movimento-app.webp) |
 | 26/12/2026 | Constelação 0.1.0, o monitor de sistema do Sidera, em janela e no terminal, com a Vésper; RPM próprio | `constelacao/instalar.sh`; depois, menu → Constelação | `constelacao/instalar.sh --remover` | dfb2181 | [janela](constelacao/capturas/janela-visao-geral.webp), [terminal](constelacao/capturas/terminal-visao-geral.webp) |
@@ -618,10 +619,12 @@ Cada linha pode ficar **Automática** (instala sozinha), **Avisar** (mostra um a
 - **Ponto de restauração:** em disco Btrfs, o Sidera guarda o sistema antes de cada atualização e fica com os cinco pontos mais novos.
 - **Voltar no tempo**, em Mais: o sistema volta a um ponto, com o kernel daquele dia. A sua pasta pessoal não volta. Dá para desistir antes de reiniciar e desfazer depois. As atualizações automáticas param até você retomar.
 - **Verificar e reparar**, em Mais: acha arquivos do Sidera faltando ou alterados e reinstala o pacote certo. Suas escolhas não mudam.
+- **Versão do Sidera**, em Mais: fique na última ou escolha outra, inclusive mais antiga. Numa antiga, a linha Sidera fica Desligada; escolher a última religa.
+- **Sem pacote, pela pasta clonada:** o Sidera e os aplicativos se atualizam direto. No Fedora, toque em **Ligar** uma vez, com a senha, para incluir sistema, Noctalia e segurança. Em outras distros, essa parte abre no terminal.
 - **Versão nova do Fedora:** só aparece depois de testada com o Sidera. Trocar de versão pede a senha.
 - **Firmware** fica fora das atualizações comuns: o app procura quando você pede e abre o fwupd, que pergunta antes.
 
-Quem administra o computador instala sem digitar a senha, porque só entram pacotes assinados dos repositórios já ligados. As quatro primeiras linhas valem para o computador inteiro; Aplicativos, o ícone e os avisos são de cada pessoa. Nenhum dado de uso é enviado. Precisa do Sidera instalado por pacote, no Fedora.
+Quem administra o computador instala sem digitar a senha, porque só entram pacotes assinados dos repositórios já ligados. As quatro primeiras linhas valem para o computador inteiro; Aplicativos, o ícone e os avisos são de cada pessoa. Nenhum dado de uso é enviado.
 
 ## Sobre o sistema e foto do perfil
 

@@ -4,7 +4,7 @@ Version:        %{versao}
 Release:        1%{?dist}
 Summary:        Textos da digital no seu idioma na tela de login
 License:        MIT
-URL:            https://github.com/EduNas27/sidera
+URL:            https://github.com/sideralinux/sidera
 Vendor:         EduNasc
 BuildRequires:  gcc
 Recommends:     greetd

@@ -6,7 +6,7 @@
 # As novidades (em português, mostradas em "Ver detalhes") ficam em novidades/<pacote>.md e viram o %changelog. Sem a
 # versão atual lá, não gera. O Sidera Música vem pronto de ~/Projetos/sidera-musica/dist (ou MUSICA=pasta).
 set -euo pipefail
-VERSAO=1.5.1
+VERSAO=1.6.0
 MUSICA_V=1.5.0; TUI_V=1.3.1; LOGIN_V=1.0.0; ARTE_V=1.2.0
 FEDORA="${SIDERA_FEDORA:-45}"                              # o sidera-iso pede outro para testar um Fedora novo
 IMAGEM=localhost/sidera-montagem:$FEDORA-2               # Fedora + ferramentas de RPM, criada uma vez neste PC

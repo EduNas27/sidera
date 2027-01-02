@@ -3,7 +3,7 @@ Version:        %{versao}
 Release:        1%{?dist}
 Summary:        Galeria e editor de fotos, vídeos e áudios
 License:        MIT
-URL:            https://github.com/EduNas27/sidera
+URL:            https://github.com/sideralinux/sidera
 BuildArch:      noarch
 BuildRequires:  desktop-file-utils
 Requires:       python3-gobject

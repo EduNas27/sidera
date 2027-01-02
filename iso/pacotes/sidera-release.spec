@@ -8,7 +8,7 @@ Version:        45
 Release:        %{rev}%{?dist}
 Summary:        Identidade do Sidera 45 (%{edicao})
 License:        MIT
-URL:            https://github.com/EduNas27/sidera
+URL:            https://github.com/sideralinux/sidera
 BuildArch:      noarch
 Vendor:         EduNasc
 Provides:       system-release
@@ -47,7 +47,7 @@ ANSI_COLOR="0;38;2;91;140;255"
 LOGO=sidera-logo-icon
 CPE_NAME="cpe:/o:edunasc:sidera:45"
 DEFAULT_HOSTNAME="sidera"
-HOME_URL="https://github.com/EduNas27/sidera"
+HOME_URL="https://github.com/sideralinux/sidera"
 SUPPORT_END=2027-12-08
 F
 for l in fedora-release issue issue.net os-release system-release-cpe; do ln -s ../usr/lib/$l $E/$l; done

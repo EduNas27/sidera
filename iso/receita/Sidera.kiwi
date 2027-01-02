@@ -3,7 +3,7 @@
 <image schemaversion="7.4" name="Sidera" displayname="Sidera 45">
 	<description type="system">
 		<author>EduNasc</author>
-		<contact>https://github.com/EduNas27/sidera</contact>
+		<contact>https://github.com/sideralinux/sidera</contact>
 		<specification>Sidera 45 Andromeda</specification>
 	</description>
 	<preferences>

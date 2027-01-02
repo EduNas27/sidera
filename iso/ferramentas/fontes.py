@@ -16,8 +16,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 KOJI = "https://kojipkgs.fedoraproject.org/packages"
-NOSSO = {"sidera": "https://github.com/EduNas27/sidera", "constelacao": "https://github.com/EduNas27/sidera/tree/main/constelacao",
-         "sidera-musica": "https://github.com/EduNas27/sidera-music"}
+NOSSO = {"sidera": "https://github.com/sideralinux/sidera", "constelacao": "https://github.com/sideralinux/sidera/tree/main/constelacao",
+         "sidera-musica": "https://github.com/sideralinux/sidera-music"}
 
 SEM_FONTE = {"nerd-fonts": "fonte de letras, licença OFL 1.1; original em https://github.com/ryanoasis/nerd-fonts"}
 

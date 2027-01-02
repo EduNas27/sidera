@@ -425,7 +425,7 @@ secao("9", "PARTE II · 9 · IMPLANTAÇÃO", "Instalação e implantação", gra
 
 ### Procedimento
 ```
-git clone https://github.com/EduNas27/sidera.git ~/sidera
+git clone https://github.com/sideralinux/sidera.git ~/sidera
 cd ~/sidera
 ./instalar.sh --dry-run   # ver o que faria
 ./instalar.sh             # instalar
@@ -464,7 +464,7 @@ seção 9 e acrescenta o que é do sistema e os programas do Sidera.
 
 ```
 sudo dnf install -y git
-git clone https://github.com/EduNas27/sidera.git ~/sidera
+git clone https://github.com/sideralinux/sidera.git ~/sidera
 ~/sidera/instalar-sidera.sh
 ```
 
@@ -491,7 +491,7 @@ git clone https://github.com/EduNas27/sidera.git ~/sidera
 | Pacote | `sidera-musica` 1.4.1 (RPM), com o app e a versão de terminal 1.3.1 |
 | Abrir | Launcher → Sidera Música · no terminal, `sidera-musica-tui` ou `sm` |
 | Dependências | O `dnf` instala junto; o script acrescenta fontes de símbolos, `gvfs-smb`, `libsecret` e `playerctl` |
-| Origem e manual | Releases e pasta `docs/` de github.com/EduNas27/sidera-music (público) |
+| Origem e manual | Releases e pasta `docs/` de github.com/sideralinux/sidera-music (público) |
 | Remover | `sudo dnf remove sidera-musica` |
 
 ### Vésper no terminal
@@ -502,7 +502,7 @@ Vésper aparece ao abrir o terminal e no `Ctrl+L`; uma escolha já feita é mant
 
 secao("9.2", "PARTE II · 9.2 · PACOTES RPM", "Pacotes RPM do Fedora", """
 Os pacotes instalam o Sidera como uma sessão da tela de login, sem clonar o repositório. Ficam no Release `sidera-v1.1.1` de
-`EduNas27/sidera`.
+`sideralinux/sidera`.
 
 | Pacote | O que traz | Precisa? |
 |---|---|---|
@@ -516,7 +516,7 @@ Os pacotes instalam o Sidera como uma sessão da tela de login, sem clonar o rep
 ### Instalar no Fedora 45
 ```
 mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
-R=https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.1
+R=https://github.com/sideralinux/sidera/releases/download/sidera-v1.1.1
 curl -fL --remote-name-all "$R/{SHA256SUMS,sidera-1.1.1-1.fc45.noarch.rpm}" \\
   "$R/sidera-{papeis,arte-vesper}-1.1.1-1.fc45.noarch.rpm" \\
   "$R/constelacao-0.3.0-1.fc45.noarch.rpm"
@@ -674,7 +674,7 @@ secao("14", "PARTE II · 14 · GLOSSÁRIO", "Glossário e referências", grade("
 ### Referências
 | Recurso | Onde |
 |---|---|
-| Repositório | github.com/EduNas27/sidera |
+| Repositório | github.com/sideralinux/sidera |
 | Guia rápido | `docs/guia-rapido.md` |
 | Guia de uso | `docs/guia-de-uso.md` |
 | Referência técnica | `docs/referencia-tecnica.md` |
@@ -685,7 +685,7 @@ secao("14", "PARTE II · 14 · GLOSSÁRIO", "Glossário e referências", grade("
 | Constelação | `constelacao/README.md` |
 | Pacotes RPM | `docs/pacotes-rpm.md` |
 | Vésper no terminal | `docs/Sidera — Vésper no terminal.pdf` |
-| Sidera Música no terminal | github.com/EduNas27/sidera-music, pasta `docs/` |
+| Sidera Música no terminal | github.com/sideralinux/sidera-music, pasta `docs/` |
 | Manual de marca | `assets/marca/` |
 | Noctalia · Umbriel | github.com/noctalia-dev |
 
@@ -861,7 +861,7 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 | Classificação | Público |
 | Produto | Sidera (ambiente de desktop) · EduNasc |
 | Plataforma de referência | {PLATAFORMA} |
-| Base de código | repositório `EduNas27/sidera`, branch `main`, commit `{COMMIT}` |
+| Base de código | repositório `sideralinux/sidera`, branch `main`, commit `{COMMIT}` |
 | Licença | MIT (código e configurações) · marca em `assets/marca/` |
 | Gerado por | `ferramentas/guia-pdf/manual.py` |
 

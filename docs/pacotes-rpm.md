@@ -1,8 +1,8 @@
 # O Sidera em pacotes do Fedora (RPM)
 
-Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escolher **Sidera** na tela de login. Os pacotes prontos ficam no [Release do GitHub](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.1).
+Instalar em outro PC passa a ser: habilitar o Terra, instalar os pacotes e escolher **Sidera** na tela de login. Os pacotes prontos ficam no [Release do GitHub](https://github.com/sideralinux/sidera/releases/tag/sidera-v1.1.1).
 
-> A versão 1.5.1, dividida em partes, está pronta neste ramo e **ainda não foi publicada**. O Release do GitHub e os comandos de instalação abaixo são da 1.1.1.
+> A versão 1.6.0, dividida em partes, está pronta neste ramo e **ainda não foi publicada**. O Release do GitHub e os comandos de instalação abaixo são da 1.1.1.
 
 ## Os pacotes
 
@@ -73,7 +73,7 @@ Os pacotes trazem só codecs de código aberto. O `sidera-musica` leva a `libffm
 
 ```sh
 mkdir -p ~/sidera-rpm && cd ~/sidera-rpm
-curl -fL --remote-name-all "https://github.com/EduNas27/sidera/releases/download/sidera-v1.1.1/{SHA256SUMS,sidera-1.1.1-1.fc45.noarch.rpm,sidera-papeis-1.1.1-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.1-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
+curl -fL --remote-name-all "https://github.com/sideralinux/sidera/releases/download/sidera-v1.1.1/{SHA256SUMS,sidera-1.1.1-1.fc45.noarch.rpm,sidera-papeis-1.1.1-1.fc45.noarch.rpm,sidera-arte-vesper-1.1.1-1.fc45.noarch.rpm,constelacao-0.3.0-1.fc45.noarch.rpm}"
 sha256sum -c --ignore-missing SHA256SUMS
 sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
 sudo rpm --import $(rpm -ql terra-gpg-keys | grep 'terra45$')
@@ -95,6 +95,28 @@ Saia da sessão e escolha **Sidera** na tela de login. A conta é configurada na
 | `sidera-preparar --dry-run` | Só mostra o que faria |
 
 A tela de boot vem no pacote, mas não é aplicada sozinha: App Sidera → Sistema → Tela de boot. O `instalar-sidera.sh` e a ISO já aplicam.
+
+## Escolher a versão
+
+**App → Atualizações → Versão do Sidera → Escolher**, ou a mesma opção no menu `sidera`. Aparecem as versões do repositório de pacotes; a escolhida entra ao reiniciar, com todos os pacotes do Sidera juntos. Numa antiga, a linha Sidera fica Desligada, para a nova não entrar de volta; escolher a última religa.
+
+Pelo terminal, quando o repositório estiver no ar:
+
+```sh
+dnf list --showduplicates sidera           # o que há
+sudo dnf downgrade 'sidera*-1.6.0'         # ir para uma antiga
+```
+
+## Sem pacote: pasta clonada
+
+- A mesma tela funciona. A linha Sidera segue as etiquetas `sidera-v*` do GitHub e troca só o código: `config/`, `estado/` e a colinha ficam como estão.
+- No Fedora, o botão **Ligar** (ou o `instalar.sh`) põe no sistema o mesmo serviço do pacote, com `sistema/atualizacoes/ligar.sh`. Aí entram sistema, Noctalia e segurança. `ligar.sh desligar` e o `desinstalar.sh` tiram tudo.
+- No Arch e em outras distros, o sistema e o Noctalia abrem no terminal, no gerenciador de pacotes.
+- Numa pasta com código mudado por quem usa, nada é tocado: o app manda atualizar pelo git.
+- Cada troca é um commit, e a anterior fica em `refs/sidera/antes`.
+- Para quem usa a pasta, versão nova é etiqueta nova: `git tag sidera-vX.Y.Z` e `git push origin sidera-vX.Y.Z`.
+
+Provas: `ferramentas/sessao-teste/pasta.py` (git) e `ferramentas/pacotes/provar-versoes.sh` (serviço e troca de versão, em contêiner com systemd).
 
 ## Como funciona
 

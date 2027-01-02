@@ -7,7 +7,7 @@ Version:        %{versao}
 Release:        1%{?dist}
 Summary:        Sidera completo: instala e mantém juntas todas as partes
 License:        MIT
-URL:            https://github.com/EduNas27/sidera
+URL:            https://github.com/sideralinux/sidera
 Vendor:         EduNasc
 BuildArch:      noarch
 BuildRequires:  desktop-file-utils

@@ -6,7 +6,7 @@ Version:        %{versao}
 Release:        2%{?dist}
 Summary:        Sidera Música no terminal
 License:        MIT AND Apache-2.0 AND MPL-2.0 AND BSD-3-Clause AND Zlib AND Unicode-3.0 AND Unicode-DFS-2016 AND WTFPL
-URL:            https://github.com/EduNas27/sidera-music
+URL:            https://github.com/sideralinux/sidera-music
 Vendor:         EduNasc
 ExclusiveArch:  x86_64
 BuildRequires:  desktop-file-utils

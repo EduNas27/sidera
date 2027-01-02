@@ -20,12 +20,14 @@ import urllib.request
 from pathlib import Path
 
 import sidera_comum as sc
+import sidera_pasta as sp
 import sidera_papeis_vivo as spv
 
 NOME, OBJETO = "org.sidera.Atualizacoes1", "/org/sidera/Atualizacoes1"
 _PROVA = os.environ.get("SIDERA_ATUALIZADOR_PROVA", "")         # provas: o serviço de mentira, no barramento da sessão
 ESTADO = Path(_PROVA or "/var/lib/sidera/atualizacoes")
 CONF = sc.CFG / "sidera" / "atualizacoes.conf"                  # as escolhas desta pessoa
+FIXADA = sc.DADOS_USUARIO / "sidera" / "versao-fixada"          # o que a linha Sidera era antes de ficar numa versão antiga
 AVISOS = sc.DADOS_USUARIO / "sidera" / "avisos-atualizacoes.json"      # o que já foi mostrado hoje
 APPS = sc.CACHE / "atualizacoes-apps.json"
 BARRA = sc.CACHE / "atualizacoes-barra.json"                    # o que o ícone da barra lê
@@ -51,6 +53,61 @@ def tem_servico() -> bool:
     return bool(_PROVA) or Path(f"/usr/share/dbus-1/system-services/{NOME}.service").exists()
 
 
+def pode_servico() -> bool:
+    """Falta o serviço, mas ele pode ser ligado aqui? No Sidera por pasta, num Fedora que usa o dnf."""
+    return not tem_servico() and sp.usa() and sp.LIGAR.exists() and bool(versao_atual() and shutil.which("dnf5")) and not Path("/run/ostree-booted").exists()
+
+
+def servico_velho() -> bool:
+    """O serviço foi ligado a partir da pasta, e ela já tem outro mais novo?"""
+    if _PROVA or not sp.usa() or not tem_servico():
+        return False
+    try:
+        return any((Path("/usr/libexec/sidera") / n).read_bytes() != (sp.LIGAR.parent / n).read_bytes() for n in ("sidera-atualizador", "sidera_pontos.py"))
+    except OSError:
+        return False
+
+
+def linhas() -> list[str]:
+    """As linhas que este computador consegue atualizar por aqui."""
+    return list(LINHAS) if tem_servico() else ["sidera", "apps"] if sp.usa() else []
+
+
+def do_servico(d: dict, quais: list[str]) -> list[str]:
+    """Destas linhas, as que têm algo para o serviço instalar. A pasta do Sidera e os apps não passam por ele."""
+    return [k for k in quais if k in DO_SERVICO and any(not i.get("pasta") for i in d["novas"][k])]
+
+
+def da_pasta(d: dict, quais: list[str]) -> str:
+    """A versão para a qual a pasta do Sidera vai, se estiver nestas linhas."""
+    return next((i["pacotes"][0]["para"] for i in d["novas"]["sidera"] if i.get("pasta")), "") if "sidera" in quais else ""
+
+
+def ligar_servico() -> sc.Resultado:
+    """Põe no sistema o serviço que o pacote traria. Pede a senha de administrador."""
+    if not shutil.which("pkexec"):
+        return False, "Falta o pkexec (pacote polkit)."
+    r = subprocess.run(["pkexec", "/usr/bin/bash", str(sp.LIGAR)], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if r.returncode in (126, 127):
+        return False, "Senha de administrador cancelada."
+    if r.returncode or not tem_servico():
+        return False, sc.sl.tr("Não consegui ligar as atualizações do Fedora.") + "\n" + (r.stderr.strip().splitlines() or [""])[-1][:200]
+    avisos_da_pasta()
+    return True, "Pronto: as atualizações do Fedora estão ligadas."
+
+
+def avisos_da_pasta() -> None:
+    """Sem o pacote, os avisos de meia em meia hora são unidades desta pessoa."""
+    if not sp.usa():
+        return
+    eu, alvo = f'/usr/bin/python3 "{Path(__file__).resolve()}"', "\n[Install]\nWantedBy=graphical-session.target\n"
+    spv.unidade("sidera-avisos.service", f"[Unit]\nDescription=Sidera: avisa quando há atualizações\n\n[Service]\nType=oneshot\nExecStart={eu} avisar\nNice=10\n", False)
+    spv.unidade("sidera-avisos.timer", "[Unit]\nDescription=Sidera: de meia em meia hora, vê se há o que avisar\nPartOf=graphical-session.target\n\n[Timer]\nOnActiveSec=2min\nOnUnitActiveSec=30min\n" + alvo)
+    if tem_servico():
+        spv.unidade("sidera-avisos-barra.service", f"[Unit]\nDescription=Sidera: refaz o número do ícone de atualizações\n\n[Service]\nType=oneshot\nExecStart={eu} barra\n", False)
+        spv.unidade("sidera-avisos-barra.path", "[Unit]\nDescription=Sidera: o número do ícone de atualizações acompanha a lista\nPartOf=graphical-session.target\n\n[Path]\nPathChanged=/var/lib/sidera/atualizacoes/lista.json\n" + alvo)
+
+
 # ================================================================ conversa com o serviço
 ERROS = {
     "sem_internet": "Sem internet, ou o servidor não respondeu. Confira a rede e tente de novo.",
@@ -70,6 +127,8 @@ ERROS = {
     "ponto_boot": "Este ponto não tem um kernel que abra aquele sistema, então nada foi mudado. Escolha outro.",
     "volta_pronta": "A volta a um ponto de restauração está pronta. Reinicie, ou desista dela, antes de mudar o sistema.",
     "reparo_repo": "Há arquivos para consertar, mas o repositório já não tem esta versão do pacote. Atualize o Sidera e verifique de novo.",
+    "ja_baixado": "Já há algo baixado esperando reiniciar. Reinicie, ou descarte, antes de trocar a versão.",
+    "versao_sumiu": "Essa versão não está mais no repositório. Busque de novo.",
     "sem_servico": "O serviço de atualizações do Sidera não respondeu. Reinicie o computador e tente de novo.",
     "outro": "A atualização não terminou. Tente de novo.",
 }
@@ -118,6 +177,8 @@ def conf() -> dict:
         c[k] = d.get(k, c[k])
     for k in DO_SERVICO:
         c[k.upper()] = s.get(k, c[k.upper()])
+    if sp.usa():                                                # a pasta é da pessoa; o serviço só cuida dos pacotes
+        c["SIDERA"] = d.get("SIDERA", c["SIDERA"])
     c["PONTO"] = "1" if s.get("ponto", True) else "0"
     for k in LINHAS:
         if c[k.upper()] not in dict(ESCOLHAS):
@@ -128,15 +189,17 @@ def conf() -> dict:
 def aplicar(**novo) -> sc.Resultado:
     antes = conf()
     muda = {k: v for k, v in novo.items() if k in FABRICA and v != antes[k]}
-    doservico = {k.lower(): (v == "1" if k == "PONTO" else v) for k, v in muda.items() if k not in DA_PESSOA}
+    minhas = (*DA_PESSOA, "SIDERA") if sp.usa() else DA_PESSOA
+    doservico = {k.lower(): (v == "1" if k == "PONTO" else v) for k, v in muda.items() if k not in DA_PESSOA} if tem_servico() or not sp.usa() else {}
     if doservico:
         r = servico("Configurar", "s", json.dumps(doservico))
         if "falha" in r:
             return False, texto_erro(r["falha"])
-    if any(k in DA_PESSOA for k in muda):
+    if any(k in minhas for k in muda):
         c = antes | muda
         CONF.parent.mkdir(parents=True, exist_ok=True)
-        CONF.write_text("# Sidera: atualizações, escolhas desta pessoa (app Sidera → Atualizações)\n" + "".join(f'{k}="{c[k]}"\n' for k in DA_PESSOA))
+        CONF.write_text("# Sidera: atualizações, escolhas desta pessoa (app Sidera → Atualizações)\n" + "".join(f'{k}="{c[k]}"\n' for k in minhas))
+        avisos_da_pasta()
     if "ICONE" in muda and not spv._TESTE:
         ok, out = icone_na_barra(muda["ICONE"] == "1")
         if not ok:
@@ -260,6 +323,8 @@ def versao_atual() -> int:
 
 def suporte() -> str:
     """Até quando esta versão do Fedora recebe atualizações, do calendário do próprio Fedora ("" = não deu para saber)."""
+    if not versao_atual():
+        return ""
     try:
         with urllib.request.urlopen(BODHI, timeout=20) as f:
             return next((x.get("eol") or "" for x in json.load(f)["releases"] if x.get("id_prefix") == "FEDORA" and x.get("version") == str(versao_atual())), "")
@@ -272,22 +337,31 @@ def _montar(apps: list[dict]) -> dict:
     l = _arq("lista.json", None) or {"quando": 0, "itens": [], "fedora_novo": 0, "reinicio": False, "espera_ok": []}
     u = _arq("ultimo.json", None)
     d = l | {"apps": apps, "ultimo": u, "conf": conf()}
+    d["pasta"] = p = sp.ver(False) if sp.usa() else None
     d["novas"] = {k: [i for i in l["itens"] if i["linha"] == k and not i.get("baixado")] for k in DO_SERVICO} | {"apps": apps}
     d["baixadas"] = [i for i in l["itens"] if i.get("baixado")]
+    if p and p["nova"]:
+        d["novas"]["sidera"].append(sp.item(p))
+    if not tem_servico():
+        d["quando"] = p["quando"] if p else 0
     return d
 
 
 def guardado() -> dict | None:
-    return _montar(_ver_apps(False)["apps"] if APPS.exists() else []) if _arq("lista.json", None) else None
+    tem = _arq("lista.json", None) if tem_servico() else sp.CACHE.exists()
+    return _montar(_ver_apps(False)["apps"] if APPS.exists() else []) if tem else None
 
 
 def procurar() -> dict:
-    """Procura tudo de novo, nas duas partes ao mesmo tempo."""
-    with cf.ThreadPoolExecutor(2) as p:
-        s, a = p.submit(servico, "Procurar", "b", True), p.submit(_ver_apps, True)
+    """Procura tudo de novo, nas três partes ao mesmo tempo."""
+    with cf.ThreadPoolExecutor(3) as p:
+        s, a = p.submit(servico, "Procurar", "b", True) if tem_servico() else p.submit(dict), p.submit(_ver_apps, True)
+        g = p.submit(sp.ver, True) if sp.usa() else p.submit(dict)
     d = _montar(a.result()["apps"])
     if "falha" in s.result():
         d["erro"] = texto_erro(s.result()["falha"])
+    elif g.result().get("erro"):
+        d["erro"] = g.result()["erro"]
     barra(d)
     return d
 
@@ -334,6 +408,8 @@ def conta(d: dict, k: str) -> str:
         return ""
     if not n and k != "apps" and any(i["linha"] == k for i in d["baixadas"]):
         return "Falta reiniciar"
+    if not n and k == "sidera" and d.get("pasta") and d["pasta"]["motivo"]:
+        return "Pelo git"
     return f"{n} novas" if n > 1 else "1 nova" if n else "Em dia"
 
 
@@ -363,6 +439,8 @@ def _novidades(i: dict) -> str:
 
 def notas(i: dict) -> str:
     """O que mudou, escrito por quem fez o pacote (em inglês, como o Fedora publica); o que é do Sidera vem em português."""
+    if i.get("pasta"):
+        return sp.notas(i["pacotes"][0]["de"], i["pacotes"][0]["para"]) or "Esta versão não trouxe notas."
     if i["repo"].startswith("sidera") and (n := _novidades(i)):
         return n
     r = []
@@ -397,6 +475,74 @@ def plano_texto(p: dict, linhas: list[str]) -> tuple[str, str] | None:
     partes = [f"{LINHAS[k][0]}: {', '.join(v[:6])}" + (f" e mais {len(v) - 6}" if len(v) > 6 else "") for k, v in p["extras"].items()]
     fim = "Uma dessas linhas está Desligada. Instalar mesmo assim?" if p.get("confirmar") else "Eles entram juntos."
     return "Isto precisa de pacotes de outra linha", "\n".join(partes) + "\n\n" + fim
+
+
+def versoes_sidera() -> dict:
+    """{"atual", "motivo", "versoes": [{"id", "versao", "quando", "mais_nova", "ultima", "sem_volta"}]} ou {"falha"}. Do git ou do repositório de pacotes."""
+    if sp.usa():
+        d = sp.ver(True)
+        if d["erro"]:
+            return {"falha": {"codigo": "pasta", "detalhe": d["erro"]}}
+        t = sp.etiquetas() if d["motivo"] != "sem_git" else []
+        return {"atual": d["versao"], "motivo": sp.MOTIVOS.get(d["motivo"], ""),
+                "versoes": [{"id": x["versao"], "versao": x["versao"], "quando": x["quando"], "mais_nova": sp.numero(x["versao"]) > sp.numero(d["versao"]),
+                             "ultima": x is t[0], "sem_volta": sp.sem_volta(x["versao"])} for x in t]}
+    r = servico("Versoes")
+    return r if "falha" in r else {"atual": re.sub(r"^\d+:|-[^-]*$", "", r["atual"]), "motivo": "", "versoes": [x | {"sem_volta": False} for x in r["versoes"]]}
+
+
+def trocar_versao(v: dict) -> sc.Resultado:
+    """Passa para a versão escolhida. Numa antiga, a linha Sidera fica desligada, para a nova não entrar de volta."""
+    if not sp.usa():
+        r = servico("TrocarVersao", "s", v["id"])
+        return (False, texto_erro(r["falha"])) if "falha" in r else (True, "Começou. A versão escolhida entra quando você reiniciar.")
+    ok, msg = sp.trocar(v["versao"])
+    if ok:
+        c, era = conf()["SIDERA"], sc._ler(FIXADA).strip()
+        if not v["ultima"] and c != "desligada":
+            FIXADA.parent.mkdir(parents=True, exist_ok=True)
+            FIXADA.write_text(c)
+            aplicar(SIDERA="desligada")
+        elif v["ultima"]:
+            if c == "desligada" and era in dict(ESCOLHAS):
+                aplicar(SIDERA=era)
+            FIXADA.unlink(missing_ok=True)
+    barra()
+    return ok, msg
+
+
+def aviso_troca(v: dict) -> str:
+    """O que a pessoa precisa saber antes de trocar."""
+    t = ["Suas escolhas continuam como estão."]
+    if not sp.usa():
+        t.append("Os pacotes são baixados agora e entram quando você reiniciar.")
+    if not v["ultima"]:
+        t.append("A linha Sidera fica Desligada, para a versão mais nova não entrar de volta. Para voltar às novas, escolha a última aqui.")
+    r = "\n\n".join(sc.sl.tr(x) for x in t)
+    return r + ("\n\n" + sc.sl.tr("Esta versão é de antes desta tela. Para voltar, rode no terminal:") + "\n" + sp.comando_volta() if v["sem_volta"] else "")
+
+
+def atualizar_pasta(d: dict, quais: list[str]) -> sc.Resultado:
+    """A parte do "Instalar" que é da pasta do Sidera."""
+    r = sp.trocar(da_pasta(d, quais))
+    barra()
+    return r
+
+
+DISTROS = {"pacman": "sudo pacman -Syu", "zypper": "sudo zypper update", "apt": "sudo apt update && sudo apt upgrade"}
+
+
+def da_distro() -> str:
+    """Fora do Fedora, o comando que atualiza o sistema e o Noctalia. "" = o serviço cuida disso."""
+    if versao_atual():
+        return ""
+    aur = next((x for x in ("paru", "yay") if shutil.which(x)), "")
+    return f"{aur} -Syu" if aur and shutil.which("pacman") else next((c for p, c in DISTROS.items() if shutil.which(p)), "")
+
+
+def abrir_distro() -> sc.Resultado:
+    sc.abrir("kitty", "--hold", "sh", "-c", da_distro())
+    return True, "Abri no terminal. Ele pergunta antes de instalar."
 
 
 def instalar(linhas: list[str], confirmadas: list[str] = ()) -> dict:
@@ -576,7 +722,7 @@ def _arrumar() -> None:
 
 
 def avisar() -> sc.Resultado:
-    if not tem_servico():
+    if not linhas():
         return True, "sem o serviço de atualizações"
     _arrumar()
     c = conf()
@@ -584,6 +730,10 @@ def avisar() -> sc.Resultado:
         a = _ver_apps(False)["apps"]
         if a and c["APPS"] == "automatica":
             atualizar_apps()
+    if sp.usa() and c["SIDERA"] != "desligada" and not _limitada():
+        p = sp.ver(time.time() - sp.ver(False)["quando"] > ESPERA_APPS)
+        if p["nova"] and c["SIDERA"] == "automatica":
+            sp.trocar(p["nova"])
     d = guardado()
     if not d:
         return True, "ainda não procurei"

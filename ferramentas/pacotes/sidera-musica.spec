@@ -11,7 +11,7 @@ Version:        %{versao}
 Release:        1%{?dist}
 Summary:        Player de música do Sidera
 License:        MIT AND ISC AND BlueOak-1.0.0 AND BSD-2-Clause AND BSD-3-Clause AND Apache-2.0 AND LGPL-2.1-or-later
-URL:            https://github.com/EduNas27/sidera-music
+URL:            https://github.com/sideralinux/sidera-music
 Vendor:         EduNasc
 ExclusiveArch:  x86_64
 BuildRequires:  desktop-file-utils

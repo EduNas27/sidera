@@ -3,7 +3,7 @@ Version:        %{versao}
 Release:        %{?revisao}%{!?revisao:1}%{?dist}
 Summary:        Monitor de sistema do Sidera, em janela e no terminal
 License:        MIT AND LicenseRef-EduNasc-Todos-os-direitos-reservados
-URL:            https://github.com/EduNas27/sidera
+URL:            https://github.com/sideralinux/sidera
 BuildArch:      noarch
 BuildRequires:  desktop-file-utils
 Requires:       python3

@@ -4,11 +4,12 @@
   sidera-atualizador servico      o serviço (org.sidera.Atualizacoes1); quem decide o que cada pessoa pode é o polkit
   sidera-atualizador armar        ao reiniciar: se há algo baixado e a bateria permite, instala antes de o sistema abrir
   sidera-atualizador pontos | voltar <id> | desistir     os pontos de restauração, pelo terminal (como root)
-  sidera-atualizador consultar|planejar …   partes internas: leem os repositórios num processo à parte e respondem em JSON
+  sidera-atualizador consultar|planejar|versoes …   partes internas: leem os repositórios num processo à parte e respondem em JSON
 
 Só instala pacotes dos repositórios ligados neste computador, com a assinatura conferida pelo dnf. Nunca reinicia sozinho.
 O estado fica em /var/lib/sidera/atualizacoes. Nada é enviado para fora.
 """
+import functools
 import json
 import os
 import re
@@ -308,6 +309,38 @@ def planejar(linhas: list[str], itens: list[dict], juntar: list[str], permitidas
             "kernel": any(p.get_name() == "kernel-core" for p, _, _ in novos), "pacotes": len(novos), "espera": espera}
 
 
+def mais_nova(a: str, b: str) -> int:
+    """Compara duas versões completas (época:versão-revisão), como o rpm."""
+    from libdnf5.rpm import rpmvercmp
+
+    def partes(x):
+        e, _, r = x.rpartition(":")
+        v, _, r = r.partition("-")
+        return e or "0", v, r
+    return next((c for x, y in zip(partes(a), partes(b)) if (c := rpmvercmp(x, y))), 0)
+
+
+def versoes() -> dict:
+    """As versões do Sidera que os repositórios dele guardam. Só as que têm todos os pacotes dele instalados aqui: eles trocam juntos."""
+    libdnf5, b = _base(True)
+    q = libdnf5.rpm.PackageQuery(b)
+    q.filter_installed()
+    todos = {p.get_name(): p.get_evr() for p in q if DO_SIDERA.match(p.get_name())}
+    atual = todos.get("sidera-app", "")
+    nomes = sorted(n for n, v in todos.items() if v == atual)
+    tem: dict[str, dict] = {}
+    q = libdnf5.rpm.PackageQuery(b)
+    q.filter_available()
+    for p in q:
+        if p.get_repo_id().startswith("sidera") and p.get_name() in nomes:
+            v = tem.setdefault(p.get_evr(), {"id": p.get_evr(), "versao": p.get_version(), "quando": p.get_build_time(), "nevras": {}})
+            v["nevras"][p.get_name()] = p.get_nevra()
+    inteiras = [v | {"nevras": sorted(v["nevras"].values())} for v in tem.values() if atual and len(v["nevras"]) == len(nomes)]
+    inteiras.sort(key=functools.cmp_to_key(lambda a, c: mais_nova(c["id"], a["id"])))
+    ids = [v["id"] for v in inteiras]
+    return {"atual": atual, "versoes": [v | {"mais_nova": mais_nova(v["id"], atual) > 0, "ultima": v["id"] == ids[0]} for v in inteiras]}
+
+
 def interno(acao: str, **dados) -> dict:
     """Roda uma consulta num processo próprio: a memória volta ao sistema e um repositório travado não trava o serviço."""
     if _PROVA:
@@ -330,7 +363,7 @@ def interno(acao: str, **dados) -> dict:
 def principal_interno(acao: str) -> None:
     d = json.load(sys.stdin)
     try:
-        r = consultar(d["renovar"]) if acao == "consultar" else planejar(d["linhas"], d["itens"], d["juntar"], d["permitidas"])
+        r = consultar(d["renovar"]) if acao == "consultar" else versoes() if acao == "versoes" else planejar(d["linhas"], d["itens"], d["juntar"], d["permitidas"])
     except Falha as e:
         r = {"falha": e.dados}
     except Exception as e:  # noqa: BLE001  (a libdnf5 usa exceções próprias para rede, chave e disco)
@@ -374,11 +407,13 @@ XML = f"""<node><interface name="{NOME}">
 <method name="Retomar"><arg type="s" direction="out"/></method>
 <method name="Verificar"><arg type="s" direction="out"/></method>
 <method name="Reparar"><arg type="s" direction="out"/></method>
+<method name="Versoes"><arg type="s" direction="out"/></method>
+<method name="TrocarVersao"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
 <method name="Automatico"><arg type="s" direction="out"/></method>
 <signal name="Mudou"><arg type="s"/></signal>
 </interface></node>"""
 ACAO = {"Configurar": "configurar", "Testes": "configurar", "Procurar": "procurar", "Planejar": "procurar", "Instalar": "instalar", "Descartar": "instalar", "Reiniciar": "reiniciar", "BaixarFedora": "versao",
-        "Pontos": "procurar", "Voltar": "voltar", "Desistir": "voltar", "ApagarPonto": "voltar", "Retomar": "instalar", "Verificar": "procurar", "Reparar": "instalar"}
+        "Pontos": "procurar", "Voltar": "voltar", "Desistir": "voltar", "ApagarPonto": "voltar", "Retomar": "instalar", "Verificar": "procurar", "Reparar": "instalar", "Versoes": "procurar", "TrocarVersao": "trocar"}
 
 
 class Servico:
@@ -680,11 +715,71 @@ class Servico:
         self.ocupar("descartando")
         try:
             self._dnf(["-y", "offline", "clean"], "", 0, 0)
+            if "troca" in ler(ESTADO / "preparado.json", {}):
+                self._soltar_versao()
             (ESTADO / "preparado.json").unlink(missing_ok=True)
             self._procurar(False)
         finally:
             self.soltar()
         return {"feito": True}
+
+    # ------------------------------------------------------------ escolher a versão do Sidera
+    def _soltar_versao(self) -> None:
+        """A linha Sidera volta a ser como era antes de alguém ficar numa versão antiga."""
+        antes = ler(ESTADO / "fixada.json", {}).get("antes")
+        if antes and config()["sidera"] == "desligada":
+            gravar(ESTADO / "config.json", config() | {"sidera": antes})
+        (ESTADO / "fixada.json").unlink(missing_ok=True)
+
+    def versoes(self) -> dict:
+        self.ocupar("procurando")
+        try:
+            return interno("versoes")
+        finally:
+            self.soltar()
+
+    def trocarversao(self, ident: str) -> dict:
+        """Baixa a versão escolhida, que entra ao reiniciar. Numa antiga, a linha Sidera fica desligada, senão a nova entraria de volta."""
+        if bateria_baixa():
+            raise Falha("bateria", str(BATERIA_MIN))
+        self.ocupar("planejando", mexe=True)
+        try:
+            if preparado():
+                raise Falha("ja_baixado")
+            d = interno("versoes")
+            v = next((x for x in d["versoes"] if x["id"] == ident), None)
+            if not v:
+                raise Falha("versao_sumiu")
+            if v["id"] == d["atual"]:
+                raise Falha("nada")
+        except Falha:
+            self.soltar()
+            raise
+
+        def fazer():
+            try:
+                self._dnf(["-y", "upgrade" if v["mais_nova"] else "downgrade", "--offline", *v["nevras"]], "baixando", 0.0, 1.0)
+                if not preparado():
+                    raise Falha("outro", "o dnf não deixou a versão pronta")
+                gravar(ESTADO / "preparado.json", {"nevras": v["nevras"], "boot": _boot(), "troca": v["versao"]})
+                if v["ultima"]:
+                    self._soltar_versao()
+                elif config()["sidera"] != "desligada":
+                    gravar(ESTADO / "fixada.json", {"antes": config()["sidera"]})
+                    gravar(ESTADO / "config.json", config() | {"sidera": "desligada"})
+                r = {"quando": time.time(), "agora": 0, "depois": len(v["nevras"]), "linhas": ["sidera"], "automatico": False}
+            except Falha as e:
+                r = {"quando": time.time(), "falha": e.dados, "automatico": False}
+            except Exception as e:  # noqa: BLE001
+                r = {"quando": time.time(), "falha": {"codigo": "outro", "detalhe": str(e)[-300:]}, "automatico": False}
+            gravar(ESTADO / "ultimo.json", r)
+            try:
+                self._procurar(False)
+            except Falha:
+                pass
+            self.soltar()
+        threading.Thread(target=fazer).start()
+        return {"comecou": True}
 
     # ------------------------------------------------------------ pontos de restauração
     def pontos(self) -> dict:
@@ -836,7 +931,7 @@ if __name__ == "__main__":
                         print(x["id"], x["porque"], x["kernel"])
         except pontos.Erro as e:
             sys.exit(f"{e}")
-    elif acao in ("consultar", "planejar"):
+    elif acao in ("consultar", "planejar", "versoes"):
         principal_interno(acao)
     else:
         sys.exit(__doc__)

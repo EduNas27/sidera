@@ -3,7 +3,7 @@ Version:        %{versao}
 Release:        1%{?dist}
 Summary:        Desenhos da Vésper para montar papéis de parede no Sidera
 License:        LicenseRef-EduNasc-Todos-os-direitos-reservados
-URL:            https://github.com/EduNas27/sidera
+URL:            https://github.com/sideralinux/sidera
 BuildArch:      noarch
 
 %description

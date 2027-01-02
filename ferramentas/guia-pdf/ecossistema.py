@@ -197,7 +197,7 @@ TELAS = [
         + camada("Base", "Fedora 45", "Arch Linux") + "</div>"
         + "<p class='nota'>O app e o menu de terminal usam o mesmo código para aplicar, validar e registrar cada mudança.</p>"),
     ("INSTALAÇÃO", "Do Fedora limpo ao Sidera em 3 comandos",
-        "<pre>sudo dnf install -y git\ngit clone https://github.com/EduNas27/sidera.git ~/sidera\n~/sidera/instalar-sidera.sh</pre>"
+        "<pre>sudo dnf install -y git\ngit clone https://github.com/sideralinux/sidera.git ~/sidera\n~/sidera/instalar-sidera.sh</pre>"
         + cartoes([("Fedora", "O instalador completo cuida de drivers, programas, visual, Música e tela de boot."),
                    ("Arch Linux", "O <code>instalar.sh</code> usa o pacman e o AUR."),
                    ("Pacotes RPM", "Prontos para o Fedora 45, no Release 1.1.1 do GitHub. Instale e escolha Sidera no login."),

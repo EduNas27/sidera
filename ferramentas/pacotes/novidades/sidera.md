@@ -2,6 +2,11 @@
 
 Frases curtas, para quem usa: aparecem em "Ver detalhes". Uma versão por bloco, a mais nova em cima.
 
+## 1.6.0 (2027-01-02)
+- Atualizações também para quem baixou o Sidera pelo GitHub, sem pacote: App → Atualizações. Suas escolhas continuam como estão.
+- Nesse caso, no Fedora, um botão liga também as atualizações do sistema, do Noctalia e de segurança.
+- Escolha a versão do Sidera: App → Atualizações → Versão do Sidera. Dá para ir para uma mais antiga e voltar.
+
 ## 1.5.1 (2027-01-01)
 - Nova aparência Nanquim, como página de mangá, em preto e branco ou colorida: App → Aparência → Estilo. A Sidera continua igual e é a de fábrica.
 - Equalizador de dez faixas para o som do sistema todo: App → Som.

@@ -89,10 +89,10 @@ do relógio; `Print` de novo também para. `Super+Print` grava a tela inteira di
 O fastfetch ao abrir o terminal roda pelo próprio Kitty, antes do zsh, e só aparece no Kitty aberto direto: não em ssh, no terminal do
 VS Code, em scripts ou num zsh dentro de outro.
 Para trocar pelo desenho da Vésper ou deixar o terminal limpo, mude **Vésper: o que aparece ao abrir** e **no Ctrl+L** nessa seção
-(ou use o comando `vesper-fetch`). Tudo sobre isso: [Vésper no terminal](https://github.com/EduNas27/sidera/blob/main/docs/vesper-fetch.md).
+(ou use o comando `vesper-fetch`). Tudo sobre isso: [Vésper no terminal](https://github.com/sideralinux/sidera/blob/main/docs/vesper-fetch.md).
 
 O comando `sm` abre o Sidera Música no terminal. `?` mostra as teclas. Passo a passo:
-[manual do Sidera Música no terminal](https://github.com/EduNas27/sidera-music/blob/main/docs/manual-sidera-musica-tui.md).
+[manual do Sidera Música no terminal](https://github.com/sideralinux/sidera-music/blob/main/docs/manual-sidera-musica-tui.md).
 
 ## Menu no terminal
 

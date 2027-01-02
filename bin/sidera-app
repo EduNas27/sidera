@@ -4479,7 +4479,7 @@ class Atualizacoes(Secao):
 
     def construir(self):
         self.dados, self.fase = getattr(self, "dados", None), ""
-        if not sa.tem_servico():
+        if not sa.linhas():
             self.corpo.append(Adw.StatusPage(icon_name=self.ICONE, title="Falta uma parte do Sidera",
                                              description="As atualizações pelo app vêm com o Sidera instalado por pacote, no Fedora."))
             return
@@ -4502,20 +4502,28 @@ class Atualizacoes(Secao):
         self.cartao.append(self.espera)
         atuais = sc.ajustes_atuais("atualizacoes")
         self.contas, self.grupos, self.chaves, self.largura = {}, {}, {}, Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
-        for k, (nome, sub) in sa.LINHAS.items():
-            self.linha(k, nome, sub, atuais[f"atu_{k}"])
+        for k in sa.linhas():
+            self.linha(k, *sa.LINHAS[k], atuais[f"atu_{k}"])
         self.sem_ponto = []                                     # some com a linha quando o disco não permite
-        for ident in ("atu_ponto", "atu_icone", "atu_vesper"):
+        for ident in ("atu_ponto", "atu_icone", "atu_vesper")[not sa.tem_servico():]:
             self.chave(ident, atuais[ident])
         self.mais()
         if d := (self.dados or sa.guardado()):
             self.mostrar(d)
         else:
             self.topo_diz("Ainda não procurei neste computador.", self.b_buscar())
+        if sa.pode_servico():
+            self.cartaz("Falta ligar as atualizações do Fedora", "Com elas, o sistema, o Noctalia e as correções de segurança também se atualizam por aqui. Pede a senha uma vez.",
+                        self.b_ligar("Ligar…"))
+        if not sa.tem_servico():
+            return
         em_thread(sa.servico, "Estado", pronto=self.ver_estado)
         if not hasattr(self, "parar"):
             self.parar = sa.ouvir(self.mudou_fase)
             self.connect("destroy", lambda *_: self.parar())
+
+    def b_ligar(self, rot: str) -> Gtk.Button:
+        return botao(rot, lambda: self.executar(sa.ligar_servico, depois=lambda ok: ok and self.refazer(), ocupado="Esperando a senha…"), "suggested-action", "at-botao")
 
     # ---------------------------------------------------------------- o cartão
     def risco(self):
@@ -4622,6 +4630,8 @@ class Atualizacoes(Secao):
 
     def mostrar_espera(self, pronta: int, atual: int):
         if not pronta:
+            if sa.servico_velho():
+                return self.cartaz("As atualizações do Fedora têm uma parte nova", "Ela veio com a versão nova do Sidera e falta entrar no sistema. Pede a senha uma vez.", self.b_ligar("Atualizar…"))
             return self.espera.set_visible(False)
         self.cartaz("Falta reiniciar" if pronta == atual else f"O Fedora {pronta} está pronto para instalar",
                     "O que foi baixado entra quando você reiniciar, antes de o sistema abrir. Nada reinicia sozinho.",
@@ -4719,9 +4729,11 @@ class Atualizacoes(Secao):
         self.instalar(sa.ativas(self.dados))
 
     def instalar(self, linhas: list[str], confirmadas: tuple = (), so_servico: bool = False):
-        servico = [k for k in linhas if k in sa.DO_SERVICO]
+        servico = sa.do_servico(self.dados, linhas)
         if "apps" in linhas and not so_servico:
             self.executar(sa.atualizar_apps, depois=lambda ok: ok and not self.fase and self.refazer(), ocupado="Atualizando os apps…")
+        if sa.da_pasta(self.dados, linhas) and not so_servico:
+            self.executar(sa.atualizar_pasta, self.dados, linhas, depois=lambda ok: ok and not self.fase and self.refazer(), ocupado="Atualizando o Sidera…")
         if not servico:
             return
         self.topo_diz("Vendo o que precisa ser trocado…", Adw.Spinner(width_request=28, height_request=28))
@@ -4757,6 +4769,8 @@ class Atualizacoes(Secao):
         if not d:
             return self.procurar()
         nome, sub = sa.LINHAS[k]
+        if k == "sidera" and (p := d.get("pasta")) and p["motivo"]:
+            sub = sa.sp.MOTIVOS[p["motivo"]]
         dlg = Adw.Dialog(title=nome, content_width=600, content_height=560)
         c = caixa(espaco=14, margin_top=6, margin_bottom=24, margin_start=20, margin_end=20)
         itens = d["novas"][k] + [i for i in d["baixadas"] if i["linha"] == k]
@@ -4765,7 +4779,7 @@ class Atualizacoes(Secao):
             g.add(self.item(i, dlg) if k != "apps" else Adw.ActionRow(title=GLib.markup_escape_text(i["nome"]), subtitle=GLib.markup_escape_text(" · ".join(filter(None, (i["versao"], i["origem"]))))))
         if d["novas"][k]:
             c.append(botao("Instalar só estas", lambda: (dlg.close(), self.instalar([k])), "suggested-action", "at-botao"))
-        c.append(g if itens else Adw.StatusPage(icon_name="object-select-symbolic", title="Em dia", description=sub))
+        c.append(g if itens else Adw.StatusPage(icon_name="object-select-symbolic" if sub == sa.LINHAS[k][1] else "dialog-information-symbolic", title="Em dia" if sub == sa.LINHAS[k][1] else "Esta pasta não se atualiza por aqui", description=sub))
         v = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=c, hscrollbar_policy=Gtk.PolicyType.NEVER))
         v.add_top_bar(Adw.HeaderBar())
         dlg.set_child(v)
@@ -4786,7 +4800,7 @@ class Atualizacoes(Secao):
         dlg = Adw.Dialog(title=i["nome"], content_width=560, content_height=520)
         c = caixa(espaco=12, margin_top=6, margin_bottom=24, margin_start=24, margin_end=24)
         c.append(rotulo(i["resumo"], "heading", wrap=True))
-        c.append(rotulo(f"{sa.versoes(i)} · {sa.tamanho(i['tamanho'])} · repositório {i['repo']}", "dica", wrap=True))
+        c.append(rotulo(f"{sa.versoes(i)} · {sa.tamanho(i['tamanho'])} · repositório {i['repo']}" if not i.get("pasta") else sa.versoes(i), "dica", wrap=True))
         nota = rotulo("Lendo as notas…", wrap=True)
         nota.set_selectable(True)
         c.append(nota)
@@ -4801,12 +4815,25 @@ class Atualizacoes(Secao):
     def mais(self):
         g = Adw.PreferencesGroup(title="Mais", margin_top=10)
         self.corpo.append(g)
-        n = sa.versao_atual()
+        self.l_sidera = Adw.ActionRow(title="Versão do Sidera", subtitle="Fique na última ou escolha outra.")
+        b = botao("Escolher…", self.abrir_versoes, "flat")
+        b.set_valign(Gtk.Align.CENTER)
+        self.l_sidera.add_suffix(b)
+        g.add(self.l_sidera)
+        self.ancoras["atualizacoes_sidera"] = self.l_sidera
+        if sa.da_distro():
+            l = Adw.ActionRow(title="Sistema e Noctalia", subtitle="Fora do Fedora, quem atualiza é o gerenciador de pacotes da sua distribuição.")
+            b = botao("Abrir no terminal", lambda: self.executar(sa.abrir_distro, ocupado="Abrindo…"), "flat")
+            b.set_valign(Gtk.Align.CENTER)
+            l.add_suffix(b)
+            g.add(l)
+        n, servico = sa.versao_atual(), sa.tem_servico()
         self.l_versao = Adw.ActionRow(title=f"Fedora {n}")
         self.b_versao = botao("Baixar…", lambda: self.perguntar_versao(n + 1), "flat")
         self.b_versao.set_valign(Gtk.Align.CENTER)
         self.b_versao.set_visible(False)
         self.l_versao.add_suffix(self.b_versao)
+        self.l_versao.set_visible(bool(n))
         g.add(self.l_versao)
         self.ancoras["atualizacoes_versao"] = self.l_versao
         self.l_testes = Adw.SwitchRow(title="Versões de teste do Sidera", subtitle="Chegam antes e podem ter defeitos.", visible=False)
@@ -4817,12 +4844,14 @@ class Atualizacoes(Secao):
         self.b_pontos = botao("Ver pontos", self.abrir_pontos, "flat")
         self.b_pontos.set_valign(Gtk.Align.CENTER)
         self.l_pontos.add_suffix(self.b_pontos)
+        self.l_pontos.set_visible(servico)
         g.add(self.l_pontos)
         self.ancoras["atualizacoes_pontos"] = self.l_pontos
         self.l_reparo = Adw.ActionRow(title="Verificar e reparar", subtitle="Procura arquivos do Sidera faltando ou alterados e conserta. Suas escolhas ficam como estão.")
         self.b_reparo = botao("Verificar", self.verificar, "flat")
         self.b_reparo.set_valign(Gtk.Align.CENTER)
         self.l_reparo.add_suffix(self.b_reparo)
+        self.l_reparo.set_visible(servico)
         g.add(self.l_reparo)
         self.ancoras["atualizacoes_reparo"] = self.l_reparo
         firm = Adw.ActionRow(title="Firmware", subtitle="BIOS e outras peças do computador. Fica fora das atualizações comuns.")
@@ -4831,6 +4860,7 @@ class Atualizacoes(Secao):
         firm.add_suffix(bf)
         g.add(firm)
         e = Adw.ExpanderRow(title="Últimas atualizações", subtitle="o que o dnf já instalou neste computador")
+        e.set_visible(bool(n))
         g.add(e)
         self.ancoras["atualizacoes_historico"] = e
 
@@ -4848,6 +4878,41 @@ class Atualizacoes(Secao):
                 self.l_versao.set_subtitle(f"Recebe atualizações até {dia}/{m}/{a}.")
         em_thread(sa.historico, pronto=historico)
         em_thread(sa.suporte, pronto=suporte)
+
+    # ---------------------------------------------------------------- escolher a versão do Sidera
+    def abrir_versoes(self):
+        dlg = Adw.Dialog(title="Versão do Sidera", content_width=560, content_height=520)
+        c = caixa(espaco=14, margin_top=6, margin_bottom=24, margin_start=20, margin_end=20)
+        gira = Adw.Spinner(width_request=32, height_request=32, margin_top=40)
+        c.append(gira)
+        v = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=c, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        v.add_top_bar(Adw.HeaderBar())
+        dlg.set_child(v)
+        dlg.present(self.janela)
+
+        def pronto(r):
+            c.remove(gira)
+            if isinstance(r, tuple) or "falha" in r:
+                return c.append(rotulo(r[1] if isinstance(r, tuple) else r["falha"]["detalhe"] if r["falha"]["codigo"] == "pasta" else sa.texto_erro(r["falha"]), wrap=True))
+            if r["motivo"]:
+                c.append(rotulo(r["motivo"], wrap=True))
+            if not r["versoes"]:
+                return c.append(Adw.StatusPage(icon_name=self.ICONE, title="Nenhuma versão para escolher", description="Este computador ainda não usa o repositório do Sidera.")) if not r["motivo"] else None
+            g = Adw.PreferencesGroup()
+            for x in r["versoes"]:
+                q, atual = sa.dt.datetime.fromtimestamp(x["quando"]), x["versao"] == r["atual"]
+                l = Adw.ActionRow(title=f"Sidera {x['versao']}", subtitle=f"{q:%d/%m/%Y}" + (" · " + sc.sl.tr("a mais nova") if x["ultima"] else ""))
+                if atual:
+                    l.add_suffix(rotulo("Em uso", "dica"))
+                else:
+                    b = botao("Usar esta…", lambda x=x: self.perguntar(f"Usar o Sidera {x['versao']}?", sa.aviso_troca(x), "Usar esta versão",
+                                                                       lambda: (dlg.close(), self.executar(sa.trocar_versao, x, depois=lambda ok: ok and not self.fase and self.refazer(), ocupado="Trocando a versão…"))), "flat")
+                    b.set_valign(Gtk.Align.CENTER)
+                    b.set_sensitive(not r["motivo"])
+                    l.add_suffix(b)
+                g.add(l)
+            c.append(g)
+        em_thread(sa.versoes_sidera, pronto=pronto)
 
     # ---------------------------------------------------------------- verificar e reparar
     def verificar(self):

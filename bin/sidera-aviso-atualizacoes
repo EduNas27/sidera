@@ -148,7 +148,7 @@ class Aviso(Gtk.ApplicationWindow):
 
     def instalar(self, confirmadas: tuple = ()):
         self.dizer("Preparando…", "Vendo o que precisa ser trocado.")
-        servico = [k for k in self.linhas if k in sa.DO_SERVICO]
+        servico = sa.do_servico(self.d, self.linhas)
 
         def fazer():
             r = {"comecou": True}
@@ -172,6 +172,9 @@ class Aviso(Gtk.ApplicationWindow):
             if "apps" in self.linhas:
                 ok, m = sa.atualizar_apps()
                 erro = "" if ok else m
+            if sa.da_pasta(self.d, self.linhas):
+                ok, m = sa.atualizar_pasta(self.d, self.linhas)
+                erro = erro if ok else m
             if servico:
                 import time
                 while sa.servico("Estado").get("fase"):

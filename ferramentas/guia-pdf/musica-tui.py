@@ -22,7 +22,7 @@ R = AQUI.parents[1]
 M = R / "assets/marca"
 MUSICA = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path.home() / "Projetos/sidera-musica"
 FONTE = MUSICA / "docs/manual-sidera-musica-tui.md"
-GITHUB = "https://github.com/EduNas27/sidera-music/blob/main/docs/"
+GITHUB = "https://github.com/sideralinux/sidera-music/blob/main/docs/"
 CODIGO, VERSAO, DATA = "SID-MUS-001", "1.0", "26/12/2026"
 
 _fonte = (AQUI / "manual.py").read_text()

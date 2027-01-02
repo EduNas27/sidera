@@ -85,10 +85,20 @@ desfaz_boot() {
     faz "${SUDO[@]}" bash "$R/iso/plymouth-sidera/instalar-neste-pc.sh" voltar
 }
 
+desfaz_atualizacoes() {
+    aviso "Atualizações do Fedora pelo app"
+    if rpm -q sidera-app >/dev/null 2>&1 || [ ! -e /usr/libexec/sidera/sidera-atualizador ]; then info "não foram ligadas por aqui: nada a desfazer"; return 0; fi
+    pergunta "Tirar o serviço de atualizações e os pontos de restauração que ele guardou?" || return 0
+    faz "${SUDO[@]}" bash "$R/sistema/atualizacoes/ligar.sh" desligar
+    for u in sidera-avisos.timer sidera-avisos-barra.path; do faz systemctl --user disable --now "$u" || true; done
+    faz rm -f -- "$C"/systemd/user/sidera-avisos{.timer,.service,-barra.path,-barra.service}
+}
+
 [ -d "$R/sistema/firefox" ] || { echo "rode de dentro do repositório do Sidera" >&2; exit 2; }
 $DRY || { [ "${#SUDO[@]}" -gt 0 ] && aviso "Pode pedir a senha (sudo) para tirar arquivos da pasta do Firefox e refazer o boot."; }
 desfaz_firefox
 desfaz_boot
+desfaz_atualizacoes
 
 if $DRY; then aviso "Dry-run concluído: nada foi alterado."
 else aviso "Pronto."

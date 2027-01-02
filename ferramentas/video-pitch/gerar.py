@@ -403,7 +403,7 @@ class Instalacao(Cena):
             "Detecta tela e escala, bateria, digital, Btrfs e placa de vídeo",
             "Backup de tudo o que substituir",
             "Desfazer: ./desinstalar.sh")]
-        self.linhas = [("$ ", "git clone https://github.com/EduNas27/sidera.git"), ("$ ", "cd sidera"),
+        self.linhas = [("$ ", "git clone https://github.com/sideralinux/sidera.git"), ("$ ", "cd sidera"),
                        ("$ ", "./instalar.sh"), ("", "→ pacotes · configurações · Firefox · tela de login"),
                        ("", "→ pronto: saia e entre na sessão Umbriel")]
         self.term = Image.new("RGBA", (900, 460), (0, 0, 0, 0))

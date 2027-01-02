@@ -2085,9 +2085,15 @@ class Atualizacoes(Sub):
             yield Button("Voltar no tempo", id="at-voltar")
             yield Button("Desistir da volta", id="at-desistir")
             yield Button("Retomar o automático", id="at-retomar")
+        with Horizontal(classes="botoes"):
+            yield Button("Versão do Sidera", id="at-escolher")
+            if sa.pode_servico() or sa.servico_velho():
+                yield Button("Ligar as atualizações do Fedora", id="at-ligar", variant="primary")
+            if sa.da_distro():
+                yield Button("Sistema e Noctalia (terminal)", id="at-distro")
 
     def on_mount(self):
-        if not sa.tem_servico():
+        if not sa.linhas():
             for b in self.query(Button):
                 b.disabled = True
             return self.status("As atualizações pelo app vêm com o Sidera instalado por pacote, no Fedora.")
@@ -2108,17 +2114,19 @@ class Atualizacoes(Sub):
             return
         self.dados = d
         self.query_one("#at-resumo", Static).update(sa.frase(d))
-        pronta, tem = sa.preparado(), sa.ativas(d)
+        e = sa.servico("Estado") if sa.tem_servico() else {}
+        pronta, tem = e.get("preparado", 0), sa.ativas(d)
         for k, v in {"tudo": tem, "seguranca": d["novas"]["seguranca"], "reiniciar": pronta, "descartar": pronta, "versao": d.get("fedora_novo") and not pronta}.items():
             self.query_one(f"#at-{k}", Button).disabled = not v
-        e = sa.servico("Estado")
+        self.query_one("#at-reparar", Button).disabled = not sa.tem_servico()
         self.volta = e.get("volta")
         for k, v in {"voltar": e.get("ponto_motivo") == "" and not self.volta, "desistir": self.volta, "retomar": e.get("voltou")}.items():
             self.query_one(f"#at-{k}", Button).disabled = not v
         if self.volta:
             self.query_one("#at-reiniciar", Button).disabled = False
         escolha, r = dict(sa.ESCOLHAS), []
-        for k, (nome, _) in sa.LINHAS.items():
+        for k in sa.linhas():
+            nome = sa.LINHAS[k][0]
             r.append(f"{nome}: {escolha[d['conf'][k.upper()]]}" + (f", {c}" if (c := sa.conta(d, k)) else ""))
             r += [f"  {i['nome']}  " + (i["versao"] if k == "apps" else sa.versoes(i)) + (f"  [{sa.gravidade(i)}]" if i.get("seguranca") else "") for i in d["novas"][k]] + [""]
         self.query_one("#at-lista", Static).update("\n".join(r))
@@ -2143,7 +2151,7 @@ class Atualizacoes(Sub):
 
     def pedir(self, linhas: list[str]):
         """Se algo puxa pacotes de outra linha, mostra e espera um segundo toque."""
-        servico = [k for k in linhas if k in sa.DO_SERVICO]
+        servico = sa.do_servico(self.dados, linhas)
         r = {"comecou": True}
         if servico:
             p = {} if self.extras else sa.planejar(servico)
@@ -2154,11 +2162,17 @@ class Atualizacoes(Sub):
             self.extras = tuple(r["confirmar"]["extras"])
             titulo, texto = sa.plano_texto(r["confirmar"], servico)
             return False, f"{titulo}. {' '.join(texto.split())} Aperte de novo para instalar."
-        self.extras = ()
+        self.extras, m = (), ""
         if "apps" in linhas:
             ok, m = sa.atualizar_apps()
-            if not ok or not servico:
+            if not ok:
                 return ok, m
+        if sa.da_pasta(self.dados, linhas):
+            ok, m = sa.atualizar_pasta(self.dados, linhas)
+            if not ok:
+                return ok, m
+        if not servico:
+            return True, m or "Não há nada para instalar."
         return True, "Começou. Pode sair desta tela: a atualização continua."
 
     @on(Button.Pressed)
@@ -2178,10 +2192,13 @@ class Atualizacoes(Sub):
             return self.procurar()
         if b == "voltar":
             return self.pontos()
+        if b == "escolher":
+            self.status("Procurando…")
+            return self.run_worker(lambda: self.app.call_from_thread(self.versoes, sa.versoes_sidera()), thread=True)
         if b == "historico":
             return self.query_one("#at-lista", Static).update("\n".join(f"{sa.quando(x['quando'])}: {x['pacotes']} pacotes" + ("" if x["ok"] else ", não terminou") + f"  ({x['comando']})" for x in sa.historico(20)) or "Nada ainda.")
         fazer = {"tudo": lambda: self.pedir(sa.ativas(self.dados)), "seguranca": lambda: self.pedir(["seguranca"]), "versao": sa.baixar_fedora,
-                 "reiniciar": sa.reiniciar_e_instalar, "descartar": sa.descartar, "desistir": sa.desistir, "retomar": sa.retomar, "reparar": self.reparar, "firmware": sa.abrir_firmware}.get(b)
+                 "reiniciar": sa.reiniciar_e_instalar, "descartar": sa.descartar, "desistir": sa.desistir, "retomar": sa.retomar, "reparar": self.reparar, "firmware": sa.abrir_firmware, "ligar": sa.ligar_servico, "distro": sa.abrir_distro}.get(b)
         if fazer:
             self.status("Um momento…")
             self.run_worker(lambda: self.app.call_from_thread(self.feito, b, fazer()), thread=True)
@@ -2199,6 +2216,14 @@ class Atualizacoes(Sub):
         self.extras = ("reparar",)
         return False, sa.frase_verificar(r) + " Aperte de novo para consertar."
 
+    def versoes(self, r: dict):
+        if "falha" in r:
+            return self.status(r["falha"]["detalhe"] if r["falha"]["codigo"] == "pasta" else sa.texto_erro(r["falha"]))
+        if r["motivo"] or not r["versoes"]:
+            return self.status(r["motivo"] or "Este computador ainda não usa o repositório do Sidera.")
+        self.status("Pronto.")
+        self.app.push_screen(Versoes(r))
+
     def pontos(self):
         r = sa.pontos()
         if "falha" in r:
@@ -2209,12 +2234,45 @@ class Atualizacoes(Sub):
 
     def feito(self, b: str, r):
         self.status(r)
-        if r[0] and b in ("tudo", "seguranca", "versao"):
+        if r[0] and b in ("tudo", "seguranca", "versao") and sa.tem_servico():
             self.acompanhar()
+        elif r[0] and b in ("tudo", "ligar"):
+            self.procurar()
         elif r[0] and b == "descartar":
             self.procurar()
         elif r[0] and b in ("desistir", "retomar") and (d := sa.guardado()):
             self.mostrar(d)
+
+
+class Versoes(Sub):
+    """Escolher a versão do Sidera, mais nova ou mais antiga."""
+    TITULO = "Versão do Sidera"
+
+    def __init__(self, r: dict):
+        super().__init__()
+        self.itens, self.atual, self.certo = r["versoes"], r["atual"], None
+
+    def compose_corpo(self):
+        yield Static("Suas escolhas continuam como estão.", markup=False)
+        yield ListView(*[ListItem(Label(f"Sidera {v['versao']}" + (" · " + sc.sl.tr("Em uso") if v["versao"] == self.atual else "") + (" · " + sc.sl.tr("a mais nova") if v["ultima"] else ""), markup=False))
+                         for v in self.itens], id="lista")
+        with Horizontal(classes="botoes"):
+            yield Button("Usar esta versão", id="ve-usar", variant="warning")
+
+    @on(Button.Pressed)
+    def apertar(self, ev: Button.Pressed):
+        i = self.query_one("#lista", ListView).index
+        if i is None or ev.button.id != "ve-usar":
+            return
+        if self.itens[i]["versao"] == self.atual:
+            return self.status("Esta versão já está em uso.")
+        if self.certo != i:
+            self.certo = i
+            return self.status(" ".join(sa.aviso_troca(self.itens[i]).split()) + " " + sc.sl.tr("Aperte de novo para confirmar."))
+        self.certo = None
+        ev.button.disabled = True
+        self.status("Um momento…")
+        self.run_worker(lambda: self.app.call_from_thread(self.status, sa.trocar_versao(self.itens[i])), thread=True)
 
 
 class Pontos(Sub):

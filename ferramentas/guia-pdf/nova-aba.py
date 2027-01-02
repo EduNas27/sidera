@@ -483,7 +483,7 @@ controle = f"""<div class="rotulo">CONTROLE DO DOCUMENTO</div><h1 class="titulo"
 | Classificação | Público |
 | Produto | Sidera (ambiente de desktop) · EduNasc |
 | Plataforma de referência | {PLATAFORMA} |
-| Base de código | repositório `EduNas27/sidera`, branch `main`, commit `{COMMIT}` |
+| Base de código | repositório `sideralinux/sidera`, branch `main`, commit `{COMMIT}` |
 | Documento relacionado | `SID-MAN-001` — Manual técnico e guia rápido do Sidera |
 | Gerado por | `ferramentas/guia-pdf/nova-aba.py` |
 
