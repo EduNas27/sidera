@@ -457,6 +457,8 @@ def bloqueou() -> int:
             a.rodar()
         finally:
             a.arrumar()
+    if a.op["bl_clima"] and tem_clima() != ("nq_clima" in ((sc._noctalia_tabela("lockscreen_widgets") or {}).get("widget_order") or [])):
+        sn.atualizar()                                      # a cidade foi escolhida (ou apagada) depois: vale no próximo bloqueio
     return 0
 
 

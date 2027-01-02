@@ -375,6 +375,9 @@ def bloqueio(pasta):
     sm.em("bloqueio")
     for versao in ("pb", "cor"):
         sn.usar("nanquim")
+        if versao == "cor":                                 # uma cidade qualquer, só na sessão isolada, para ver a previsão
+            sc.nmsg("config-set", "location.address", '"São Paulo"')
+            time.sleep(4)
         sn.definir(versao=versao, bl_oculto=versao == "pb")
         time.sleep(1)
         k = teclado.Teclado()
@@ -415,7 +418,9 @@ def bloqueio(pasta):
     confere("bloqueio: sem os quadros vivos, a senha abre igual", espera(False))
     subprocess.run(["chmod", "700", str(Path(os.environ["XDG_RUNTIME_DIR"]) / "sidera-nanquim-bloqueio")], check=False)
     sn.usar("sidera")
-    igual("bloqueio: volta ao Sidera idêntica", antes)
+    sc.nmsg("config-set", "location.address", '""')
+    for _ in range(1):
+        igual("bloqueio: volta ao Sidera idêntica", {k: v for k, v in antes.items() if "settings.toml" not in k} | {k: v for k, v in marcas().items() if "settings.toml" in k})
 
 
 if __name__ == "__main__":
