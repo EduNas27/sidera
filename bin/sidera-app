@@ -3035,18 +3035,30 @@ class Sistema(Secao):
         return g
 
     def grupo_boot(self) -> Adw.PreferencesGroup:
-        s = sc.boot_status()
+        s, chaves = sc.boot_status(), list(sc.BOOT_TELAS)
         g = Adw.PreferencesGroup(title="Tela de boot", description="Aparece ao ligar, ao desligar e quando o disco pede a senha. "
                                  "Mudar pede a senha de administrador e leva um ou dois minutos: não desligue nesse tempo.")
         self.ancoras["boot"] = g
-        b = botao("Voltar à do sistema" if s["ligada"] else "Usar a do Sidera", lambda: self.mudar_boot(b, not s["ligada"]), "flat")
-        b.set_sensitive(s["pode"])
-        g.add(linha_botao("Tela atual", GLib.markup_escape_text(s["texto"]), b))
+        r = Adw.ComboRow(title="Tela", model=Gtk.StringList.new([sc.sl.tr(n) for n, _ in sc.BOOT_TELAS.values()]), sensitive=s["pode"])
+        r.set_selected(chaves.index(s["escolha"]))
+        b = botao("Aplicar", lambda: self.mudar_boot(b, chaves[r.get_selected()]), "suggested-action")
+
+        def mostrar(*_):
+            k = chaves[r.get_selected()]
+            r.set_subtitle(sc.sl.tr(sc.BOOT_TELAS[k][1]))
+            b.set_sensitive(s["pode"] and (k != s["escolha"] or s["pendente"]))
+        r.connect("notify::selected", mostrar)
+        mostrar()
+        g.add(r)
+        texto = sc.sl.tr(s["texto"])
+        if s["pendente"]:
+            texto += ". " + sc.sl.tr("O tema mudou: aplique para a tela de boot acompanhar.")
+        g.add(linha_botao("Em uso", GLib.markup_escape_text(texto), b))
         return g
 
-    def mudar_boot(self, b: Gtk.Button, ligar: bool):
+    def mudar_boot(self, b: Gtk.Button, escolha: str):
         b.set_sensitive(False)
-        self.executar(sc.boot_aplicar, ligar, depois=lambda ok: self.montar(), ocupado="Refazendo o arquivo de boot… não desligue o PC.")
+        self.executar(sc.boot_aplicar, escolha, depois=lambda ok: self.montar(), ocupado="Refazendo o arquivo de boot… não desligue o PC.")
 
     def grupo_teclados(self) -> Adw.PreferencesGroup:
         """Teclados conhecidos: layout de cada um (lembrado pelo nome), esquecer e a pergunta automática."""

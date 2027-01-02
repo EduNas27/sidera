@@ -576,8 +576,62 @@ def bloqueio(pasta):
         igual("bloqueio: volta ao Sidera idêntica", {k: v for k, v in antes.items() if "settings.toml" not in k} | {k: v for k, v in marcas().items() if "settings.toml" in k})
 
 
+def boot(pasta):
+    """A opção Tela de boot, com Plymouth e pkexec de mentira: nada daqui chega ao boot do computador."""
+    d = Path(os.environ["XDG_RUNTIME_DIR"]) / "boot-falso"
+    d.mkdir(exist_ok=True)
+    tema, pedidos, resposta = d / "tema", d / "pedidos", d / "resposta"
+    tema.write_text("bgrt")
+    pedidos.write_text("")
+    resposta.write_text("0")
+    falsos = {"plymouth-set-default-theme": f'cat "{tema}"', "dracut": "exit 9", "dnf": "exit 9",
+              "pkexec": f'echo "$3 $4" >> "{pedidos}"; r=$(cat "{resposta}"); [ "$r" = 0 ] || exit "$r"; [ "$3" = voltar ] && printf bgrt > "{tema}" || printf %s "$4" > "{tema}"'}
+    for n, c in falsos.items():
+        (d / n).write_text(f"#!/bin/bash\n{c}\n")
+        (d / n).chmod(0o755)
+    os.environ["PATH"] = f"{d}:{os.environ['PATH']}"
+    import shutil
+    if shutil.which("pkexec") != str(d / "pkexec"):
+        sys.exit("o pkexec de mentira não entrou no lugar: parei")
+
+    def pediu():
+        r = pedidos.read_text().split("\n")[:-1]
+        pedidos.write_text("")
+        return [x.strip() for x in r]
+    sn.usar("sidera")
+    sn.padrao()
+    s = sc.boot_status()
+    confere("boot: sem escolha, vale a que está em uso", s["escolha"] == "sistema" and not s["pendente"], str(s))
+    for k in ("nanquim-pb", "nanquim-cor", "sidera", "sistema"):
+        ok, msg = sc.boot_aplicar(k)
+        quer = {"sistema": "voltar", "sidera": f"aplicar {sc.boot_alvo('sidera')}"}.get(k, f"aplicar sidera-{k}")
+        confere(f"boot: {k}", ok and pediu() == [quer] and sc.boot_status()["escolha"] == k and not sc.boot_status()["pendente"], msg)
+    sc.boot_aplicar("tema")
+    confere("boot: acompanhar, com o Sidera em uso", tema.read_text() == sc.boot_alvo("sidera"))
+    pediu()
+    ok, msg = sn.usar("nanquim")
+    confere("boot: trocar o estilo avisa e não mexe no boot", ok and "Tela de boot" in msg and not pediu() and sc.boot_status()["pendente"], msg)
+    resposta.write_text("126")
+    confere("boot: senha cancelada, nada muda", not sc.boot_aplicar("nanquim-pb")[0] and sc.boot_status()["escolha"] == "tema")
+    resposta.write_text("1")
+    confere("boot: falhou, a escolha de antes continua", not sc.boot_aplicar("sistema")[0] and sc.boot_status()["escolha"] == "tema")
+    resposta.write_text("0")
+    pediu()
+    sc.boot_aplicar("tema")
+    confere("boot: acompanha o Nanquim", pediu() == ["aplicar sidera-nanquim-" + ("pb" if sn.tema_pb() else "cor")] and not sc.boot_status()["pendente"])
+    ok, msg = sn.definir(versao="cor" if sn.tema_pb() else "pb")
+    confere("boot: trocar a versão avisa", ok and "Tela de boot" in msg and not pediu(), msg)
+    sc.boot_aplicar("tema")
+    pediu()
+    ok, msg = sc.boot_aplicar("tema")
+    confere("boot: já é essa, não pede senha", ok and not pediu(), msg)
+    sc.boot_aplicar("sidera")
+    confere("boot: escolha fixa não avisa ao trocar o tema", "Tela de boot" not in sn.usar("sidera")[1] + sn.usar("nanquim")[1])
+    sn.usar("sidera")
+
+
 if __name__ == "__main__":
-    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app", "papeis", "musica", "bloqueio", "paletas", "modular", "separar")]
+    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app", "papeis", "musica", "bloqueio", "paletas", "modular", "separar", "boot")]
     if {"papeis", "musica"} & set(quais) and "layer-shell" not in os.environ.get("LD_PRELOAD", ""):
         os.execve(sys.executable, [sys.executable, *sys.argv], dict(os.environ, LD_PRELOAD="/usr/lib64/libgtk4-layer-shell.so.0"))
     pasta = next((Path(x) for x in sys.argv[1:] if x not in quais), None)

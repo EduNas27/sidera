@@ -611,7 +611,7 @@ def usar(qual: str) -> sc.Resultado:
         prog = Path(__file__).resolve().parent / "sidera-nanquim"
         if prog.exists():
             subprocess.Popen([str(prog), "aquecer"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    return (True, f"Estilo {ESTILOS[qual][0]} em uso.") if r[0] else r
+    return (True, sc.sl.tr(f"Estilo {ESTILOS[qual][0]} em uso.") + sc.boot_lembrete()) if r[0] else r
 
 
 def definir(**novos) -> sc.Resultado:
@@ -634,7 +634,7 @@ def definir(**novos) -> sc.Resultado:
             return False, "cada conteúdo só pode estar em um quadro"
         if estilo() == "nanquim":
             r = _aplicar(op, True)
-            return (True, "Nanquim atualizado.") if r[0] else r
+            return (True, sc.sl.tr("Nanquim atualizado.") + (sc.boot_lembrete() if "versao" in novos else "")) if r[0] else r
         _gravar_conf(_ler_conf() | {"opcoes": op})
     return True, "Guardado. Vale quando você escolher o Nanquim."
 

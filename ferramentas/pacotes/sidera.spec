@@ -115,11 +115,12 @@ Barra em cápsulas, launcher, widgets, tela de bloqueio, fonte e a sessão
 de cada pessoa ficam na conta dela e as atualizações não as trocam.
 
 %package boot
-Summary:        Tela de boot do Sidera (Plymouth, tema Órbita)
+Summary:        Telas de boot do Sidera (Plymouth): Órbita e Nanquim
 License:        MIT AND LicenseRef-EduNasc-Todos-os-direitos-reservados
 Requires:       plymouth
 Requires:       plymouth-scripts
 Requires:       plymouth-plugin-script
+Requires:       plymouth-plugin-label
 Requires:       dracut
 %description boot
 Traz o tema. Quem liga ou desliga é o App Sidera, em Sistema, Tela de boot:
@@ -202,8 +203,10 @@ install -d %{buildroot}%{_sharedstatedir}/sidera/atualizacoes
 
 # tela de boot: os temas já ficam onde o Plymouth procura; quem aplica é o app (ou a ISO)
 cp -R iso/plymouth-sidera/tema %{buildroot}%{temas}/sidera
-cp -R iso/plymouth-sidera/tema %{buildroot}%{temas}/sidera-estrela   # o da estrela é o mesmo, com alguns arquivos trocados
-rm %{buildroot}%{temas}/sidera-estrela/sidera.plymouth; cp iso/plymouth-sidera/tema-estrela/* %{buildroot}%{temas}/sidera-estrela/
+for t in estrela nanquim-pb nanquim-cor; do                    # os outros são o mesmo, com alguns arquivos trocados
+    cp -R iso/plymouth-sidera/tema %{buildroot}%{temas}/sidera-$t
+    rm %{buildroot}%{temas}/sidera-$t/sidera.plymouth; cp iso/plymouth-sidera/tema-$t/* %{buildroot}%{temas}/sidera-$t/
+done
 install -Dm755 iso/plymouth-sidera/instalar-neste-pc.sh $P/tela-de-boot
 
 # PC lento ou máquina virtual sem aceleração: preparar o vídeo na 1ª vez passa do limite padrão e a sessão cairia
@@ -336,6 +339,8 @@ fi
 %{prog}/tela-de-boot
 %{temas}/sidera
 %{temas}/sidera-estrela
+%{temas}/sidera-nanquim-pb
+%{temas}/sidera-nanquim-cor
 
 %files papeis
 %license %{_licensedir}/sidera-papeis/LICENCA-ARTE

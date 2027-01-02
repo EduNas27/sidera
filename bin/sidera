@@ -1410,21 +1410,22 @@ class TelaBoot(Sub):
     def compose_corpo(self):
         s = sc.boot_status()
         yield Label(f"Atual: {s['texto']}", classes="dica")
+        if s["pendente"]:
+            yield Label("O tema mudou: aplique para a tela de boot acompanhar.", classes="aviso")
         yield Label("Aparece ao ligar, ao desligar e quando o disco pede a senha. Mudar pede a senha de administrador "
                     "e leva um ou dois minutos: não desligue nesse tempo.", classes="dica")
         with Horizontal(classes="botoes"):
-            yield Button("Usar a do Sidera (Órbita)", id="boot-sim", variant="primary", disabled=not s["pode"] or s["ligada"])
-            yield Button("Voltar à do sistema", id="boot-nao", disabled=not s["pode"] or not s["ligada"])
+            yield Select([(sc.sl.tr(n), k) for k, (n, _) in sc.BOOT_TELAS.items()], value=s["escolha"], allow_blank=False, id="boot-tela", disabled=not s["pode"])
+            yield Button("Aplicar", id="boot-aplicar", variant="primary", disabled=not s["pode"])
 
-    @on(Button.Pressed, "#boot-sim, #boot-nao")
+    @on(Button.Pressed, "#boot-aplicar")
     def mudar(self, ev: Button.Pressed):
-        ligar = ev.button.id == "boot-sim"
-        for b in self.query("#boot-sim, #boot-nao"):
-            b.disabled = True
+        escolha = self.query_one("#boot-tela", Select).value
+        ev.button.disabled = True
         self.status("Refazendo o arquivo de boot… não desligue o PC.")
 
         def fazer():
-            r = sc.boot_aplicar(ligar)
+            r = sc.boot_aplicar(escolha)
 
             async def mostrar():
                 await self.recompose()
@@ -3011,7 +3012,7 @@ ITENS = [
     ("repeticao", "Teclado: repetição e Num Lock", tela_ajustes("teclado")),
     ("sons", "Sons do sistema", tela_ajustes("sons")),
     ("bateria", "Bateria: limite de carga", Bateria),
-    ("boot", "Tela de boot: Órbita (com a Vésper) ou a do sistema", TelaBoot),
+    ("boot", "Tela de boot: acompanhar o tema, Sidera, Nanquim ou a do sistema", TelaBoot),
     ("avatar", "Sistema: foto do perfil (login, bloqueio, Noctalia, rofi, Firefox)", FotoPerfil),
     ("atualizacoes", "Atualizações: Fedora, Flatpak, firmware e versão nova", Atualizacoes),
     ("sobre_sistema", "Sobre o sistema: hardware, rede, uso agora (Simples / Com selos)", SobreSistema),

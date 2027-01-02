@@ -1279,34 +1279,82 @@ def bateria_aplicar(chave: str) -> Resultado:
 BOOT_SCRIPT = next((p for p in (PROGRAMAS / "tela-de-boot",) if p.is_file()), DADOS / "iso/plymouth-sidera/instalar-neste-pc.sh")
 
 
+BOOT_TELAS = {"tema": ("Acompanhar o tema", "Sidera ou Nanquim, conforme o estilo em uso"),
+              "sidera": ("Sempre Sidera", "A Órbita, com a Vésper ou com a estrela, como em Mascote"),
+              "nanquim-pb": ("Sempre Nanquim, preto e branco", "O quadro com a lua e a cidade"),
+              "nanquim-cor": ("Sempre Nanquim, colorida", "O quadro com a lua e a cidade, em azul"),
+              "sistema": ("A do sistema", "A que estava antes do Sidera")}
+BOOT_NOMES = {"sidera": "Órbita, com a Vésper", "sidera-estrela": "Órbita, com a estrela",
+              "sidera-nanquim-pb": "Nanquim, preto e branco", "sidera-nanquim-cor": "Nanquim, colorida"}
+BOOT_CONF = CFG / "sidera" / "boot.json"
+
+
+def boot_alvo(escolha: str) -> str:
+    """O tema do Plymouth para uma escolha; vazio é a tela do sistema."""
+    import sidera_mascote
+    import sidera_nanquim as sn
+    if escolha == "tema":
+        escolha = ("nanquim-pb" if sn.tema_pb() else "nanquim-cor") if sn.estilo() == "nanquim" else "sidera"
+    if escolha == "sidera":
+        return "sidera" if sidera_mascote.pc()["boot"] else "sidera-estrela"
+    return "" if escolha == "sistema" else f"sidera-{escolha}"
+
+
 def boot_status() -> dict:
-    """{'pode', 'ligada', 'texto'}: sem root só dá para ler o tema escolhido (o initramfs é só do root)."""
+    """{'pode', 'ligada', 'texto', 'atual', 'escolha', 'pendente'}: sem root só dá para ler o tema escolhido (o initramfs é só do root)."""
     if not (shutil.which("plymouth-set-default-theme") and shutil.which("dracut") and shutil.which("dnf")):
-        return {"pode": False, "ligada": False, "texto": "Só no Fedora com o Plymouth: neste sistema o boot fica como está."}
+        return {"pode": False, "ligada": False, "atual": "", "escolha": "sistema", "pendente": False,
+                "texto": "Só no Fedora com o Plymouth: neste sistema o boot fica como está."}
     ok, tema = run("plymouth-set-default-theme")
-    ligada = ok and tema.strip() in ("sidera", "sidera-estrela")
-    return {"pode": BOOT_SCRIPT.is_file(), "ligada": ligada,
-            "texto": ("Órbita, com a estrela" if tema.strip() == "sidera-estrela" else "Órbita, com a Vésper") if ligada else f"A do sistema ({tema.strip() or 'padrão'})"}
+    tema = tema.strip() if ok else ""
+    ligada = tema in BOOT_NOMES
+    try:
+        escolha = json.loads(BOOT_CONF.read_text()).get("tela")
+    except (OSError, ValueError, AttributeError):
+        escolha = None
+    if escolha not in BOOT_TELAS:                            # nunca escolheu: é a que está em uso
+        escolha = "sistema" if not ligada else tema.removeprefix("sidera-") if "nanquim" in tema else "sidera"
+    return {"pode": BOOT_SCRIPT.is_file(), "ligada": ligada, "atual": tema, "escolha": escolha,
+            "pendente": BOOT_SCRIPT.is_file() and boot_alvo(escolha) != (tema if ligada else ""),
+            "texto": BOOT_NOMES[tema] if ligada else f"A do sistema ({tema or 'padrão'})"}
 
 
-def boot_aplicar(ligar: bool) -> Resultado:
-    """Aplica a tela Órbita ou volta à anterior. Pede a senha (pkexec) e refaz o initramfs: um ou dois minutos."""
+def boot_lembrete() -> str:
+    """Quem pediu para acompanhar o tema precisa autorizar a troca: o boot nunca muda sozinho."""
+    s = boot_status()
+    return " " + sl.tr("A tela de boot ainda é a anterior: aplique em Sistema, Tela de boot.") if s["pode"] and s["escolha"] == "tema" and s["pendente"] else ""
+
+
+def boot_aplicar(escolha: str) -> Resultado:
+    """Troca a tela de boot. Pede a senha (pkexec) e refaz o initramfs: um ou dois minutos. Só guarda a escolha se der certo."""
+    if escolha not in BOOT_TELAS:
+        return False, "tela de boot desconhecida"
     s = boot_status()
     if not s["pode"]:
         return False, s["texto"] if BOOT_SCRIPT.is_file() else "Não achei a tela de boot nesta instalação."
-    if not shutil.which("pkexec"):
-        return False, "Falta o pkexec (pacote polkit)."
+    alvo = boot_alvo(escolha)
+    igual = alvo == (s["atual"] if s["ligada"] else "")
+    if not igual:
+        if not shutil.which("pkexec"):
+            return False, "Falta o pkexec (pacote polkit)."
+        try:
+            r = subprocess.run(["pkexec", "/bin/bash", str(BOOT_SCRIPT), *(["aplicar", alvo] if alvo else ["voltar"])],
+                               capture_output=True, text=True)      # sem prazo: cortar no meio do initramfs seria pior
+        except OSError as e:
+            return False, str(e)
+        if r.returncode in (126, 127):
+            return False, "Senha de administrador cancelada."
+        if r.returncode != 0:
+            linhas = [x for x in r.stderr.splitlines() if x.strip() and not x.startswith("dracut")]
+            return False, (linhas[-1] if linhas else "Não deu certo") + " O boot continua como estava."
     try:
-        r = subprocess.run(["pkexec", "/bin/bash", str(BOOT_SCRIPT), "aplicar" if ligar else "voltar"],
-                           capture_output=True, text=True)      # sem prazo: cortar no meio do initramfs seria pior
+        BOOT_CONF.parent.mkdir(parents=True, exist_ok=True)
+        BOOT_CONF.write_text(json.dumps({"tela": escolha}) + "\n")
     except OSError as e:
         return False, str(e)
-    if r.returncode in (126, 127):
-        return False, "Senha de administrador cancelada."
-    if r.returncode != 0:
-        linhas = [x for x in r.stderr.splitlines() if x.strip() and not x.startswith("dracut")]
-        return False, (linhas[-1] if linhas else "Não deu certo") + " O boot continua como estava."
-    return True, "Tela de boot do Sidera aplicada: aparece no próximo boot." if ligar else "A tela de boot anterior volta no próximo boot."
+    if igual:
+        return True, "Escolha guardada. A tela de boot já é essa."
+    return True, "Tela de boot trocada: aparece no próximo boot." if alvo else "A tela de boot anterior volta no próximo boot."
 
 
 # ================================================================ backup
@@ -7541,8 +7589,8 @@ EXTRAS_BUSCA += [
      "foto perfil avatar usuário face login bloqueio greeter rofi firefox",
      "Escolhe a foto do perfil e aplica no Noctalia, login/bloqueio, ~/.face, rofi e página nova do Firefox."),
     ("boot", "boot", "Sistema → Tela de boot",
-     "boot tela de boot plymouth órbita vésper ligar inicialização animação initramfs senha do disco",
-     "Mostra a Vésper ao ligar, desligar e pedir a senha do disco, ou volta à tela do sistema."),
+     "boot tela de boot plymouth órbita nanquim acompanhar tema vésper ligar inicialização animação initramfs senha do disco",
+     "Ao ligar, desligar e pedir a senha do disco: acompanha o tema, fica sempre em uma ou volta à do sistema."),
     ("constelacao", "constelacao", "Sistema → Constelação, o monitor de sistema",
      "constelação monitor sistema gerenciador de tarefas processos programas cpu memória temperatura uso histórico avisos btop",
      "Abre o monitor na janela ou no terminal e liga o histórico com a janela fechada."),

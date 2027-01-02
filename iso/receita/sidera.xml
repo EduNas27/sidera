@@ -23,6 +23,7 @@
 		<package name="plymouth-system-theme"/>
 		<!-- tela de boot Órbita: o tema é um script -->
 		<package name="plymouth-plugin-script"/>
+		<package name="plymouth-plugin-label"/>
 		<package name="bolt"/>
 		<package name="pavucontrol"/>
 		<package name="terra-release"/>

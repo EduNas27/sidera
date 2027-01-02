@@ -55,8 +55,8 @@ def boot(v: bool) -> None:
         prog = Path(__file__).resolve().parent.parent / "iso/plymouth-sidera/instalar-neste-pc.sh"
     atual = subprocess.run(["plymouth-set-default-theme"], capture_output=True, text=True, check=False).stdout.strip()
     alvo = "sidera" if v else "sidera-estrela"
-    if not atual.startswith("sidera") or not prog.is_file():
-        return                                             # a tela do sistema está em uso: a escolha vale quando ligarem a do Sidera
+    if atual not in ("sidera", "sidera-estrela") or not prog.is_file():
+        return                                             # a do sistema ou a do Nanquim está em uso: a escolha vale quando ligarem a Órbita
     r = subprocess.run(["/bin/bash", str(prog), "aplicar", alvo], capture_output=True, text=True, check=False)
     sys.stdout.write(r.stdout)
     if r.returncode:

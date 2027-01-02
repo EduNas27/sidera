@@ -111,7 +111,7 @@ def em(lugar: str) -> bool:
 
 def escondido(ident: str) -> bool:
     """Ajustes que só existem por causa dela saem das telas em "Só a estrela"."""
-    return ident.startswith("vf_") and so_estrela()
+    return (ident.startswith("vf_") or ident == "nq_contorno") and so_estrela()
 
 
 def textos() -> dict[str, str]:
@@ -120,6 +120,7 @@ def textos() -> dict[str, str]:
 
 
 TEXTOS = {
+    "Só tinta e papel, ou a paleta em uso. A Vésper não muda de cor.": "Só tinta e papel, ou a paleta em uso.",
     "Atual: Órbita, com a Vésper": "Atual: Órbita",
     "Órbita, com a Vésper": "Órbita",
     "Vale também para a animação da Vésper": "",
@@ -127,7 +128,6 @@ TEXTOS = {
     "Kitty (fonte, tamanho, cursor, transparência) e o zsh (Vésper, fastfetch, Ctrl+L, prompt).": "Kitty (fonte, tamanho, cursor, transparência) e o zsh (fastfetch, Ctrl+L, prompt).",
     "O monitor de sistema, com a Vésper. Atalho: Ctrl+Shift+Esc.": "O monitor de sistema. Atalho: Ctrl+Shift+Esc.",
     "Peças, programas, histórico e hardware, com a Vésper. Atalho: Ctrl+Shift+Esc.": "Peças, programas, histórico e hardware. Atalho: Ctrl+Shift+Esc.",
-    "Mostra a Vésper ao ligar, desligar e pedir a senha do disco, ou volta à tela do sistema.": "A tela do Sidera ao ligar, desligar e pedir a senha do disco, ou a do sistema.",
     "Trocar o estilo, editar os módulos, a Vésper e o fundo da página no Zen.": "Trocar o estilo, editar os módulos e o fundo da página no Zen.",
     "Troca o visual do bloqueio inteiro, mostra ou esconde a Vésper e os botões de energia.": "Troca o visual do bloqueio inteiro e mostra ou esconde os botões de energia.",
     "Arte da Vésper": "Arte do Sidera",
@@ -139,7 +139,7 @@ TEXTOS = {
     "Yandere": "Rosa escuro",
     "Shell: Vésper, fastfetch, Ctrl+L e prompt": "Shell: fastfetch, Ctrl+L e prompt",
     "Tela de bloqueio: estilo, Vésper e botões": "Tela de bloqueio: estilo e botões",
-    "Tela de boot: Órbita (com a Vésper) ou a do sistema": "Tela de boot: Órbita ou a do sistema",
+    "A Órbita, com a Vésper ou com a estrela, como em Mascote": "A Órbita, com a estrela",
 }
 
 
