@@ -18,6 +18,7 @@ import fcntl
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import tomllib
@@ -324,7 +325,7 @@ def papel(op: dict) -> Path | None:
     import sidera_mascote as sm
     import sidera_nanquim_arte as arte
     try:
-        return arte.papel(op, sm.em("papel"))
+        return arte.papel(op, sm.em("papel") and _ler_conf().get("lua") != "sem")
     except Exception as e:                                  # noqa: BLE001  sem espaço, sem Pillow…: o papel fica como está
         print(f"papel do Nanquim: {e}", file=sys.stderr)
         return None
@@ -399,6 +400,8 @@ def _aplicar(op: dict, ligar: bool, limpar: bool = False) -> sc.Resultado:
         pessoais = {}
     origem = d.get("original") if estava else antes
     novo = {"estilo": "nanquim" if ligar else "sidera", "opcoes": op, "pessoais": {_txt(k): v for k, v in pessoais.items()}}
+    if d.get("lua") and not limpar:
+        novo["lua"] = d["lua"]
     if ligar:
         poe = alvo(op, doc)
         if op["usar_barra"]:
@@ -434,7 +437,7 @@ def _aplicar(op: dict, ligar: bool, limpar: bool = False) -> sc.Resultado:
             sc.nmsg("config-reload")
             return False, f"o Noctalia recusou: {out}. Voltei ao que estava."
     parte = op if ligar and op["usar_barra"] else None
-    _umbriel(parte)
+    _umbriel(op if ligar else None)
     _launcher(parte)
     if texto != antes:
         pb = parte and op["versao"] == "pb"
@@ -472,20 +475,24 @@ def _launcher(op: dict | None) -> None:
 
 
 def _umbriel(op: dict | None) -> None:
-    """Janelas: cantos, sem desfoque nem sombra. Um arquivo só dele, incluído por último; ao sair, somem os dois."""
+    """Janelas: cantos, sem desfoque nem sombra, e os atalhos das telas do estilo. Um arquivo só dele, incluído por último; ao sair, somem os dois."""
     try:
         t = UMBRIEL.read_text()
     except OSError:
         return
     sem = re.sub(r',\s*"sidera-nanquim\.toml"', "", t)
-    if op is None:
+    if op is None or not any(op[f"usar_{p}"] for p in ("barra", "papeis", "musica")):
         if sem != t:
             _gravar(UMBRIEL, sem)
         UMB_ARQ.unlink(missing_ok=True)
         return
+    # tecla que a pessoa já usa continua dela
+    ocupados = re.findall(r'^\s*"([^"]+)"\s*=', "\n".join(p.read_text(errors="ignore") for p in UMBRIEL.parent.glob("*.toml") if p != UMB_ARQ), re.M)
     _gravar(UMB_ARQ, "# Aparência Nanquim (app Sidera → Aparência → Estilo). Criado e apagado por sidera_nanquim.py.\n"
-                     f"[appearance]\ncorner_radius = {6 if op['cantos'] == 'leves' else 0}\nborder_width = 3\n\n"
-                     "[appearance.shadow]\nenabled = false\n\n[appearance.blur]\nenabled = false\n")
+                     + (f"[appearance]\ncorner_radius = {6 if op['cantos'] == 'leves' else 0}\nborder_width = 3\n\n"
+                        "[appearance.shadow]\nenabled = false\n\n[appearance.blur]\nenabled = false\n" if op["usar_barra"] else "")
+                     + "\n[keybinds]\n" + "".join(f'"{k}" = {{ action = "spawn sh -c \'{sc.CHAMA}/sidera-nanquim {t_}\'", repeat = false }}\n'
+                                                  for p, k, t_ in (("papeis", "Mod+Shift+W", "papeis"), ("musica", "Mod+Shift+M", "musica")) if op[f"usar_{p}"] and k not in ocupados))
     com, n = re.subn(r'(\[include\.optional\]\s*files\s*=\s*\[[^\]]*?)(,?\s*)\]', r'\1, "sidera-nanquim.toml"]', sem, count=1)
     if n and com != t:
         _gravar(UMBRIEL, com)
@@ -500,6 +507,10 @@ def usar(qual: str) -> sc.Resultado:
         if qual == estilo():
             return True, f"{ESTILOS[qual][0]} já está em uso."
         r = _aplicar(opcoes(), qual == "nanquim")
+    if r[0] and ativo("papeis"):                            # miniaturas do seletor prontas antes de abrir
+        prog = Path(__file__).resolve().parent / "sidera-nanquim"
+        if prog.exists():
+            subprocess.Popen([str(prog), "aquecer"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return (True, f"Estilo {ESTILOS[qual][0]} em uso.") if r[0] else r
 
 
@@ -521,6 +532,36 @@ def atualizar() -> None:
     with _trava():
         if estilo() == "nanquim":
             _aplicar(opcoes(), True)
+
+
+def usar_lua(com_vesper: bool) -> sc.Resultado:
+    """Volta ao papel do próprio estilo, com ou sem ela. Ele acompanha a versão e a paleta."""
+    with _trava():
+        d = _ler_conf()
+        d["lua"] = "" if com_vesper else "sem"
+        d["pessoais"] = {k: v for k, v in d.get("pessoais", {}).items() if _cam(k)[0] != "wallpaper"}
+        _gravar_conf(d)
+        if estilo() != "nanquim":
+            return True, "Guardado para quando o Nanquim estiver em uso."
+        p = papel(opcoes())
+        if p:
+            sc.nmsg("wallpaper-set", str(p))
+            time.sleep(.3)                                  # o Noctalia grava a escolha; _aplicar lê de lá
+        r = _aplicar(opcoes(), True)
+    return (True, "Papel de parede: Lua de nanquim") if r[0] else r
+
+
+def abrir_seletor() -> sc.Resultado:
+    subprocess.Popen([str(Path(__file__).resolve().parent / "sidera-nanquim"), "papeis"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return True, "Seletor de papéis aberto."
+
+
+def movimento() -> bool:
+    """Animar? Não, se a pessoa desligou as animações ou se a economia de energia está ligada."""
+    ok, v = sc.nmsg("config-get", "shell.animation.enabled")
+    if ok and v.strip() == "false":
+        return False
+    return sc.run("powerprofilesctl", "get", timeout=2)[1].strip() != "power-saver"
 
 
 def acompanhar_paleta() -> None:

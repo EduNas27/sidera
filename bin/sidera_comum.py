@@ -1472,6 +1472,8 @@ ACOES = [
     (r"sidera-launcher", "Launcher (rofi)"),
     (r"bin/constelacao", "Constelação: monitor de sistema"),
     (r"sidera-ajuda", "Ajuda: lista de atalhos (com busca)"),
+    (r"sidera-nanquim papeis", "Papéis de parede em faixas (Nanquim)"),
+    (r"sidera-nanquim musica", "Música e equalizador (Nanquim)"),
     (r"sidera-captura gravar", "Gravar a tela direto (de novo: para)"),
     (r"sidera-captura", "Captura: foto e vídeo da tela"),
     (r"^overview-toggle spread", "Visão geral da área atual"),
@@ -6430,6 +6432,12 @@ def digital_linha(linha: str) -> tuple[str, str, bool]:
 
 
 EXTRAS_BUSCA = [
+    ("aparencia", "estilo", "Aparência → Estilo",
+     "estilo nanquim sidera aparência mangá preto e branco tinta quadrinho tema visual trocar",
+     "A aparência inteira: Sidera ou Nanquim, em preto e branco ou colorida."),
+    ("som", "equalizador", "Som → Equalizador",
+     "som áudio equalizador graves agudos vocal rock noite fone alto-falante bluetooth faixas ganho volume pipewire",
+     "Dez faixas para o som do sistema todo, com ajustes prontos e os seus."),
     ("sobre", "legal", "Sobre → Licenças e privacidade",
      "licença licenças mit garantia créditos direitos autorais arte vésper terceiros privacidade dados conexões marca fedora",
      "Licença do código e da arte, projetos de terceiros e privacidade."),

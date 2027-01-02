@@ -24,6 +24,9 @@ def menu(prompt: str, nomes: list[str], linhas: int = 8) -> int | None:
 
 
 def papel():
+    import sidera_nanquim as sn
+    if sn.ativo("papeis"):
+        return sn.abrir_seletor()
     imgs = sc.imagens()
     atual = sc.papel_atual()
     i = menu("Papel de parede", [p.stem + ("  ✓" if p == atual else "") for p in imgs], 10)

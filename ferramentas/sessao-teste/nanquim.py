@@ -150,10 +150,212 @@ def app(pasta):
     j.secoes["aparencia"].trocar_aparencia("sidera")
     girar(4)
     confere("app: volta ao Sidera", sn.estilo() == "sidera" and "nanquim" not in j.secoes["aparencia"].linhas)
+    import sidera_som as ss
+    j.ir_para("som", "equalizador")
+    girar(1)
+    s = j.secoes["som"]
+    s.liga.set_active(True)
+    girar(.5)
+    s.qual.set_selected(1)
+    girar(.5)
+    confere("app: Som, ligar e escolher Graves", ss.estado()["ligado"] and ss.estado()["ajuste"] == "graves" and s.faixas[1].get_value() == 6.5)
+    tirar("app-som")
+    s.faixas[0].set_value(-4)
+    girar(.8)
+    confere("app: Som, mexer numa faixa", ss.estado()["ajuste"] == "meu" and ss.ganhos()[0] == -4, str(ss.ganhos()))
+    ss.salvar("Meu fone")
+    s.montar()
+    confere("app: Som, ajuste salvo na lista", s.apaga.get_sensitive() and s.nomes[-1][1] == "Meu fone")
+    s.apagar()
+    girar(.8)
+    confere("app: Som, apagar mantém as faixas", "Meu fone" not in ss.estado()["meus"] and ss.ganhos()[0] == -4)
+    ss.mudar(ligado=False)
+
+
+def abrir_janela(qual):
+    """A janela de verdade, no processo do teste."""
+    import sidera_nanquim_janelas as sj
+    from gi.repository import Gdk, GLib
+    a = sj.Gtk.Application(application_id=f"io.github.sidera.teste.{qual}{time.monotonic_ns()}".replace(f"{qual}", f"{qual}.n"))
+    a.register(None)
+    if qual == "papeis":
+        j = sj.Papeis(a)
+    else:
+        import sidera_nanquim_musica
+        j = sidera_nanquim_musica.Musica(a)
+    j.present()
+    ctx = GLib.MainContext.default()
+
+    def girar(s):
+        fim = time.monotonic() + s
+        while time.monotonic() < fim:
+            ctx.iteration(False) or time.sleep(.005)
+
+    def tecla(nome, ctrl=False):
+        v = Gdk.keyval_from_name(nome)
+        j._tecla(Gdk.keyval_name(v), v, Gdk.ModifierType.CONTROL_MASK if ctrl else Gdk.ModifierType(0))
+        girar(.05)
+    return j, girar, tecla
+
+
+def papeis(pasta):
+    """O seletor em faixas: miniaturas, teclas, filtros, busca, favoritos e aplicar."""
+    sm.definir("todo")
+    sn.padrao()
+    sn.usar("nanquim")
+    j, girar, tecla = abrir_janela("papeis")
+    t = time.monotonic()
+    while (not j.minis or any(v is None for v in j.minis.values())) and time.monotonic() - t < 40:
+        girar(.2)
+    confere("papéis: miniaturas prontas", all(j.minis.values()), f"{len(j.minis)} em {time.monotonic() - t:.1f} s")
+    confere("papéis: começa no papel em uso", j.atual.chave == "lua")
+    foto(pasta, "seletor")
+    tecla("Right")
+    tecla("Right")
+    girar(.6)
+    confere("papéis: seta anda", j.i == 2 and j.pos == 2.0)
+    tecla("Left")
+    tecla("Left")
+    tecla("Left")
+    girar(.6)
+    confere("papéis: dá a volta", j.atual is j.vistos[-1])
+    foto(pasta, "seletor-volta")
+    for f, _n in j.FILTROS[1:]:
+        j.filtrar(filtro=f)
+        girar(.1)
+        confere(f"papéis: filtro {f}", all(getattr(i, {"vesper": "vesper", "animados": "animado"}.get(f, "nome")) for i in j.vistos), f"{len(j.vistos)}")
+    foto(pasta, "seletor-vazio")
+    j.filtrar(filtro="todos")
+    for nome, _h in __import__("sidera_nanquim_papeis").CORES:
+        j.filtrar(cor=nome)
+        print("      cor", nome, len(j.vistos), [i.nome for i in j.vistos][:5])
+        j.filtrar(cor=nome)
+    confere("papéis: clicar de novo na cor desliga", len(j.vistos) == len(j.todos))
+    for k in "AURORA":
+        tecla(k.lower())
+    confere("papéis: busca pelo nome", j.buscando and j.atual and "Aurora" in j.atual.nome, str([i.nome for i in j.vistos]))
+    girar(.3)
+    foto(pasta, "seletor-busca")
+    tecla("d", ctrl=True)
+    escolhido = j.atual
+    confere("papéis: Ctrl+D favorita", escolhido.chave in __import__("sidera_nanquim_papeis").favoritos())
+    tecla("Escape")
+    confere("papéis: Esc sai da busca sem fechar", not j.buscando and j.get_visible())
+    j.filtrar(filtro="favoritos")
+    confere("papéis: filtro Favoritos", [i.chave for i in j.vistos] == [escolhido.chave])
+    tecla("Return")
+    girar(2)
+    confere("papéis: Enter aplica e fecha", sc.papel_atual() == escolhido.arq and not j.get_visible(), str(sc.papel_atual()))
+    import sidera_nanquim_papeis as sp
+    lua = {i.chave: i for i in sp.lista()}
+    confere("papéis: Lua sem a Vésper", sp.aplicar(lua["lua-sem"])[0] and "sem-vesper" in str(sc.papel_atual()))
+    sn.definir(versao="cor")
+    time.sleep(.5)
+    confere("papéis: a Lua segue a versão", "colorida-sem-vesper" in str(sc.papel_atual()), str(sc.papel_atual()))
+    sp.aplicar(lua["lua"])
+    time.sleep(.5)
+    confere("papéis: Lua com a Vésper de volta", str(sc.papel_atual()).endswith("colorida.png"), str(sc.papel_atual()))
+    sn.padrao()
+    sn.usar("sidera")
+
+
+PLAYER = """
+import sys, time
+from gi.repository import Gio, GLib
+nome, titulo, estado = sys.argv[1:4]
+X = '<node><interface name="org.mpris.MediaPlayer2"><property name="Identity" type="s" access="read"/></interface><interface name="org.mpris.MediaPlayer2.Player"><method name="PlayPause"/><method name="Next"/><method name="Previous"/><method name="SetPosition"><arg type="o" direction="in"/><arg type="x" direction="in"/></method>' + "".join(f'<property name="{n}" type="{t}" access="read"/>' for n, t in (("PlaybackStatus", "s"), ("Metadata", "a{sv}"), ("Position", "x"), ("CanSeek", "b"), ("CanGoNext", "b"), ("CanGoPrevious", "b"), ("Rate", "d"))) + "</interface></node>"
+e = {"s": estado, "p": 72_000_000, "n": 1}
+V = GLib.Variant
+def ler(c, q, o, i, p):
+    return {"Identity": lambda: V("s", nome.capitalize()), "PlaybackStatus": lambda: V("s", e["s"]), "Position": lambda: V("x", e["p"]), "Rate": lambda: V("d", 1.0),
+            "Metadata": lambda: V("a{sv}", {"xesam:title": V("s", titulo if e["n"] == 1 else "Outra faixa"), "xesam:artist": V("as", ["Banda de Teste"]), "xesam:album": V("s", "Álbum"),
+                                            "mpris:length": V("x", 188_000_000), "mpris:trackid": V("o", "/t/1"), "mpris:artUrl": V("s", sys.argv[4])})}.get(p, lambda: V("b", True))()
+def chamar(c, q, o, i, m, a, inv):
+    if m == "PlayPause": e["s"] = "Paused" if e["s"] == "Playing" else "Playing"
+    if m == "Next": e["n"] += 1
+    if m == "SetPosition": e["p"] = a.unpack()[1]
+    inv.return_value(None)
+    c.emit_signal(None, o, "org.freedesktop.DBus.Properties", "PropertiesChanged", V("(sa{sv}as)", ("org.mpris.MediaPlayer2.Player", {}, [])))
+n = Gio.DBusNodeInfo.new_for_xml(X)
+def pronto(c, _n):
+    for i in n.interfaces: c.register_object("/org/mpris/MediaPlayer2", i, chamar, ler, None)
+Gio.bus_own_name(Gio.BusType.SESSION, "org.mpris.MediaPlayer2." + nome, 0, pronto, None, None)
+GLib.MainLoop().run()
+"""
+
+
+def musica(pasta):
+    """A janela de música com um player de mentira, o equalizador e as teclas."""
+    import sidera_som as ss
+    sn.padrao()
+    sn.usar("nanquim")
+    j, girar, tecla = abrir_janela("musica")
+    girar(1)
+    foto(pasta, "musica-vazia")
+    confere("música: sem player, sem erro", not j.p.atual and not j.tique)
+    capa = Path(os.environ["SIDERA_TESTE"]) / "capa.png"
+    subprocess.run(["magick", "-size", "300x300", "gradient:#ff9f3e-#a06bff", str(capa)], check=False)
+    a = subprocess.Popen([sys.executable, "-c", PLAYER, "tocador", "Nome da música", "Playing", f"file://{capa}"])
+    try:
+        girar(1.5)
+        confere("música: achou o player", j.p.atual.get("Metadata", {}).get("xesam:title") == "Nome da música")
+        confere("música: posição e disco girando", 72 < j.p.agora() < 76 and j.tique and j.angulo > 0, f"{j.p.agora():.1f}")
+        confere("música: capa no disco", j.capa is not None or not capa.exists())
+        foto(pasta, "musica-pb")
+        tecla("space")
+        girar(.6)
+        an = j.angulo
+        girar(.3)
+        confere("música: pausa para o disco", j.p.atual["PlaybackStatus"] == "Paused" and not j.tique and j.angulo == an)
+        tecla("Right")
+        girar(.6)
+        confere("música: próxima", j.p.atual["Metadata"]["xesam:title"] == "Outra faixa")
+        b = subprocess.Popen([sys.executable, "-c", PLAYER, "outro", "Segundo player", "Playing", ""])
+        girar(1.2)
+        confere("música: o que toca tem a vez", j.p.nome.endswith("outro") and len(j.p.todos) == 2)
+        j.p.proximo_player()
+        confere("música: trocar de player", j.p.nome.endswith("tocador"))
+        b.kill()
+        b.wait()
+        girar(.5)
+        confere("música: player que some sai da lista", len(j.p.todos) == 1)
+        j.ajuste("graves")
+        girar(.5)
+        confere("música: ajuste pronto", ss.estado()["ajuste"] == "graves" and j.faixas[1] == 6.5)
+        j.ligar()
+        girar(.5)
+        confere("música: liga o equalizador", ss.estado()["ligado"])
+        foto(pasta, "musica-graves")
+        for x in range(12):
+            j.por_faixa(3, x)
+            girar(.01)
+        girar(.6)
+        confere("música: arrastar vira o Meu ajuste", ss.estado()["ajuste"] == "meu" and ss.ganhos()[3] == 11 and ss.ganhos()[1] == 6.5, str(ss.ganhos()))
+        j.foco = "b9"
+        tecla("Up")
+        girar(.4)
+        confere("música: seta muda a faixa", ss.ganhos()[9] == 3.5)
+        j.ligar()
+        girar(.4)
+        tecla("Escape")
+        confere("música: Esc fecha", not j.get_visible())
+    finally:
+        a.kill()
+    sn.definir(versao="cor")
+    a = subprocess.Popen([sys.executable, "-c", PLAYER, "tocador", "Um nome de música bem comprido para caber na janela", "Playing", ""])
+    ss.mudar(ajuste="graves", ligado=True)
+    j, girar, tecla = abrir_janela("musica")
+    girar(1.5)
+    foto(pasta, "musica-cor")
+    a.kill()
+    ss.mudar(ligado=False)
+    sn.usar("sidera")
 
 
 if __name__ == "__main__":
-    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app")]
+    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app", "papeis", "musica")]
+    if {"papeis", "musica"} & set(quais) and "layer-shell" not in os.environ.get("LD_PRELOAD", ""):
+        os.execve(sys.executable, [sys.executable, *sys.argv], dict(os.environ, LD_PRELOAD="/usr/lib64/libgtk4-layer-shell.so.0"))
     pasta = next((Path(x) for x in sys.argv[1:] if x not in quais), None)
     pasta and pasta.mkdir(parents=True, exist_ok=True)
     for q in quais or ("troca", "opcoes", "app"):

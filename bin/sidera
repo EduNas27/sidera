@@ -829,6 +829,54 @@ class Paleta(Sub):
         self.status(r)
 
 
+class Som(Sub):
+    """O equalizador do sistema."""
+    TITULO = "Som: equalizador"
+
+    def compose_corpo(self):
+        import sidera_som as ss
+        d = ss.estado()
+        yield Label(f"{'Ligado' if d['ligado'] else 'Desligado: o som passa direto'}  ·  ajuste: {dict(ss.ajustes())[d['ajuste']]}", classes="dica", id="eq-estado")
+        with Horizontal(classes="botoes"):
+            yield Button("Ligar", id="eq-ligar", variant="primary")
+            yield Button("Desligar", id="eq-desligar")
+        with Vertical(classes="opcoes"):
+            for i, (_k, n) in enumerate(ss.ajustes()):
+                yield Button(n, id=f"eq-a{i}")
+        yield Label(f"Faixas em dB ({', '.join(ss.nome_faixa(f) for f in ss.FAIXAS)} Hz), de -12 a 12, separadas por espaço:")
+        yield Input(" ".join(f"{g:g}" for g in ss.ganhos(d)), id="eq-faixas")
+        yield Input(placeholder="nome para salvar ou apagar um ajuste seu", id="eq-nome")
+        with Horizontal(classes="botoes"):
+            yield Button("Usar as faixas", id="eq-usar")
+            yield Button("Salvar com o nome", id="eq-salvar")
+            yield Button("Apagar o ajuste com o nome", id="eq-apagar")
+
+    @on(Button.Pressed)
+    def apertou(self, ev: Button.Pressed):
+        import sidera_som as ss
+        i, nome, campo = ev.button.id or "", self.query_one("#eq-nome", Input).value, self.query_one("#eq-faixas", Input)
+        if i in ("eq-ligar", "eq-desligar"):
+            r = ss.mudar(ligado=i == "eq-ligar")
+        elif i.startswith("eq-a") and i[4:].isdigit():
+            r = ss.mudar(ajuste=ss.ajustes()[int(i[4:])][0])
+        elif i == "eq-usar":
+            try:
+                g = [float(x.replace(",", ".")) for x in campo.value.split()]
+            except ValueError:
+                g = []
+            r = ss.mudar(faixas=g) if len(g) == 10 else (False, "são dez números")
+        elif i == "eq-salvar":
+            r = ss.salvar(nome)
+        elif i == "eq-apagar":
+            r = ss.apagar(nome)
+        else:
+            return
+        d = ss.estado()
+        campo.value = " ".join(f"{g:g}" for g in ss.ganhos(d))
+        self.query_one("#eq-estado", Label).update(f"{'Ligado' if d['ligado'] else 'Desligado: o som passa direto'}  ·  ajuste: {dict(ss.ajustes())[d['ajuste']]}")
+        self.status(r)
+
+
 class Citacao(Sub):
     TITULO = "Texto da citação"
 
@@ -2883,6 +2931,7 @@ ITENS = [
     ("citacao", "Texto da citação", Citacao),
     ("launcher", "Launcher (rofi): largura e fonte", tela_ajustes("launcher")),
     ("launcher_modos", "Launcher: modos e ordem", LauncherModos),
+    ("som", "Som: equalizador do sistema", Som),
     ("player", "Player de música (launcher → Música)", Player),
     ("banner", "Banner do launcher", Banner),
     ("", "Arquivos e mídia", None),

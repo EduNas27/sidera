@@ -836,12 +836,122 @@ class ConfirmarPrevia(Adw.AlertDialog):
 
 
 # ================================================================ seções
+class Som(Secao):
+    TITULO, ICONE = "Som", "audio-speakers-symbolic"
+    GRUPOS = ("equalizador",)
+    DICA = "O equalizador vale para o som do sistema todo e segue a saída em uso: alto-falante, fone ou Bluetooth."
+
+    def construir(self):
+        import sidera_som as ss
+        self.ss = ss
+        d = ss.estado()
+        g = Adw.PreferencesGroup(title="Equalizador", description="Dez faixas, de −12 a +12 dB. Desligado, o som passa direto, sem processamento.")
+        self.ancoras["equalizador"] = g
+        self.liga = Adw.SwitchRow(title="Ligar o equalizador", active=d["ligado"], sensitive=ss.tem_pipewire(),
+                                  subtitle="O volume geral desce só o necessário para as faixas acima de 0 dB não distorcerem." if ss.tem_pipewire() else "Falta o pacote pipewire-utils.")
+        self.liga.connect("notify::active", lambda r, _p: self.mandar(ligado=r.get_active()))
+        g.add(self.liga)
+        self.nomes = ss.ajustes()
+        self.qual = Adw.ComboRow(title="Ajuste", subtitle="Mexer numa faixa muda para o Meu ajuste.", model=Gtk.StringList.new([n for _, n in self.nomes]))
+        self.qual.connect("notify::selected", lambda r, _p: self.mandar(ajuste=self.nomes[r.get_selected()][0]))
+        g.add(self.qual)
+        linha = caixa(False, espaco=4, homogeneous=True)
+        linha.add_css_class("card")
+        self.faixas = []
+        for f in ss.FAIXAS:
+            col = caixa(espaco=4, margin_top=12, margin_bottom=12)
+            e = Gtk.Scale(orientation=Gtk.Orientation.VERTICAL, inverted=True, draw_value=False, halign=Gtk.Align.CENTER,
+                          adjustment=Gtk.Adjustment(lower=-ss.LIMITE, upper=ss.LIMITE, step_increment=.5, page_increment=3))
+            e.set_size_request(-1, 190)
+            e.add_mark(0, Gtk.PositionType.RIGHT, None)
+            e.update_property([Gtk.AccessibleProperty.LABEL], [f"{ss.nome_faixa(f)} Hz"])
+            for c in list(e.observe_controllers()):         # a roda do mouse rola a página
+                if isinstance(c, Gtk.EventControllerScroll):
+                    e.remove_controller(c)
+            valor = rotulo("", "dica", xalign=.5)
+            e.connect("value-changed", self.mexeu)
+            e.valor = valor
+            self.faixas.append(e)
+            col.append(valor)
+            col.append(e)
+            col.append(rotulo(ss.nome_faixa(f), xalign=.5))
+            linha.append(col)
+        g.add(linha)
+        self.corpo.append(g)
+        b = caixa(False, espaco=8)
+        b.append(botao("Salvar como…", self.salvar, "pill"))
+        self.apaga = botao("Apagar este ajuste", self.apagar, "pill")
+        b.append(self.apaga)
+        self.corpo.append(b)
+        self.lendo, self.espera = False, 0
+        self.mostrar()
+
+    def mostrar(self):
+        """Põe na tela o que está guardado, sem mandar de volta."""
+        d = self.ss.estado()
+        self.lendo = True
+        self.liga.set_active(d["ligado"])
+        self.qual.set_selected(next(i for i, (k, _) in enumerate(self.nomes) if k == d["ajuste"]))
+        for e, v in zip(self.faixas, self.ss.ganhos(d)):
+            e.set_value(v)
+            e.valor.set_label(f"{v:+g}" if v else "0")
+        self.apaga.set_sensitive(d["ajuste"] in d["meus"])
+        self.lendo = False
+
+    def mexeu(self, e):
+        v = round(e.get_value() * 2) / 2
+        e.valor.set_label(f"{v:+g}" if v else "0")
+        if self.lendo:
+            return
+        if self.espera:
+            GLib.source_remove(self.espera)
+        self.espera = GLib.timeout_add(120, self._faixas)
+
+    def _faixas(self):
+        self.espera = 0
+        self.mandar(faixas=[round(e.get_value() * 2) / 2 for e in self.faixas])
+        return False
+
+    def mandar(self, **novos):
+        if self.lendo:
+            return
+
+        def pronto(r):
+            self.aviso(r[1] if r[0] else f"⚠ {r[1]}")
+            if not self.espera:                              # ainda arrastando: não puxar o controle de volta
+                self.mostrar()
+        em_thread(lambda: self.ss.mudar(**novos), pronto=pronto)
+
+    def salvar(self):
+        nome = Gtk.Entry(placeholder_text="Nome do ajuste", activates_default=True, max_length=24)
+        d = Adw.AlertDialog(heading="Salvar ajuste", body="Guarda as dez faixas como estão agora.", extra_child=nome)
+        d.add_response("nao", "Cancelar")
+        d.add_response("sim", "Salvar")
+        d.set_response_appearance("sim", Adw.ResponseAppearance.SUGGESTED)
+        d.set_default_response("sim")
+        d.connect("response", lambda _d, r: r == "sim" and self.executar(self.ss.salvar, nome.get_text(), depois=lambda _ok: self.montar()))
+        d.present(self.janela)
+
+    def apagar(self):
+        d = self.ss.estado()
+        nome, g = d["ajuste"], self.ss.ganhos(d)
+
+        def desfazer():
+            self.executar(lambda: self.ss.mudar(faixas=g)[0] and self.ss.salvar(nome), depois=lambda _ok: self.montar())
+        self.janela.desfazer_depois(desfazer)
+        self.executar(self.ss.apagar, nome, depois=lambda _ok: self.montar())
+
+
 class Papel(Secao):
     TITULO, ICONE = "Papel de parede", "preferences-desktop-wallpaper-symbolic"
     GRUPOS = ("papel_troca",)
     DICA = f"Clique numa imagem para aplicar. Pasta: {sc.curto(sc.WALLS)}"
 
     def construir(self):
+        if sn.ativo("papeis"):
+            g = Adw.PreferencesGroup()
+            g.add(linha_botao("Seletor em faixas", "Filtros por tipo e por cor, busca e favoritos. Atalho: Super+Shift+W", botao("Abrir", sn.abrir_seletor, "flat")))
+            self.corpo.append(g)
         self.grades(sc.papel_atual(), self.aplicar)
         self.corpo.append(botao("Importar imagem…", lambda: self.importar("papel", lambda _p: self.montar()), "pill"))
         self.corpo.append(self.grupo_ajustes("papel_troca"))
@@ -5247,7 +5357,7 @@ class JanelaSobre(Adw.ApplicationWindow):
 
 MENU = [("Visual", [("aparencia", Aparencia), ("mascote", Mascote), ("papel", Papel), ("papeis_vesper", PapeisVesper), ("papeis_animados", PapeisAnimados), ("janelas", Janelas), ("animacoes", Movimento), ("barra", Barra),
                     ("paineis", Paineis), ("widgets", AreaDeTrabalho), ("launcher", Launcher), ("banner", Banner)]),
-        ("Uso", [("arquivos", Arquivos), ("ponteiro", Ponteiro), ("atalhos", Atalhos), ("captura", Captura), ("notificacoes", Notificacoes),
+        ("Uso", [("arquivos", Arquivos), ("som", Som), ("ponteiro", Ponteiro), ("atalhos", Atalhos), ("captura", Captura), ("notificacoes", Notificacoes),
                  ("terminal", Terminal), ("navegador", Navegador)]),
         ("Computador", [("tela", Tela), ("bloqueio", Bloqueio), ("digital", Digital), ("sistema", Sistema),
                         ("atualizacoes", Atualizacoes),
@@ -5256,7 +5366,7 @@ MENU = [("Visual", [("aparencia", Aparencia), ("mascote", Mascote), ("papel", Pa
 SECOES = [x for _, xs in MENU for x in xs]
 APELIDOS = {"hardware": "sobre_sistema", "area": "widgets", "central": "notificacoes", "shell": "terminal", "diagnostico": "sobre",
             "estilos": "aparencia", "dock": "barra", "gestos": "ponteiro", "mouse": "ponteiro", "osd": "paineis", "miniaturas": "arquivos", "luciole": "arquivos",
-            "galeria": "arquivos", "papeis": "papeis_vesper", "vesper": "mascote", "animados": "papeis_animados", "video": "papeis_animados"}
+            "galeria": "arquivos", "papeis": "papeis_vesper", "vesper": "mascote", "equalizador": "som", "audio": "som", "animados": "papeis_animados", "video": "papeis_animados"}
 
 
 def fora_do_menu() -> tuple[str, ...]:
