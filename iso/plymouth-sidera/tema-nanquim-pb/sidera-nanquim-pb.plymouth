@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Sidera Nanquim (Preto e branco)
+Description=Um quadro de mangá: a lua de nanquim sobre a cidade
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/sidera-nanquim-pb
+ScriptFile=/usr/share/plymouth/themes/sidera-nanquim-pb/sidera.script

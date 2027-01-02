@@ -67,6 +67,7 @@ No terminal: `sidera-iso renovar`, `renovar ver`, `automatico gerar semanal`, `a
 ## Tela de boot Órbita
 
 Há uma versão só com a estrela, em `plymouth-sidera/tema-estrela`: `instalar-neste-pc.sh aplicar sidera-estrela`.
+As telas do Nanquim (`tema-nanquim-pb` e `tema-nanquim-cor`, feitas por `ferramentas/nanquim.py`) ainda são propostas: não entram no pacote nem no instalador.
 
 | Ao ligar | Ao atualizar | Ao desligar |
 |---|---|---|
