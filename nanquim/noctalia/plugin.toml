@@ -1,0 +1,68 @@
+# A barra do estilo Nanquim. Ligado e desligado pelo app Sidera (Aparência → Estilo), com bin/sidera_nanquim.py.
+id = "sidera/nanquim"
+name = "Nanquim"
+version = "1.0.0"
+plugin_api = 62
+author = "sidera"
+license = "MIT"
+icon = "sparkles"
+description = "Blocos inclinados, hora e música da barra do estilo Nanquim."
+
+[[widget]]
+id = "marca"
+entry = "marca.luau"
+
+[[widget.setting]]
+key = "inclinada"
+type = "bool"
+label_key = "opcao.inclinada"
+default = true
+
+[[widget]]
+id = "ponta"
+entry = "ponta.luau"
+
+[[widget.setting]]
+key = "inclinada"
+type = "bool"
+label_key = "opcao.inclinada"
+default = true
+
+[[widget]]
+id = "areas"
+entry = "areas.luau"
+
+[[widget.setting]]
+key = "destaque"
+type = "color"
+label_key = "opcao.destaque"
+default = "primary"
+
+[[widget]]
+id = "hora"
+entry = "hora.luau"
+
+[[widget]]
+id = "musica"
+entry = "musica.luau"
+
+[[widget.setting]]
+key = "janela"
+type = "bool"
+label_key = "opcao.janela"
+default = true
+
+# A linha de 3 px embaixo da barra: o Noctalia só sabe desenhar a borda em volta dela toda.
+[[layer]]
+id = "linha"
+entry = "linha.luau"
+layer = "top"
+anchors = ["top", "left", "right"]
+width = 0
+height = 3
+margins = { top = 40 }
+visible = true
+exclusive_zone = -1
+keyboard = "none"
+click_through = true
+output = "all"

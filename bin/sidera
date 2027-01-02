@@ -1619,6 +1619,35 @@ class Ajustes(Sub):
             self.query_one("#desfazer-ajustes", Button).disabled = True
 
 
+class Estilo(Sub):
+    """A aparência inteira: a do Sidera ou o Nanquim."""
+    TITULO = "Estilo: Sidera ou Nanquim"
+
+    def compose_corpo(self):
+        import sidera_nanquim as sn
+        yield Label(f"Em uso: {sn.ESTILOS[sn.estilo()][0]}", classes="dica", id="estilo-em-uso")
+        with Vertical(classes="opcoes"):
+            for k, (nome, dica) in sn.ESTILOS.items():
+                yield Button(f"{nome}: {dica}", id=f"aparencia-{k}")
+        yield Label("As opções do Nanquim ficam no item seguinte do menu.", classes="dica")
+        with Horizontal(classes="botoes"):
+            yield Button("Restaurar padrão do Nanquim", id="nanquim-padrao")
+
+    @on(Button.Pressed)
+    def usar(self, ev: Button.Pressed):
+        import sidera_nanquim as sn
+        i = ev.button.id or ""
+        if i == "nanquim-padrao":
+            r = sn.padrao()
+        elif i.startswith("aparencia-"):
+            r = sn.usar(i.removeprefix("aparencia-"))
+        else:
+            return
+        self.app.register_theme(tema_da_paleta())
+        self.query_one("#estilo-em-uso", Label).update(f"Em uso: {sn.ESTILOS[sn.estilo()][0]}")
+        self.status(r)
+
+
 class Estilos(Sub):
     """Estilos prontos: mudam janelas, vidro, animações, barra e terminal de uma vez."""
     TITULO = "Estilos prontos"
@@ -2823,6 +2852,8 @@ class Ajuda(Sub):
 ITENS = [
     ("busca", "Buscar uma opção…  (/)", Busca),
     ("", "Visual", None),
+    ("estilo", "Estilo: Sidera ou Nanquim", Estilo),
+    ("nanquim", "Estilo: opções do Nanquim", tela_ajustes("nanquim")),
     ("estilos", "Estilos prontos: Sidera, Vidro, Macio, Foco, Leve", Estilos),
     ("paleta", "Paleta: Sidera / Rosa / do papel de parede", Paleta),
     ("areas", "Estilo das áreas (pontos / números / símbolos)", Areas),

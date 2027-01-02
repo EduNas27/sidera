@@ -46,10 +46,17 @@ cp -a "$C"/noctalia/*.toml "$R/config/noctalia/"
 rsync -a --delete --exclude 'ThinkBlue.json' "$C/noctalia/palettes/"  "$R/config/noctalia/palettes/"
 rsync -a --delete "$C/noctalia/templates/" "$R/config/noctalia/templates/"
 cp_if "$HOME/.local/state/noctalia/settings.toml" "$R/estado/noctalia-settings.toml"
+# com a aparência Nanquim em uso, o repositório guarda a do Sidera: a outra é feita na hora pelo sidera_nanquim.py
+NQ="$(dirname "$(readlink -f "$0")")/bin/sidera_nanquim.py"; [ -f "$NQ" ] || NQ=/usr/libexec/sidera/sidera_nanquim.py
+if grep -qs '"estilo": "nanquim"' "$C/sidera/nanquim.json" && [ -f "$NQ" ]; then
+    python3 "$NQ" sem "$HOME/.local/state/noctalia/settings.toml" > "$R/estado/noctalia-settings.toml.novo" \
+        && mv "$R/estado/noctalia-settings.toml.novo" "$R/estado/noctalia-settings.toml"
+fi
 
 # Umbriel (sidera-colors.toml e noctalia.toml são gerados pelos templates; o layout por
 # teclado, sidera-teclados.toml, é desta máquina)
 for f in config.toml sidera.toml; do cp_if "$C/umbriel/$f" "$R/config/umbriel/$f"; done
+sed -i 's/, *"sidera-nanquim\.toml"//' "$R/config/umbriel/config.toml"
 
 cp_if "$C/rofi/sidera.rasi"                    "$R/config/rofi/sidera.rasi"
 cp_if "$C/rofi/sidera-ajuda.rasi"              "$R/config/rofi/sidera-ajuda.rasi"

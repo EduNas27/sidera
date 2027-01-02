@@ -18,7 +18,7 @@ def menu(prompt: str, nomes: list[str], linhas: int = 8) -> int | None:
     cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-format", "i", "-p", sc.sl.tr(prompt),
            "-theme-str", f"listview {{ lines: {linhas}; }} window {{ width: 30%; }} entry {{ placeholder: \"{sc.sl.tr('escolha ou digite')}\"; }}"]
     if tema.exists():
-        cmd[1:1] = ["-theme", str(tema)]
+        cmd[1:1] = ["-theme", str(tema), *sc.rofi_do_estilo()]
     r = subprocess.run(cmd, input="\n".join(sc.sl.tr(n) for n in nomes), text=True, capture_output=True)
     return int(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else None
 

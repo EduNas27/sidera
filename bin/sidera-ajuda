@@ -18,5 +18,5 @@ tema = sc.CFG / "rofi" / "sidera-ajuda.rasi"
 cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-p", sc.sl.tr("Atalhos"), "-mesg",
        sc.sl.tr(f"{len(linhas)} atalhos ativos, lidos agora do Umbriel · digite para buscar · Esc fecha")]
 if tema.exists():
-    cmd += ["-theme", str(tema)]
+    cmd += ["-theme", str(tema), *sc.rofi_do_estilo()]
 subprocess.run(cmd, input=texto, text=True)

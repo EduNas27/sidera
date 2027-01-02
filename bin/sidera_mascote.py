@@ -181,6 +181,8 @@ def definir(m: str | None = None, lugar: str | None = None, ligar: bool = True, 
             if not ok:
                 falhas.append(f"{DA_CONTA[k][0]}: {msg}")
     import sidera_comum as sc
+    import sidera_nanquim
+    sidera_nanquim.atualizar()                              # o papel e o bloqueio do Nanquim, com ela ou com a estrela
     sc.commit(f"Mascote: {MODOS[m][0]}")                    # entra no Desfazer e no "último funcionando", como os outros ajustes
     if falhas:
         return False, "Ficou faltando: " + "; ".join(falhas)

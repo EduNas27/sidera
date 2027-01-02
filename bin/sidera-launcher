@@ -18,8 +18,10 @@ for m in ${MODOS//,/ }; do
 done
 LISTA="${LISTA#,}"; [ -n "$LISTA" ] || LISTA="drun"
 PRIMEIRO="${LISTA%%[,:]*}"
+NANQUIM="${XDG_CONFIG_HOME:-$HOME/.config}/sidera/nanquim-launcher.rasi"      # só existe com a aparência Nanquim em uso
+EXTRA=(); [ -r "$NANQUIM" ] && EXTRA=(-theme-str "$(cat "$NANQUIM")")
 rofi -show "${1:-$PRIMEIRO}" \
      -modes "$LISTA" \
-     -theme "$HOME/.config/rofi/sidera.rasi"
+     -theme "$HOME/.config/rofi/sidera.rasi" "${EXTRA[@]}"
 [ $? = 10 ] && noctalia msg panel-toggle session     # Alt+P / botão ⏻ do banner
 exit 0

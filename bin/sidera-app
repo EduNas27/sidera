@@ -37,6 +37,7 @@ import sidera_atualizacoes as sa
 import sidera_zen as sz
 import sidera_zen_perfis as szp
 import sidera_mascote as sm
+import sidera_nanquim as sn  # noqa: E402
 import sidera_comum as sc  # noqa: E402
 
 sc.sl.trocar(sm.textos())
@@ -2525,11 +2526,17 @@ class Paineis(Secao):
 
 class Aparencia(Secao):
     TITULO, ICONE = "Aparência", "applications-graphics-symbolic"
-    GRUPOS = ("estilos",)
-    DICA = ("Estilos prontos, paleta e estilo das áreas. Bordas do Umbriel, Kitty, launcher e este app acompanham a paleta; "
+    GRUPOS = ("estilo", "nanquim", "estilos")
+    DICA = ("Estilo, paleta e estilo das áreas. Bordas do Umbriel, Kitty, launcher e este app acompanham a paleta; "
             "GTK/Qt ficam com as cores originais.")
 
     def construir(self):
+        self.linhas = {}
+        self.corpo.append(self.grupo_estilo())
+        if sn.ativo():
+            self.corpo.append(self.grupo_ajustes("nanquim"))
+            self.corpo.append(self.atalhos_nanquim())
+            self.corpo.append(botao("Restaurar padrão do Nanquim", self.padrao_nanquim, "pill"))
         self.corpo.append(self.grupo_estilos())
         atual = sc.paleta_atual()
         g = Adw.PreferencesGroup(title="Paleta")
@@ -2573,6 +2580,65 @@ class Aparencia(Secao):
         self.corpo.append(self.mostra)
         self.corpo.append(botao("Aplicar estilo das áreas", self.aplicar_areas, "suggested-action", "pill"))
         self.previa()
+
+    def grupo_estilo(self) -> Adw.PreferencesGroup:
+        """A aparência inteira: a do Sidera ou o Nanquim."""
+        g = Adw.PreferencesGroup(title="Estilo", description="A aparência inteira. Cada um guarda os próprios ajustes, e dá para ir e voltar.")
+        self.ancoras["estilo"] = g
+        linha = caixa(False, espaco=12, homogeneous=True)
+        versao = sn.opcoes()["versao"]
+        for chave, (nome, dica) in sn.ESTILOS.items():
+            c = caixa(espaco=6)
+            foto = sn.ARTE / "miniaturas" / ("sidera.png" if chave == "sidera" else f"nanquim-{versao}.png")
+            if foto.exists():
+                c.append(picture(foto, 320, 180, "ms-img"))
+            t = caixa(False, espaco=6)
+            t.append(rotulo(nome, "nome"))
+            if chave == sn.estilo():
+                t.append(Gtk.Image.new_from_icon_name("object-select-symbolic"))
+            c.append(t)
+            c.append(rotulo(dica, "dica", wrap=True))
+            b = Gtk.Button(child=c, valign=Gtk.Align.FILL)
+            b.add_css_class("estilo")
+            if chave == sn.estilo():
+                b.add_css_class("atual")
+            b.connect("clicked", lambda _b, k=chave: self.trocar_aparencia(k))
+            linha.append(b)
+        g.add(linha)
+        return g
+
+    def atalhos_nanquim(self) -> Adw.PreferencesGroup:
+        g = Adw.PreferencesGroup(title="Outros ajustes do estilo")
+        for titulo, sub, secao, ancora in (("Equalizador", "Som", "som", "equalizador"), ("Papel de parede", "Seletor em faixas, filtros e favoritos", "papel", ""),
+                                           ("Tela de bloqueio", "Quais quadros aparecem e notificações", "bloqueio", "bloqueio_nanquim")):
+            if secao in dict(SECOES):
+                r = Adw.ActionRow(title=titulo, subtitle=sub, activatable=True)
+                r.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+                r.connect("activated", lambda _r, s=secao, a=ancora: self.janela.ir_para(s, a))
+                g.add(r)
+        return g
+
+    def _depois_do_estilo(self, _ok=True):
+        self.janela.recarregar_css()
+        self.janela.esquecer(self)
+        self.montar()
+
+    def trocar_aparencia(self, chave: str):
+        antes = sn.estilo()
+        if chave == antes:
+            return
+        self.janela.desfazer_depois(lambda: self.executar(sn.usar, antes, depois=self._depois_do_estilo))
+        self.executar(sn.usar, chave, depois=self._depois_do_estilo, ocupado=f"Aplicando {sn.ESTILOS[chave][0]}…")
+
+    def padrao_nanquim(self):
+        antes = sn.opcoes()
+        self.janela.desfazer_depois(lambda: self.executar(lambda: sn.definir(**antes), depois=self._depois_do_estilo))
+        self.executar(sn.padrao, depois=self._depois_do_estilo)
+
+    def aplicar_um(self, chave: str, ident: str, r) -> bool:
+        if ident == "nq_versao":                         # as cores deste app e a miniatura do cartão mudam junto
+            GLib.timeout_add(1800, lambda: self._depois_do_estilo() or False)
+        return super().aplicar_um(chave, ident, r)
 
     def grupo_estilos(self) -> Adw.PreferencesGroup:
         g = Adw.PreferencesGroup(title="Estilos prontos", description="Um clique muda janelas, vidro, animações, barra e terminal. "
@@ -2961,6 +3027,9 @@ class Barra(Secao):
     DICA = "Tamanho, itens e ordem da barra, e a dock opcional. Tudo vale na hora."
 
     def construir(self):
+        if sn.ativo("barra"):
+            self.corpo.append(rotulo("O Nanquim está em uso e tem a própria barra: o que você mudar aqui vale para a barra do estilo Sidera. "
+                                     "A do Nanquim fica em Aparência → Estilo.", "dica", wrap=True))
         self.corpo.append(self.grupo_ajustes("barra"))
         lados = sc.barra_widgets()
         for lado, nome in sc.LADOS_BARRA:

@@ -834,14 +834,27 @@ def paleta_atual() -> str:
     return _nome_novo_paleta(out) if ok else "?"
 
 
+def rofi_do_estilo() -> list[str]:
+    """O que muda nas janelas do rofi com a aparência Nanquim em uso; vazio no estilo Sidera."""
+    try:
+        return ["-theme-str", (CFG / "sidera" / "nanquim-launcher.rasi").read_text()]
+    except OSError:
+        return []
+
+
 def aplicar_paleta(chave: str) -> Resultado:
     nome, alvo = PALETAS[chave]
+    import sidera_nanquim                              # ele usa este módulo
+    if sidera_nanquim.ativo("barra") and sidera_nanquim.opcoes()["versao"] == "pb":
+        sidera_nanquim.aplicar_paleta_guardada(*alvo)
+        return True, f"Paleta {nome} guardada. Aparece na versão Colorida do Nanquim e no estilo Sidera."
     nova, velha = PALETAS_DIR / "Sidera Rosa.json", PALETAS_DIR / f"{ROSA_ANTIGA}.json"
     if chave == "rosa" and not nova.exists() and velha.exists():
         nova.write_text(_nome_novo_paleta(velha.read_text()))
     ok, out = nmsg("color-scheme-set", *alvo)
     if ok:
         nmsg("templates-apply")
+        sidera_nanquim.acompanhar_paleta()
     r = feito(ok, f"Paleta: {nome}", out)
     import sidera_zen                                  # ele usa este módulo
     if ok and sidera_zen.CONF.exists() and sidera_zen.conf()["CORES"] == "1" and sidera_zen.rodando():
@@ -2844,6 +2857,18 @@ AJUSTES: dict[str, dict] = {
          ("umbriel_inv", "overview.spread.all_workspaces")),
         ("super_d", "Super+D faz", "escolha", SUPER_D_OPCOES, None, None, ("acao", "")),
     ]},
+    "nanquim": {"titulo": "Nanquim", "dica": "Vale na hora. Os ajustes ficam guardados quando você volta ao Sidera.", "itens": [
+        ("nq_versao", "Versão", "escolha", [("pb", "Preto e branco"), ("cor", "Colorida")], None, None, ("nanquim", "versao")),
+        ("nq_destaque", "Destaque", "escolha", [("dourado", "Dourado"), ("paleta", "Cor da paleta")], None, None, ("nanquim", "destaque")),
+        ("nq_reticula", "Retícula (pontinhos)", "escolha", [("nao", "Desligada"), ("suave", "Suave"), ("forte", "Forte")], None, None, ("nanquim", "reticula")),
+        ("nq_cantos", "Cantos", "escolha", [("retos", "Retos"), ("leves", "Levemente arredondados")], None, None, ("nanquim", "cantos")),
+        ("nq_barra", "Barra", "escolha", [("inclinada", "Pontas inclinadas"), ("reta", "Retas")], None, None, ("nanquim", "barra")),
+        ("nq_contorno", "Contorno claro na Vésper", "bool", 0, 1, 1, ("nanquim", "contorno")),
+        ("nq_u_barra", "Usar em: barra e painéis", "bool", 0, 1, 1, ("nanquim", "usar_barra")),
+        ("nq_u_musica", "Usar em: música", "bool", 0, 1, 1, ("nanquim", "usar_musica")),
+        ("nq_u_papeis", "Usar em: papéis de parede", "bool", 0, 1, 1, ("nanquim", "usar_papeis")),
+        ("nq_u_bloqueio", "Usar em: bloqueio", "bool", 0, 1, 1, ("nanquim", "usar_bloqueio")),
+    ]},
     "idioma": {"titulo": "Idioma", "dica": "Língua dos programas do Sidera. Vale quando cada um abre.", "itens": [
         ("idioma", "Idioma dos programas", "escolha", [*sl.linguas(), ("auto", "O mesmo do sistema")], None, None, ("idioma", "IDIOMA")),
     ]},
@@ -3102,6 +3127,9 @@ def ajustes_atuais(grupo: str) -> dict:
             v = v == "1" if tipo == "bool" else v
         elif origem == "idioma":
             v = sl.escolhida()
+        elif origem == "nanquim":
+            import sidera_nanquim
+            v = _WEST.setdefault("nanquim", sidera_nanquim.opcoes())[alvo]
         elif origem == "atualizacoes":
             import sidera_atualizacoes
             v = _WEST.setdefault("atualizacoes", sidera_atualizacoes.conf())[alvo]
@@ -3405,6 +3433,9 @@ def _aplicar_ajustes(grupo: str, novos: dict) -> Resultado:
         if not ok:
             return False, out
         recado = out.removeprefix("Zen configurado.").strip()
+    if por_origem.get("nanquim"):
+        import sidera_nanquim                          # ele usa este módulo
+        return sidera_nanquim.definir(**{alvo: v for _, _, _, v, (_, alvo) in por_origem["nanquim"]})
     for _, _, _, v, _ in por_origem.get("idioma", []):
         if not sl.definir(v):
             return False, "não achei o dicionário dessa língua"
@@ -5488,6 +5519,16 @@ if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] == "checar-logi
 
 # ================================================================ explicações curtas ("Saiba mais" → Ajuda do app)
 EXPLICA = {
+    "nq_versao": "Só tinta e papel, ou a paleta em uso. A Vésper não muda de cor.",
+    "nq_destaque": "A cor do item ativo, na Colorida. Dourado não muda com a paleta.",
+    "nq_reticula": "Os pontinhos de quadrinho na lua, nos quadros e no equalizador.",
+    "nq_cantos": "Barra, painéis, janelas e avisos.",
+    "nq_barra": "O corte dos dois blocos claros da barra.",
+    "nq_contorno": "Uma linha clara em volta dela, para destacar do fundo nos papéis do Nanquim.",
+    "nq_u_barra": "Barra, Central, avisos, launcher, cantos das janelas e as cores. Desligado, ficam como no Sidera.",
+    "nq_u_musica": "O clique na música da barra abre a janela com o disco e o equalizador.",
+    "nq_u_papeis": "Papel de parede próprio do estilo e o seletor em faixas.",
+    "nq_u_bloqueio": "A tela de bloqueio em quadros de mangá.",
     "idioma": "Muda os textos do app, do menu no terminal e das outras ferramentas. O que ainda não foi traduzido aparece em português.",
     "atu_seguranca": "Correções urgentes do Fedora",
     "atu_sistema": "Pacotes e kernel do Fedora",
@@ -5828,6 +5869,8 @@ EXPLICA = {
 
 # Padrão do Sidera, para "voltar ao padrão" e para os estilos prontos. Fora: pastas, atalhos da Central e o que é de cada aparelho.
 PADRAO = {
+    "nq_versao": "pb", "nq_destaque": "dourado", "nq_reticula": "forte", "nq_cantos": "retos", "nq_barra": "inclinada", "nq_contorno": False,
+    "nq_u_barra": True, "nq_u_musica": True, "nq_u_papeis": True, "nq_u_bloqueio": True,
     "idioma": "pt", "borda": 2, "cantos": 10, "espaco": 12, "inativas": 0.92, "escurecer": 0.0, "borda_ext": 0, "titulo": "off",
     "titulo_alt": 28, "titulo_lado": "right", "brilho": "", "brilho_int": 1.2, "brilho_alcance": 48, "brilho_todas": False,
     "desfoque": True, "v_raio": 5, "sombra": True, "sombra_tam": 22, "v_passes": 2, "v_luz": 0.9, "v_contraste": 0.9,
@@ -5912,7 +5955,7 @@ DEPENDE = {**{k: "brilho" for k in ("brilho_int", "brilho_alcance", "brilho_toda
                                        "a_area", "a_visao", "a_menus", "a_elastica")},
            **{k: "titulo" for k in ("titulo_alt", "titulo_lado")}, **{k: "foco_mouse" for k in ("foco_sobe", "foco_espera")},
            **{f"{k}_atraso": k for k in ("quente", "quente_top_right", "quente_bottom_left", "quente_bottom_right")},
-           "b_esperta": "b_esconder", "b_raio": "b_fundo", "b_sombra": "b_fundo", "p_vel": "p_anim", "p_tela_raio": "p_tela",
+           "nq_destaque": "nq_versao=cor", "b_esperta": "b_esconder", "b_raio": "b_fundo", "b_sombra": "b_fundo", "p_vel": "p_anim", "p_tela_raio": "p_tela",
            "z_vidro": "z_cores", "z_visual": "z_cores", "z_cantos": "!z_igual", "w_minutos": "w_auto", "w_ordem": "w_auto", "w_cheia": "w_auto", "i_bloquear_min": "i_bloquear", "i_tela_min": "i_tela",
            "i_suspender_min": "i_suspender", "bl_desfoque": "bl_janelas", "vf_segundos": "!vf_continua",
            "arq_previa_larg": "arq_previa", "arq_medir_max": "arq_medir",
@@ -5926,6 +5969,9 @@ def vale(ident: str, valores: dict) -> bool:
     dono = DEPENDE.get(ident)
     if dono and dono.startswith("!"):                  # vale quando a outra está desligada
         return not valores.get(dono[1:], False)
+    if dono and "=" in dono:                           # vale só com aquela escolha
+        dono, qual = dono.split("=")
+        return valores.get(dono, qual) == qual
     return dono is None or dono not in valores or valores[dono] not in (False, "", "off", 0, 0.0)
 
 
