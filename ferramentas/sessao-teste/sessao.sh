@@ -6,7 +6,7 @@ set -euo pipefail
 aqui="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}"; est="${XDG_STATE_HOME:-$HOME/.local/state}"
 d="$(mktemp -d /tmp/sidera-teste.XXXXXX)"; chmod 700 "$d"; mkdir -p "$d"/{cfg,est/noctalia,cache,rt}; chmod 700 "$d/rt"
-for p in "$cfg"/*; do n="$(basename "$p")"; case "$n" in umbriel|noctalia|rofi|kitty|sidera|luciole|mimeapps.list) cp -RL "$p" "$d/cfg/";; *) ln -s "$p" "$d/cfg/$n";; esac; done
+for p in "$cfg"/*; do n="$(basename "$p")"; case "$n" in umbriel|noctalia|rofi|kitty|sidera|luciole|wireplumber|mimeapps.list) cp -RL "$p" "$d/cfg/";; *) ln -s "$p" "$d/cfg/$n";; esac; done
 dados="${XDG_DATA_HOME:-$HOME/.local/share}"; mkdir "$d/dados"
 for p in "$dados"/*; do n="$(basename "$p")"; if [[ $n = luciole || $n = sidera || $n = noctalia ]]; then cp -RL "$p" "$d/dados/"; else ln -s "$p" "$d/dados/$n"; fi; done
 cp -L "$est/noctalia/settings.toml" "$d/est/noctalia/" 2>/dev/null || true
