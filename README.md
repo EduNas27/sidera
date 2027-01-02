@@ -442,6 +442,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 02/01/2027 | Sidera Música 1.5.2 no `instalar-sidera.sh`: nomes compridos com reticências, álbuns com vários artistas abrindo e só codecs livres no pacote (M4A e AAC pelo botão em Configurações, Som) | [Sidera Música](https://github.com/sideralinux/sidera-music/releases/tag/v1.5.2) | `git revert` do commit | — | — |
 | 01/01/2027 | Pacotes RPM 1.1.1 e Sidera Música 1.4.1, com as licenças de todos os projetos e a paleta Sidera Rosa | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.1); [Sidera Música](https://github.com/EduNas27/sidera-music/releases/tag/v1.4.1) | `sudo dnf downgrade` com os RPMs da 1.1.0 | — | — |
 | 01/01/2027 | Licenças e privacidade no app e na TUI, lista de projetos de terceiros, aviso de Fedora Remix e `--sem-codecs` nos instaladores | App → Sobre e diagnóstico; TUI → Sobre e diagnóstico | `git revert` do commit | — | — |
 | 01/01/2027 | Paleta opcional renomeada para Sidera Rosa (quem usava a antiga continua com ela, no nome novo) e licença da arte da Vésper explicada em `LICENCA-ARTE` e nos pacotes | App → Aparência; TUI → Aparência | `git revert` do commit | — | — |
