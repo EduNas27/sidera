@@ -289,21 +289,35 @@ def _json(texto: str, vazio):
     except ValueError:
         return vazio
 
-def _apps() -> list[dict]:
+def _apps() -> list[dict] | None:
+    """None = o Flathub não respondeu."""
     if not shutil.which("flatpak"):
         return []
     r = []
-    for x in _saida("flatpak", "remote-ls", "--updates", "--columns=application,name,version,origin")[1].splitlines():
+    ok, out, _ = _saida("flatpak", "remote-ls", "--updates", "--columns=application,name,version,origin")
+    if not ok:
+        return None
+    for x in out.splitlines():
         c = (x.split("\t") + [""] * 4)[:4]
         if c[0]:
             r.append({"id": c[0], "nome": c[1] or c[0], "versao": c[2], "origem": c[3]})
     return r
 
 
+def _apps_guardados() -> dict:
+    return _json(sc._ler(APPS), {"quando": 0, "apps": []})
+
+
+def apps_velhos() -> bool:
+    """A lista dos apps nunca foi buscada, ou já passou da hora?"""
+    return conf()["APPS"] != "desligada" and time.time() - _apps_guardados()["quando"] > ESPERA_APPS
+
+
 def _ver_apps(renovar: bool) -> dict:
-    d = _json(sc._ler(APPS), {"quando": 0, "apps": []})
-    if renovar or time.time() - d["quando"] > ESPERA_APPS:
-        d = {"quando": time.time(), "apps": _apps()}
+    """Usa a internet: nunca na linha principal de uma janela."""
+    d = _apps_guardados()
+    if (renovar or time.time() - d["quando"] > ESPERA_APPS) and (novos := _apps()) is not None:
+        d = {"quando": time.time(), "apps": novos}
         APPS.parent.mkdir(parents=True, exist_ok=True)
         APPS.write_text(json.dumps(d, ensure_ascii=False))
     return d
@@ -342,14 +356,16 @@ def _montar(apps: list[dict]) -> dict:
     d["baixadas"] = [i for i in l["itens"] if i.get("baixado")]
     if p and p["nova"]:
         d["novas"]["sidera"].append(sp.item(p))
-    if not tem_servico():
-        d["quando"] = p["quando"] if p else 0
+    d["apps_quando"] = _apps_guardados()["quando"]
+    if not tem_servico():                                       # a data é a da parte buscada há mais tempo: só olhar as versões não conta como busca
+        d["quando"] = min([p["quando"] if p else 0] + ([d["apps_quando"]] if d["conf"]["APPS"] != "desligada" else []))
     return d
 
 
 def guardado() -> dict | None:
+    """O que já se sabe, sem usar a internet. Quem mostra pede os apps de novo à parte, se apps_velhos()."""
     tem = _arq("lista.json", None) if tem_servico() else sp.CACHE.exists()
-    return _montar(_ver_apps(False)["apps"] if APPS.exists() else []) if tem else None
+    return _montar(_apps_guardados()["apps"]) if tem else None
 
 
 def procurar() -> dict:
@@ -408,6 +424,8 @@ def conta(d: dict, k: str) -> str:
         return ""
     if not n and k != "apps" and any(i["linha"] == k for i in d["baixadas"]):
         return "Falta reiniciar"
+    if not n and k == "apps" and not d.get("apps_quando"):
+        return ""                                               # ainda não se sabe
     if not n and k == "sidera" and d.get("pasta") and d["pasta"]["motivo"]:
         return "Pelo git"
     return f"{n} novas" if n > 1 else "1 nova" if n else "Em dia"

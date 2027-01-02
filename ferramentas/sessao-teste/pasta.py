@@ -67,6 +67,12 @@ try:
     ok("sem o serviço: Sidera e apps", sa.linhas() == ["sidera", "apps"])
     sa._apps = lambda: []
     ok("nada buscado ainda", sa.guardado() is None)
+    sa.versoes_sidera()
+    d = sa.guardado()
+    ok("só olhar as versões não vira Tudo em dia", sa.frase(d).startswith("Ainda não procurei") and sa.conta(d, "apps") == "" and sa.apps_velhos(), sa.frase(d))
+    sa._apps = lambda: None
+    ok("Flathub sem resposta não vira Em dia", sa._ver_apps(True)["quando"] == 0 and not sa.APPS.exists())
+    sa._apps = lambda: []
     d = sa.procurar()
     ok("clone raso busca e fica em dia", not d.get("erro") and not sa.total(d) and d["pasta"]["versao"] == "9.0.0" and not d["pasta"]["motivo"], d)
 
