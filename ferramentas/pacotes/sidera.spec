@@ -52,6 +52,7 @@ Requires:       desktop-file-utils
 Requires:       hicolor-icon-theme
 Requires:       libnotify
 Requires:       playerctl
+Requires:       pipewire-utils
 Requires:       polkit
 Requires:       dnf5
 Requires:       python3-libdnf5
@@ -150,7 +151,7 @@ Para quem usa Btrfs com o snapper já configurado para a raiz.
 D=%{buildroot}%{dados}; P=%{buildroot}%{prog}
 install -d $D/docs $P %{buildroot}%{_bindir} %{buildroot}%{_datadir}/applications %{buildroot}%{temas}
 cd %{fonte}/sidera
-cp -R config estado documentos paginas papeis sistema imagens instalar.sh sincronizar.sh pacotes.conf LICENSE LICENCA-ARTE THIRD_PARTY_NOTICES.md $D/
+cp -R config estado documentos paginas papeis sistema imagens nanquim instalar.sh sincronizar.sh pacotes.conf LICENSE LICENCA-ARTE THIRD_PARTY_NOTICES.md $D/
 cp docs/*.md $D/docs/
 echo "%{version}" > $D/VERSAO
 python3 ferramentas/pacotes/fabrica.py $D                          # o que é da conta de quem desenvolve não vai no pacote
@@ -285,6 +286,10 @@ fi
 %{dados}/THIRD_PARTY_NOTICES.md
 %{dados}/paginas
 %{dados}/papeis
+%dir %{dados}/nanquim
+%{dados}/nanquim/noctalia
+%{dados}/nanquim/miniaturas
+%{dados}/nanquim/vazio.png
 %{dados}/sistema
 %{dados}/sincronizar.sh
 %{_datadir}/applications/sidera*.desktop
@@ -339,6 +344,8 @@ fi
 %dir %{dados}/imagens/Wallpapers
 %{dados}/imagens/mascote
 %{dados}/imagens/Wallpapers/Vesper
+%dir %{dados}/nanquim
+%{dados}/nanquim/papeis
 
 %files firefox
 %license %{_licensedir}/sidera-firefox/LICENSE

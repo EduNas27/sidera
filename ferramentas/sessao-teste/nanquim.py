@@ -15,6 +15,7 @@ sys.path[:0] = [str(RAIZ / "bin"), str(Path(__file__).resolve().parent)]
 import sidera_comum as sc  # noqa: E402
 import sidera_mascote as sm  # noqa: E402
 import sidera_nanquim as sn  # noqa: E402
+import sidera_nanquim_bloqueio as sb  # noqa: E402
 import telas  # noqa: E402
 
 confere = telas.confere
@@ -88,12 +89,27 @@ def opcoes(pasta):
     sn.padrao()
     antes = marcas()
     sn.usar("nanquim")
-    for ident, _r, tipo, lo, *_ , (_o, alvo) in sc.AJUSTES["nanquim"]["itens"]:
-        for v in [o for o, _ in lo] if tipo == "escolha" else (False, True):
-            ok, msg = sc.aplicar_ajustes("nanquim", {ident: v})
-            leu = sc.ajustes_atuais("nanquim")[ident]
-            confere(f"opções: {ident} = {v}", ok and leu == v and sn.opcoes()[alvo] == v, msg if not ok else "")
-        sc.aplicar_ajustes("nanquim", {ident: sc.PADRAO[ident]})
+    for g in ("nanquim", "bloqueio_nanquim"):
+        for ident, _r, tipo, lo, *_ , (_o, alvo) in sc.AJUSTES[g]["itens"]:
+            for v in [o for o, _ in lo] if tipo == "escolha" else (False, True):
+                ok, msg = sc.aplicar_ajustes(g, {ident: v})
+                leu = sc.ajustes_atuais(g)[ident]
+                confere(f"opções: {ident} = {v}", ok and leu == v and sn.opcoes()[alvo] == v, msg if not ok else "")
+                if g == "bloqueio_nanquim" and ident != "nq_bl_oculto":
+                    ordem = sn.tomllib.loads(sn.SETTINGS.read_text())["lockscreen_widgets"]["widget_order"]
+                    nome = {"bl_clima": "nq_clima", "bl_sistema": "nq_sistema", "bl_avisos": "nq_avisos", "bl_musica": "nq_tocar"}[alvo]
+                    confere(f"opções: quadro de {ident} {'sai' if not v else 'volta'}", (nome in ordem) == (v and (alvo != "bl_clima" or sb.tem_clima())))
+            sc.aplicar_ajustes(g, {ident: sc.PADRAO[ident]})
+    sn.usar("sidera")
+    igual("opções: volta ao Sidera idêntica", antes)
+
+
+def paletas(pasta):
+    """Todas as paletas na Colorida, a mascote ligada e desligada."""
+    sn.usar("sidera")
+    sn.padrao()
+    antes = marcas()
+    sn.usar("nanquim")
     sn.definir(versao="cor")
     for chave in [k for k in sc.PALETAS if sc.paleta_disponivel(k)]:
         ok, msg = sc.aplicar_paleta(chave)
@@ -373,7 +389,7 @@ def bloqueio(pasta):
     sn.padrao()
     antes = marcas()
     sm.em("bloqueio")
-    for versao in ("pb", "cor"):
+    for versao in [v for v in ("pb", "cor") if os.environ.get("VERSAO", v) == v]:      # uma de cada vez, para rodar em paralelo
         sn.usar("nanquim")
         if versao == "cor":                                 # uma cidade qualquer, só na sessão isolada, para ver a previsão
             sc.nmsg("config-set", "location.address", '"São Paulo"')
@@ -424,7 +440,7 @@ def bloqueio(pasta):
 
 
 if __name__ == "__main__":
-    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app", "papeis", "musica", "bloqueio")]
+    quais = [x for x in sys.argv[1:] if x in ("troca", "opcoes", "app", "papeis", "musica", "bloqueio", "paletas")]
     if {"papeis", "musica"} & set(quais) and "layer-shell" not in os.environ.get("LD_PRELOAD", ""):
         os.execve(sys.executable, [sys.executable, *sys.argv], dict(os.environ, LD_PRELOAD="/usr/lib64/libgtk4-layer-shell.so.0"))
     pasta = next((Path(x) for x in sys.argv[1:] if x not in quais), None)

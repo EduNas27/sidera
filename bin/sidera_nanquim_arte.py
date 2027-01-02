@@ -65,7 +65,7 @@ def pontinhos(cr, x: float, y: float, w: float, h: float, passo: float, de: tupl
             if t > .04:
                 cr.arc(x + px, y + py, passo * .34 * min(1, t), 0, TAU)
                 cr.close_path()
-    cr.fill()
+        cr.fill()                                           # por fileira: num traçado só, o Cairo leva segundos
 
 
 def cena(cr, W: float, H: float, c: dict, semente: int = 7, mx: float = .4, my: float = .47, r: float = .33, nivel: str = "forte") -> None:
@@ -94,7 +94,8 @@ def cena(cr, W: float, H: float, c: dict, semente: int = 7, mx: float = .4, my: 
         cr.save()
         cr.arc(X, Y, raio, 0, TAU)
         cr.clip()
-        cor(cr, c["lua_ponto"], .5 if nivel == "suave" else 1)
+        cr.push_group()                                     # os pontos se encostam: a transparência vale para o conjunto
+        cor(cr, c["lua_ponto"])
         passo = H / 90
         for j in range(int(2 * raio / passo) + 2):
             y = Y - raio + j * passo
@@ -104,7 +105,9 @@ def cena(cr, W: float, H: float, c: dict, semente: int = 7, mx: float = .4, my: 
                 if t > -.15:
                     cr.arc(x, y, min(passo * .72, passo * .6 * (t + .15)), 0, TAU)
                     cr.close_path()
-        cr.fill()
+            cr.fill()
+        cr.pop_group_to_source()
+        cr.paint_with_alpha(.5 if nivel == "suave" else 1)
         cr.restore()
     cor(cr, c["fundo"])
     estrela(cr, X - raio * .22, Y - raio * .2, raio * .62)

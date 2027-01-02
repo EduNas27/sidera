@@ -47,4 +47,6 @@ rc=0; dbus-run-session -- bash "$d/dentro.sh" "$@" || rc=$?
 if [[ $marca = no && "$(loginctl show-session auto -p LockedHint --value)" = yes ]]; then
     busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetLockedHint b false || true
 fi
-rm -rf -- "$d"; exit $rc
+for _ in 1 2 3 4 5; do rm -rf -- "$d" 2>/dev/null && break; sleep .4; done      # um serviço da sessão ainda pode estar gravando
+[ ! -e "$d" ] || echo "sobrou: $d" >&2
+exit $rc

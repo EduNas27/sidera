@@ -115,7 +115,7 @@ def fundo(op: dict) -> Path:
     import sidera_mascote as sm
     c, com, clima = sn.cores(op), sm.em("bloqueio"), tem_clima()
     W, H = sc.resolucao_tela()
-    chave = hashlib.sha1(json.dumps([arte.VERSAO_ARTE, 2, c, op, com, clima, W, H], sort_keys=True).encode()).hexdigest()[:10]
+    chave = hashlib.sha1(json.dumps([arte.VERSAO_ARTE, 3, c, [op[k] for k in ("versao", "reticula", "contorno", "bl_clima", "bl_avisos")], com, clima, W, H], sort_keys=True).encode()).hexdigest()[:10]
     p = arte.PASTA / f"bloqueio-{chave}.png"
     if not p.exists():
         arte.PASTA.mkdir(parents=True, exist_ok=True)
@@ -135,9 +135,11 @@ def widgets(op: dict, tela: str, W: int, H: int) -> dict:
         return {"type": tipo, "enabled": True, "output": tela, "rotation": 0.0, "cx": round((x + larg / 2) * W / 1920, 2),
                 "cy": round((y + alt / 2) * H / 1080, 2), "box_width": round(larg * e, 2), "box_height": round(alt * e, 2),
                 "placement_width": float(W), "placement_height": float(H), "settings": {"background": False} | ajustes}
+    lingua = (os.environ.get("LC_TIME") or os.environ.get("LANG") or "pt")[:2]
+    data = "{:%A, %d de %B}" if lingua in ("pt", "es") else "{:%A, %d %B}"
     hora = {"clock_style": "digital", "shadow": False, "center_text": True, "color": "on_surface"}
     r = {"nq_hora": w("clock", 790, 70, 384, 130, format="{:%H:%M}", font_family="Outfit", **hora),
-         "nq_data": w("clock", 800, 200, 364, 34, format="{:%A, %d de %B}", font_family="Outfit", **hora)}
+         "nq_data": w("clock", 800, 200, 364, 34, format=data, font_family="Outfit", **hora)}
     if op["bl_clima"] and tem_clima():
         r["nq_clima"] = w("weather", 56, 70, 400, 330, show_forecast=True, forecast_days=4, color="on_surface", font_family="Outfit", shadow=False)
     for nome, (x, y, l, a) in FIGURAS.items():

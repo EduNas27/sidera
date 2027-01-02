@@ -442,6 +442,7 @@ Só por data; o detalhe de cada mudança está no `git log`. Prints em `docs/pri
 
 | Data | Mudança | Onde na interface | Como desfazer | Commit | Prints |
 |---|---|---|---|---|---|
+| 02/01/2027 | Aparência Nanquim, **ainda não publicada**: página de mangá em preto e branco ou colorida, com barra, papéis em faixas, janela de música, bloqueio em quadros e equalizador do sistema. A Sidera continua sendo a de fábrica | App → Aparência → Estilo; App → Som; App → Tela de bloqueio; TUI → Estilo, Som | App → Aparência → Estilo → Sidera | — | — |
 | 01/01/2027 | Sidera 1.5.1 em pacotes separados, **ainda não publicado**: atualizações numa tela só, ponto de restauração, Verificar e reparar, escolha da mascote e só codecs livres | App → Atualizações; App → Mascote | `sudo dnf downgrade` para a versão anterior | [Pacotes](docs/pacotes-rpm.md) | — |
 | 01/01/2027 | Pacotes RPM 1.1.1 e Sidera Música 1.4.1, com as licenças de todos os projetos e a paleta Sidera Rosa | [Release](https://github.com/EduNas27/sidera/releases/tag/sidera-v1.1.1); [Sidera Música](https://github.com/EduNas27/sidera-music/releases/tag/v1.4.1) | `sudo dnf downgrade` com os RPMs da 1.1.0 | — | — |
 | 01/01/2027 | Licenças e privacidade no app e na TUI, lista de projetos de terceiros, aviso de Fedora Remix e `--sem-codecs` nos instaladores | App → Sobre e diagnóstico; TUI → Sobre e diagnóstico | `git revert` do commit | — | — |

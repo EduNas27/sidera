@@ -3,6 +3,8 @@
 Frases curtas, para quem usa: aparecem em "Ver detalhes". Uma versão por bloco, a mais nova em cima.
 
 ## 1.5.1 (2027-01-01)
+- Nova aparência Nanquim, como página de mangá, em preto e branco ou colorida: App → Aparência → Estilo. A Sidera continua igual e é a de fábrica.
+- Equalizador de dez faixas para o som do sistema todo: App → Som.
 - O aviso aparece também quando uma linha Automática precisa do seu ok. Antes, só Segurança avisava.
 - Se uma instalação falhar, o que já estava baixado para entrar ao reiniciar não se perde.
 - No Sidera instalado pela ISO, a tela de Atualizações mostra a versão certa do sistema.

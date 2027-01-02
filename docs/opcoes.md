@@ -1,6 +1,6 @@
 # Todas as opções do Sidera
 
-São 408 opções em 44 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
+São 428 opções em 46 grupos. Lista gerada por `ferramentas/doc-opcoes.py`: não edite à mão.
 
 O sinal + marca o que fica em **Mais opções** no app. No terminal (`sidera`) aparece tudo.
 
@@ -646,23 +646,57 @@ Passo do volume/brilho nas teclas Fn, Caps Lock, Alt+Tab, Super sozinho e Super+
 |  | Super sozinho: só janelas da área atual | liga ou desliga | ligado | Super sozinho mostra só as janelas da área atual. |
 |  | Super+D faz | Mostrar a área de trabalho (minimiza as janelas), Mostrar/esconder os widgets, Área de trabalho e widgets juntos | Mostrar a área de trabalho (minimiza as janelas) | O que o Super+D faz: área de trabalho, widgets, ou os dois. |
 
+## Nanquim
+
+Vale na hora. Os ajustes ficam guardados quando você volta ao Sidera.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Versão | Preto e branco, Colorida | Preto e branco | Só tinta e papel, ou a paleta em uso. A Vésper não muda de cor. |
+|  | Destaque | Dourado, Cor da paleta | Dourado | A cor do item ativo, na Colorida. Dourado não muda com a paleta. |
+|  | Retícula (pontinhos) | Desligada, Suave, Forte | Forte | Os pontinhos de quadrinho na lua, nos quadros e no equalizador. |
+|  | Cantos | Retos, Levemente arredondados | Retos | Barra, painéis, janelas e avisos. |
+|  | Barra | Pontas inclinadas, Retas | Pontas inclinadas | O corte dos dois blocos claros da barra. |
+|  | Contorno claro na Vésper | liga ou desliga | desligado | Uma linha clara em volta dela, para destacar do fundo nos papéis do Nanquim. |
+|  | Usar em: barra e painéis | liga ou desliga | ligado | Barra, Central, avisos, launcher, cantos das janelas e as cores. Desligado, ficam como no Sidera. |
+|  | Usar em: música | liga ou desliga | ligado | O clique na música da barra abre a janela com o disco e o equalizador. |
+|  | Usar em: papéis de parede | liga ou desliga | ligado | Papel de parede próprio do estilo e o seletor em faixas. |
+|  | Usar em: bloqueio | liga ou desliga | ligado | A tela de bloqueio em quadros de mangá. |
+
+## Quadros do bloqueio (Nanquim)
+
+Vale no próximo bloqueio, com a aparência Nanquim em uso.
+
+| | Opção | Valores | Padrão | O que faz |
+|---|---|---|---|---|
+|  | Clima | liga ou desliga | ligado | Temperatura e previsão do Noctalia. Sem internet, o quadro fica com o último valor ou um aviso. |
+|  | Sistema | liga ou desliga | ligado | CPU, memória, temperatura e disco. |
+|  | Notificações | liga ou desliga | ligado | O que chegou desde que a tela foi bloqueada. |
+|  | Ocultar o conteúdo das notificações | liga ou desliga | ligado | Mostra só o nome do app e quantas chegaram. |
+|  | Música | liga ou desliga | ligado | Disco, nome da música e os botões. |
+
 ## Idioma
 
 Língua dos programas do Sidera. Vale quando cada um abre.
 
 | | Opção | Valores | Padrão | O que faz |
 |---|---|---|---|---|
-|  | Idioma dos programas | Português, English, Español, O mesmo do sistema | Português | Muda os textos do app, do menu no terminal e das outras ferramentas. O que ainda não foi traduzido aparece em português. |
+|  | Idioma dos programas | Português, Deutsch, English, Español, Français, Italiano, 日本語, Русский, 简体中文, O mesmo do sistema | Português | Muda os textos do app, do menu no terminal e das outras ferramentas. O que ainda não foi traduzido aparece em português. |
 
 ## Como atualizar
 
-Vale para os pacotes do Fedora. Os apps Flatpak atualizam sempre na hora.
+As quatro primeiras e o ponto de restauração valem para o computador inteiro; o resto, só para você.
 
 | | Opção | Valores | Padrão | O que faz |
 |---|---|---|---|---|
-|  | Instalar | Ao reiniciar (mais seguro), Agora, com o sistema em uso | Ao reiniciar (mais seguro) | Ao reiniciar, nada muda com programas abertos. Agora é mais rápido, mas o que está aberto pode precisar reabrir. |
-|  | Procurar e avisar | Nunca, Todo dia, Toda semana | Nunca | Procura em segundo plano e mostra uma notificação. Nunca instala sozinho. |
-|  | Avisar só as de segurança | liga ou desliga | desligado | Fica em silêncio quando não há correção de falha de segurança. |
+|  | Segurança | Automática, Avisar, Desligada | Automática | Correções urgentes do Fedora |
+|  | Sistema | Automática, Avisar, Desligada | Avisar | Pacotes e kernel do Fedora |
+|  | Noctalia | Automática, Avisar, Desligada | Avisar | Barra, painéis e menus, já testados no Sidera |
+|  | Sidera | Automática, Avisar, Desligada | Avisar | Temas, apps e novidades do projeto |
+|  | Aplicativos | Automática, Avisar, Desligada | Avisar | Programas instalados pelo Flathub |
+|  | Ponto de restauração | liga ou desliga | ligado | Guarda o sistema antes de atualizar, para poder voltar |
+|  | Ícone na barra | liga ou desliga | ligado | Mostra quantas atualizações estão esperando |
+|  | Vésper nos avisos | liga ou desliga | desligado | Ela aparece no pop-up para avisar |
 
 ## Zen: janela e página
 

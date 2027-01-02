@@ -12,6 +12,7 @@ ainda não muda pela interface.
   - [Captura](#captura)
   - [Digital](#digital)
   - [Página inicial do Firefox](#página-inicial-do-firefox)
+  - [Nanquim e equalizador](#nanquim-e-equalizador)
 - [Segurança e recuperação](#segurança-e-recuperação)
 - [Instalação](#instalação)
 - [O que não muda pela interface](#o-que-não-muda-pela-interface)
@@ -47,6 +48,7 @@ explicação em `sc.EXPLICA`) e as duas telas montam os controles sozinhas.
 | Kitty, zsh, starship, fastfetch | `~/.config/kitty/`, `~/.zshrc`, `~/.config/starship.toml`, `~/.config/fastfetch/` | `config/` |
 | Lógica, app, TUI, scripts | `~/.local/bin/` (links para o `bin/` do repositório, criados por `instalar.sh --ferramentas`) | `bin/` (a fonte: o código é editado aqui) |
 | Preferências locais | `~/.config/sidera/` (captura, widgets, shell, launcher, perfis, último funcionando) | fora do repo |
+| Nanquim e equalizador | `~/.config/sidera/nanquim.json`, `nanquim-launcher.rasi`, `papeis-favoritos.json`, `equalizador*`; imagens feitas na hora em `~/.local/share/sidera/nanquim` | `nanquim/` (plugin do Noctalia, papéis, miniaturas) |
 | Prévias pendentes | `~/.cache/sidera/previa-<tipo>.json` | — |
 | Página inicial do Firefox | `~/.local/share/sidera/nova-aba/` (`index.html` copiado, o resto links para o repositório, `dados/` do app); `~/.config/sidera/nova-aba.conf`; na pasta do Firefox `defaults/pref/sidera-nova-aba.js` + `sidera-nova-aba.cfg` | `paginas/nova-aba/`, `sistema/firefox/` |
 | Guias | `docs/*.md` (lidos pelo app e pela TUI) | `docs/` |
@@ -328,6 +330,21 @@ Provas, sem instalar nada no PC:
 dbus-run-session -- python3 ferramentas/sessao-teste/servico-atualizacoes.py
 ferramentas/sessao-teste/sessao.sh python3 ferramentas/sessao-teste/atualizacoes.py app     # ou aviso, ou tui
 ```
+
+### Nanquim e equalizador
+
+- `sidera_nanquim.py`: a troca de estilo. Guarda o `settings.toml` do Noctalia antes de ligar, escreve só as chaves do estilo e, ao voltar, devolve o arquivo
+  idêntico se nada mais mudou; senão, devolve chave por chave e mantém o que a pessoa mudou. Se o Noctalia recusar, volta o arquivo de antes.
+- `sidera_nanquim_arte.py` desenha (Cairo) o papel, a página do bloqueio, o disco e a retícula. Retícula: preencher fileira por fileira; num traçado só, o Cairo leva segundos.
+- `sidera_nanquim_janelas.py`, `_papeis.py` e `_musica.py`: as janelas de `sidera-nanquim papeis|musica` (gtk4-layer-shell, por `LD_PRELOAD`).
+- `sidera_nanquim_bloqueio.py`: a página é a imagem de fundo do bloqueio; hora, clima, botões e senha são widgets do Noctalia. `sidera-nanquim bloqueou`,
+  chamado pelo gancho `session_locked`, desenha sistema, avisos e disco em `$XDG_RUNTIME_DIR/sidera-nanquim-bloqueio` (memória, pasta 0700) e troca o
+  `image_path` do widget; o Noctalia não relê o mesmo arquivo. Sai no `session_unlocked` e apaga as figuras. Os avisos são lidos pelo `busctl monitor` da
+  sessão, só com a tela bloqueada; com "Ocultar o conteúdo", o texto nem é guardado.
+- `sidera_som.py`: um `filter-chain` do PipeWire com `filter.smart`, no serviço de usuário `sidera-equalizador.service`. O ganho geral desce só o que a curva
+  passa de 0 dB. Desligado, o serviço não existe.
+- Testes, todos em sessão isolada (`ferramentas/sessao-teste/`): `sessao.sh python3 nanquim.py troca|opcoes|paletas|app|papeis|musica PASTA`, `som.sh`, e
+  `bloqueio.sh PASTA` (`VERSAO=pb|cor` para dividir), que trava a tela com um PAM de mentira, num espaço de nomes próprio: a senha errada do teste nunca chega à sua conta.
 
 ## Segurança e recuperação
 

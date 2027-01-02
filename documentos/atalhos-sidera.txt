@@ -65,6 +65,11 @@ APPS
                                 (pelo menu, ou no terminal: sidera-edit)
   Super+Shift+Enter ........... menu "sidera" no terminal (mesmas opções)
 
+APARÊNCIA NANQUIM (só com ela em uso: App → Aparência → Estilo)
+  Super+Shift+W ............... papéis de parede em faixas (digite para buscar;
+                                setas passam, Enter aplica, Ctrl+D favorita)
+  Super+Shift+M ............... música, com o disco e o equalizador
+
 SISTEMA
   Print ....................... CAPTURA: a tela congela; Área / Tela / Janela,
                                 Foto ou Vídeo (sem áudio, sistema, microfone ou

@@ -16,6 +16,8 @@ Como usar e ajustar o Sidera pela interface: o app (`Super+I`), o menu no termin
 - [Sidera Galeria](#sidera-galeria)
 - [Arquivos (Luciole)](#arquivos-luciole)
 - [Vésper, a mascote](#vésper-a-mascote)
+- [Aparência Nanquim](#aparência-nanquim)
+- [Equalizador](#equalizador)
 - [Bloqueio Constelação](#bloqueio-constelação)
 - [Constelação, o monitor de sistema](#constelação-o-monitor-de-sistema)
 - [Perfis por notebook](#perfis-por-notebook)
@@ -55,7 +57,7 @@ sumir da barra: App → Barra e dock → Botão do Sidera → Pôr na barra.
 | Papéis animados | Um vídeo em repetição como papel de parede, com som opcional. Pausa sozinho com a tela coberta, bloqueada ou na bateria. |
 | Tela de bloqueio | Estilo (Meu atual ou Constelação, com ou sem a Vésper e os botões de energia), fundo com prévia, editor, aparência (desfoque, escurecer) e bloquear, apagar ou suspender sozinho. |
 | Banner do launcher | Imagem do topo do launcher: posições prontas ou modo Livre, em que você arrasta a moldura para qualquer ponto e puxa os cantos para o zoom (setas, + e − no teclado). No menu de terminal, os mesmos ajustes em %. |
-| Aparência | Estilos prontos (Sidera, Vidro, Macio, Foco, Leve), paleta e estilo das áreas. |
+| Aparência | Estilo Sidera ou Nanquim ([detalhes](#aparência-nanquim)), estilos prontos (Sidera, Vidro, Macio, Foco, Leve), paleta e estilo das áreas. |
 | Tela e escala | Escala da tela e tamanho da interface, com prévia; luz noturna. |
 | Barra e dock | Altura, texto, cápsulas, margens, relógio, posição, esconder sozinha; itens de cada lado; dock opcional. |
 | Launcher | Largura, fonte, itens visíveis, colunas, ícones, cantos e altura do banner; modos e ordem. |
@@ -64,6 +66,7 @@ sumir da barra: App → Barra e dock → Botão do Sidera → Pôr na barra.
 | Painéis e avisos | Fundo, cantos e velocidade dos painéis; avisos de volume, brilho e teclas; Alt+Tab. |
 | Mouse e gestos | Touchpad, mouse, gestos de 3 e 4 dedos, cursor e cantos quentes. |
 | Widgets | Sistema, Música, Frase e GIF: ligar, estilo, tamanho, comportamento com as janelas, posição na tela; texto da frase, GIF e player do launcher. |
+| Som | Equalizador de dez faixas para o sistema todo, com ajustes prontos e os seus. |
 | Notificações e Central | Posição, tempo, largura, limite, nome do app, botões, som; Central: largura, barra lateral, botão de sessão, visualizador, quais abas aparecem (o brilho da tela fica na aba Monitor) e os até seis atalhos rápidos da aba Início. |
 | Terminal e shell | Kitty (fonte, tamanho, opacidade, espaço interno, cursor, histórico) e zsh (Vésper ou fastfetch ao abrir e no Ctrl+L, prompt). |
 | Captura | Foto (pasta, formato PNG/JPG, copiar, salvar, avisar com miniatura, cursor, menu antigo) e vídeo (pasta, áudio padrão, quadros por segundo, qualidade); atalhos do Print. |
@@ -294,6 +297,30 @@ App → **Papéis animados** (na TUI, o mesmo nome): um vídeo seu em repetiçã
 - Com a tela bloqueada, sempre pausa.
 - O som vem desligado. Com dois monitores, só um toca o som.
 - Precisa do `mpvpaper`; se faltar, o app oferece **Instalar**. Gasta mais bateria que a animação.
+
+## Aparência Nanquim
+
+**App → Aparência → Estilo** (no menu do terminal, "Estilo: Sidera ou Nanquim"). Uma segunda aparência inteira, como página de mangá: traço,
+retícula e cantos retos, em **Preto e branco** ou **Colorida** (esta segue a paleta). A Sidera continua sendo a de fábrica.
+
+- A troca vale na hora e continua depois de reiniciar. Cada estilo guarda os próprios ajustes: ao voltar para o Sidera, tudo fica como estava.
+- **Opções:** versão, destaque (dourado ou a cor da paleta), retícula, cantos, pontas da barra e contorno claro na Vésper.
+- **Usar em:** barra e painéis, música, papéis de parede e bloqueio. O que for desligado fica como no Sidera.
+- **Papéis de parede em faixas:** `Super+Shift+W`. Digite para buscar, setas para passar, `Enter` aplica, `Ctrl+D` favorita.
+- **Música:** clique na música da barra ou `Super+Shift+M`. Disco, controles e o equalizador.
+- Os dois atalhos só existem com o Nanquim em uso, e não entram se você já usa a combinação para outra coisa.
+- A Vésper segue a escolha em **Mascote** e nunca muda de cor.
+
+**Tela de bloqueio:** cinco quadros, com a hora e a senha no centro. Em **App → Tela de bloqueio** você escolhe quais aparecem (clima, sistema,
+notificações, música) e se o conteúdo das notificações fica oculto, que é o padrão. Quem pede a senha e lê a digital é o Noctalia, como no Sidera.
+Sistema, notificações e disco vêm de um ajudante que só funciona com a tela bloqueada. Se ele falhar, esses quadros ficam vazios e a senha continua funcionando.
+O quadro das notificações mostra o que chegou **depois** do bloqueio. O clima usa a cidade escolhida nas Configurações do Noctalia → Localização.
+
+## Equalizador
+
+**App → Som** (no menu do terminal, "Som: equalizador") ou a janela de música do Nanquim. Dez faixas, de −12 a +12 dB, para o som do sistema todo.
+Segue a saída em uso (alto-falante, fone ou Bluetooth). Desligado, o som passa direto, sem processamento. Mexer numa faixa muda para **Meu ajuste**;
+**Salvar como…** guarda com um nome. Precisa do PipeWire (pacote `pipewire-utils`).
 
 ## Bloqueio Constelação
 
